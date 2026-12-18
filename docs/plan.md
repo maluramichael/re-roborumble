@@ -23,7 +23,7 @@ Fertig heißt: Start ohne Argumente, Hauptmenü, neue Kampagne, Briefing, Missio
 | Schritt | Inhalt | Prüfkriterium |
 |---|---|---|
 | 1 Gerüst | `engine/`, `app/`, `tests/`, PAK-Leser, Fenster mit beiden Renderern, Hintergrundmodus, Hooks, Icon, `progress/features.txt`, README, LICENSE | Test liest alle 2108 Einträge; `-shot` liefert mit beiden Renderern das gleiche Bild |
-| 2 Orakel | Original unsichtbar und stumm starten, Bilder aus dem Spiel, Szenario als Textdatei | zwei Läufe mit gleichem Szenario liefern gleiche Standbilder |
+| 2 Orakel | Original unsichtbar und stumm starten, Bilder aus dem Spiel, Szenario als Textdatei | zwei Läufe mit gleichem Szenario liefern gleiche Standbilder (`oracle.md`, `slice.md`) |
 | 3 Hauptmenü | `.dlg`-Ablauf, Schriften, Texte, Menüfigur Zuom IV, Töne, Spiel verlassen | Menübild gegen Orakel |
 | 4 Missionsstart | Seitenwahl, Vertreterin, Briefing mit Kameraflug (`.seq`), Missionsvorschau | Prüfpunkte gegen Orakel |
 | 5 Karte sehen | Boden, Hindernisse, Modelle mit Animation, Licht und Schatten, Kamera, Zoom | A1 an festen Kamerapunkten gegen Orakel |
@@ -52,6 +52,5 @@ Meilenstein 2 (Red Star 2 bis 16) ist Epic #5312 mit der Zerlegungskarte #5313 (
 ## Offen
 
 - `.bf` Bytes 2 bis 8, `.lgd`, `.flp`, `.shd`, `.fnt`: klären, wenn der Schritt sie braucht (spätestens Schritt 5).
-- Spiegelung der y-Achse und Maße einer Zelle: mit dem Orakel.
-- Läuft die Eingabeschleife des Originals auf einem versteckten Desktop? Klärt Schritt 2.
-- Takt der Spiellogik: **vermutet** an die Bildrate gekoppelt (laut RoboRumbleAP läuft die Glide-Fassung bei halbiertem Bildtakt langsamer). In Schritt 2 messen.
+- Spiegelung der y-Achse und Maße einer Zelle: mit dem Orakel (Schritt 5).
+- Takt der Spiellogik: die Fertigung hängt an der Zeit, der Strudel der Basis am Bild (`oracle.md`). Laufen, Schießen und KI: in Schritt 6 und 7 messen.

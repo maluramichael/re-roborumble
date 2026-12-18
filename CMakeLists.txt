@@ -28,3 +28,6 @@ add_compile_options(/W4 /WX)
 add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(tests)
+
+# The oracle tool (runs the original), not part of the engine.
+add_subdirectory(tools/oracle)

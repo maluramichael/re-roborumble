@@ -22,6 +22,8 @@ app        command line, wiring, main loop
 | `app` | switches (`options.cpp`), main loop (`main.cpp`) | everything above |
 | `tests` | one program; cases with game data are skipped without it | everything |
 
+`tools/oracle` is not part of the engine: it runs the original with a stand-in `DDRAW.dll` that records its pictures (`docs/oracle.md`, German). Only there is anything hooked.
+
 `game` (rules, missions, menus) comes with the first mission as a layer between `app` and the rest. It will know nothing about windows or the graphics API.
 
 ## Data flow

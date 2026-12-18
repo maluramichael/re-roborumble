@@ -1,0 +1,4 @@
+# Animated places, per picture: name x y width height  # what moves there
+01-vorspann 8 456 34 20  # "TIP" blinks
+06-a1-start 8 456 34 20  # "TIP" blinks
+07-a1-bau 8 456 34 20  # "TIP" blinks

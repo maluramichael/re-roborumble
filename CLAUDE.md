@@ -1,6 +1,6 @@
 # re-roborumble
 
-Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie liest die Original-Spieldaten und baut das Spiel nach: kein Code aus der Original-Exe, keine Hooks, keine Original-DLLs. Stand: Gerüst (PAK-Lader, beide Renderer, Hintergrundmodus, Tests), noch kein Spiel.
+Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie liest die Original-Spieldaten und baut das Spiel nach: kein Code aus der Original-Exe, keine Hooks, keine Original-DLLs. Stand: Gerüst (PAK-Lader, beide Renderer, Hintergrundmodus, Tests) und Orakel, noch kein Spiel.
 
 ## Regeln
 
@@ -28,6 +28,8 @@ Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie
 | PAK lesen und entpacken | `tools/pak.py` |
 | Modelle und Karten prüfen | `tools/formats.py` |
 | Karte von oben zeichnen (Leseprobe) | `tools/render_map.py` |
-| Tests | `uv run --no-project python -I tools/test_pak.py`, `.../test_formats.py`, `.../guard.py` |
+| Original unsichtbar starten, Bilder abgreifen | `tools/oracle.ps1`, `tools/oracle/`, `docs/oracle.md` |
+| Prüfpunkte und Bildvergleich | `docs/slice.md`, `tools/oracle_compare.py` |
+| Tests | `uv run --no-project python -I tools/test_pak.py`, `.../test_formats.py`, `.../test_oracle_compare.py`, `.../test_oracle_guard.py` (nach dem Build), `.../guard.py` |
 
 Gemeinsames Handbuch im Nachbarordner `../re-playbook` (`HANDBUCH.md`, `templates/`).
