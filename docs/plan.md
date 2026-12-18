@@ -33,6 +33,12 @@ Fertig heißt: Start ohne Argumente, Hauptmenü, neue Kampagne, Briefing, Missio
 
 Schritt 8 steht im Spiel vorn, wird aber zuletzt gebaut: Filme sind standardmäßig übersprungen und halten sonst niemanden auf.
 
+### Karten
+
+Epic #5277. Angelegt und nacheinander gesperrt: #5278 (Schritt 1), #5279 (Schritt 2), #5280 (Schritt 3).
+
+**Noch ohne Karte: Schritte 4 bis 8 und die Zerlegung von Meilenstein 2.** Die Sitzung von #5280 legt sie vor ihrem Abschluss als Kinder von #5277 an, jedes durch das vorige gesperrt, mit Warum, Was gebaut wird, Prüfkriterien und Grenzen aus der Tabelle oben und aus `docs/exploration.md`. Lässt das Board nicht alle zu, nennt die letzte angelegte Karte den Rest, und deren Sitzung legt ihn an.
+
 ## Nach Meilenstein 1
 
 1. Red Star 2 bis 16: je Mission Regeln und KI aus der Exe, neue Waffen und Beine, Autopilot bis dorthin.

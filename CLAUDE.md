@@ -13,6 +13,10 @@ Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie
 - Such-, Build- und Parallelläufe über Daten oder Exe setzen eine harte Speichergrenze: in Python `guard.limit()` aus `tools/guard.py`.
 - Prozesse nur über die eigene PID beenden, nie nach Namensmuster.
 
+## Offene Pflicht
+
+Die Sitzung von Karte #5280 (Start bis Hauptmenü) legt vor ihrem Abschluss die fehlenden Karten an: `docs/plan.md`, Abschnitt "Karten". Danach diesen Absatz löschen.
+
 ## Wo was liegt
 
 | | |
