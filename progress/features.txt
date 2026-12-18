@@ -8,8 +8,8 @@
 Data | Find the game data next to the program (installed, GOG or CD layout) | pak_finds_folder
 Data | Read all 16 PAK archives | pak_reads_and_rejects,pak_reads_all
 Data | Decode all .3df textures | texture_decodes_formats,texture_decodes_all
-Data | Decode TGA and PCX pictures | -
-Data | Draw the bitmap fonts | -
+Data | Decode TGA and PCX pictures | pictures_decode,pictures_decode_all
+Data | Draw the bitmap fonts | pictures_decode_all,menu_runs_and_renders
 Data | Read models and their animations | -
 Data | Read maps, triggers, lights and routes | -
 Data | Read the settings tables (robot parts, levels, texts) | -
@@ -18,7 +18,7 @@ Platform | Window without switches, clean exit | app_starts_and_quits
 Platform | Direct3D 9 and software renderer give the same picture | gfx_renderers_match,gfx_fill_rule,app_shot_same_in_both_renderers
 Platform | Background mode for tests: hidden window, no dialogs | window_background_offscreen,app_reports_missing_data
 Platform | Fullscreen and any resolution | -
-Platform | Mouse cursor and clicks | -
+Platform | Mouse cursor and clicks | app_clicks_to_quit,menu_runs_and_renders
 
 Audio and video | Sound effects | -
 Audio and video | Positional sound in the mission | -
@@ -27,7 +27,7 @@ Audio and video | Voices of the menu characters | -
 Audio and video | Intro and other videos (Indeo 5) | -
 Audio and video | Skip intro setting | -
 
-Menus | Main menu as a talk with Zuom IV | -
+Menus | Main menu as a talk with Zuom IV | dialog_reads_and_runs_a_script,dialogs_of_the_game_run,menu_runs_and_renders,app_clicks_to_quit
 Menus | President's representative | -
 Menus | Spy | -
 Menus | Advisor | -

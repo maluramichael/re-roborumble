@@ -16,7 +16,7 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
             out.background = true;
             continue;
         }
-        if (name != L"-data" && name != L"-shot" && name != L"-texture" && name != L"-renderer" && name != L"-quit")
+        if (name != L"-data" && name != L"-shot" && name != L"-renderer" && name != L"-quit")
             return "unknown switch " + narrow(name);
         if (++i == args.size()) return narrow(name) + " needs a value";
         const std::wstring& value = args[i];
@@ -25,8 +25,6 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
         } else if (name == L"-shot") {
             out.shot = value;
             out.background = true;
-        } else if (name == L"-texture") {
-            out.texture = narrow(value);
         } else if (name == L"-quit") {
             out.quit_after = static_cast<int>(std::wcstol(value.c_str(), nullptr, 10));
             if (out.quit_after <= 0) return "-quit needs a number of frames";

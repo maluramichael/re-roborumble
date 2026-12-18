@@ -7,24 +7,23 @@
 An own engine for Robo Rumble (Metropolis Software / TopWare, 1998), written in C++ for Windows XP and later. It reads the data files of your own copy of the game. It contains no code from the original executables and no game data.
 
 <!-- status:start -->
-**Features: 6 of 153 (4 %).** Data 3/8, Platform 3/5, Audio and video 0/6, Menus 0/13, Economy 0/8, Build screen 0/3, Battle 0/9, Camera 0/7, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 0/8, Brainpower weapons 0/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 0/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-18 15:35, details in [docs/progress.md](docs/progress.md).
+**Features: 10 of 153 (7 %).** Data 5/8, Platform 4/5, Audio and video 0/6, Menus 1/13, Economy 0/8, Build screen 0/3, Battle 0/9, Camera 0/7, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 0/8, Brainpower weapons 0/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 0/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-18 17:16, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
 ## Status
 
-There is nothing to play yet. The program opens a window, reads the game's archives and shows one texture, with Direct3D 9 or with its own software renderer. Both draw the same pixels.
+There is nothing to play yet. The program starts in the main menu, the talk with the robot Zuom IV: the answers, the five characters at the bottom and "Spiel verlassen" work. Starting a mission, loading, multiplayer and the settings are reported as not built yet. It draws with Direct3D 9 or with its own software renderer; both give the same pixels.
 
 ## Running it
 
-Put `roborumble.exe` into your Robo Rumble folder and start it. It finds the data of an installed copy, the GOG version and the CD layout. `Esc` closes the window.
+Put `roborumble.exe` into your Robo Rumble folder and start it. It finds the data of an installed copy, the GOG version and the CD layout. The menu is played with the mouse; the arrow keys and `Enter` work too, and `Esc` asks to quit.
 
 | Switch | Effect |
 |---|---|
 | `-data <folder>` | game folder, if the program is somewhere else |
 | `-renderer d3d9\|gdi\|auto` | default `auto`: Direct3D 9, software if that fails |
-| `-texture <name>` | another `.3df` texture from the archives |
 | `-shot <file.png>` | write one frame to a PNG and quit, window hidden |
 | `-quit <frames>` | quit after that many frames, window hidden |
 | `-background` | window off screen, no dialogs |

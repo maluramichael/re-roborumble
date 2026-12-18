@@ -20,6 +20,8 @@ public:
     virtual ~Renderer() = default;
     virtual const char* name() const = 0;
     virtual int add_texture(const Image& image) = 0;
+    // New pixels for a texture; the size stays.
+    virtual void update_texture(int texture, const Image& image) = 0;
     // False: nothing can be drawn now (device lost).
     virtual bool begin_frame(int width, int height, uint32_t clear) = 0;
     // Triangle list; count is a multiple of 3.

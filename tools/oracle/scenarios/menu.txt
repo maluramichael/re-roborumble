@@ -1,0 +1,125 @@
+# The menu states of card step 3 (main menu as a talk with Zuom IV), from program start on the original.
+# The test menu_runs_and_renders (tests/test_menu.cpp) renders the same states under the same names (docs/slice.md).
+
+# President, choice of the leader (Red Star), the representative starts talking.
+frames 300
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+click 530 130
+frames 300
+
+# Wake Zuom IV: his button, then one click for the greeting.
+click 200 250
+frames 200
+click 360 435
+frames 250
+move 600 300
+frames 60
+shot menu-gruss
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot menu-haupt
+
+# Hover: the line under the height of the mouse is highlighted.
+move 300 120
+frames 30
+shot menu-hover
+
+# Names of the five buttons (after talker_desc_timeout).
+move 110 435
+frames 100
+shot name-presid
+move 175 435
+frames 100
+shot name-advsr
+move 235 435
+frames 100
+shot name-spy
+move 295 435
+frames 100
+shot name-proffs
+move 360 435
+frames 100
+shot name-robo
+
+# Quit, asked back.
+click 300 171
+frames 200
+move 600 300
+frames 60
+shot menu-ende-frage
+click 200 250
+frames 200
+move 600 300
+frames 60
+shot menu-ende-antwort
+click 300 171
+frames 200
+
+# Load without saved games.
+click 300 120
+frames 200
+move 600 300
+frames 60
+shot menu-laden
+click 200 250
+frames 250
+
+# Multiplayer down to the question with two-line answers.
+click 300 95
+frames 200
+click 200 250
+frames 250
+click 300 120
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot mehrspieler-antworten
+
+# The spy: a caption below the answers.
+click 235 435
+frames 300
+move 600 300
+frames 60
+shot spion
+click 200 250
+frames 300
+move 600 300
+frames 60
+shot spion-2
+
+# The other three characters and the frames of their buttons.
+click 116 435
+frames 300
+move 600 300
+frames 60
+shot knopf-presid
+click 177 435
+frames 300
+move 600 300
+frames 60
+shot knopf-advsr
+click 297 435
+frames 300
+move 600 300
+frames 60
+shot knopf-proffs
+quit

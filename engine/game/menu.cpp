@@ -1,0 +1,374 @@
+// All positions and sizes are those of the original, measured on its picture (docs/exploration.md).
+#include "game/menu.h"
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
+#include "assets/picture.h"
+#include "re/vk.h"
+
+namespace rr {
+namespace {
+
+constexpr int kRobo = 4;
+constexpr int kNameDelayMs = 800;  // talker_desc_timeout in adjust.ini
+// The campaign account at its start, as the original shows it above the leader.
+constexpr const char* kStartMoney = "$2 500 000";
+constexpr const char* kClickSound = "wav/menu1.wav";
+constexpr int kPitch = 19;  // lines of a talk; its bubble counts 20 per line
+
+struct Character {
+    const char* file;
+    int x, y, width, height;  // its button and the frame around the chosen one
+};
+// In the order of their names in lang.ini (300..304). Red Star, the only campaign the engine starts yet.
+constexpr Character kCharacters[] = {
+    {"pres", 93, 404, 46, 66},    {"advsr", 154, 404, 46, 66}, {"spy", 214, 403, 47, 67},
+    {"proffs", 274, 403, 47, 67}, {"robo", 337, 405, 47, 66},
+};
+
+std::string text_of(const std::vector<uint8_t>& data) {
+    return {data.begin(), data.end()};
+}
+
+// "304=Zuom IV" of lang.ini
+std::string lang_text(const std::string& ini, int number) {
+    const std::string key = "\n" + std::to_string(number) + "=";
+    const size_t at = ini.find(key);
+    if (at == std::string::npos) return {};
+    const size_t from = at + key.size();
+    return ini.substr(from, ini.find_first_of("\r\n", from) - from);
+}
+
+// The colour as the 16 bit screen of the original shows it.
+uint32_t screen_colour(int r, int g, int b) {
+    r &= 0xF8;
+    g &= 0xFC;
+    b &= 0xF8;
+    return 0xFF000000u | static_cast<uint32_t>((r | r >> 5) << 16 | (g | g >> 6) << 8 | (b | b >> 5));
+}
+
+void put(Image& to, int x, int y, uint32_t colour) {
+    if (x >= 0 && y >= 0 && x < to.width && y < to.height) to.pixels[static_cast<size_t>(y) * to.width + x] = colour;
+}
+
+void outline(Image& to, int x, int y, int width, int height, uint32_t colour) {
+    for (int column = x; column < x + width; ++column) {
+        put(to, column, y, colour);
+        put(to, column, y + height - 1, colour);
+    }
+    for (int row = y; row < y + height; ++row) {
+        put(to, x, row, colour);
+        put(to, x + width - 1, row, colour);
+    }
+}
+
+// Yellow of the frame: it swells and fades three times a second.
+int pulse(int milliseconds) {
+    return 132 + static_cast<int>(std::lround(32 * std::sin(milliseconds % 333 * 6.2831853 / 333)));
+}
+
+// Pixels with alpha 0 stay away.
+void blit(Image& to, const Image& from, int x, int y) {
+    for (int row = 0; row < from.height; ++row)
+        for (int column = 0; column < from.width; ++column) {
+            const uint32_t pixel = from.pixels[static_cast<size_t>(row) * from.width + column];
+            if (pixel >> 24) put(to, x + column, y + row, pixel);
+        }
+}
+
+}  // namespace
+
+Image Menu::load(const std::string& name) const {
+    const std::vector<uint8_t> data = paks_.read(name);
+    return name.compare(name.size() - 4, 4, ".tga") == 0 ? decode_tga(data) : decode_pcx(data);
+}
+
+Menu::Menu(const PakSet& paks)
+    : paks_(paks),
+      text_(paks.read("eusml1.pcx"), paks.read("eusml1.fnt")),
+      bright_(paks.read("eusml2.pcx"), paks.read("eusml2.fnt")),
+      money_(kStartMoney) {
+    background_ = load("briefing/bg.tga");
+    leader_ = load("briefing/a/leader.tga");
+    cursor_ = load("effect/mouse.pcx");
+    make_transparent(cursor_, 0);
+    bullet_ = load("effect/ar_rgt.pcx");
+    make_transparent(bullet_, bullet_.pixels.front() & 0xFFFFFF);
+    const std::string lang = "\n" + text_of(paks.read("lang.ini"));
+    const DialogFile common = parse_dialog(text_of(paks.read("common.dlg")));
+    for (int i = 0; i <= kRobo; ++i) {
+        const std::string name = kCharacters[i].file;
+        portraits_.push_back(load("briefing/a/" + name + ".tga"));
+        make_transparent(portraits_.back(), 0x00FF00);
+        buttons_off_.push_back(load("briefing/a/g_" + name + ".tga"));
+        buttons_on_.push_back(load("briefing/a/s_" + name + ".tga"));
+        names_.push_back(lang_text(lang, 300 + i));
+        const std::string file = name == "pres" ? "presid" : name;
+        dialogs_.emplace_back(parse_dialog(text_of(paks.read("a-" + file + ".dlg"))), common);
+    }
+    variables_["CURRENT_LEVEL"] = 1;
+    talk_to(kRobo);
+    sounds_.clear();  // nothing was clicked yet
+}
+
+void Menu::talk_to(int character) {
+    character_ = character;
+    previous_ = Talk();
+    say(dialogs_[character].first());
+}
+
+void Menu::say(const std::string& label) {
+    sounds_.emplace_back(kClickSound);
+    dirty_ = true;
+    selected_ = -1;
+    Talk talk = dialogs_[character_].run(label, variables_);
+    for (const std::string& command : talk.unbuilt) unbuilt_.push_back(command);
+    if (talk.missing == "do_quit" || talk.missing == "do_quit_2") {
+        quit_ = true;
+    } else if (!talk.missing.empty()) {
+        unbuilt_.push_back(talk.missing);
+        notice(talk.missing);
+    } else if (!talk.shown && !talk.unbuilt.empty()) {
+        notice(talk.unbuilt.front());
+    } else {
+        talk_ = std::move(talk);
+        if (talk_.shown && talk_.choices.size() > 1) previous_ = talk_;
+    }
+}
+
+void Menu::notice(const std::string& what) {
+    talk_ = Talk();
+    talk_.shown = true;
+    talk_.choices.push_back({std::string(), {"Noch nicht gebaut:", what}});
+}
+
+Menu::Kind Menu::kind() const {
+    if (!talk_.shown) return Kind::kNone;
+    if (talk_.choices.size() > 1) return Kind::kChoices;
+    return talk_.you ? Kind::kSingle : Kind::kTalker;
+}
+
+Menu::Box Menu::box() const {
+    int lines = 0, widest = 0;
+    for (const Choice& choice : talk_.choices)
+        for (const std::string& line : choice.lines) {
+            ++lines;
+            widest = std::max(widest, text_.width(line));
+        }
+    if (kind() == Kind::kTalker) {
+        // From the right: the portrait stands below the tip of the tail.
+        const int height = 20 * lines + 18;
+        const int top = std::min(339, (lines == 2 ? 397 : 401) - height);
+        return {std::max(5, 421 - widest - 36), top, 421, top + height};
+    }
+    if (kind() == Kind::kSingle) {
+        const int height = 20 * lines + 18;
+        const int top = std::max(50, 190 - height);
+        return {230, top, 230 + widest + 36, top + height};
+    }
+    for (const std::string& line : talk_.caption) widest = std::max(widest, text_.width(line) - 36);
+    const int height = 25 * lines + 18 + caption_height();
+    if (!talk_.you) {  // a talker offering answers, with its tail to the right
+        const int top = std::min(339, 401 - height);
+        return {std::max(5, 421 - widest - 51), top, 421, top + height};
+    }
+    const int top = std::max(50, 190 - height);
+    return {230, top, 230 + widest + 51, top + height};
+}
+
+// The question above the answers, if the script has one.
+int Menu::caption_height() const {
+    return talk_.caption.empty() ? 0 : 10 + 20 * static_cast<int>(talk_.caption.size());
+}
+
+int Menu::button_at(int x, int y) const {
+    for (int i = 0; i <= kRobo; ++i) {
+        const Character& c = kCharacters[i];
+        if (x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height) return i;
+    }
+    return -1;
+}
+
+// The answer under the mouse. As in the original only its height counts.
+int Menu::line_at(int y) const {
+    if (kind() != Kind::kChoices) return -1;
+    int from = box().top + 13 + caption_height();
+    for (size_t i = 0; i < talk_.choices.size(); ++i) {
+        const int to = from + 25 * static_cast<int>(talk_.choices[i].lines.size());
+        if (y >= from && y < to) return static_cast<int>(i);
+        from = to;
+    }
+    return -1;
+}
+
+void Menu::move(int x, int y) {
+    if (x == mouse_x_ && y == mouse_y_) return;
+    mouse_x_ = x;
+    mouse_y_ = y;
+    hover_ms_ = 0;
+    selected_ = line_at(y);
+    dirty_ = true;
+}
+
+void Menu::click(int x, int y) {
+    move(x, y);
+    const int button = button_at(x, y);
+    if (button >= 0) return talk_to(button);
+    if (kind() == Kind::kChoices) {
+        const int line = line_at(y);
+        if (line >= 0) choose(line);
+    } else {
+        advance();
+    }
+}
+
+void Menu::choose(int line) {
+    const std::string target = talk_.choices[static_cast<size_t>(line)].target;
+    say(target);
+}
+
+void Menu::advance() {
+    if (!talk_.shown) return;
+    const std::string target = talk_.choices.front().target;
+    if (!target.empty()) return say(target);
+    // A notice: back to the answers it came from.
+    sounds_.emplace_back(kClickSound);
+    talk_ = previous_;
+    selected_ = -1;
+    dirty_ = true;
+}
+
+void Menu::key(int vk) {
+    const int count = kind() == Kind::kChoices ? static_cast<int>(talk_.choices.size()) : 0;
+    if (vk == re::kVkEscape) {
+        character_ = kRobo;
+        return say("areyousure_quit");
+    }
+    if (count && (vk == re::kVkUp || vk == re::kVkDown)) {
+        const int step = vk == re::kVkDown ? 1 : count - 1;
+        selected_ = selected_ < 0 ? (vk == re::kVkDown ? 0 : count - 1) : (selected_ + step) % count;
+        dirty_ = true;
+    } else if (vk == re::kVkReturn || vk == re::kVkSpace) {
+        if (!count)
+            advance();
+        else if (selected_ >= 0)
+            choose(selected_);
+    }
+}
+
+void Menu::tick(int milliseconds) {
+    if (screen_colour(pulse(clock_ms_ + milliseconds), 0, 0) != screen_colour(pulse(clock_ms_), 0, 0)) dirty_ = true;
+    clock_ms_ = (clock_ms_ + milliseconds) % 333;
+    if (hover_ms_ >= kNameDelayMs) return;
+    hover_ms_ += milliseconds;
+    if (hover_ms_ >= kNameDelayMs && button_at(mouse_x_, mouse_y_) >= 0) dirty_ = true;
+}
+
+const Image& Menu::picture() {
+    if (dirty_) paint();
+    dirty_ = false;
+    return picture_;
+}
+
+std::vector<std::string> Menu::take_sounds() {
+    return std::exchange(sounds_, {});
+}
+
+std::vector<std::string> Menu::take_unbuilt() {
+    return std::exchange(unbuilt_, {});
+}
+
+// Gradient between the four talk colours of adjust.ini, a frame of one pixel without corners and a tail of 24 pixels
+// towards the speaker. tip_x decides the side.
+void Menu::paint_bubble(const Box& box, int tip_x, int tip_y) {
+    const bool left = tip_x < box.left;
+    const uint32_t frame = screen_colour(140, 140, 140);
+    const int x0 = left ? tip_x + 1 : box.left;
+    const int x1 = left ? box.right - 1 : tip_x - 1;
+    const int y1 = box.bottom - 1;
+    const auto fill = [&](int x, int y) {
+        const float u = static_cast<float>(x - x0) / std::max(1, x1 - x0);
+        const float v = std::clamp(static_cast<float>(y - box.top) / std::max(1, y1 - box.top), 0.0f, 1.0f);
+        const float g = 140 * u * (1 - v);
+        const float b = 120 * u * (1 - v);
+        const float grey = 60 * (1 - u) * v;
+        put(picture_, x, y,
+            screen_colour(static_cast<int>(grey), static_cast<int>(g + grey), static_cast<int>(b + grey)));
+    };
+    for (int y = box.top; y < box.bottom; ++y) {
+        for (int x = box.left; x < box.right; ++x) fill(x, y);
+        put(picture_, box.left - 1, y, frame);
+        put(picture_, box.right, y, frame);
+    }
+    for (int x = box.left; x < box.right; ++x) {
+        put(picture_, x, box.top - 1, frame);
+        put(picture_, x, box.bottom, frame);
+    }
+    const int out = left ? -1 : 1;  // from the tip inwards is -out
+    const int base = left ? box.left - 1 : box.right;
+    for (int dy = -12; dy <= 12; ++dy) {
+        const int y = tip_y + dy, rise = 2 * std::abs(dy);
+        const int edge = tip_x - out * rise;
+        if (std::abs(dy) < 12)
+            for (int x = edge - out; x != base - out; x -= out) fill(x, y);
+        put(picture_, edge, y, frame);
+        if (dy != 0) put(picture_, edge + out, y, frame);
+    }
+}
+
+void Menu::paint() {
+    picture_ = background_;
+    blit(picture_, leader_, 43, 40);
+    blit(picture_, portraits_[static_cast<size_t>(character_)], 400, 200);
+    for (int i = 0; i <= kRobo; ++i) {
+        const Character& c = kCharacters[i];
+        blit(picture_, (i == character_ ? buttons_on_ : buttons_off_)[static_cast<size_t>(i)], c.x, c.y);
+        if (i != character_) continue;
+        const int yellow = pulse(clock_ms_);
+        outline(picture_, c.x, c.y, c.width, c.height, screen_colour(yellow, yellow, 0));
+        outline(picture_, c.x + 2, c.y + 2, c.width - 4, c.height - 4, screen_colour(yellow / 2, yellow / 2, 0));
+    }
+    text_.draw(picture_, 269, 13, money_);
+
+    if (talk_.shown) {
+        const Box b = box();
+        const bool from_you = talk_.you;
+        if (from_you)
+            paint_bubble(b, b.left - 25, b.bottom - 17);
+        else
+            paint_bubble(b, b.right + 24, std::max(349, b.top + 16));
+        if (kind() == Kind::kChoices) {
+            int y = b.top + 25;
+            for (const std::string& line : talk_.caption) {
+                text_.draw(picture_, b.left + 15, y, line);
+                y += kPitch;
+            }
+            y = b.top + 27 + caption_height();
+            for (size_t i = 0; i < talk_.choices.size(); ++i) {
+                blit(picture_, bullet_, b.left + 4, y - 16);
+                const Font& font = static_cast<int>(i) == selected_ ? bright_ : text_;
+                for (const std::string& line : talk_.choices[i].lines) {
+                    font.draw(picture_, b.left + 25, y, line);
+                    y += 25;
+                }
+            }
+        } else {
+            int y = b.top + 25;
+            for (const Choice& choice : talk_.choices)
+                for (const std::string& line : choice.lines) {
+                    text_.draw(picture_, b.left + 15, y, line);
+                    y += kPitch;
+                }
+        }
+    }
+
+    const int button = button_at(mouse_x_, mouse_y_);
+    if (button >= 0 && hover_ms_ >= kNameDelayMs)
+        bright_.draw(picture_, mouse_x_, mouse_y_, names_[static_cast<size_t>(button)]);
+    blit(picture_, cursor_, mouse_x_ - 2, mouse_y_ - 2);
+}
+
+}  // namespace rr

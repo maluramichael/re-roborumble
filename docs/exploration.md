@@ -83,7 +83,8 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 ### Texturen, Bilder, Ton, Video
 
 - `.3df` (3dfx): Textkopf (`3df v1.1`, Format, Mipstufen, Seitenverhältnis). Meist `yiq`: 16 Y-Werte, 4 I- und 4 Q-Tripel (int16, big endian), dann je Texel ein Byte (4 Bit Y, 2 Bit I, 2 Bit Q), Stufen von groß nach klein (belegt, `tools/render_map.py`). Dazu `i8` und `rgb565` (noch ohne Leser).
-- `.tga`, `.pcx` mit `.fnt` (Schriften): übliche Formate, `.fnt` offen.
+- `.tga` (unkomprimiert, 16, 24 oder 32 Bit), `.pcx` (8 Bit, RLE): übliche Formate, alle lesbar (belegt, Testfall `pictures_decode_all`).
+- `.fnt` (belegt, `engine/assets/font.cpp`): 256 Sätze zu je sechs `int32` (Index ist der Code in cp1252): links, oben, rechts, unten des Zeichens im gleichnamigen `.pcx` (einschließlich), Vorschub, Grundlinie (Zeile im Bild). Die Hintergrundfarbe des Bildes ist durchsichtig. Das Original zeichnet den Text erst schwarz um ein, zwei und drei Pixel nach rechts unten, dann selbst.
 - `.wav`: PCM 16 Bit, 22050 Hz.
 - `PAK2/*.avi`: Intel Indeo 5, 15 Bilder je Sekunde, PCM 22050 Hz Stereo. Größen 640x180, dazu 640x320, 480x256, 128x128, 32x32.
 
@@ -102,6 +103,16 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 | `mpmaps.dat` | Mehrspielerkarten `dm1` bis `dm9`, Größe, Spielerzahl |
 
 Das ganze Menü ist ein Gespräch: Der Roboter `Zuom IV` ist das Hauptmenü, Präsidentenvertreterin, Spion, Berater und Professor führen durch Briefing und Einkauf.
+
+## Hauptmenü (belegt am Bild des Originals)
+
+Alle Maße in Pixeln bei 640x480, umgesetzt in `engine/game/menu.cpp`.
+
+- Hintergrund `briefing/bg.tga`, Anführer `briefing/a/leader.tga` bei (43, 40), sprechende Figur `briefing/a/<figur>.tga` bei (400, 200), Grün ist durchsichtig. Unten fünf Knöpfe (`g_` grau, `s_` gewählt) in der Reihenfolge der Namen 300 bis 304 aus `lang.ini`; um den gewählten ein gelber Rahmen, dessen Helligkeit sinusförmig mit 20 Bildern Periode schwankt.
+- Sprechblasen: Verlauf aus `talk_color1..4`, Rahmen `talk_window_frame` (`adjust.ini`), Zipfel 24 lang und 24 hoch. Figuren sprechen rechtsbündig bis x = 421, die Antworten stehen ab x = 230. Zeilenabstand 19 bei Rede, 25 bei Antworten.
+- Bei den Antworten zählt nur die Höhe der Maus, nicht ihre x-Position. Tasten (Pfeile, Enter, Esc) haben im Menü des Originals keine Wirkung.
+- Name eines Knopfs nach `talker_desc_timeout` (800 ms) an der Mausposition, Schrift `eusml2`.
+- Klickton `wav/menu1.wav`: **vermutet** aus den Aufrufstellen in der Exe, nicht gehört (das Orakel läuft stumm).
 
 ## Werkzeuge
 

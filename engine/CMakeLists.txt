@@ -1,6 +1,10 @@
 add_library(rr_engine STATIC
+  assets/font.cpp
   assets/pak.cpp
+  assets/picture.cpp
   assets/texture.cpp
+  game/dialog.cpp
+  game/menu.cpp
   gfx/d3d9_renderer.cpp
   gfx/png.cpp
   gfx/soft_renderer.cpp

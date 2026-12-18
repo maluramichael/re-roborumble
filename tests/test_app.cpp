@@ -62,6 +62,44 @@ RE_TEST_DATA(app_shot_same_in_both_renderers) {
     }
 }
 
+// Clicks sent to the hidden window, through to "Spiel verlassen".
+RE_TEST_DATA(app_clicks_to_quit) {
+    // As aware of the DPI as the game: otherwise Windows rescales the positions on their way to it.
+    if (const auto aware = GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware"))
+        reinterpret_cast<BOOL(WINAPI*)()>(aware)();
+    const std::wstring exe = rr::test::exe_folder() + L"\\roborumble.exe";
+    std::wstring command = L"\"" + exe + L"\" -background -data \"" + rr::test::widen(game_dir) + L"\"";
+    STARTUPINFOW startup = {sizeof(startup)};
+    PROCESS_INFORMATION process = {};
+    if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup,
+                        &process)) {
+        check(false, "the game starts");
+        return;
+    }
+    HWND window = nullptr;
+    for (int i = 0; i < 1000 && !window; ++i) {
+        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"re-roborumble", nullptr)) != nullptr;) {
+            DWORD owner = 0;
+            GetWindowThreadProcessId(w, &owner);
+            if (owner == process.dwProcessId) window = w;
+        }
+        Sleep(10);
+    }
+    check(window != nullptr, "its window");
+    // Greeting, "Spiel verlassen", the question, "Ja.", goodbye.
+    const POINT clicks[] = {{200, 250}, {300, 171}, {200, 250}, {300, 145}, {200, 250}};
+    for (const POINT& at : clicks)
+        if (window) PostMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(at.x, at.y));
+    DWORD code = static_cast<DWORD>(-1);
+    if (WaitForSingleObject(process.hProcess, 30000) == WAIT_OBJECT_0)
+        GetExitCodeProcess(process.hProcess, &code);
+    else
+        TerminateProcess(process.hProcess, 1);  // our own child
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    check(code == 0, "the game ends itself with 0, got " + std::to_string(static_cast<int>(code)));
+}
+
 RE_TEST_DATA(app_starts_and_quits) {
     check(run_game(L"-data \"" + rr::test::widen(game_dir) + L"\" -quit 30") == 0, "30 frames, exit code 0");
 }

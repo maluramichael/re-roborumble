@@ -65,6 +65,12 @@ public:
         params_.BackBufferWidth = client.right > 0 ? client.right : 1;
         params_.BackBufferHeight = client.bottom > 0 ? client.bottom : 1;
         params_.hDeviceWindow = window_;
+        // The menu is one 640x480 texture drawn with wrapping coordinates: old cards that only take powers of two
+        // fall back to GDI.
+        D3DCAPS9 caps = {};
+        if (FAILED(d3d_->GetDeviceCaps(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, &caps)) ||
+            (caps.TextureCaps & D3DPTEXTURECAPS_POW2))
+            return false;
         // FPU_PRESERVE: otherwise Direct3D drops all double arithmetic of the game to single precision.
         return SUCCEEDED(d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window_,
                                             D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &params_,
@@ -75,18 +81,24 @@ public:
 
     int add_texture(const Image& image) override {
         ComPtr<IDirect3DTexture9> texture;
-        D3DLOCKED_RECT lock;
         // Managed pool: survives Reset.
-        if (SUCCEEDED(device_->CreateTexture(image.width, image.height, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED,
-                                             texture.put(), nullptr)) &&
-            SUCCEEDED(texture->LockRect(0, &lock, nullptr, 0))) {
-            for (int y = 0; y < image.height; ++y)
-                std::memcpy(static_cast<char*>(lock.pBits) + y * lock.Pitch,
-                            image.pixels.data() + static_cast<size_t>(y) * image.width, image.width * size_t{4});
-            texture->UnlockRect(0);
-        }
+        // A failed one stays null and is skipped by update_texture.
+        device_->CreateTexture(image.width, image.height, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, texture.put(),
+                               nullptr);
         textures_.push_back(std::move(texture));
-        return static_cast<int>(textures_.size()) - 1;
+        const int id = static_cast<int>(textures_.size()) - 1;
+        update_texture(id, image);
+        return id;
+    }
+
+    void update_texture(int texture, const Image& image) override {
+        IDirect3DTexture9* target = textures_[texture].get();
+        D3DLOCKED_RECT lock;
+        if (!target || FAILED(target->LockRect(0, &lock, nullptr, 0))) return;
+        for (int y = 0; y < image.height; ++y)
+            std::memcpy(static_cast<char*>(lock.pBits) + y * lock.Pitch,
+                        image.pixels.data() + static_cast<size_t>(y) * image.width, image.width * size_t{4});
+        target->UnlockRect(0);
     }
 
     bool begin_frame(int width, int height, uint32_t clear) override {

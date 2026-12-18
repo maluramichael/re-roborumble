@@ -1,30 +1,29 @@
-// roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-texture <name>] [-shot <png>] [-quit <frames>] [-background]
+// roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-shot <png>] [-quit <frames>] [-background]
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
 // 3 no game data. Errors also go to roborumble.log next to the program.
 #include <windows.h>
 
+#include <mmsystem.h>
 #include <shellapi.h>
 
-#include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "assets/pak.h"
-#include "assets/texture.h"
+#include "game/menu.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "options.h"
 #include "platform/window.h"
 #include "re/log.h"
+#include "re/scale.h"
 
 namespace {
-
-// The original's resolution.
-constexpr int kWidth = 640;
-constexpr int kHeight = 480;
 
 std::wstring program_folder() {
     wchar_t path[MAX_PATH] = {};
@@ -47,15 +46,24 @@ int fail(int code, const std::string& what) {
     return code;
 }
 
-// Shows one texture of the game at the largest whole scale that fits.
+// The last sound stays playing until the next one. Silent in background mode.
+void play(const rr::PakSet& paks, const std::vector<std::string>& sounds) {
+    static std::map<std::string, std::vector<uint8_t>> loaded;  // PlaySound reads the memory while it plays
+    if (sounds.empty() || rr::background_mode() || !paks.contains(sounds.back())) return;
+    std::vector<uint8_t>& data = loaded[sounds.back()];
+    if (data.empty()) data = paks.read(sounds.back());
+    PlaySoundA(reinterpret_cast<LPCSTR>(data.data()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+}
+
+// The main menu at the largest whole scale that fits.
 int run(const rr::Options& options) {
     const std::wstring folder = rr::find_pak_folder(options.data.empty() ? program_folder() : options.data);
     if (folder.empty())
         return fail(3, "Game data not found. Put roborumble.exe into the Robo Rumble folder or pass -data <folder>.");
     const rr::PakSet paks(folder);
-    const rr::Image picture = rr::decode_3df(paks.read(options.texture));
+    rr::Menu menu(paks);
 
-    rr::Window window(L"Robo Rumble (re-roborumble)", kWidth, kHeight);
+    rr::Window window(L"Robo Rumble (re-roborumble)", rr::Menu::kWidth, rr::Menu::kHeight);
     std::unique_ptr<rr::Renderer> renderer;
     if (options.backend != rr::Backend::kGdi) renderer = rr::make_d3d9_renderer(window.handle());
     if (!renderer) {
@@ -63,18 +71,33 @@ int run(const rr::Options& options) {
         renderer = rr::make_soft_renderer(window.handle());
     }
     re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
-    const int texture = renderer->add_texture(picture);
+    const int texture = renderer->add_texture(menu.picture());
     const bool shot = !options.shot.empty();
 
-    for (int frame = 1; window.pump(); ++frame) {
+    DWORD before = GetTickCount();
+    for (int frame = 1; window.pump() && !menu.quit(); ++frame) {
         int width = 0, height = 0;
         window.size(width, height);
+        const re::Fit view = re::fit(width, height, rr::Menu::kWidth, rr::Menu::kHeight, true, 0, false);
+        for (const rr::Event& event : window.take_events()) {
+            const int x = static_cast<int>(std::floor(view.to_virtual_x(static_cast<float>(event.x))));
+            const int y = static_cast<int>(std::floor(view.to_virtual_y(static_cast<float>(event.y))));
+            if (event.type == rr::Event::Type::kMove)
+                menu.move(x, y);
+            else if (event.type == rr::Event::Type::kClick)
+                menu.click(x, y);
+            else
+                menu.key(event.key);
+        }
+        const DWORD now = GetTickCount();
+        if (!shot) menu.tick(static_cast<int>(now - before));  // a screenshot shows the first picture
+        before = now;
+        play(paks, menu.take_sounds());
+        for (const std::string& what : menu.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
+
         if (renderer->begin_frame(width, height, 0)) {
-            const int scale = std::max(1, std::min(width / picture.width, height / picture.height));
-            const int w = picture.width * scale, h = picture.height * scale;
-            const int x = (width - w) / 2, y = (height - h) / 2;  // whole pixels
-            renderer->draw_quad(texture, static_cast<float>(x), static_cast<float>(y), static_cast<float>(w),
-                                static_cast<float>(h));
+            if (menu.changed()) renderer->update_texture(texture, menu.picture());
+            renderer->draw_quad(texture, view.x, view.y, rr::Menu::kWidth * view.scale, rr::Menu::kHeight * view.scale);
             rr::Image readback;
             const bool shown = renderer->end_frame(shot ? &readback : nullptr);
             if (shot) {

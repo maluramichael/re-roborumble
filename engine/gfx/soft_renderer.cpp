@@ -44,6 +44,8 @@ public:
         return static_cast<int>(textures_.size()) - 1;
     }
 
+    void update_texture(int texture, const Image& image) override { textures_[texture] = image; }
+
     bool begin_frame(int width, int height, uint32_t clear) override {
         if (width <= 0 || height <= 0) return false;
         frame_.width = width;

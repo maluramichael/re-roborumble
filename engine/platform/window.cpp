@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <windowsx.h>
+
 #include <stdexcept>
 
 #include "re/background.h"
@@ -12,10 +14,21 @@ namespace {
 constexpr wchar_t kClass[] = L"re-roborumble";
 
 LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
+    Window* self = reinterpret_cast<Window*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     switch (message) {
         case WM_KEYDOWN:
-            if (wparam == VK_ESCAPE) DestroyWindow(window);
+            if (self) self->push({Event::Type::kKey, 0, 0, static_cast<int>(wparam)});
             return 0;
+        case WM_MOUSEMOVE:
+        case WM_LBUTTONDOWN:
+            if (self)
+                self->push({message == WM_MOUSEMOVE ? Event::Type::kMove : Event::Type::kClick, GET_X_LPARAM(lparam),
+                            GET_Y_LPARAM(lparam), 0});
+            return 0;
+        case WM_SETCURSOR:
+            if (LOWORD(lparam) != HTCLIENT) return DefWindowProcW(window, message, wparam, lparam);
+            SetCursor(nullptr);
+            return TRUE;
         case WM_ERASEBKGND:
             return 1;  // the renderer covers the whole client area
         case WM_PAINT:
@@ -50,6 +63,7 @@ Window::Window(const std::wstring& title, int width, int height) {
     handle_ = CreateWindowExW(0, kClass, title.c_str(), WS_OVERLAPPEDWINDOW, at, at, frame.right - frame.left,
                               frame.bottom - frame.top, nullptr, nullptr, instance, nullptr);
     if (!handle_) throw std::runtime_error("cannot create the window");
+    SetWindowLongPtrW(handle_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
     if (hidden)
         SetWindowPos(handle_, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, 0, 0,
                      SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
