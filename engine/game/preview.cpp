@@ -132,18 +132,20 @@ void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y
 
 // The liquids of the original (adjust.ini: wuc_water_color, wuc_acid_color, wuc_ice_color), by the name of the second
 // layer of a cell. It paints no texture of theirs.
+constexpr uint32_t kIce = 0x808080;
+
 uint32_t liquid_colour(const std::string& texture) {
     if (texture.empty()) return 0;
     switch (texture[0] | 0x20) {
         case 'w': return 0x0010A0;
         case 'a': return 0x004000;
-        case 'i': return 0x808080;
+        case 'i': return kIce;
         default: return 0;
     }
 }
 
-// The surface of a liquid in a cell: flat, a little below the ground of level 0, waving (still here, at time 0), and the
-// brighter the more light its corner gets. A corner on level 0 is the shore and gets the least. The original ORs the
+// The surface of a liquid in a cell: flat, a little below the ground of level 0, waving (still here, at time 0; ice does
+// not) and the brighter the more light its corner gets. A corner on level 0 is the shore and gets the least. The original ORs the
 // colour onto the ground in 16 bit; Direct3D 9 cannot, so both backends add it.
 void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int y) {
     const auto level = [&](int cx, int cy) -> int {
@@ -152,12 +154,13 @@ void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int
     };
     // Only in a pit: elsewhere the ground covers it.
     if (level(x, y) + level(x + 1, y) + level(x, y + 1) + level(x + 1, y + 1) == 0) return;
+    const bool ice = ground.liquid[static_cast<size_t>(y) * ground.width + x] == kIce;
     const auto corner = [&](int dx, int dy) {
         const int cx = x + dx, cy = y + dy;
-        const float wave = std::sin((cy + 2 * cx) * 64 * kTurn);
+        const float wave = ice ? 0.0f : std::sin((cy + 2 * cx) * 64 * kTurn);
         const uint32_t light =
             ground.light.empty() ? 0xFFFFFF : ground.light[static_cast<size_t>(cy) * (ground.width + 1) + cx];
-        const float factor = level(cx, cy) ? 0.7f + 0.15f * wave : 0.0f;
+        const float factor = level(cx, cy) == 0 ? 0.0f : ice ? 1.0f : 0.7f + 0.15f * wave;
         const float grey = 0.59f * (light >> 16 & 255) + 0.3f * (light >> 8 & 255) + 0.11f * (light & 255);
         // Of 16 steps, 1 to 14; the colour table of the original has 256 entries, one sixteenth of a step each.
         const int entry = static_cast<int>(std::clamp(factor * grey * 1.2f / 17, 1.0f, 14.0f) * 16);
