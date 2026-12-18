@@ -5,6 +5,7 @@
 // and is the same for both renderers. No window and no files of its own: it reads from the PakSet and says which sounds
 // to play.
 #pragma once
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -87,8 +88,9 @@ private:
     int side_ = 0;
     size_t intro_line_ = 0;
     int view_ = 0;
-    std::string map_;  // of the ground loaded, empty before the first preview
-    Ground ground_;
+    std::string map_;                          // of the scene loaded, empty before the first preview
+    std::unique_ptr<Renderer> view_renderer_;  // off screen, holds the textures of the scene
+    Scene scene_;
     std::vector<Camera> cameras_;
     Image preview_;
     Variables variables_;

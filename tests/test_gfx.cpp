@@ -33,6 +33,16 @@ rr::Image scene(rr::Renderer& renderer, int texture, int width, int height) {
     const rr::Vertex triangles[] = {at(70, 2),  at(97, 17), at(66, 41), at(97, 17), at(99, 60),
                                     at(66, 41), at(30, 75), at(75, 60), at(62, 90)};
     renderer.draw(texture, triangles, 9);
+    // In depth: a floor running away from the eye, a wall standing in it that it hides in part, and one triangle
+    // that covers both because the depth was cleared.
+    const rr::Vertex floor[] = {{3, 20, 0, 0, 900}, {93, 22, 6, 0, 900}, {98, 78, 6, 8, 100},
+                                {3, 20, 0, 0, 900}, {98, 78, 6, 8, 100}, {1, 74, 0, 8, 100}};
+    const rr::Vertex wall[] = {{20, 10, 0, 0, 300}, {81, 12, 3, 0, 300}, {52, 77, 1, 4, 300}};
+    const rr::Vertex marker[] = {{40, 30, 0, 0, 2000}, {63, 33, 1, 0, 2500}, {47, 58, 0, 1, 1500}};
+    renderer.draw(texture, floor, 6);
+    renderer.draw(texture, wall, 3);
+    renderer.clear_depth();
+    renderer.draw(texture, marker, 3);
     renderer.end_frame(&out);
     return out;
 }
@@ -68,6 +78,27 @@ RE_TEST(gfx_fill_rule) {
     check(std::count(out.pixels.begin(), out.pixels.end(), 0xFFFFFFFFu) == 4 && out.pixels[5] == 0xFFFFFFFF &&
               out.pixels[10] == 0xFFFFFFFF,
           "a 2x2 quad covers exactly its four pixels");
+}
+
+RE_TEST(gfx_depth) {
+    const auto soft = rr::make_soft_renderer(nullptr);
+    const int red = soft->add_texture({1, 1, {0xFFFF0000}}), blue = soft->add_texture({1, 1, {0xFF0000FF}});
+    const auto cover = [&](int texture, float depth) {
+        const rr::Vertex all[] = {{0, 0, 0, 0, depth}, {8, 0, 0, 0, depth}, {0, 8, 0, 0, depth}};
+        soft->draw(texture, all, 3);
+    };
+    rr::Image out;
+    soft->begin_frame(2, 2, 0);
+    cover(red, 100);
+    cover(blue, 200);
+    soft->end_frame(&out);
+    check(out.pixels[0] == 0xFFFF0000, "the nearer one covers the farther one, whatever the order");
+    soft->begin_frame(2, 2, 0);
+    cover(red, 100);
+    soft->clear_depth();
+    cover(blue, 200);
+    soft->end_frame(&out);
+    check(out.pixels[0] == 0xFF0000FF, "after clear_depth what is drawn covers what is there");
 }
 
 RE_TEST(gfx_png) {

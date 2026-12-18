@@ -63,9 +63,10 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 |---|---|---|
 | `.bf` | u32 Breite, u32 Höhe, je Zelle 9 Bytes, zeilenweise | belegt |
 | `.bf` Bytes 0 und 1 | Index der Bodentextur in `.dct` | belegt (Bild unten) |
-| `.bf` Bytes 2 bis 8 | Bytes 2 und 3 sind `0xFFFF` oder ein kleiner Wert (**vermutet** zweite Texturlage), Rest **vermutet** Höhe und Begehbarkeit | offen |
+| `.bf` Byte 6 | Höhenstufe der Gitterecke links oben der Zelle, 0 bis 4, je Stufe 75 nach unten | belegt (Probekarte) |
+| `.bf` Bytes 2 bis 5, 7, 8 | Bytes 2 und 3 sind `0xFFFF` oder ein kleiner Wert (**vermutet** zweite Texturlage), Rest **vermutet** Begehbarkeit | offen |
 | `.dct` | 138 Texturnamen aus `bkg/` | belegt |
-| `.map` | je Zeile `Objekt,x,y,Drehung,Schalter` in Zellen; alle 13490 Namen stehen in `obstcls.dat`, Drehung 0 bis 3 in Vierteln (einmal 4), Schalter 0 bis 4 ungeklärt | belegt |
+| `.map` | je Zeile `Objekt,x,y,Drehung,Schalter` in Zellen; alle 13490 Namen stehen in `obstcls.dat`, Drehung 0 bis 3 in Vierteln (einmal 4), die letzte Zahl setzt das Objekt je Stufe um 75 tiefer | belegt |
 | `.ir` | Anzahl, dann je Zeile sechs Zahlen, **vermutet** `x y Spieler Waffe Beine Extra` (die Anzahl stimmt in allen 44 Karten): Startroboter. In Mission A1 neunmal Waffe 8 (Laser), passend zur Missionsbeschreibung | vermutet |
 | `.trg` | Auslöser als Text: `pos:(x,y) obst_pos:(x,y) type: n name: gateani\|switch` | belegt |
 | `.lts` | Lichter als Text: Ort, Farbe, Stärke, Reichweite | belegt |
@@ -74,13 +75,21 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 
 Alle 44 Karten samt Modellen und Texturen ihrer Hindernisse liest die Engine (Testfall `map_reads_all_maps`). `maps/a-10/a-09/` ist eine versehentlich mitgelieferte Kopie, keine Karte. Dem Modell des Bodenschalters fehlt die Textur `elemtxt/switch.3df`.
 
-`tools/render_map.py` zeichnet eine Karte von oben aus `.bf`, `.dct`, den Texturen und `.map`. Bei `a-01` passen Gräben, Pfeile und die Objektreihen an den Grabenrändern zusammen. Ob das Spiel die y-Achse spiegelt, klärt erst das Orakel.
+`tools/render_map.py` zeichnet eine Karte von oben aus `.bf`, `.dct`, den Texturen und `.map`. Bei `a-01` passen Gräben, Pfeile und die Objektreihen an den Grabenrändern zusammen. Das Spiel spiegelt die y-Achse nicht (Orakel).
 
 ### Hindernisse
 
 - `obstcls.dat`: `Klasse,Modell,Breite,Tiefe[,Standbild]`.
 - `elements/<name>.m`: Grundfläche als Raster (`X`, `H`, `.`), zweite Lage nach `-`.
-- `obstcls.ini`: Lage, Maßstab, Licht und Ton je animiertem Objekt.
+- `obstcls.ini`: Lage, Maßstab, Licht und Ton je animiertem Objekt. Für das ruhende Bild braucht es nichts davon.
+
+So stehen die Modelle auf der Karte (umgesetzt in `engine/game/preview.cpp`; Maßstab und Drehung aus der GOG-Exe gelesen, `0x45b500` und `0x45da20`, und an Probekarten im Orakel geprüft):
+
+- **Maßstab:** Bei Klassen mit Breite und Tiefe wird der Teil des Modells, der auf dem Boden steht (Ecken mit |z| < 2), auf Breite x 200 und Tiefe x 200 gestreckt und in die Ecke der Zelle geschoben; z mit dem größeren der beiden Faktoren. Bei `0,0` bleibt das Modell, wie es ist, die Größe in Zellen kommt aus seinen Teilen mit `box` im Namen. Diese Teile werden nie gezeichnet.
+- **Drehung:** in Vierteln um den Modellursprung (x' = -y, y' = x), dann zurückgeschoben um (Tiefe, 0), (1, Tiefe) oder (0, 1) Zellen. Nach halber und Dreivierteldrehung ist es nur eine Zelle statt der Modellgröße, so macht es das Original.
+- **Höhe:** nur die letzte Zahl der `.map`-Zeile, nicht der Boden darunter.
+- **Animierte Klassen** (mit Standbild): die Vorschau zeigt das Standbild. Nur bei den Toren kommt das bewegliche Modell im ersten Bild seiner `.msa` dazu (`v' = (v - Drehpunkt) * M + t`). Geschütze sind eingefahren, bei `spot*` ist es der Lichtkegel (**vermutet**, dass er zum Licht gehört).
+- **Verdeckung:** Der Boden verdeckt nie ein Hindernis, auch wenn es in einer Senke oder darunter steht.
 
 ### Texturen, Bilder, Ton, Video
 
@@ -136,13 +145,26 @@ Umgesetzt in `engine/game/menu.cpp`.
 - Blickrichtung 0: rechts ist +x, unten ist +y. Mit wachsender Blickrichtung dreht sich die Karte im Uhrzeigersinn.
 - Texturen liegen mit u nach +x und v nach +y in der Zelle. Außerhalb der Karte ist es schwarz.
 
-Gemessen mit einer Probekarte in der Kopie des Orakels: in `maps/a-01` die Bodentexturen durch ein Schachbrett ersetzt, `.map` leer, `.lts` ohne Lichter, `Ambient=255`. Die Engine liest dieselben Dateien und trifft Zellgrenzen und Kartenrand in beiden Ansichten; nach Angleich der Helligkeit weichen 7 und 11 % des Fensters ab (Pflanzen, Licht, Senke).
+Gemessen mit Probekarten in der Kopie des Orakels: in `maps/a-01` die Bodentexturen durch ein Schachbrett ersetzt, `.lts` ohne Lichter, `Ambient=255`, die `.map` mit einzelnen Hindernissen in allen Drehungen. Die Engine liest dieselben Dateien und trifft Zellgrenzen, Kartenrand, Senken und Umrisse.
 
-Offen für Schritt 5:
+**Boden:** eine Höhe je Gitterpunkt, z = -75 x Stufe (Byte 6 der Zelle, deren linke obere Ecke der Punkt ist), außerhalb der Karte 0. Jede Zelle sind zwei Dreiecke, geteilt von links oben nach rechts unten.
 
-- Die Engine zeichnet nur den Boden. Es fehlen Hindernisse, Modelle, Lichter und Umgebungslicht.
-- Selbst mit `Ambient=255` ist das Original dunkler: Faktor 0,67 bis 0,73 gegen die Texturfarbe.
-- Der Boden ist nicht eben: A1 hat auch auf der Probekarte eine Senke (zweite Ansicht). **Vermutet** aus den Bytes 6 bis 8 der `.bf`.
+Vergleich auf der echten A1 und B1 (Prüfpunkte `br-1`, `br-2`, `b-br-1`, `b-br-2`, Stand 2026-12-18), nur im Vorschaufenster:
+
+| Prüfpunkt | abweichende Pixel | nach einem Helligkeitsfaktor je Kanal | nach Faktor je 8x8-Feld | beste Verschiebung |
+|---|---|---|---|---|
+| `br-1` | 72 % | 21 % (0,44 0,37 0,24) | 11 % | (0, 0) |
+| `br-2` | 72 % | 8 % (0,20 0,23 0,05) | 4 % | (0, 0) |
+| `b-br-1` | 79 % | 32 % (0,33 0,31 0,21) | 11 % | (0, 0) |
+| `b-br-2` | 72 % | 25 % (0,35 0,27 0,09) | 12 % | (0, 0) |
+
+„Abweichend“ heißt mehr als 24 in einem Farbkanal. „Beste Verschiebung“: das Engine-Bild wurde um bis zu 3 Pixel verschoben und der örtliche Kontrast korreliert; ohne Verschiebung passt es überall am besten.
+
+Offen:
+
+- Licht und Umgebungslicht: die Engine zeichnet die reine Texturfarbe. Selbst mit `Ambient=255` ist das Original dunkler (Faktor 0,67 bis 0,73).
+- Schatten.
+- Startroboter, Basis (Strudel) und Effekte: keine Hindernisse, sie fehlen noch.
 
 ## Werkzeuge
 

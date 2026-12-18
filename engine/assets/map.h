@@ -1,7 +1,7 @@
 // A map is the folder maps/<name>/ with files of the same name: the ground (.bf with the texture names of .dct), the
 // obstacles on it (.map, their classes in obstcls.dat), lights (.lts), shadow, ambient light and fog (.ini), floor
 // switches (.trg) and the robots that stand there at the start (.ir). All distances are in units of which a cell has
-// 200; z grows downwards.
+// 200. In the ground and the models z grows upwards; how the negative z of the lights fits into that is still open.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -14,8 +14,9 @@
 namespace rr {
 
 struct Cell {
-    uint16_t texture;             // index into Battlefield::textures
-    std::array<uint8_t, 7> rest;  // bytes 2 to 8 of the cell, meaning still open
+    uint16_t texture;  // index into Battlefield::textures
+    std::array<uint8_t, 7>
+        rest;  // bytes 2 to 8 of the cell; rest[4] is the height step of the corner (0 to 4, downwards)
 };
 
 struct Battlefield {
@@ -28,7 +29,7 @@ struct MapObject {
     std::string kind;  // a class of obstcls.dat
     int x, y;          // cell
     int rotation;      // quarter turns, one object of the game says 4
-    int flags;         // 0 to 4, meaning still open
+    int flags;         // 0 to 4: that many height steps of 75 downwards
 };
 
 struct Light {

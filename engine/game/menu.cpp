@@ -177,11 +177,12 @@ void Menu::show_view(int view) {
     const std::string map = side + (level < 10 ? "0" : "") + std::to_string(level);
     if (map != map_) {
         cameras_ = parse_seq(text_of(paks_.read("lev-" + side + std::to_string(level) + ".seq")));
-        ground_ = load_ground(paks_, map);
+        view_renderer_ = make_soft_renderer(nullptr);
+        scene_ = load_scene(paks_, map, *view_renderer_);
         map_ = map;
     }
     view_ = std::min(view, static_cast<int>(cameras_.size()) - 1);
-    if (view_ > 0) preview_ = render_preview(ground_, cameras_[static_cast<size_t>(view_)]);
+    if (view_ > 0) preview_ = render_preview(scene_, cameras_[static_cast<size_t>(view_)], *view_renderer_);
 }
 
 void Menu::say(std::string label) {

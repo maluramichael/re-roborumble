@@ -65,6 +65,8 @@ public:
         params_.BackBufferWidth = client.right > 0 ? client.right : 1;
         params_.BackBufferHeight = client.bottom > 0 ? client.bottom : 1;
         params_.hDeviceWindow = window_;
+        params_.EnableAutoDepthStencil = TRUE;
+        params_.AutoDepthStencilFormat = D3DFMT_D24X8;
         // The menu is one 640x480 texture drawn with wrapping coordinates: old cards that only take powers of two
         // fall back to GDI.
         D3DCAPS9 caps = {};
@@ -86,6 +88,7 @@ public:
         device_->CreateTexture(image.width, image.height, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, texture.put(),
                                nullptr);
         textures_.push_back(std::move(texture));
+        nudges_.push_back({kTexelNudge / image.width, kTexelNudge / image.height});
         const int id = static_cast<int>(textures_.size()) - 1;
         update_texture(id, image);
         return id;
@@ -111,12 +114,13 @@ public:
             params_.BackBufferHeight = height;
             if (FAILED(device_->Reset(&params_))) return false;
         }
-        device_->Clear(0, nullptr, D3DCLEAR_TARGET, clear, 1.0f, 0);
+        device_->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear, 0.0f, 0);
         if (FAILED(device_->BeginScene())) return false;
         // Set every frame: Reset drops the states.
         device_->SetRenderState(D3DRS_LIGHTING, FALSE);
         device_->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-        device_->SetRenderState(D3DRS_ZENABLE, FALSE);
+        device_->SetRenderState(D3DRS_ZENABLE, TRUE);
+        device_->SetRenderState(D3DRS_ZFUNC, D3DCMP_GREATEREQUAL);
         device_->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
         device_->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
         device_->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
@@ -125,12 +129,19 @@ public:
         return true;
     }
 
+    void clear_depth() override { device_->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 0.0f, 0); }
+
     void draw(int texture, const Vertex* vertices, int count) override {
         if (count < 3) return;
         batch_.clear();
+        const std::pair<float, float> nudge = nudges_[texture];
         // Direct3D 9 puts pixel centres on whole coordinates, the interface on halves.
-        for (int i = 0; i < count; ++i)
-            batch_.push_back({vertices[i].x - 0.5f, vertices[i].y - 0.5f, 0.0f, 1.0f, vertices[i].u, vertices[i].v});
+        for (int i = 0; i < count; ++i) {
+            const Vertex& v = vertices[i];
+            const float rhw = v.depth > 0 ? 1.0f / v.depth : 1.0f;
+            batch_.push_back(
+                {snap(v.x) - 0.5f, snap(v.y) - 0.5f, depth_value(v.depth), rhw, v.u + nudge.first, v.v + nudge.second});
+        }
         device_->SetTexture(0, textures_[texture].get());
         device_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, count / 3, batch_.data(), sizeof(D3dVertex));
     }
@@ -169,6 +180,7 @@ private:
     ComPtr<IDirect3D9> d3d_;
     ComPtr<IDirect3DDevice9> device_;
     std::vector<ComPtr<IDirect3DTexture9>> textures_;
+    std::vector<std::pair<float, float>> nudges_;  // kTexelNudge in each texture's widths and heights
     std::vector<D3dVertex> batch_;
     D3DPRESENT_PARAMETERS params_ = {};
     HWND window_;

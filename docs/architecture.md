@@ -8,7 +8,7 @@ Dependencies point downwards only.
 
 ```
 app        command line, wiring, main loop, sound
-  game     talks and the main menu; no window, no graphics API
+  game     talks, the main menu and the 3D view; no window, no graphics API of its own
   gfx      one renderer interface, Direct3D 9 and software/GDI behind it, PNG output
   assets   PAK archives and the original file formats
   platform window, messages, background mode
@@ -17,7 +17,7 @@ app        command line, wiring, main loop, sound
 
 | Folder | Responsibility | Depends on |
 |---|---|---|
-| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, composed at 640x480; `preview.cpp`: the camera files and the view of the ground in the briefing | assets |
+| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, composed at 640x480; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing | assets, gfx |
 | `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt`, `map.cpp`: the files of a map and `obstcls.dat`, `mesh.cpp`: `.msh` and `.msa` | |
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
 | `engine/platform` | Win32 window | anvil |
@@ -33,9 +33,10 @@ The rules and missions will join `engine/game`.
 1. `find_pak_folder` looks for the archives below the game folder (installed, GOG or CD layout).
 2. `PakSet` indexes all archives once and reads entries on demand.
 3. `Menu` turns mouse and key events into the next label of a talk and paints the result into an `Image` (0xAARRGGBB) in software, as the original does.
+The preview inside it is drawn through the same `Renderer` interface by a second, off screen software renderer that `Menu` owns.
 4. `app` puts that image into a texture; `Renderer` draws it at the largest whole scale and presents the frame.
 
-The contract between the program and a renderer is `engine/gfx/renderer.h`. Both backends must produce the same pixels: pixel centres at x + 0.5, top-left fill rule, vertices snapped to 1/16 pixel, point sampling, wrapping texture coordinates. `gfx_renderers_match` compares them.
+The contract between the program and a renderer is `engine/gfx/renderer.h`. Both backends must produce the same pixels: pixel centres at x + 0.5, top-left fill rule, vertices snapped to 1/16 pixel, point sampling, wrapping and perspective-correct texture coordinates, a 24 bit depth buffer that grows towards the eye (the later of two equal surfaces wins), `clear_depth` between layers. The shared rules are in the header (`snap`, `depth_value`, `kTexelNudge`). Projection and clipping at `kNearDepth` happen in the caller; a backend only rasterizes. `gfx_renderers_match` compares the two on test geometry, `preview_renders_every_map` on all 44 maps.
 
 ## Rules
 

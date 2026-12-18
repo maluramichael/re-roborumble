@@ -1,18 +1,38 @@
 // One interface, two backends that produce the same pixels: Direct3D 9 and a software rasterizer shown through GDI.
-// Same pixel centres (x + 0.5, y + 0.5), top-left fill rule, point sampling, wrapping texture coordinates.
+// Same pixel centres (x + 0.5, y + 0.5), top-left fill rule, point sampling, wrapping texture coordinates, a depth
+// buffer and perspective-correct textures.
 #pragma once
+#include <cmath>
 #include <cstdint>
 #include <memory>
 
 #include "gfx/image.h"
 
-struct HWND__;
+struct HWND__;  // NOLINT(bugprone-reserved-identifier): the name windows.h gives it
 
 namespace rr {
 
-// x, y in frame pixels from the top left; u, v in texture widths and heights.
+// The nearest depth a vertex may have; the caller clips what is closer.
+constexpr float kNearDepth = 10;
+
+// What both backends do alike, so that their pixels are the same. Corners are snapped to 1/16 pixel.
+inline float snap(float v) {
+    return std::floor(v * 16 + 0.5f) / 16;
+}
+// The depth buffer value: it grows towards the eye and is kept in 24 bits. Away from 1 a float is finer than one step
+// of that, so surfaces at the same depth get the same value in both backends and the later one wins.
+inline float depth_value(float depth) {
+    return depth > 0 ? 0.5f * kNearDepth * (1.0f / depth) : 0.75f;
+}
+// Added to u and v, in texels: a coordinate on a texel border falls to the same side in both backends.
+constexpr float kTexelNudge = 3.0f / 1024;
+
+// x, y in frame pixels from the top left; u, v in texture widths and heights. depth is the distance along the view, at
+// least kNearDepth: nearer pixels cover farther ones and textures are perspective-correct. 0 is flat drawing, which
+// lies in front of everything.
 struct Vertex {
     float x, y, u, v;
+    float depth = 0;
 };
 
 class Renderer {
@@ -24,6 +44,8 @@ public:
     virtual void update_texture(int texture, const Image& image) = 0;
     // False: nothing can be drawn now (device lost).
     virtual bool begin_frame(int width, int height, uint32_t clear) = 0;
+    // What is drawn after this covers what is there, however deep it lies.
+    virtual void clear_depth() = 0;
     // Triangle list; count is a multiple of 3.
     virtual void draw(int texture, const Vertex* vertices, int count) = 0;
     // Shows the frame in the window and copies it to readback if given.

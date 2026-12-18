@@ -8,11 +8,14 @@
 #include <vector>
 
 #include "assets/font.h"
+#include "assets/map.h"
 #include "assets/pak.h"
 #include "assets/picture.h"
 #include "game/dialog.h"
 #include "game/menu.h"
+#include "game/preview.h"
 #include "gfx/png.h"
+#include "platform/window.h"
 #include "re/test.h"
 #include "re/vk.h"
 #include "support.h"
@@ -75,7 +78,10 @@ RE_TEST(preview_sees_the_ground_as_the_original) {
     for (const uint32_t colour : {0xFFFF0000u, 0xFF00FF00u, 0xFF0000FFu}) ground.textures.push_back({1, 1, {colour}});
 
     // Tilted: the rows where one cell gives way to the next, down the column 86 of the window.
-    const rr::Image tilted = rr::render_preview(ground, cameras[0]);
+    const auto renderer = rr::make_soft_renderer(nullptr);
+    rr::Scene map;
+    rr::add_ground(map, ground, *renderer);
+    const rr::Image tilted = rr::render_preview(map, cameras[0], *renderer);
     std::vector<int> borders;
     for (int y = 1; y < tilted.height; ++y)
         if (tilted.pixels[y * 180 + 86] != tilted.pixels[(y - 1) * 180 + 86]) borders.push_back(y);
@@ -85,9 +91,42 @@ RE_TEST(preview_sees_the_ground_as_the_original) {
     check(close, "cell borders of the tilted view");
 
     // Turned by 90 of 256, straight down: the cell three to the east appears down and to the left.
-    const rr::Image turned = rr::render_preview(ground, cameras[1]);
+    const rr::Image turned = rr::render_preview(map, cameras[1], *renderer);
     check(turned.pixels[120 * 180 + 47] == 0xFF0000FFu, "the marked cell");
-    check(rr::render_preview(ground, {0, 0, -9000, -9000, -1500}).pixels[0] == 0xFF000000u, "black beyond the map");
+    check(rr::render_preview(map, {0, 0, -9000, -9000, -1500}, *renderer).pixels[0] == 0xFF000000u,
+          "black beyond the map");
+}
+
+// Every map as a 3D view from above its middle, drawn by both renderers.
+RE_TEST_DATA(preview_renders_every_map) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::Window window(L"test", rr::kPreviewWidth, rr::kPreviewHeight);
+    int rendered = 0;
+    size_t differ = 0, pixels = 0;
+    for (const std::string& name : rr::map_names(paks)) {
+        try {
+            const auto soft = rr::make_soft_renderer(nullptr);
+            const auto d3d9 = rr::make_d3d9_renderer(window.handle());
+            if (!d3d9) {
+                check(false, "Direct3D 9 device");
+                return;
+            }
+            const rr::Map map = rr::load_map(paks, name);
+            const rr::Camera camera{0, -35, map.field.width * 100.0f, map.field.height * 100.0f, -3500};
+            const rr::Image left = rr::render_preview(rr::load_scene(paks, name, *soft), camera, *soft);
+            const rr::Image right = rr::render_preview(rr::load_scene(paks, name, *d3d9), camera, *d3d9);
+            const size_t black = static_cast<size_t>(std::count(left.pixels.begin(), left.pixels.end(), 0xFF000000u));
+            if (black == left.pixels.size()) check(false, name + ": nothing to see");
+            for (size_t i = 0; i < left.pixels.size(); ++i) differ += left.pixels[i] != right.pixels[i];
+            pixels += left.pixels.size();
+            ++rendered;
+        } catch (const std::exception& error) {
+            check(false, name + ": " + error.what());
+        }
+    }
+    check(rendered == 44, std::to_string(rendered) + " of 44 maps rendered");
+    check(differ == 0,
+          "both renderers: " + std::to_string(differ) + " of " + std::to_string(pixels) + " pixels differ");
 }
 
 RE_TEST(dialog_reads_and_runs_a_script) {

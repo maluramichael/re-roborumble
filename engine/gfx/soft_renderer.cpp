@@ -16,7 +16,7 @@ constexpr int kSub = 16;
 
 struct Point {
     int64_t x, y;
-    double u, v;
+    double u, v, q, z;  // u and v over depth, one over depth, depth buffer value
 };
 
 int64_t edge(const Point& a, const Point& b, int64_t x, int64_t y) {
@@ -29,7 +29,7 @@ int64_t bias(const Point& a, const Point& b) {
 }
 
 int wrap(double t, int size) {
-    const int i = static_cast<int>(std::floor(t * size)) % size;
+    const int i = static_cast<int>(std::floor(static_cast<float>(t) * static_cast<double>(size) + kTexelNudge)) % size;
     return i < 0 ? i + size : i;
 }
 
@@ -51,8 +51,11 @@ public:
         frame_.width = width;
         frame_.height = height;
         frame_.pixels.assign(static_cast<size_t>(width) * height, clear | 0xFF000000u);
+        depth_.assign(frame_.pixels.size(), 0.0f);
         return true;
     }
+
+    void clear_depth() override { depth_.assign(depth_.size(), 0.0f); }
 
     void draw(int texture, const Vertex* vertices, int count) override {
         const Image& image = textures_[texture];
@@ -79,8 +82,12 @@ public:
 private:
     void triangle(const Image& image, const Vertex* in) {
         Point p[3];
-        for (int i = 0; i < 3; ++i)
-            p[i] = {std::llround(in[i].x * kSub), std::llround(in[i].y * kSub), in[i].u, in[i].v};
+        for (int i = 0; i < 3; ++i) {
+            const double q = in[i].depth > 0 ? 1.0 / in[i].depth : 1.0;
+            const double z = in[i].depth > 0 ? 0.5 * kNearDepth * q : 0.75;  // depth_value, in double
+            p[i] = {
+                std::llround(snap(in[i].x) * kSub), std::llround(snap(in[i].y) * kSub), in[i].u * q, in[i].v * q, q, z};
+        }
         int64_t area = edge(p[0], p[1], p[2].x, p[2].y);
         if (area == 0) return;
         if (area < 0) {
@@ -104,9 +111,15 @@ private:
                 const int64_t w1 = edge(p[2], p[0], cx, cy);
                 const int64_t w2 = edge(p[0], p[1], cx, cy);
                 if (w0 + b0 < 0 || w1 + b1 < 0 || w2 + b2 < 0) continue;
-                const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / area;
-                const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / area;
-                frame_.pixels[static_cast<size_t>(y) * frame_.width + x] =
+                const size_t at = static_cast<size_t>(y) * frame_.width + x;
+                const double depth = (w0 * p[0].z + w1 * p[1].z + w2 * p[2].z) / area;
+                const float z = static_cast<float>(std::floor(depth * 0xFFFFFF + 0.5));
+                if (z < depth_[at]) continue;
+                depth_[at] = z;
+                const double q = w0 * p[0].q + w1 * p[1].q + w2 * p[2].q;
+                const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / q;
+                const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / q;
+                frame_.pixels[at] =
                     image.pixels[static_cast<size_t>(wrap(v, image.height)) * image.width + wrap(u, image.width)];
             }
         }
@@ -114,6 +127,7 @@ private:
 
     HWND window_;
     Image frame_;
+    std::vector<float> depth_;  // 24 bit steps, larger is nearer
     std::vector<Image> textures_;
 };
 

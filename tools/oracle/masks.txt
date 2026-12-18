@@ -4,7 +4,7 @@
 07-a1-bau 8 456 34 20  # "TIP" blinks
 01-seite-b 8 456 34 20  # "TIP" blinks
 01-seite-a 8 456 34 20  # "TIP" blinks
-# The mission preview: obstacles, models and light are not drawn yet (step 5).
+# The mission preview: light and shadows are not drawn yet (ROB-5356), nor the robots and the base.
 br-1 270 73 181 135
 br-2 270 73 181 135
 b-br-1 270 73 181 135

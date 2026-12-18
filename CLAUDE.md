@@ -1,6 +1,6 @@
 # re-roborumble
 
-Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie liest die Original-Spieldaten und baut das Spiel nach: kein Code aus der Original-Exe, keine Hooks, keine Original-DLLs. Stand: Vorspann, Seitenwahl, Briefing von Mission 1 mit Vorschau (nur Boden), Hauptmenü, beide Renderer, Hintergrundmodus, Tests und Orakel; noch keine Mission.
+Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie liest die Original-Spieldaten und baut das Spiel nach: kein Code aus der Original-Exe, keine Hooks, keine Original-DLLs. Stand: Vorspann, Seitenwahl, Briefing von Mission 1 mit Vorschau (Boden und Hindernisse, noch ohne Licht), Hauptmenü, beide Renderer, Hintergrundmodus, Tests und Orakel; noch keine Mission.
 
 ## Regeln
 

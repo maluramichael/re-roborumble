@@ -15,7 +15,7 @@ Data | Read maps, triggers, lights and routes | map_reads_all_maps
 Data | Read the settings tables (robot parts, levels, texts) | -
 
 Platform | Window without switches, clean exit | app_starts_and_quits
-Platform | Direct3D 9 and software renderer give the same picture | gfx_renderers_match,gfx_fill_rule,app_shot_same_in_both_renderers
+Platform | Direct3D 9 and software renderer give the same picture | gfx_renderers_match,gfx_fill_rule,gfx_depth,app_shot_same_in_both_renderers
 Platform | Background mode for tests: hidden window, no dialogs | window_background_offscreen,app_reports_missing_data
 Platform | Fullscreen and any resolution | -
 Platform | Mouse cursor and clicks | app_clicks_to_quit,menu_runs_and_renders
@@ -33,7 +33,7 @@ Menus | Spy | -
 Menus | Advisor | -
 Menus | Professor | -
 Menus | Choose the campaign | intro_reads_its_script,briefing_leads_to_the_preview
-Menus | Mission briefing with a preview of the map | preview_sees_the_ground_as_the_original,briefing_leads_to_the_preview
+Menus | Mission briefing with a preview of the map | preview_sees_the_ground_as_the_original,preview_renders_every_map,briefing_leads_to_the_preview
 Menus | Debriefing | -
 Menus | Slot machine negotiation | -
 Menus | In-game menu (Esc) | -

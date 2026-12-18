@@ -1,13 +1,13 @@
-// The mission preview of the briefing: a small window into the map, seen by the cameras of lev-<side>-<n>.seq. Only
-// the ground so far; obstacles, models and light are not drawn yet. All numbers are measured on the original with a
-// probe map (docs/exploration.md).
+// The mission preview of the briefing: a small window into the map, seen by the cameras of lev-<side>-<n>.seq. Ground
+// with its pits and the obstacles on it; no light yet. All numbers are measured on the original with probe maps
+// (docs/exploration.md).
 #pragma once
 #include <cstdint>
 #include <string>
 #include <vector>
 
 #include "assets/pak.h"
-#include "gfx/image.h"
+#include "gfx/renderer.h"
 
 namespace rr {
 
@@ -25,13 +25,32 @@ std::vector<Camera> parse_seq(const std::string& text);
 struct Ground {
     int width = 0, height = 0;    // in cells of 200 units
     std::vector<uint16_t> cells;  // row by row, an index into textures
+    std::vector<uint8_t> levels;  // row by row, how deep the corner at the top left of the cell lies; may be empty
     std::vector<Image> textures;  // an empty one is black
 };
 
-// maps/<name>/<name>.bf with the textures its .dct names. Throws std::runtime_error.
-Ground load_ground(const PakSet& paks, const std::string& name);
+// The triangles of a map, by texture. The textures live in the renderer the scene was made with.
+struct Scene {
+    struct Point {
+        float x, y, z, u, v;  // world units, z grows upwards
+    };
+    struct Batch {
+        int texture;
+        std::vector<Point> points;  // triangle list
+    };
+    std::vector<Batch> batches;
+    // The first `ground` batches are the ground: everything after them stands on it and is never hidden by it, as in
+    // the original.
+    size_t ground = 0;
+};
+
+void add_ground(Scene& scene, const Ground& ground, Renderer& renderer);
+
+// The ground and the obstacles of maps/<name>/. Animated obstacles stand still. Throws std::runtime_error.
+Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer);
 
 constexpr int kPreviewWidth = 180, kPreviewHeight = 135;
-Image render_preview(const Ground& ground, const Camera& camera);
+// Black where there is nothing, and as a whole while the renderer cannot draw.
+Image render_preview(const Scene& scene, const Camera& camera, Renderer& renderer);
 
 }  // namespace rr
