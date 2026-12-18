@@ -37,7 +37,9 @@ Schritt 8 steht im Spiel vorn, wird aber zuletzt gebaut: Filme sind standardmä�
 
 Epic #5277. Angelegt und nacheinander gesperrt: #5278 (Schritt 1), #5279 (Schritt 2), #5280 (Schritt 3).
 
-**Noch ohne Karte: Schritte 4 bis 8 und die Zerlegung von Meilenstein 2.** Die Sitzung von #5280 legt sie vor ihrem Abschluss als Kinder von #5277 an, jedes durch das vorige gesperrt, mit Warum, Was gebaut wird, Prüfkriterien und Grenzen aus der Tabelle oben und aus `docs/exploration.md`. Lässt das Board nicht alle zu, nennt die letzte angelegte Karte den Rest, und deren Sitzung legt ihn an.
+Schritte 4 bis 8 sind #5291 bis #5295, ebenfalls Kinder von #5277 und nacheinander gesperrt (Schritt 4 wartet auf #5280).
+
+**Noch ohne Karte: Meilenstein 2 (Red Star 2 bis 16) und Meilenstein 3 (Terraflux, Finale, danach Komfort und Release).** #5287 legt dafür je ein Epic mit einer Zerlegungskarte an, sobald das Board wieder neue Karten annimmt.
 
 ## Nach Meilenstein 1
 

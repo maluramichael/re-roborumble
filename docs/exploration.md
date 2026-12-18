@@ -4,9 +4,9 @@ Stand 18.12.2026. **Belegt** heißt: mit den Werkzeugen in `tools/` oder direkt 
 
 ## Vorhandene Nachbauten
 
-Gesucht am 18.12.2026 (Websuche, recomp.fyi): keine Decompilierung, Recompilierung oder eigene Engine gefunden.
+Gesucht am 18.12.2026 (Websuche, recomp.fyi): keine Decompilierung, Recompilierung oder eigene Engine gefunden. Alle Funde mit Lizenz: [quellen.md](quellen.md).
 
-Ein Fund hilft trotzdem: [Crownmuri/RoboRumbleAP](https://github.com/Crownmuri/RoboRumbleAP) (MIT, gelesen auf Stand 145fcb1) ist ein Patch für das Original (Proxy-`winmm.dll`: Fenstermodus, CD-Musik aus OGG, Maus, Datei-Overrides) samt Missionswissen für Archipelago. Nutzbar als Wissensquelle für:
+Ein Fund hilft trotzdem: [RoboRumbleAP](https://github.com/Crownmuri/RoboRumbleAP) (MIT, gelesen auf Stand 145fcb1) ist ein Patch für das Original (Proxy-`winmm.dll`: Fenstermodus, CD-Musik aus OGG, Maus, Datei-Overrides) samt Missionswissen für Archipelago. Nutzbar als Wissensquelle für:
 
 - den Fensterweg des Software-Renderers (`patch/src/ddwin.c`), interessant für das Orakel;
 - das Öffnen von Dateien im Original: Funktion `0x4EF634` in `rr_soft.exe` (`patch/src/vfs.c`), Archive gehen vor losen Dateien;
