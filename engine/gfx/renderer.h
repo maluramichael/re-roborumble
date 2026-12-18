@@ -29,6 +29,11 @@ constexpr float kTexelNudge = 3.25f / 1024;
 // Added to a lit texel before it is cut to a whole step, for the same reason; light.hlsl has the same number.
 constexpr double kLightNudge = 1.0 / 1024;
 
+// The 16 bit colour of the original, 5 bits of red and blue and 6 of green, spread over 8 bits again.
+inline uint32_t rgb565(uint32_t colour) {
+    return (colour & 0xFFF8FCF8u) | (colour >> 5 & 0x070007u) | (colour >> 6 & 0x000300u);
+}
+
 // x, y in frame pixels from the top left; u, v in texture widths and heights. depth is the distance along the view, at
 // least kNearDepth: nearer pixels cover farther ones and textures are perspective-correct. 0 is flat drawing, which
 // lies in front of everything. light (0x00RRGGBB) is blended between the corners and multiplies the texel, 255 leaves
@@ -54,6 +59,9 @@ public:
     virtual void set_adding(bool on) = 0;
     // Triangle list; count is a multiple of 3.
     virtual void draw(int texture, const Vertex* vertices, int count) = 0;
+    // The glow of the original (the vortex of a base): as draw(), but the texel is ORed bit by bit into what is there,
+    // both in 16 bit colour, and the depth buffer is tested and left as it is. light is not used.
+    virtual void draw_glow(int texture, const Vertex* vertices, int count) = 0;
     // Shows the frame in the window and copies it to readback if given.
     virtual bool end_frame(Image* readback) = 0;
 

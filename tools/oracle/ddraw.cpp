@@ -128,6 +128,8 @@ void read_scenario(const char* path) {
             g_steps.push_back({"keydown", "", x, 0});
             g_steps.push_back({"wait", "", kHold, 0});
             g_steps.push_back({"keyup", "", x, 0});
+        } else if (c == "keydown" || c == "keyup") {
+            g_steps.push_back({c, "", x, 0});
         } else if (c == "frames") {
             g_steps.push_back({"wait", "", x, 0});
         } else if (c == "shot") {

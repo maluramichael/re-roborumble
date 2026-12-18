@@ -61,8 +61,21 @@ std::array<float, 2> ground_corner(const Ground& ground, int x, int y);
 
 void add_ground(Scene& scene, const Ground& ground, Renderer& renderer);
 
+// A texture with its half sized one, without points yet.
+Scene::Batch make_batch(Renderer& renderer, const Image& image);
+
 // The ground and the obstacles of maps/<name>/. Animated obstacles stand still. Throws std::runtime_error.
 Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer);
+
+// Where a picture of width x height lies in the open frame: its top left corner and how many times as large it is.
+struct View {
+    int width, height;
+    float x = 0, y = 0, scale = 1;
+};
+
+// The triangles of one batch as the camera sees them; glow: see Renderer::draw_glow.
+void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer);
+void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer);
 
 constexpr int kPreviewWidth = 180, kPreviewHeight = 135;
 // Black where there is nothing, and as a whole while the renderer cannot draw.

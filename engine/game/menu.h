@@ -45,6 +45,8 @@ public:
     std::vector<std::string> take_sounds();
     // Commands and actions the engine cannot do yet, as they came up since the last call.
     std::vector<std::string> take_unbuilt();
+    // The level of the mission to start for side(), once; 0 while none is asked for.
+    int take_start() { return std::exchange(start_, 0); }
 
 private:
     enum class Kind { kNone, kTalker, kChoices, kSingle };
@@ -104,6 +106,7 @@ private:
     bool dirty_ = true, quit_ = false;
     std::string money_;
     std::vector<std::string> sounds_, unbuilt_;
+    int start_ = 0;
 };
 
 }  // namespace rr

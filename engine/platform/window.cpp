@@ -19,14 +19,27 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
         case WM_KEYDOWN:
             if (self) self->push({Event::Type::kKey, 0, 0, static_cast<int>(wparam)});
             return 0;
-        case WM_MOUSEMOVE:
+        case WM_KEYUP:
+            if (self) self->push({Event::Type::kKeyUp, 0, 0, static_cast<int>(wparam)});
+            return 0;
+        case WM_KILLFOCUS:
+            if (self) self->push({Event::Type::kBlur, 0, 0, 0});
+            return 0;
+        case WM_MOUSELEAVE:
+            if (self) self->push({Event::Type::kMove, -1, -1, 0});
+            return 0;
+        case WM_MOUSEMOVE: {
+            TRACKMOUSEEVENT track = {sizeof(track), TME_LEAVE, window, 0};
+            TrackMouseEvent(&track);
+        }
+            [[fallthrough]];
         case WM_LBUTTONDOWN:
             if (self)
                 self->push({message == WM_MOUSEMOVE ? Event::Type::kMove : Event::Type::kClick, GET_X_LPARAM(lparam),
                             GET_Y_LPARAM(lparam), 0});
             return 0;
         case WM_SETCURSOR:
-            if (LOWORD(lparam) != HTCLIENT) return DefWindowProcW(window, message, wparam, lparam);
+            if (LOWORD(lparam) != HTCLIENT || (self && self->pointer_shown())) return DefWindowProcW(window, message, wparam, lparam);
             SetCursor(nullptr);
             return TRUE;
         case WM_ERASEBKGND:

@@ -8,6 +8,7 @@ add_library(rr_engine STATIC
   game/dialog.cpp
   game/light.cpp
   game/menu.cpp
+  game/mission.cpp
   game/preview.cpp
   gfx/d3d9_renderer.cpp
   gfx/png.cpp

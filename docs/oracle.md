@@ -54,6 +54,7 @@ Eine Anweisung je Zeile, `#` leitet einen Kommentar ein.
 | `move x y` | Maus setzen |
 | `click x y`, `rclick x y` | hinfahren und klicken |
 | `key vk` | Taste (Windows-VK-Code, dezimal) |
+| `keydown vk`, `keyup vk` | Taste gedrückt halten und loslassen (mit `frames` dazwischen) |
 | `shot name` | aktuelles Bild als `name.png` |
 | `quit` | Spiel beenden |
 

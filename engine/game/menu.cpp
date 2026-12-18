@@ -209,6 +209,8 @@ void Menu::say(std::string label) {
         quit_ = true;
     } else if (talk.missing == "do_newgame") {
         new_campaign();
+    } else if (talk.missing == "play_level") {
+        start_ = variables_["CURRENT_LEVEL"];
     } else if (!talk.missing.empty()) {
         unbuilt_.push_back(talk.missing);
         notice(talk.missing);

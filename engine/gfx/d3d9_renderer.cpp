@@ -4,10 +4,14 @@
 
 #include <d3d9.h>
 
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <utility>
 #include <vector>
 
+#include "gfx/glow_ps.h"
 #include "gfx/light_ps.h"
 #include "gfx/renderer.h"
 
@@ -27,6 +31,10 @@ public:
     T* get() const { return p_; }
     T* operator->() const { return p_; }
     T** put() { return &p_; }
+    void reset() {
+        if (p_) p_->Release();
+        p_ = nullptr;
+    }
 
 private:
     T* p_ = nullptr;
@@ -35,8 +43,11 @@ private:
 struct D3dVertex {
     float x, y, z, rhw, u, v;
     float r, g, b;  // the light, 1 leaves the texel as it is
+    // For the glow: where in the frame (0 to 1) times depth, and depth. Their quotient is linear on screen.
+    float sx, sy, sw;
 };
-constexpr DWORD kFormat = D3DFVF_XYZRHW | D3DFVF_TEX2 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE3(1);
+constexpr DWORD kFormat =
+    D3DFVF_XYZRHW | D3DFVF_TEX3 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE3(1) | D3DFVF_TEXCOORDSIZE3(2);
 
 struct Library {
     HMODULE module = LoadLibraryW(L"d3d9.dll");
@@ -80,8 +91,10 @@ public:
         return SUCCEEDED(d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window_,
                                             D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &params_,
                                             device_.put())) &&
-               // A shader survives Reset.
-               SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kLightShader), shader_.put()));
+               // Shaders and the managed table survive Reset.
+               SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kLightShader), shader_.put())) &&
+               SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kGlowShader), glow_.put())) &&
+               create_bits();
     }
 
     const char* name() const override { return "d3d9"; }
@@ -117,6 +130,7 @@ public:
             static_cast<UINT>(height) != params_.BackBufferHeight) {
             params_.BackBufferWidth = width;
             params_.BackBufferHeight = height;
+            below_.reset();  // the default pool has to be empty
             if (FAILED(device_->Reset(&params_))) return false;
         }
         device_->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear, 0.0f, 0);
@@ -131,6 +145,13 @@ public:
         set_adding(false);
         device_->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
         device_->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+        // The copy of the frame and the table of the glow.
+        for (const DWORD stage : {1, 2}) {
+            device_->SetSamplerState(stage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+            device_->SetSamplerState(stage, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+            device_->SetSamplerState(stage, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+            device_->SetSamplerState(stage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+        }
         device_->SetPixelShader(shader_.get());
         device_->SetFVF(kFormat);
         return true;
@@ -145,18 +166,44 @@ public:
 
     void draw(int texture, const Vertex* vertices, int count) override {
         if (count < 3) return;
-        batch_.clear();
-        const std::pair<float, float> nudge = nudges_[texture];
-        // Direct3D 9 puts pixel centres on whole coordinates, the interface on halves.
-        for (int i = 0; i < count; ++i) {
-            const Vertex& v = vertices[i];
-            const float rhw = v.depth > 0 ? 1.0f / v.depth : 1.0f;
-            const auto channel = [&](int shift) { return static_cast<float>(v.light >> shift & 255) / 255; };
-            batch_.push_back({snap(v.x) - 0.5f, snap(v.y) - 0.5f, depth_value(v.depth), rhw, v.u + nudge.first,
-                              v.v + nudge.second, channel(16), channel(8), channel(0)});
-        }
+        fill(texture, vertices, count);
         device_->SetTexture(0, textures_[texture].get());
         device_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, count / 3, batch_.data(), sizeof(D3dVertex));
+    }
+
+    // Direct3D 9 cannot combine bits while blending: the shader reads a copy of the frame. One triangle at a time, so
+    // that each sees the ones before it as in the software renderer.
+    void draw_glow(int texture, const Vertex* vertices, int count) override {
+        if (count < 3) return;
+        const LONG width = static_cast<LONG>(params_.BackBufferWidth);
+        const LONG height = static_cast<LONG>(params_.BackBufferHeight);
+        if (!below_.get() && FAILED(device_->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8,
+                                                           D3DPOOL_DEFAULT, below_.put(), nullptr)))
+            return;
+        ComPtr<IDirect3DSurface9> back, copy;
+        if (FAILED(device_->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put())) ||
+            FAILED(below_->GetSurfaceLevel(0, copy.put())))
+            return;
+        fill(texture, vertices, count);
+        device_->SetTexture(0, textures_[texture].get());
+        device_->SetTexture(2, bits_.get());
+        device_->SetPixelShader(glow_.get());
+        device_->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
+        for (int i = 0; i + 2 < count; i += 3) {
+            const D3dVertex *a = &batch_[i], *b = a + 1, *c = a + 2;
+            const RECT box{std::max<LONG>(static_cast<LONG>(std::floor(std::min({a->x, b->x, c->x}))), 0),
+                           std::max<LONG>(static_cast<LONG>(std::floor(std::min({a->y, b->y, c->y}))), 0),
+                           std::min<LONG>(static_cast<LONG>(std::ceil(std::max({a->x, b->x, c->x}))) + 1, width),
+                           std::min<LONG>(static_cast<LONG>(std::ceil(std::max({a->y, b->y, c->y}))) + 1, height)};
+            if (box.left >= box.right || box.top >= box.bottom) continue;
+            device_->SetTexture(1, nullptr);
+            device_->StretchRect(back.get(), &box, copy.get(), &box, D3DTEXF_NONE);
+            device_->SetTexture(1, below_.get());
+            device_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 1, a, sizeof(D3dVertex));
+        }
+        device_->SetTexture(1, nullptr);
+        device_->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
+        device_->SetPixelShader(shader_.get());
     }
 
     bool end_frame(Image* readback) override {
@@ -166,6 +213,35 @@ public:
     }
 
 private:
+    void fill(int texture, const Vertex* vertices, int count) {
+        batch_.clear();
+        const std::pair<float, float> nudge = nudges_[texture];
+        const float wide = static_cast<float>(params_.BackBufferWidth);
+        const float high = static_cast<float>(params_.BackBufferHeight);
+        // Direct3D 9 puts pixel centres on whole coordinates, the interface on halves. rhw is 1 for every vertex: the
+        // software renderer of the original maps textures without perspective correction.
+        for (int i = 0; i < count; ++i) {
+            const Vertex& v = vertices[i];
+            const auto channel = [&](int shift) { return static_cast<float>(v.light >> shift & 255) / 255; };
+            batch_.push_back({snap(v.x) - 0.5f, snap(v.y) - 0.5f, depth_value(v.depth), 1.0f, v.u + nudge.first,
+                              v.v + nudge.second, channel(16), channel(8), channel(0), snap(v.x) / wide,
+                              snap(v.y) / high, 1.0f});
+        }
+    }
+
+    // bits[x, y] = x | y, for the glow.
+    bool create_bits() {
+        D3DLOCKED_RECT lock;
+        if (FAILED(device_->CreateTexture(64, 64, 1, 0, D3DFMT_X8R8G8B8, D3DPOOL_MANAGED, bits_.put(), nullptr)) ||
+            FAILED(bits_->LockRect(0, &lock, nullptr, 0)))
+            return false;
+        for (int y = 0; y < 64; ++y) {
+            uint32_t* row = reinterpret_cast<uint32_t*>(static_cast<char*>(lock.pBits) + y * lock.Pitch);
+            for (int x = 0; x < 64; ++x) row[x] = static_cast<uint32_t>(x | y) << 16;
+        }
+        return SUCCEEDED(bits_->UnlockRect(0));
+    }
+
     bool read(Image& out) {
         ComPtr<IDirect3DSurface9> back, copy;
         D3DLOCKED_RECT lock;
@@ -192,7 +268,8 @@ private:
     Library library_;
     ComPtr<IDirect3D9> d3d_;
     ComPtr<IDirect3DDevice9> device_;
-    ComPtr<IDirect3DPixelShader9> shader_;
+    ComPtr<IDirect3DPixelShader9> shader_, glow_;
+    ComPtr<IDirect3DTexture9> bits_, below_;  // below_: a copy of the frame, for the glow
     std::vector<ComPtr<IDirect3DTexture9>> textures_;
     std::vector<std::pair<float, float>> nudges_;  // kTexelNudge in each texture's widths and heights
     std::vector<D3dVertex> batch_;

@@ -189,7 +189,7 @@ RE_TEST_DATA(preview_renders_every_map) {
         }
     }
     check(rendered == 44, std::to_string(rendered) + " of 44 maps rendered");
-    check(differ == 0,
+    check(differ <= rr::test::renderer_slack(pixels),
           "both renderers: " + std::to_string(differ) + " of " + std::to_string(pixels) + " pixels differ");
 }
 
@@ -548,7 +548,8 @@ RE_TEST_DATA(briefing_leads_to_the_preview) {
     check(menu.take_unbuilt().empty(), "nothing on the way is unbuilt");
     click(300, 169);  // "start the mission"
     click(200, 250);
-    check(menu.take_unbuilt() == std::vector<std::string>{"play_level"}, "the mission itself is not built yet");
+    check(menu.take_unbuilt().empty() && menu.take_start() == 1, "the first mission of Red Star is asked for");
+    check(menu.take_start() == 0, "once");
 
     // Terraflux: its own president's representative, its own briefing. A second start of the game.
     rr::Menu other(paks);

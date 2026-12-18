@@ -19,8 +19,8 @@ namespace {
 constexpr float kCell = 200;
 // One step down of the ground and of an object's flags.
 constexpr float kLevel = 75;
-// Focal lengths in pixels of the window: the vertical one is 15/16 of the horizontal one.
-constexpr float kFocalX = 180, kFocalY = 168.75f;
+// The focal length across is the width of the picture, the one downwards 15/16 of it.
+constexpr float kFocalRatio = 0.9375f;
 constexpr float kTurn = 6.2831853f / 256;
 // How far a corner of the ground is moved, by bytes 7 and 8 of its cell.
 constexpr std::array<float, 8> kJitter{0, -30, -20, -10, 10, 20, 30, 0};
@@ -63,12 +63,6 @@ Image halved(const Image& image) {
     return half;
 }
 
-Scene::Batch batch_of(Renderer& renderer, const Image& image) {
-    const int texture = renderer.add_texture(image);
-    const bool small = image.width < 2 || image.height < 2;
-    return {texture, {}, small ? texture : renderer.add_texture(halved(image)), image.width, image.height};
-}
-
 // As the original picks the texture of a triangle: the half one when a texture coordinate grows by more than one texel
 // from a pixel to the next, to the right or downwards. A coordinate that falls does not count.
 bool shrunk(const Vertex& a, const Vertex& b, const Vertex& c, int width, int height) {
@@ -91,7 +85,7 @@ public:
         if (found == batches_.end()) {
             const Image image = paks_.contains(file) ? decode_3df(paks_.read(file)) : Image{1, 1, {0xFF000000u}};
             found = batches_.emplace(file, scene_.batches.size()).first;
-            scene_.batches.push_back(batch_of(renderer_, image));
+            scene_.batches.push_back(make_batch(renderer_, image));
         }
         return scene_.batches[found->second].points;
     }
@@ -359,10 +353,17 @@ std::array<float, 2> ground_corner(const Ground& ground, int x, int y) {
     return at;
 }
 
+Scene::Batch make_batch(Renderer& renderer, const Image& image) {
+    const int texture = renderer.add_texture(image);
+    const bool small = image.width < 2 || image.height < 2;
+    const int second = small ? texture : renderer.add_texture(halved(image));
+    return {texture, {}, second, image.width, image.height};
+}
+
 void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
     const size_t first = scene.batches.size();
     for (const Image& texture : ground.textures)
-        scene.batches.push_back(batch_of(renderer, texture.pixels.empty() ? Image{1, 1, {0xFF000000u}} : texture));
+        scene.batches.push_back(make_batch(renderer, texture.pixels.empty() ? Image{1, 1, {0xFF000000u}} : texture));
     // The liquids after the ground, which hides them where it is higher, and before what stands on it.
     std::map<uint32_t, size_t> liquids;
     for (int y = 0; y < ground.height; ++y)
@@ -374,7 +375,7 @@ void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
             auto found = liquids.find(ground.liquid[cell]);
             if (found == liquids.end()) {
                 found = liquids.emplace(ground.liquid[cell], scene.batches.size()).first;
-                Scene::Batch batch = batch_of(renderer, Image{1, 1, {0xFF000000u | ground.liquid[cell]}});
+                Scene::Batch batch = make_batch(renderer, Image{1, 1, {0xFF000000u | ground.liquid[cell]}});
                 batch.adding = true;
                 scene.batches.push_back(std::move(batch));
             }
@@ -455,70 +456,83 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     return scene;
 }
 
-Image render_preview(const Scene& scene, const Camera& camera, Renderer& renderer) {
-    Image image{kPreviewWidth, kPreviewHeight, {}};
-    image.pixels.assign(static_cast<size_t>(kPreviewWidth) * kPreviewHeight, 0xFF000000u);
-    if (!renderer.begin_frame(kPreviewWidth, kPreviewHeight, 0)) return image;
+void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer) {
     const float tilt = -camera.pitch * kTurn, heading = camera.heading * kTurn, distance = -camera.z;
     const float ct = std::cos(tilt), st = std::sin(tilt), ch = std::cos(heading), sh = std::sin(heading);
+    const float focal = view.width * view.scale;
+    const float middle_x = view.x + view.width * view.scale / 2, middle_y = view.y + view.height * view.scale / 2;
 
     struct Seen {
         float right, down, depth, u, v;
         uint32_t light;
     };
     std::vector<Vertex> vertices, halves;
-    for (size_t at = 0; at < scene.batches.size(); ++at) {
-        const Scene::Batch& batch = scene.batches[at];
-        if (at == scene.ground) renderer.clear_depth();
-        vertices.clear();
-        halves.clear();
-        for (size_t i = 0; i + 2 < batch.points.size(); i += 3) {
-            Seen in[3], out[4];
-            for (int k = 0; k < 3; ++k) {
-                const Scene::Point& p = batch.points[i + k];
-                const float dx = p.x - camera.x, dy = p.y - camera.y;
-                const float y = dx * sh + dy * ch - distance * st, z = p.z - distance * ct;
-                in[k] = {dx * ch - dy * sh, ct * y - st * z, -st * y - ct * z, p.u, p.v, p.light};
-            }
-            // Cut off what is nearer than the renderer takes.
-            int count = 0;
-            for (int k = 0; k < 3; ++k) {
-                const Seen& a = in[k];
-                const Seen& b = in[(k + 1) % 3];
-                if (a.depth >= kNearDepth) out[count++] = a;
-                if ((a.depth >= kNearDepth) != (b.depth >= kNearDepth)) {
-                    const float t = (kNearDepth - a.depth) / (b.depth - a.depth);
-                    out[count++] = {a.right + t * (b.right - a.right),
-                                    a.down + t * (b.down - a.down),
-                                    kNearDepth,
-                                    a.u + t * (b.u - a.u),
-                                    a.v + t * (b.v - a.v),
-                                    blend(a.light, b.light, t)};
-                }
-            }
-            const auto project = [](const Seen& s) {
-                return Vertex{kPreviewWidth / 2.0f + kFocalX * s.right / s.depth,
-                              kPreviewHeight / 2.0f + kFocalY * s.down / s.depth,
-                              s.u,
-                              s.v,
-                              s.depth,
-                              s.light};
-            };
-            for (int k = 2; k < count; ++k) {
-                const Vertex a = project(out[0]), b = project(out[k - 1]), c = project(out[k]);
-                std::vector<Vertex>& to = shrunk(a, b, c, batch.width, batch.height) ? halves : vertices;
-                to.insert(to.end(), {a, b, c});
+    for (size_t i = 0; i + 2 < batch.points.size(); i += 3) {
+        Seen in[3], out[4];
+        for (int k = 0; k < 3; ++k) {
+            const Scene::Point& p = batch.points[i + k];
+            const float dx = p.x - camera.x, dy = p.y - camera.y;
+            const float y = dx * sh + dy * ch - distance * st, z = p.z - distance * ct;
+            in[k] = {dx * ch - dy * sh, ct * y - st * z, -st * y - ct * z, p.u, p.v, p.light};
+        }
+        // Cut off what is nearer than the renderer takes.
+        int count = 0;
+        for (int k = 0; k < 3; ++k) {
+            const Seen& a = in[k];
+            const Seen& b = in[(k + 1) % 3];
+            if (a.depth >= kNearDepth) out[count++] = a;
+            if ((a.depth >= kNearDepth) != (b.depth >= kNearDepth)) {
+                const float t = (kNearDepth - a.depth) / (b.depth - a.depth);
+                out[count++] = {a.right + t * (b.right - a.right),
+                                a.down + t * (b.down - a.down),
+                                kNearDepth,
+                                a.u + t * (b.u - a.u),
+                                a.v + t * (b.v - a.v),
+                                blend(a.light, b.light, t)};
             }
         }
-        renderer.set_adding(batch.adding);
-        renderer.draw(batch.texture, vertices.data(), static_cast<int>(vertices.size()));
-        renderer.draw(batch.half, halves.data(), static_cast<int>(halves.size()));
+        const auto project = [&](const Seen& s) {
+            return Vertex{middle_x + focal * s.right / s.depth,
+                          middle_y + focal * kFocalRatio * s.down / s.depth,
+                          s.u,
+                          s.v,
+                          s.depth,
+                          s.light};
+        };
+        for (int k = 2; k < count; ++k) {
+            const Vertex a = project(out[0]), b = project(out[k - 1]), c = project(out[k]);
+            std::vector<Vertex>& to = shrunk(a, b, c, batch.width, batch.height) ? halves : vertices;
+            to.insert(to.end(), {a, b, c});
+        }
     }
+    const auto draw = [&](int texture, const std::vector<Vertex>& list) {
+        if (glow)
+            renderer.draw_glow(texture, list.data(), static_cast<int>(list.size()));
+        else
+            renderer.draw(texture, list.data(), static_cast<int>(list.size()));
+    };
+    if (batch.adding) renderer.set_adding(true);
+    draw(batch.texture, vertices);
+    draw(batch.half, halves);
+    if (batch.adding) renderer.set_adding(false);
+}
+
+void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer) {
+    for (size_t at = 0; at < scene.batches.size(); ++at) {
+        if (at == scene.ground) renderer.clear_depth();
+        draw_batch(scene.batches[at], camera, view, false, renderer);
+    }
+}
+
+Image render_preview(const Scene& scene, const Camera& camera, Renderer& renderer) {
+    Image image{kPreviewWidth, kPreviewHeight, {}};
+    image.pixels.assign(static_cast<size_t>(kPreviewWidth) * kPreviewHeight, 0xFF000000u);
+    if (!renderer.begin_frame(kPreviewWidth, kPreviewHeight, 0)) return image;
+    draw_scene(scene, camera, {kPreviewWidth, kPreviewHeight}, renderer);
     Image seen;
     if (!renderer.end_frame(&seen)) return image;
-    // The original draws 16 bit colour, 5 bits of red and blue and 6 of green.
-    for (uint32_t& pixel : seen.pixels)
-        pixel = (pixel & 0xFFF8FCF8u) | (pixel >> 5 & 0x070007u) | (pixel >> 6 & 0x000300u);
+    // The original draws 16 bit colour.
+    for (uint32_t& pixel : seen.pixels) pixel = rgb565(pixel);
     return seen;
 }
 

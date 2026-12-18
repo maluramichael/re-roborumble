@@ -6,16 +6,19 @@
 #include <mmsystem.h>
 #include <shellapi.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <map>
 #include <memory>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "assets/pak.h"
 #include "game/menu.h"
+#include "game/mission.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "options.h"
@@ -55,7 +58,7 @@ void play(const rr::PakSet& paks, const std::vector<std::string>& sounds) {
     PlaySoundA(reinterpret_cast<LPCSTR>(data.data()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
 }
 
-// The main menu at the largest whole scale that fits.
+// The main menu and then the mission, at the largest whole scale that fits.
 int run(const rr::Options& options) {
     const std::wstring folder = rr::find_pak_folder(options.data.empty() ? program_folder() : options.data);
     if (folder.empty())
@@ -74,6 +77,11 @@ int run(const rr::Options& options) {
     const int texture = renderer->add_texture(menu.picture());
     const bool shot = !options.shot.empty();
 
+    std::unique_ptr<rr::Mission> mission;
+    std::set<int> held;
+    int pointer_x = -1, pointer_y = -1;  // in the 640x480 of the game
+    double due = 0;                      // mission frames not run yet
+
     DWORD before = GetTickCount();
     for (int frame = 1; window.pump() && !menu.quit(); ++frame) {
         int width = 0, height = 0;
@@ -82,22 +90,48 @@ int run(const rr::Options& options) {
         for (const rr::Event& event : window.take_events()) {
             const int x = static_cast<int>(std::floor(view.to_virtual_x(static_cast<float>(event.x))));
             const int y = static_cast<int>(std::floor(view.to_virtual_y(static_cast<float>(event.y))));
-            if (event.type == rr::Event::Type::kMove)
-                menu.move(x, y);
-            else if (event.type == rr::Event::Type::kClick)
-                menu.click(x, y);
-            else
-                menu.key(event.key);
+            switch (event.type) {
+                case rr::Event::Type::kMove:
+                    pointer_x = event.x < 0 ? -1 : x;
+                    pointer_y = event.y < 0 ? -1 : y;
+                    if (!mission) menu.move(x, y);
+                    break;
+                case rr::Event::Type::kClick:
+                    if (!mission) menu.click(x, y);
+                    break;
+                case rr::Event::Type::kKey:
+                    held.insert(event.key);
+                    if (!mission) menu.key(event.key);
+                    break;
+                case rr::Event::Type::kKeyUp: held.erase(event.key); break;
+                case rr::Event::Type::kBlur: held.clear(); break;
+            }
         }
         const DWORD now = GetTickCount();
-        if (!shot) menu.tick(static_cast<int>(now - before));  // a screenshot shows the first picture
+        const int passed = static_cast<int>(now - before);
         before = now;
+        if (mission) {
+            // A stall does not make the camera jump: at most a quarter of a second is caught up.
+            due = std::min(due + passed * rr::kFramesPerSecond / 1000.0, rr::kFramesPerSecond / 4.0);
+            for (; due >= 1; due -= 1) mission->frame(rr::controls_of(held, pointer_x, pointer_y));
+        } else if (!shot) {
+            menu.tick(passed);  // a screenshot shows the first picture
+            if (const int level = menu.take_start()) {
+                mission = std::make_unique<rr::Mission>(paks, menu.side(), level, *renderer);
+                window.show_pointer(true);
+            }
+        }
         play(paks, menu.take_sounds());
         for (const std::string& what : menu.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
 
         if (renderer->begin_frame(width, height, 0)) {
-            if (menu.changed()) renderer->update_texture(texture, menu.picture());
-            renderer->draw_quad(texture, view.x, view.y, rr::Menu::kWidth * view.scale, rr::Menu::kHeight * view.scale);
+            if (mission) {
+                mission->draw(view.x, view.y, view.scale);
+            } else {
+                if (menu.changed()) renderer->update_texture(texture, menu.picture());
+                renderer->draw_quad(texture, view.x, view.y, rr::Menu::kWidth * view.scale,
+                                    rr::Menu::kHeight * view.scale);
+            }
             rr::Image readback;
             const bool shown = renderer->end_frame(shot ? &readback : nullptr);
             if (shot) {

@@ -13,3 +13,36 @@ b-br-2 362 131 8 13
 b-br-2 393 118 8 13
 b-br-2 356 107 8 13
 b-br-2 385 129 8 13
+# The mission (ROB-5357): what the original draws and the engine does not yet (HUD and pointer, ROB-5293), and
+# what is animated.
+06-a1-start 56 456 250 20  # HUD: the hint line
+06-a1-start 396 434 228 18  # HUD: energy bar
+06-a1-start 526 4 96 20  # HUD: money
+06-a1-start 543 32 80 80  # HUD: minimap
+06-a1-start 598 300 24 30  # the pointer
+07-a1-moved 8 456 34 20  # "TIP" blinks
+07-a1-moved 56 456 250 20  # HUD: the hint line
+07-a1-moved 396 434 228 18  # HUD: energy bar
+07-a1-moved 526 4 96 20  # HUD: money
+07-a1-moved 543 32 80 80  # HUD: minimap
+07-a1-moved 598 300 24 30  # the pointer
+08-a1-turned 8 456 34 20  # "TIP" blinks
+08-a1-turned 56 456 250 20  # HUD: the hint line
+08-a1-turned 396 434 228 18  # HUD: energy bar
+08-a1-turned 526 4 96 20  # HUD: money
+08-a1-turned 543 32 80 80  # HUD: minimap
+08-a1-turned 598 300 24 30  # the pointer
+09-a1-zoomed 8 456 34 20  # "TIP" blinks
+09-a1-zoomed 56 456 250 20  # HUD: the hint line
+09-a1-zoomed 396 434 228 18  # HUD: energy bar
+09-a1-zoomed 526 4 96 20  # HUD: money
+09-a1-zoomed 543 32 80 80  # HUD: minimap
+09-a1-zoomed 598 300 24 30  # the pointer
+10-a1-tilted 8 456 34 20  # "TIP" blinks
+10-a1-tilted 56 456 250 20  # HUD: the hint line
+10-a1-tilted 396 434 228 18  # HUD: energy bar
+10-a1-tilted 526 4 96 20  # HUD: money
+10-a1-tilted 543 32 80 80  # HUD: minimap
+10-a1-tilted 598 300 24 30  # the pointer
+06-a1-start 196 118 250 165  # the vortex of the base turns with the frame counter
+06-a1-start 270 60 105 90  # the diamond over it turns and pulses
