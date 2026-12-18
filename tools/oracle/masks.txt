@@ -4,8 +4,12 @@
 07-a1-bau 8 456 34 20  # "TIP" blinks
 01-seite-b 8 456 34 20  # "TIP" blinks
 01-seite-a 8 456 34 20  # "TIP" blinks
-# The mission preview: light and shadows are not drawn yet (ROB-5356), nor the robots and the base.
-br-1 270 73 181 135
-br-2 270 73 181 135
-b-br-1 270 73 181 135
-b-br-2 270 73 181 135
+# The briefing preview b-br-2: the eight robots of maps/b-01/b-01.ir stand in this view and are not drawn yet (ROB-5293).
+b-br-2 338 120 8 13
+b-br-2 375 106 8 13
+b-br-2 339 133 8 13
+b-br-2 367 115 8 13
+b-br-2 362 131 8 13
+b-br-2 393 118 8 13
+b-br-2 356 107 8 13
+b-br-2 385 129 8 13

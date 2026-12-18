@@ -12,6 +12,7 @@
 #include "assets/pak.h"
 #include "assets/picture.h"
 #include "game/dialog.h"
+#include "game/light.h"
 #include "game/menu.h"
 #include "game/preview.h"
 #include "gfx/png.h"
@@ -98,6 +99,49 @@ RE_TEST(preview_sees_the_ground_as_the_original) {
 }
 
 // Every map as a 3D view from above its middle, drawn by both renderers.
+RE_TEST(preview_takes_the_half_texture_when_it_shrinks) {
+    // Black and white columns, one texel wide: the half texture is their mean, a plain grey.
+    rr::Image stripes{64, 64, {}};
+    for (int i = 0; i < 64 * 64; ++i) stripes.pixels.push_back(i % 2 ? 0xFFFFFFFFu : 0xFF000000u);
+    rr::Ground ground;
+    ground.width = ground.height = 1;
+    ground.cells = {0};
+    ground.textures = {stripes};
+    const auto renderer = rr::make_soft_renderer(nullptr);
+    rr::Scene map;
+    rr::add_ground(map, ground, *renderer);
+    const auto centre = [&](float distance) {
+        return rr::render_preview(map, {0, 0, 101, 101, -distance}, *renderer).pixels[67 * 180 + 90];
+    };
+    check(centre(8000) == 0xFF7B7D7Bu, "far away: the half texture, in 16 bit colour");
+    const uint32_t close_by = centre(200);
+    check(close_by == 0xFF000000u || close_by == 0xFFFFFFFFu, "near: the texture as it is");
+}
+
+// The numbers follow the formulas of the original (docs/exploration.md).
+RE_TEST(light_and_shadow_as_the_original) {
+    // Red light straight over the corner, reaching 2000 units, and one of half the strength 1000 units beside it.
+    const std::vector<rr::Light> lights{{0, 0, -1000, 1, 0, 0, 1, 2000.0f * 2000, 0},
+                                        {1000, 0, -1000, 0, 1, 0, 0.5f, 2000.0f * 2000, 0}};
+    check(rr::ground_light(lights, 10, 0, 0) == 0xBE5F0A, "cut at 190; a third less at 1000 units of 1732");
+    check(rr::ground_light({}, 10, 0, 0) == 0x0A0A0A, "ambient alone");
+
+    rr::MapSettings sun;
+    sun.light_z = -30000;
+    sun.object_ambient = 10;
+    check(rr::object_light(lights, sun, {0, 0, 0}, {0, 0, 1}, 1) == 0xC9370A, "facing up: distance and angle");
+    check(rr::object_light(lights, sun, {0, 0, 0}, {0, 0, -1}, 1) == 0x0A0A0A, "facing down: no light reaches");
+    const std::vector<rr::Light> none;
+    check(rr::object_light(none, sun, {0, 0, 0}, {1, 0, -0.1f}, 1) == 0x050505, "turned a little from the sun");
+
+    // Two cells on a side: the mask has 2 * 2 / 200 texels per unit, the sun stands straight above.
+    rr::ShadowMask shadow(sun, 2, 2);
+    check(shadow.shade(0xBEBEBE, 0, 0) == 0xBDBDBD, "every light is multiplied by 255 of 256");
+    shadow.cast({rr::Position{-10, -10, 50}, rr::Position{300, -10, 50}, rr::Position{-10, 300, 50}});
+    check(shadow.shade(0xBEBEBE, 0, 0) == 0x0E0E0E, "shaded: shadow_level 20 of 256");
+    check(shadow.shade(0xBEBEBE, 2, 2) == 0xBDBDBD, "outside the triangle");
+}
+
 RE_TEST_DATA(preview_renders_every_map) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::Window window(L"test", rr::kPreviewWidth, rr::kPreviewHeight);

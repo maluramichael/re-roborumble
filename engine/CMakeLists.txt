@@ -6,6 +6,7 @@ add_library(rr_engine STATIC
   assets/picture.cpp
   assets/texture.cpp
   game/dialog.cpp
+  game/light.cpp
   game/menu.cpp
   game/preview.cpp
   gfx/d3d9_renderer.cpp

@@ -1,7 +1,7 @@
 // A map is the folder maps/<name>/ with files of the same name: the ground (.bf with the texture names of .dct), the
 // obstacles on it (.map, their classes in obstcls.dat), lights (.lts), shadow, ambient light and fog (.ini), floor
 // switches (.trg) and the robots that stand there at the start (.ir). All distances are in units of which a cell has
-// 200. In the ground and the models z grows upwards; how the negative z of the lights fits into that is still open.
+// 200. In the ground and the models z grows upwards, the z of the lights and of lightZ grows downwards.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -67,16 +67,17 @@ struct Map {
 };
 
 struct ObstacleClass {
-    std::string model;  // elements/<model>.msh
-    int width, depth;   // in cells
-    std::string still;  // elements/<still>.msh while an animated object rests, may be empty
+    std::string model;     // elements/<model>.msh
+    int width, depth;      // in cells
+    std::string still;     // elements/<still>.msh while an animated object rests, may be empty
+    float light_mult = 1;  // lightMult of obstcls.ini
 };
 
 // All of these throw std::runtime_error on a file they cannot read.
 std::vector<std::string> map_names(const PakSet& paks);
 Battlefield load_battlefield(const PakSet& paks, const std::string& name);
 Map load_map(const PakSet& paks, const std::string& name);
-// obstcls.dat, by class name in lower case.
+// obstcls.dat with the light of obstcls.ini, by class name in lower case.
 std::map<std::string, ObstacleClass> load_obstacle_classes(const PakSet& paks);
 
 }  // namespace rr

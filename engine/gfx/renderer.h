@@ -1,6 +1,6 @@
 // One interface, two backends that produce the same pixels: Direct3D 9 and a software rasterizer shown through GDI.
 // Same pixel centres (x + 0.5, y + 0.5), top-left fill rule, point sampling, wrapping texture coordinates, a depth
-// buffer and perspective-correct textures.
+// buffer, perspective-correct textures and a light per corner.
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -25,14 +25,18 @@ inline float depth_value(float depth) {
     return depth > 0 ? 0.5f * kNearDepth * (1.0f / depth) : 0.75f;
 }
 // Added to u and v, in texels: a coordinate on a texel border falls to the same side in both backends.
-constexpr float kTexelNudge = 3.0f / 1024;
+constexpr float kTexelNudge = 2.75f / 1024;
+// Added to a lit texel before it is cut to a whole step, for the same reason; light.hlsl has the same number.
+constexpr double kLightNudge = 1.0 / 1024;
 
 // x, y in frame pixels from the top left; u, v in texture widths and heights. depth is the distance along the view, at
 // least kNearDepth: nearer pixels cover farther ones and textures are perspective-correct. 0 is flat drawing, which
-// lies in front of everything.
+// lies in front of everything. light (0x00RRGGBB) is blended between the corners and multiplies the texel, 255 leaves
+// it as it is.
 struct Vertex {
     float x, y, u, v;
     float depth = 0;
+    uint32_t light = 0xFFFFFF;
 };
 
 class Renderer {

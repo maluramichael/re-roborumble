@@ -17,6 +17,7 @@ constexpr int kSub = 16;
 struct Point {
     int64_t x, y;
     double u, v, q, z;  // u and v over depth, one over depth, depth buffer value
+    double r, g, b;     // light over depth
 };
 
 int64_t edge(const Point& a, const Point& b, int64_t x, int64_t y) {
@@ -85,8 +86,16 @@ private:
         for (int i = 0; i < 3; ++i) {
             const double q = in[i].depth > 0 ? 1.0 / in[i].depth : 1.0;
             const double z = in[i].depth > 0 ? 0.5 * kNearDepth * q : 0.75;  // depth_value, in double
-            p[i] = {
-                std::llround(snap(in[i].x) * kSub), std::llround(snap(in[i].y) * kSub), in[i].u * q, in[i].v * q, q, z};
+            const uint32_t light = in[i].light;
+            p[i] = {std::llround(snap(in[i].x) * kSub),
+                    std::llround(snap(in[i].y) * kSub),
+                    in[i].u * q,
+                    in[i].v * q,
+                    q,
+                    z,
+                    (light >> 16 & 255) * q,
+                    (light >> 8 & 255) * q,
+                    (light & 255) * q};
         }
         int64_t area = edge(p[0], p[1], p[2].x, p[2].y);
         if (area == 0) return;
@@ -102,6 +111,7 @@ private:
         const int top = clip(std::min({p[0].y, p[1].y, p[2].y}), frame_.height);
         const int bottom = clip(std::max({p[0].y, p[1].y, p[2].y}) + kSub, frame_.height);
         const int64_t b0 = bias(p[1], p[2]), b1 = bias(p[2], p[0]), b2 = bias(p[0], p[1]);
+        const bool lit = (in[0].light & in[1].light & in[2].light & 0xFFFFFF) != 0xFFFFFF;
         // ponytail: every edge for every pixel of the bounding box; step incrementally when maps get slow.
         for (int y = top; y < bottom; ++y) {
             const int64_t cy = static_cast<int64_t>(y) * kSub + kSub / 2;
@@ -119,8 +129,18 @@ private:
                 const double q = w0 * p[0].q + w1 * p[1].q + w2 * p[2].q;
                 const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / q;
                 const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / q;
-                frame_.pixels[at] =
+                uint32_t texel =
                     image.pixels[static_cast<size_t>(wrap(v, image.height)) * image.width + wrap(u, image.width)];
+                if (lit) {
+                    // As the pixel shader of Direct3D: texel times light over 255, rounded.
+                    const auto mix = [&](int shift, double Point::* channel) {
+                        const double light = (w0 * p[0].*channel + w1 * p[1].*channel + w2 * p[2].*channel) / q;
+                        const double value = (texel >> shift & 255) * light / 255.0;
+                        return static_cast<uint32_t>(value + 0.5 + kLightNudge) << shift;
+                    };
+                    texel = (texel & 0xFF000000u) | mix(16, &Point::r) | mix(8, &Point::g) | mix(0, &Point::b);
+                }
+                frame_.pixels[at] = texel;
             }
         }
     }

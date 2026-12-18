@@ -139,6 +139,15 @@ std::map<std::string, ObstacleClass> load_obstacle_classes(const PakSet& paks) {
         classes[lower(f[0])] = {f[1], number(f[2], "obstcls.dat"), number(f[3], "obstcls.dat"),
                                 f.size() == 5 ? f[4] : std::string()};
     }
+    ObstacleClass* section = nullptr;
+    for (const std::string& line : text_lines(paks.read("obstcls.ini"))) {
+        if (line.size() > 2 && line.front() == '[' && line.back() == ']') {
+            const auto found = classes.find(lower(line.substr(1, line.size() - 2)));
+            section = found == classes.end() ? nullptr : &found->second;
+        } else if (section && line.rfind("lightMult=", 0) == 0) {
+            section->light_mult = std::strtof(line.c_str() + 10, nullptr);
+        }
+    }
     return classes;
 }
 

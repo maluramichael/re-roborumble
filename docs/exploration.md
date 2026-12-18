@@ -64,14 +64,17 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 | `.bf` | u32 Breite, u32 Höhe, je Zelle 9 Bytes, zeilenweise | belegt |
 | `.bf` Bytes 0 und 1 | Index der Bodentextur in `.dct` | belegt (Bild unten) |
 | `.bf` Byte 6 | Höhenstufe der Gitterecke links oben der Zelle, 0 bis 4, je Stufe 75 nach unten | belegt (Probekarte) |
-| `.bf` Bytes 2 bis 5, 7, 8 | Bytes 2 und 3 sind `0xFFFF` oder ein kleiner Wert (**vermutet** zweite Texturlage), Rest **vermutet** Begehbarkeit | offen |
+| `.bf` Bytes 2 und 3 | zweite Texturlage, `0xFFFF` ohne | gelesen, noch nicht gezeichnet |
+| `.bf` Bytes 7 und 8 | Verschiebung der Gitterecke in x und y (Abschnitt „Licht, Schatten und Texturstufen“) | belegt |
+| `.bf` Bytes 4 und 5 | **vermutet** Begehbarkeit | offen |
 | `.dct` | 138 Texturnamen aus `bkg/` | belegt |
 | `.map` | je Zeile `Objekt,x,y,Drehung,Schalter` in Zellen; alle 13490 Namen stehen in `obstcls.dat`, Drehung 0 bis 3 in Vierteln (einmal 4), die letzte Zahl setzt das Objekt je Stufe um 75 tiefer | belegt |
 | `.ir` | Anzahl, dann je Zeile sechs Zahlen, **vermutet** `x y Spieler Waffe Beine Extra` (die Anzahl stimmt in allen 44 Karten): Startroboter. In Mission A1 neunmal Waffe 8 (Laser), passend zur Missionsbeschreibung | vermutet |
 | `.trg` | Auslöser als Text: `pos:(x,y) obst_pos:(x,y) type: n name: gateani\|switch` | belegt |
 | `.lts` | Lichter als Text: Ort, Farbe, Stärke, Reichweite | belegt |
 | `.ini` | Schatten, Umgebungslicht, Nebel | belegt |
-| `.lgd`, `.flp`, `.shd` | unbekannt (`.flp` immer 2048 Bytes, `.shd` 65536 Bytes, nur 2 Stück) | offen |
+| `.flp` | 2048 Bytes, ein Bit je Zelle eines 128x128-Rasters: andere Diagonale der Bodendreiecke | gelesen, Richtung offen |
+| `.lgd`, `.shd` | unbekannt (`.shd` 65536 Bytes, nur 2 Stück) | offen |
 
 Alle 44 Karten samt Modellen und Texturen ihrer Hindernisse liest die Engine (Testfall `map_reads_all_maps`). `maps/a-10/a-09/` ist eine versehentlich mitgelieferte Kopie, keine Karte. Dem Modell des Bodenschalters fehlt die Textur `elemtxt/switch.3df`.
 
@@ -81,7 +84,7 @@ Alle 44 Karten samt Modellen und Texturen ihrer Hindernisse liest die Engine (Te
 
 - `obstcls.dat`: `Klasse,Modell,Breite,Tiefe[,Standbild]`.
 - `elements/<name>.m`: Grundfläche als Raster (`X`, `H`, `.`), zweite Lage nach `-`.
-- `obstcls.ini`: Lage, Maßstab, Licht und Ton je animiertem Objekt. Für das ruhende Bild braucht es nichts davon.
+- `obstcls.ini`: Lage, Maßstab, Licht und Ton je animiertem Objekt. Das ruhende Bild braucht davon nur `lightMult`.
 
 So stehen die Modelle auf der Karte (umgesetzt in `engine/game/preview.cpp`; Maßstab und Drehung aus der GOG-Exe gelesen, `0x45b500` und `0x45da20`, und an Probekarten im Orakel geprüft):
 
@@ -149,7 +152,7 @@ Gemessen mit Probekarten in der Kopie des Orakels: in `maps/a-01` die Bodentextu
 
 **Boden:** eine Höhe je Gitterpunkt, z = -75 x Stufe (Byte 6 der Zelle, deren linke obere Ecke der Punkt ist), außerhalb der Karte 0. Jede Zelle sind zwei Dreiecke, geteilt von links oben nach rechts unten.
 
-Vergleich auf der echten A1 und B1 (Prüfpunkte `br-1`, `br-2`, `b-br-1`, `b-br-2`, Stand 2026-12-18), nur im Vorschaufenster:
+Vergleich auf der echten A1 und B1 (Prüfpunkte `br-1`, `br-2`, `b-br-1`, `b-br-2`, Stand 2026-12-18), ohne Licht und Schatten, nur im Vorschaufenster:
 
 | Prüfpunkt | abweichende Pixel | nach einem Helligkeitsfaktor je Kanal | nach Faktor je 8x8-Feld | beste Verschiebung |
 |---|---|---|---|---|
@@ -160,11 +163,50 @@ Vergleich auf der echten A1 und B1 (Prüfpunkte `br-1`, `br-2`, `b-br-1`, `b-br-
 
 „Abweichend“ heißt mehr als 24 in einem Farbkanal. „Beste Verschiebung“: das Engine-Bild wurde um bis zu 3 Pixel verschoben und der örtliche Kontrast korreliert; ohne Verschiebung passt es überall am besten.
 
+Mit Licht, Schatten und Texturstufen (Abschnitt darunter) weichen am ganzen Bild ab: `br-1` 0,742 %, `br-2` 0,431 %, `b-br-1` 0,979 %, `b-br-2` 0,943 %. Bei `b-br-2` sind die acht Startroboter der `.ir` ausgenommen (ohne die Ausnahme 1,029 %). `b-br-1` liegt knapp unter der Grenze von 1 %.
+
 Offen:
 
-- Licht und Umgebungslicht: die Engine zeichnet die reine Texturfarbe. Selbst mit `Ambient=255` ist das Original dunkler (Faktor 0,67 bis 0,73).
-- Schatten.
 - Startroboter, Basis (Strudel) und Effekte: keine Hindernisse, sie fehlen noch.
+
+## Licht, Schatten und Texturstufen (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/light.cpp` und `engine/game/preview.cpp`. Die Adressen nennen die gelesene Stelle. **Belegt** heißt hier: aus der Exe gelesen, und die Vorschau trifft damit die vier Prüfpunkte (unten). Was daran nur gelesen und nicht einzeln gemessen ist, steht unter „Offen“.
+
+**Werte** (`0x40c204`, `.ini` der Karte): `[shadow] lightX/Y/Z` ist die Sonne, `shadow_level` die Helligkeit im Schatten von 255 (ohne Eintrag 20, so bei 2 Karten), `battlefieldAmbient` und `obstacleAmbient` das Grundlicht (ohne Eintrag 40). Die Sonne steht ohne Eintrag bei z = -20000. Aus `adjust.ini`: Licht am Boden höchstens 190, Sonnendämpfung mindestens 0,5.
+
+**Lichter** (`0x416990`, `.lts`): x, y, z, Farbe r g b, Reichweite, Stärke. Die Reichweite ist ein Quadrat des Abstands.
+
+**Boden** (`0x463340`), je Gitterpunkt, ohne Normale und ohne Höhe: Start beim Grundlicht; jedes Licht mit waagrechtem Abstandsquadrat `d2 < Reichweite - z*z` gibt `Farbe * (1 - d2 / (Reichweite - z*z)) * 255 * Stärke` dazu. Höchstens 190, gerundet zur geraden Zahl.
+
+**Gitterpunkte** (`0x462be0`): die Bytes 7 und 8 der Zelle verschieben die Ecke in x und y um 0, -30, -20, -10, 10, 20, 30 oder 0. Liegt die Ecke tiefer (Byte 6 nicht 0), bleibt sie im Raster.
+
+**Hindernisse** (`0x403dc0`, Normalen `0x4084b4`), je Ecke: Flächennormalen werden je Ecke summiert. Start beim Grundlicht; jedes Licht mit räumlichem `d2 < Reichweite` und positivem Kosinus zur Normale gibt `v = 255 * Kosinus * (1 - d2 / Reichweite)` (bei `d2 < 0,09 * Reichweite` immer 255), mal Stärke und `lightMult` aus `obstcls.ini`, höchstens 255, mal Farbe. Zeigt die Ecke von der Sonne weg (Kosinus `c < 0`), wird die Summe mit `-c` malgenommen, begrenzt auf 0,5 bis 1.
+
+**Schatten** (`0x416370`, `0x416510`, Raster `0x45d130` und `0x45a580`):
+
+1. Maske 256x256. Jedes Dreieck jedes Hindernisses wird von der Sonne aus auf die Ebene z = -4 (intern) geworfen.
+2. Maske x = Welt x * 2 * Breite / (200 * (Breite - 1)), y entsprechend. Ecke = gerundetes (x + 0,5).
+3. Gefüllt wird mit ganzen Zahlen in 1/256, je Zeile von links bis vor rechts.
+4. Ein Gitterpunkt mittelt die 2x2 Texel ab (2 Spalte, 2 Zeile): gesetzt zählt `shadow_level`, frei zählt 255.
+5. Bodenlicht = Licht * Mittel / 256.
+
+**Texturstufe** (`0x4b542c`, Stufen `0x4bf5cc`): zu jeder Textur gibt es eine halb so große (Mittel aus 2x2, nächste Farbe der Palette). Ein Dreieck nimmt sie, sobald eine der vier Ableitungen du/dx, dv/dx, du/dy, dv/dy (Texel je Bildpunkt, mit Vorzeichen) größer als 1 ist. Die Engine nimmt das reine Mittel ohne Palette.
+
+**Farbe:** Texel * Licht / 256, Ausgabe in RGB565. Die Engine rundet das fertige Vorschaubild auf RGB565.
+
+**Rauch:** das Material `ANI-SMOKE` (nur `AIR-SMOK`) zeichnet das Original nicht als deckende Fläche. Die Engine lässt es weg, wirft aber seinen Schatten (beides am Vergleich gemessen, wie das Original den Rauch zeichnet, ist nicht gelesen).
+
+**Beide Renderer gleich:** der Pixelshader `engine/gfx/light.hlsl` rundet selbst, die GPU rundet beim Schreiben sonst anders als die Software. `gfx_renderers_match` und `preview_renders_every_map` prüfen es Pixel für Pixel.
+
+Offen:
+
+- `.flp` (2048 Bytes, 128x128 Bit, Index y*128+x) wählt je Zelle die andere Diagonale der zwei Bodendreiecke (Taste F im Original schaltet es). Die Richtung ist nicht geprüft, die Engine liest es nicht. Am Vergleich ändert es fast nichts.
+- Bytes 2 und 3 der Zelle sind eine zweite Textur (-1 keine). Auf bestimmten davon wirft das Original keine Schatten. Die Engine wertet beides nicht aus.
+- Texturen mit dem Merkmal `0x4000` im Index zeichnet das Original ohne Licht und animiert.
+- Das Original verwirft abgewandte Flächen. An den Prüfpunkten ändert das keinen Pixel, die Engine tut es nicht.
+- `.shd` (2 Karten) und `.lgd`: unbekannt, nicht benutzt.
+
 
 ## Werkzeuge
 

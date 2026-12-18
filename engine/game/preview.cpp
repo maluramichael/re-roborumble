@@ -10,6 +10,7 @@
 #include "assets/map.h"
 #include "assets/mesh.h"
 #include "assets/texture.h"
+#include "game/light.h"
 
 namespace rr {
 namespace {
@@ -20,10 +21,49 @@ constexpr float kLevel = 75;
 // Focal lengths in pixels of the window: the vertical one is 15/16 of the horizontal one.
 constexpr float kFocalX = 180, kFocalY = 168.75f;
 constexpr float kTurn = 6.2831853f / 256;
+// How far a corner of the ground is moved, by bytes 7 and 8 of its cell.
+constexpr std::array<float, 8> kJitter{0, -30, -20, -10, 10, 20, 30, 0};
 
 std::string lower(std::string text) {
     for (char& c : text) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
     return text;
+}
+
+// Every 2 x 2 texels as their mean. The original takes the colour of the palette nearest to that mean.
+// ponytail: the plain mean; search the palette when a picture needs it.
+Image halved(const Image& image) {
+    Image half{image.width / 2, image.height / 2, {}};
+    for (int y = 0; y < half.height; ++y)
+        for (int x = 0; x < half.width; ++x) {
+            const size_t at = static_cast<size_t>(2 * y) * image.width + 2 * x;
+            uint32_t texel = 0xFF000000u;
+            for (int shift = 0; shift < 24; shift += 8) {
+                uint32_t sum = 0;
+                for (const size_t i : {at, at + 1, at + image.width, at + image.width + 1})
+                    sum += image.pixels[i] >> shift & 255;
+                texel |= sum / 4 << shift;
+            }
+            half.pixels.push_back(texel);
+        }
+    return half;
+}
+
+Scene::Batch batch_of(Renderer& renderer, const Image& image) {
+    const int texture = renderer.add_texture(image);
+    const bool small = image.width < 2 || image.height < 2;
+    return {texture, {}, small ? texture : renderer.add_texture(halved(image)), image.width, image.height};
+}
+
+// As the original picks the texture of a triangle: the half one when a texture coordinate grows by more than one texel
+// from a pixel to the next, to the right or downwards. A coordinate that falls does not count.
+bool shrunk(const Vertex& a, const Vertex& b, const Vertex& c, int width, int height) {
+    const float x1 = b.x - a.x, y1 = b.y - a.y, x2 = c.x - a.x, y2 = c.y - a.y;
+    const float area = x1 * y2 - x2 * y1;
+    if (area == 0) return false;
+    const auto steep = [&](float d1, float d2) {
+        return (d1 * y2 - d2 * y1) / area > 1 || (d2 * x1 - d1 * x2) / area > 1;
+    };
+    return steep((b.u - a.u) * width, (c.u - a.u) * width) || steep((b.v - a.v) * height, (c.v - a.v) * height);
 }
 
 // One batch per texture file; a file that is missing draws black.
@@ -36,7 +76,7 @@ public:
         if (found == batches_.end()) {
             const Image image = paks_.contains(file) ? decode_3df(paks_.read(file)) : Image{1, 1, {0xFF000000u}};
             found = batches_.emplace(file, scene_.batches.size()).first;
-            scene_.batches.push_back({renderer_.add_texture(image), {}});
+            scene_.batches.push_back(batch_of(renderer_, image));
         }
         return scene_.batches[found->second].points;
     }
@@ -55,7 +95,10 @@ void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y
         float z = 0;
         if (cx < ground.width && cy < ground.height && !ground.levels.empty())
             z = -kLevel * ground.levels[static_cast<size_t>(cy) * ground.width + cx];
-        return Scene::Point{cx * kCell, cy * kCell, z, static_cast<float>(dx), static_cast<float>(dy)};
+        const std::array<float, 2> at = ground_corner(ground, cx, cy);
+        const uint32_t light =
+            ground.light.empty() ? 0xFFFFFF : ground.light[static_cast<size_t>(cy) * (ground.width + 1) + cx];
+        return Scene::Point{at[0], at[1], z, static_cast<float>(dx), static_cast<float>(dy), light};
     };
     const Scene::Point a = corner(0, 0), b = corner(1, 0), c = corner(1, 1), d = corner(0, 1);
     out.insert(out.end(), {a, b, c, a, c, d});
@@ -83,6 +126,16 @@ void rest(Model& model, const Animation& animation) {
             }
         }
     }
+}
+
+// The light at t of the way from a to b.
+uint32_t blend(uint32_t a, uint32_t b, float t) {
+    uint32_t light = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        const float from = static_cast<float>(a >> shift & 255), to = static_cast<float>(b >> shift & 255);
+        light |= static_cast<uint32_t>(std::lrint(from + t * (to - from))) << shift;
+    }
+    return light;
 }
 
 bool marker(const MeshObject& object) {
@@ -119,7 +172,9 @@ Footprint footprint(const Model& model, int width, int depth) {
     return foot;
 }
 
-void add_object(Textures& textures, const Model& model, const Footprint& foot, const MapObject& object) {
+// The triangles of one part of an object where it stands, with their light; they also throw their shadow.
+void add_object(Textures& textures, ShadowMask& shadow, const Map& map, const Model& model, const Footprint& foot,
+                const MapObject& object, float light_mult) {
     // Turned in quarters about the corner of the model. After half and three quarter turns the original moves it back
     // by one cell only, not by its size.
     const int turn = object.rotation & 3;
@@ -127,21 +182,51 @@ void add_object(Textures& textures, const Model& model, const Footprint& foot, c
     const float shift_y = turn == 2 ? foot.depth * kCell : turn == 3 ? kCell : 0;
     for (const MeshObject& part : model.objects) {
         if (marker(part)) continue;
+        std::vector<Position> corners;
+        corners.reserve(part.vertices.size());
+        for (const MeshVertex& v : part.vertices) {
+            float x = (v.x - foot.x) * foot.scale_x, y = (v.y - foot.y) * foot.scale_y;
+            for (int i = 0; i < turn; ++i) {
+                const float old = x;
+                x = -y;
+                y = old;
+            }
+            corners.push_back({x + shift_x + object.x * kCell, y + shift_y + object.y * kCell,
+                               v.z * foot.scale_z - object.flags * kLevel});
+        }
+        // The normal of a corner: the mean of the unit normals of its faces.
+        std::vector<Position> normals(corners.size(), Position{});
+        for (const Face& face : part.faces) {
+            const Position &a = corners.at(face.vertex[0]), &b = corners.at(face.vertex[1]),
+                           &c = corners.at(face.vertex[2]);
+            const Position u{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v{c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+            const Position n{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+            const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            if (length <= 1e-5f) continue;
+            for (const uint16_t index : face.vertex)
+                for (int k = 0; k < 3; ++k) normals[index][k] += n[k] / length;
+        }
+        std::vector<uint32_t> light(corners.size());
+        for (size_t i = 0; i < corners.size(); ++i) {
+            Position& n = normals[i];
+            const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            if (length > 0) n = {n[0] / length, n[1] / length, n[2] / length};
+            light[i] = object_light(map.lights, map.settings, corners[i], n, light_mult);
+        }
         for (const Face& face : part.faces) {
             const std::string texture =
                 face.material < model.materials.size() ? model.materials[face.material].texture : "";
-            std::vector<Scene::Point>& out = textures.points("elemtxt/" + texture + ".3df");
-            for (const uint16_t index : face.vertex) {
-                const MeshVertex& v = part.vertices.at(index);
-                float x = (v.x - foot.x) * foot.scale_x, y = (v.y - foot.y) * foot.scale_y;
-                for (int i = 0; i < turn; ++i) {
-                    const float old = x;
-                    x = -y;
-                    y = old;
+            // The smoke of AIR-SMOK is an effect the original does not paint as a face.
+            // ponytail: left out; draw it see-through when the mission shows effects
+            if (face.material >= model.materials.size() || model.materials[face.material].name != "ANI-SMOKE") {
+                std::vector<Scene::Point>& out = textures.points("elemtxt/" + texture + ".3df");
+                for (const uint16_t index : face.vertex) {
+                    const Position& at = corners[index];
+                    const MeshVertex& v = part.vertices[index];
+                    out.push_back({at[0], at[1], at[2], v.u, v.v, light[index]});
                 }
-                out.push_back({x + shift_x + object.x * kCell, y + shift_y + object.y * kCell,
-                               v.z * foot.scale_z - object.flags * kLevel, v.u, v.v});
             }
+            shadow.cast({corners[face.vertex[0]], corners[face.vertex[1]], corners[face.vertex[2]]});
         }
     }
 }
@@ -162,11 +247,20 @@ std::vector<Camera> parse_seq(const std::string& text) {
     return cameras;
 }
 
+std::array<float, 2> ground_corner(const Ground& ground, int x, int y) {
+    std::array<float, 2> at{x * kCell, y * kCell};
+    if (x >= ground.width || y >= ground.height || ground.jitter.empty()) return at;
+    const size_t cell = static_cast<size_t>(y) * ground.width + x;
+    // A corner that lies deeper keeps its place.
+    if (!ground.levels.empty() && ground.levels[cell]) return at;
+    for (int axis = 0; axis < 2; ++axis) at[axis] += kJitter[std::min<size_t>(ground.jitter[2 * cell + axis], 7)];
+    return at;
+}
+
 void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
     const size_t first = scene.batches.size();
     for (const Image& texture : ground.textures)
-        scene.batches.push_back(
-            {renderer.add_texture(texture.pixels.empty() ? Image{1, 1, {0xFF000000u}} : texture), {}});
+        scene.batches.push_back(batch_of(renderer, texture.pixels.empty() ? Image{1, 1, {0xFF000000u}} : texture));
     scene.ground = scene.batches.size();
     for (int y = 0; y < ground.height; ++y)
         for (int x = 0; x < ground.width; ++x) {
@@ -183,19 +277,22 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     for (const Cell& cell : map.field.cells) {
         ground.cells.push_back(cell.texture);
         ground.levels.push_back(std::min<uint8_t>(cell.rest[4], 4));
+        ground.jitter.insert(ground.jitter.end(), {cell.rest[5], cell.rest[6]});
     }
     for (const std::string& texture : map.field.textures) {
         const std::string file = "bkg/" + texture + ".3df";
         ground.textures.push_back(paks.contains(file) ? decode_3df(paks.read(file)) : Image());
     }
-    Scene scene;
-    add_ground(scene, ground, renderer);
 
+    // The obstacles first: the light of the ground needs their shadows.
     const std::map<std::string, ObstacleClass> classes = load_obstacle_classes(paks);
-    Textures textures(scene, paks, renderer);
+    Scene objects;
+    Textures textures(objects, paks, renderer);
+    ShadowMask shadow(map.settings, ground.width, ground.height);
     struct Loaded {
         std::vector<Model> parts;
         Footprint foot;
+        float light_mult = 1;
     };
     std::map<std::string, Loaded> models;
     for (const MapObject& object : map.objects) {
@@ -214,10 +311,24 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
                 if (paks.contains(animation)) rest(loaded.parts.back(), parse_animation(paks.read(animation)));
             }
             loaded.foot = footprint(loaded.parts.front(), c.width, c.depth);
+            loaded.light_mult = c.light_mult;
             found = models.emplace(type->first, std::move(loaded)).first;
         }
-        for (const Model& model : found->second.parts) add_object(textures, model, found->second.foot, object);
+        const Loaded& loaded = found->second;
+        for (const Model& model : loaded.parts)
+            add_object(textures, shadow, map, model, loaded.foot, object, loaded.light_mult);
     }
+
+    for (int y = 0; y <= ground.height; ++y)
+        for (int x = 0; x <= ground.width; ++x) {
+            const std::array<float, 2> at = ground_corner(ground, x, y);
+            const uint32_t light = ground_light(map.lights, map.settings.ground_ambient, at[0], at[1]);
+            ground.light.push_back(shadow.shade(light, x, y));
+        }
+
+    Scene scene;
+    add_ground(scene, ground, renderer);
+    for (Scene::Batch& batch : objects.batches) scene.batches.push_back(std::move(batch));
     return scene;
 }
 
@@ -230,19 +341,21 @@ Image render_preview(const Scene& scene, const Camera& camera, Renderer& rendere
 
     struct Seen {
         float right, down, depth, u, v;
+        uint32_t light;
     };
-    std::vector<Vertex> vertices;
+    std::vector<Vertex> vertices, halves;
     for (size_t at = 0; at < scene.batches.size(); ++at) {
         const Scene::Batch& batch = scene.batches[at];
         if (at == scene.ground) renderer.clear_depth();
         vertices.clear();
+        halves.clear();
         for (size_t i = 0; i + 2 < batch.points.size(); i += 3) {
             Seen in[3], out[4];
             for (int k = 0; k < 3; ++k) {
                 const Scene::Point& p = batch.points[i + k];
                 const float dx = p.x - camera.x, dy = p.y - camera.y;
                 const float y = dx * sh + dy * ch - distance * st, z = p.z - distance * ct;
-                in[k] = {dx * ch - dy * sh, ct * y - st * z, -st * y - ct * z, p.u, p.v};
+                in[k] = {dx * ch - dy * sh, ct * y - st * z, -st * y - ct * z, p.u, p.v, p.light};
             }
             // Cut off what is nearer than the renderer takes.
             int count = 0;
@@ -252,21 +365,37 @@ Image render_preview(const Scene& scene, const Camera& camera, Renderer& rendere
                 if (a.depth >= kNearDepth) out[count++] = a;
                 if ((a.depth >= kNearDepth) != (b.depth >= kNearDepth)) {
                     const float t = (kNearDepth - a.depth) / (b.depth - a.depth);
-                    out[count++] = {a.right + t * (b.right - a.right), a.down + t * (b.down - a.down), kNearDepth,
-                                    a.u + t * (b.u - a.u), a.v + t * (b.v - a.v)};
+                    out[count++] = {a.right + t * (b.right - a.right),
+                                    a.down + t * (b.down - a.down),
+                                    kNearDepth,
+                                    a.u + t * (b.u - a.u),
+                                    a.v + t * (b.v - a.v),
+                                    blend(a.light, b.light, t)};
                 }
             }
             const auto project = [](const Seen& s) {
                 return Vertex{kPreviewWidth / 2.0f + kFocalX * s.right / s.depth,
-                              kPreviewHeight / 2.0f + kFocalY * s.down / s.depth, s.u, s.v, s.depth};
+                              kPreviewHeight / 2.0f + kFocalY * s.down / s.depth,
+                              s.u,
+                              s.v,
+                              s.depth,
+                              s.light};
             };
-            for (int k = 2; k < count; ++k)
-                vertices.insert(vertices.end(), {project(out[0]), project(out[k - 1]), project(out[k])});
+            for (int k = 2; k < count; ++k) {
+                const Vertex a = project(out[0]), b = project(out[k - 1]), c = project(out[k]);
+                std::vector<Vertex>& to = shrunk(a, b, c, batch.width, batch.height) ? halves : vertices;
+                to.insert(to.end(), {a, b, c});
+            }
         }
         renderer.draw(batch.texture, vertices.data(), static_cast<int>(vertices.size()));
+        renderer.draw(batch.half, halves.data(), static_cast<int>(halves.size()));
     }
     Image seen;
-    return renderer.end_frame(&seen) ? seen : image;
+    if (!renderer.end_frame(&seen)) return image;
+    // The original draws 16 bit colour, 5 bits of red and blue and 6 of green.
+    for (uint32_t& pixel : seen.pixels)
+        pixel = (pixel & 0xFFF8FCF8u) | (pixel >> 5 & 0x070007u) | (pixel >> 6 & 0x000300u);
+    return seen;
 }
 
 }  // namespace rr

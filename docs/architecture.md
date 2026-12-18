@@ -17,7 +17,7 @@ app        command line, wiring, main loop, sound
 
 | Folder | Responsibility | Depends on |
 |---|---|---|
-| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, composed at 640x480; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing | assets, gfx |
+| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, composed at 640x480; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing; `light.cpp`: light and shadows as the original computes them | assets, gfx |
 | `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt`, `map.cpp`: the files of a map and `obstcls.dat`, `mesh.cpp`: `.msh` and `.msa` | |
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
 | `engine/platform` | Win32 window | anvil |
@@ -36,7 +36,7 @@ The rules and missions will join `engine/game`.
 The preview inside it is drawn through the same `Renderer` interface by a second, off screen software renderer that `Menu` owns.
 4. `app` puts that image into a texture; `Renderer` draws it at the largest whole scale and presents the frame.
 
-The contract between the program and a renderer is `engine/gfx/renderer.h`. Both backends must produce the same pixels: pixel centres at x + 0.5, top-left fill rule, vertices snapped to 1/16 pixel, point sampling, wrapping and perspective-correct texture coordinates, a 24 bit depth buffer that grows towards the eye (the later of two equal surfaces wins), `clear_depth` between layers. The shared rules are in the header (`snap`, `depth_value`, `kTexelNudge`). Projection and clipping at `kNearDepth` happen in the caller; a backend only rasterizes. `gfx_renderers_match` compares the two on test geometry, `preview_renders_every_map` on all 44 maps.
+The contract between the program and a renderer is `engine/gfx/renderer.h`. Both backends must produce the same pixels: pixel centres at x + 0.5, top-left fill rule, vertices snapped to 1/16 pixel, point sampling, wrapping and perspective-correct texture coordinates, a 24 bit depth buffer that grows towards the eye (the later of two equal surfaces wins), `clear_depth` between layers. A vertex carries a light colour that both backends interpolate and multiply onto the texel the same way (`light.hlsl`). The shared rules are in the header (`snap`, `depth_value`, `kTexelNudge`). Projection and clipping at `kNearDepth` happen in the caller; a backend only rasterizes. `gfx_renderers_match` compares the two on test geometry, `preview_renders_every_map` on all 44 maps.
 
 ## Rules
 

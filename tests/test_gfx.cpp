@@ -43,6 +43,10 @@ rr::Image scene(rr::Renderer& renderer, int texture, int width, int height) {
     renderer.draw(texture, wall, 3);
     renderer.clear_depth();
     renderer.draw(texture, marker, 3);
+    // Lights that blend across a triangle in depth, and one that is the same over all of it.
+    const rr::Vertex lit[] = {{2, 45, 0, 0, 500, 0xBDBDBD}, {96, 41, 9, 0, 200, 0x0E1C3F}, {50, 79, 4, 5, 90, 0xFF8001},
+                              {60, 1, 0, 0, 0, 0x407F33},   {99, 3, 2, 0, 0, 0x407F33},    {80, 30, 1, 2, 0, 0x407F33}};
+    renderer.draw(texture, lit, 6);
     renderer.end_frame(&out);
     return out;
 }

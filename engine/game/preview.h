@@ -1,7 +1,8 @@
 // The mission preview of the briefing: a small window into the map, seen by the cameras of lev-<side>-<n>.seq. Ground
-// with its pits and the obstacles on it; no light yet. All numbers are measured on the original with probe maps
-// (docs/exploration.md).
+// with its pits and the obstacles on it, lit and shaded per corner. All numbers are measured on the original with probe
+// maps or read from its software renderer (docs/exploration.md).
 #pragma once
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -27,22 +28,31 @@ struct Ground {
     std::vector<uint16_t> cells;  // row by row, an index into textures
     std::vector<uint8_t> levels;  // row by row, how deep the corner at the top left of the cell lies; may be empty
     std::vector<Image> textures;  // an empty one is black
+    std::vector<uint8_t> jitter;  // row by row, two per cell: the shift of its corner in x and y; may be empty
+    std::vector<uint32_t> light;  // row by row, (width + 1) * (height + 1) corners; may be empty (full light)
 };
 
 // The triangles of a map, by texture. The textures live in the renderer the scene was made with.
 struct Scene {
     struct Point {
         float x, y, z, u, v;  // world units, z grows upwards
+        uint32_t light = 0xFFFFFF;
     };
     struct Batch {
         int texture;
         std::vector<Point> points;  // triangle list
+        // For the triangles that show the texture smaller than it is: a copy of half its size (or texture again).
+        int half = 0;
+        int width = 1, height = 1;  // of texture, in texels
     };
     std::vector<Batch> batches;
     // The first `ground` batches are the ground: everything after them stands on it and is never hidden by it, as in
     // the original.
     size_t ground = 0;
 };
+
+// The corner of the ground at column x and row y, in world units: jitter moves it off its place in the grid.
+std::array<float, 2> ground_corner(const Ground& ground, int x, int y);
 
 void add_ground(Scene& scene, const Ground& ground, Renderer& renderer);
 

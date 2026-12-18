@@ -38,7 +38,7 @@ Stand 2026-12-18: alle 17 Bilder unter 0,2 % abweichende Pixel.
 uv run --no-project python -I tools/oracle_compare.py .local/oracle/runs/briefing-<Zeit> .local/bin/briefing-shots
 ```
 
-Stand 2026-12-18: alle 15 Bilder unter 0,7 % abweichende Pixel. Das Vorschaufenster ist ausgenommen (`masks.txt`), solange Licht und Schatten fehlen (ROB-5356). Boden und Hindernisse liegen wie im Original, die Zahlen stehen in `exploration.md`, Abschnitt „Missionsvorschau“.
+Stand 2026-12-18: alle 15 Bilder unter 1 % abweichende Pixel, die vier Ansichten der Vorschau mit Licht und Schatten eingeschlossen. Ausgenommen sind in `b-br-2` nur die acht Startroboter, die noch nicht gezeichnet werden (ROB-5293). Die Zahlen stehen in `exploration.md`, Abschnitt „Missionsvorschau“.
 
 ## Beobachtungen am Ablauf
 

@@ -1,4 +1,5 @@
-// Fixed function Direct3D 9, loaded at run time so the program also starts without DirectX 9.
+// Direct3D 9 with pretransformed corners and one small pixel shader, loaded at run time so the program also starts
+// without DirectX 9.
 #include <windows.h>
 
 #include <d3d9.h>
@@ -7,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "gfx/light_ps.h"
 #include "gfx/renderer.h"
 
 namespace rr {
@@ -32,8 +34,9 @@ private:
 
 struct D3dVertex {
     float x, y, z, rhw, u, v;
+    float r, g, b;  // the light, 1 leaves the texel as it is
 };
-constexpr DWORD kFormat = D3DFVF_XYZRHW | D3DFVF_TEX1;
+constexpr DWORD kFormat = D3DFVF_XYZRHW | D3DFVF_TEX2 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE3(1);
 
 struct Library {
     HMODULE module = LoadLibraryW(L"d3d9.dll");
@@ -71,12 +74,14 @@ public:
         // fall back to GDI.
         D3DCAPS9 caps = {};
         if (FAILED(d3d_->GetDeviceCaps(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, &caps)) ||
-            (caps.TextureCaps & D3DPTEXTURECAPS_POW2))
+            (caps.TextureCaps & D3DPTEXTURECAPS_POW2) || caps.PixelShaderVersion < D3DPS_VERSION(2, 0))
             return false;
         // FPU_PRESERVE: otherwise Direct3D drops all double arithmetic of the game to single precision.
         return SUCCEEDED(d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window_,
                                             D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &params_,
-                                            device_.put()));
+                                            device_.put())) &&
+               // A shader survives Reset.
+               SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kLightShader), shader_.put()));
     }
 
     const char* name() const override { return "d3d9"; }
@@ -123,8 +128,7 @@ public:
         device_->SetRenderState(D3DRS_ZFUNC, D3DCMP_GREATEREQUAL);
         device_->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
         device_->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
-        device_->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-        device_->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        device_->SetPixelShader(shader_.get());
         device_->SetFVF(kFormat);
         return true;
     }
@@ -139,8 +143,9 @@ public:
         for (int i = 0; i < count; ++i) {
             const Vertex& v = vertices[i];
             const float rhw = v.depth > 0 ? 1.0f / v.depth : 1.0f;
-            batch_.push_back(
-                {snap(v.x) - 0.5f, snap(v.y) - 0.5f, depth_value(v.depth), rhw, v.u + nudge.first, v.v + nudge.second});
+            const auto channel = [&](int shift) { return static_cast<float>(v.light >> shift & 255) / 255; };
+            batch_.push_back({snap(v.x) - 0.5f, snap(v.y) - 0.5f, depth_value(v.depth), rhw, v.u + nudge.first,
+                              v.v + nudge.second, channel(16), channel(8), channel(0)});
         }
         device_->SetTexture(0, textures_[texture].get());
         device_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, count / 3, batch_.data(), sizeof(D3dVertex));
@@ -179,6 +184,7 @@ private:
     Library library_;
     ComPtr<IDirect3D9> d3d_;
     ComPtr<IDirect3DDevice9> device_;
+    ComPtr<IDirect3DPixelShader9> shader_;
     std::vector<ComPtr<IDirect3DTexture9>> textures_;
     std::vector<std::pair<float, float>> nudges_;  // kTexelNudge in each texture's widths and heights
     std::vector<D3dVertex> batch_;

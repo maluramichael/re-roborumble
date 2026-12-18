@@ -13,6 +13,7 @@
   "gfx_png",
   "gfx_renderers_match",
   "intro_reads_its_script",
+  "light_and_shadow_as_the_original",
   "map_reads_all_maps",
   "menu_runs_and_renders",
   "mesh_reads_all_models",
@@ -24,6 +25,7 @@
   "pictures_decode_all",
   "preview_renders_every_map",
   "preview_sees_the_ground_as_the_original",
+  "preview_takes_the_half_texture_when_it_shrinks",
   "texture_decodes_all",
   "texture_decodes_formats",
   "window_background_offscreen"
