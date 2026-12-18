@@ -1,5 +1,7 @@
 add_library(rr_engine STATIC
   assets/font.cpp
+  assets/map.cpp
+  assets/mesh.cpp
   assets/pak.cpp
   assets/picture.cpp
   assets/texture.cpp

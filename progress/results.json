@@ -12,7 +12,10 @@
   "gfx_png",
   "gfx_renderers_match",
   "intro_reads_its_script",
+  "map_reads_all_maps",
   "menu_runs_and_renders",
+  "mesh_reads_all_models",
+  "mesh_reads_the_text_form",
   "pak_finds_folder",
   "pak_reads_all",
   "pak_reads_and_rejects",
@@ -27,6 +30,10 @@
   "dialog files": [
    11,
    11
+  ],
+  "maps": [
+   44,
+   44
   ],
   "pak_entries": [
    2108,

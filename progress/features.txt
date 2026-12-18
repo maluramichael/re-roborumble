@@ -10,8 +10,8 @@ Data | Read all 16 PAK archives | pak_reads_and_rejects,pak_reads_all
 Data | Decode all .3df textures | texture_decodes_formats,texture_decodes_all
 Data | Decode TGA and PCX pictures | pictures_decode,pictures_decode_all
 Data | Draw the bitmap fonts | pictures_decode_all,menu_runs_and_renders
-Data | Read models and their animations | -
-Data | Read maps, triggers, lights and routes | -
+Data | Read models and their animations | mesh_reads_the_text_form,mesh_reads_all_models
+Data | Read maps, triggers, lights and routes | map_reads_all_maps
 Data | Read the settings tables (robot parts, levels, texts) | -
 
 Platform | Window without switches, clean exit | app_starts_and_quits

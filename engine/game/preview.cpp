@@ -4,6 +4,7 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "assets/map.h"
 #include "assets/texture.h"
 
 namespace rr {
@@ -31,25 +32,12 @@ std::vector<Camera> parse_seq(const std::string& text) {
 }
 
 Ground load_ground(const PakSet& paks, const std::string& name) {
-    const std::string base = "maps/" + name + "/" + name;
-    const std::vector<uint8_t> bf = paks.read(base + ".bf");
-    const auto u32 = [&](size_t at) {
-        return static_cast<uint32_t>(bf[at] | bf[at + 1] << 8 | bf[at + 2] << 16) | static_cast<uint32_t>(bf[at + 3])
-                                                                                        << 24;
-    };
-    if (bf.size() < 8 || u32(0) < 1 || u32(4) < 1 || u32(0) > 512 || u32(4) > 512 ||
-        bf.size() < 8 + static_cast<size_t>(u32(0)) * u32(4) * 9)
-        throw std::runtime_error(".bf: bad size");
-
+    const Battlefield field = load_battlefield(paks, name);
     Ground ground;
-    ground.width = static_cast<int>(u32(0));
-    ground.height = static_cast<int>(u32(4));
-    for (size_t i = 0; i < static_cast<size_t>(ground.width) * ground.height; ++i)
-        ground.cells.push_back(static_cast<uint16_t>(bf[8 + i * 9] | bf[9 + i * 9] << 8));
-
-    const std::vector<uint8_t> dct = paks.read(base + ".dct");
-    std::istringstream names({dct.begin(), dct.end()});
-    for (std::string texture; names >> texture;) {
+    ground.width = field.width;
+    ground.height = field.height;
+    for (const Cell& cell : field.cells) ground.cells.push_back(cell.texture);
+    for (const std::string& texture : field.textures) {
         const std::string file = "bkg/" + texture + ".3df";
         ground.textures.push_back(paks.contains(file) ? decode_3df(paks.read(file)) : Image());
     }

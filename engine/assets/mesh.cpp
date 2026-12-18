@@ -1,0 +1,180 @@
+#include "assets/mesh.h"
+
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
+
+#include "assets/text.h"
+
+namespace rr {
+namespace {
+
+void need(bool ok, const char* what) {
+    if (!ok) throw std::runtime_error(what);
+}
+
+// Little endian reader that never leaves its range.
+struct Reader {
+    const uint8_t* data;
+    size_t size, pos = 0;
+
+    const uint8_t* take(size_t count) {
+        need(count <= size - pos, "mesh: file ends early");
+        const uint8_t* at = data + pos;
+        pos += count;
+        return at;
+    }
+    template <class T>
+    T get() {
+        T value;
+        std::memcpy(&value, take(sizeof(T)), sizeof(T));
+        return value;
+    }
+    std::string name() {
+        const size_t length = get<uint8_t>();
+        const uint8_t* at = take(length);
+        return {at, at + length};
+    }
+};
+
+Model parse_binary(const std::vector<uint8_t>& data) {
+    Reader in{data.data(), data.size()};
+    in.take(4);
+    Model model;
+    for (int i = in.get<uint16_t>(); i > 0; --i) {
+        Material m;
+        m.name = in.name();
+        m.texture = in.name();
+        model.materials.push_back(m);
+    }
+    // Chunks: u32 type, u32 end of the chunk in the file.
+    while (in.pos < in.size) {
+        const uint32_t type = in.get<uint32_t>(), end = in.get<uint32_t>();
+        need(end > in.pos && end <= in.size, "mesh: bad chunk end");
+        Reader body{data.data(), end, in.pos};
+        const std::string name = body.name();
+        if (type == 1) {
+            MeshObject object;
+            object.name = name;
+            const uint32_t vertices = body.get<uint32_t>();
+            need(vertices <= (end - body.pos) / sizeof(MeshVertex), "mesh: too many vertices");
+            object.vertices.resize(vertices);
+            for (MeshVertex& v : object.vertices) v = body.get<MeshVertex>();
+            const uint32_t faces = body.get<uint32_t>();
+            need(faces <= (end - body.pos) / 16, "mesh: too many faces");
+            object.faces.resize(faces);
+            for (Face& f : object.faces) {
+                for (uint16_t& index : f.vertex) index = body.get<uint16_t>();
+                body.get<uint16_t>();  // always 0
+                f.smoothing = body.get<uint32_t>();
+                f.material = body.get<uint32_t>();
+            }
+            model.objects.push_back(std::move(object));
+        } else {
+            need((type == 2 || type == 3) && !model.objects.empty(), "mesh: unknown chunk");
+            if (type == 2)
+                model.objects.back().matrix = body.get<std::array<float, 9>>();
+            else
+                model.objects.back().point = body.get<std::array<float, 3>>();
+        }
+        need(body.pos == end, "mesh: chunk size does not match");
+        in.pos = end;
+    }
+    return model;
+}
+
+// "Mesh:", "Vertices: n" and its lines, "Faces: n" and its lines, "Matrix:" with three rows, "Translation:" with one.
+// Lights of the scene (OmniLight, SpotLight) are not part of the model.
+Model parse_text(const std::vector<uint8_t>& data, const std::vector<uint8_t>& sidecar) {
+    Model model;
+    for (const std::string& line : text_lines(sidecar)) {
+        const std::vector<std::string> f = split(line, ',');
+        if (f.size() >= 2) model.materials.push_back({f[0], f[1]});
+    }
+    const auto material = [&](const std::string& name) {
+        for (size_t i = 0; i < model.materials.size(); ++i)
+            if (lower(model.materials[i].name) == lower(name)) return static_cast<uint32_t>(i);
+        model.materials.push_back({name, std::string()});
+        return static_cast<uint32_t>(model.materials.size() - 1);
+    };
+    const std::vector<std::string> lines = text_lines(data);
+    MeshObject* object = nullptr;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const std::string& line = lines[i];
+        if (line.rfind("Mesh:", 0) == 0) {
+            model.objects.emplace_back();
+            object = &model.objects.back();
+            object->name = trimmed(line.substr(5));
+        } else if (line.rfind("X:", 0) == 0) {
+            MeshVertex v{};
+            need(
+                object && std::sscanf(line.c_str(), "X: %f Y: %f Z: %f U: %f V: %f", &v.x, &v.y, &v.z, &v.u, &v.v) == 5,
+                "mesh: bad vertex line");
+            object->vertices.push_back(v);
+        } else if (line.rfind("A:", 0) == 0) {
+            int a = 0, b = 0, c = 0;
+            const size_t smoothing = line.find("Smoothing:"), name = line.find("Material:");
+            need(object && std::sscanf(line.c_str(), "A: %d B: %d C: %d", &a, &b, &c) == 3 &&
+                     smoothing != std::string::npos && name != std::string::npos,
+                 "mesh: bad face line");
+            Face f{};
+            f.vertex = {static_cast<uint16_t>(a), static_cast<uint16_t>(b), static_cast<uint16_t>(c)};
+            f.smoothing = static_cast<uint32_t>(std::strtoul(line.c_str() + smoothing + 10, nullptr, 10));
+            f.material = material(trimmed(line.substr(name + 9)));
+            object->faces.push_back(f);
+        } else if (line == "Matrix:") {
+            need(object && i + 3 < lines.size(), "mesh: matrix ends early");
+            for (int row = 0; row < 3; ++row) {
+                float* m = &object->matrix[row * 3];
+                ++i;
+                need(std::sscanf(lines[i].c_str(), "%f %f %f", m, m + 1, m + 2) == 3, "mesh: bad matrix");
+            }
+        } else if (line == "Translation:") {
+            float* p = object ? object->point.data() : nullptr;
+            need(p && i + 1 < lines.size(), "mesh: translation ends early");
+            ++i;
+            need(std::sscanf(lines[i].c_str(), "%f %f %f", p, p + 1, p + 2) == 3, "mesh: bad translation");
+        }
+    }
+    return model;
+}
+
+}  // namespace
+
+Model parse_mesh(const std::vector<uint8_t>& data, const std::vector<uint8_t>& sidecar) {
+    const bool binary = data.size() >= 4 && std::memcmp(data.data(), "BMSH", 4) == 0;
+    Model model = binary ? parse_binary(data) : parse_text(data, sidecar);
+    // elements/redstill.msh is empty: nothing stands there.
+    for (const MeshObject& object : model.objects)
+        for (const Face& face : object.faces)
+            for (const uint16_t index : face.vertex)
+                need(index < object.vertices.size(), "mesh: face index out of range");
+    return model;
+}
+
+Animation parse_animation(const std::vector<uint8_t>& data) {
+    Reader in{data.data(), data.size()};
+    need(std::memcmp(in.take(4), "BMSA", 4) == 0, "animation: no BMSA header");
+    const uint32_t frames = in.get<uint32_t>(), count = in.get<uint32_t>();
+    Animation animation;
+    for (uint32_t i = 0; i < count; ++i) animation.objects.push_back(in.name());
+    // Records of u16 object index and twelve floats.
+    need(count > 0 && static_cast<uint64_t>(frames) * count * 50 == in.size - in.pos,
+         "animation: record size does not match");
+    animation.frames.resize(frames);
+    for (auto& frame : animation.frames) {
+        frame.resize(count);
+        for (uint32_t i = 0; i < count; ++i) {
+            need(in.get<uint16_t>() == i, "animation: record order");
+            frame[i] = in.get<std::array<float, 12>>();
+        }
+    }
+    return animation;
+}
+
+Model load_model(const PakSet& paks, const std::string& path) {
+    const std::string sidecar = path.substr(0, path.rfind('.')) + ".txt";
+    return parse_mesh(paks.read(path), paks.contains(sidecar) ? paks.read(sidecar) : std::vector<uint8_t>());
+}
+
+}  // namespace rr

@@ -1,0 +1,134 @@
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "assets/map.h"
+#include "assets/mesh.h"
+#include "assets/pak.h"
+#include "assets/text.h"
+#include "assets/texture.h"
+#include "re/test.h"
+#include "support.h"
+
+using re::test::check;
+
+namespace {
+
+std::vector<uint8_t> bytes(const std::string& text) {
+    return {text.begin(), text.end()};
+}
+
+bool ends(const std::string& name, const char* suffix) {
+    const std::string s = suffix;
+    return name.size() > s.size() && name.compare(name.size() - s.size(), s.size(), s) == 0;
+}
+
+template <class Parse>
+bool rejects(Parse parse) {
+    try {
+        parse();
+    } catch (const std::runtime_error&) {
+        return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+RE_TEST(mesh_reads_the_text_form) {
+    const std::string text =
+        "Mesh: box\r\nVertices: 3\r\n"
+        " X: 1.0 Y: 2.0 Z: 3.0 U: 0 V: 1 nX: 0 nY: 0 nZ: -1\r\n"
+        " X: 4 Y: 5 Z: 6 U: 0.5 V: 0 nX: 0 nY: 0 nZ: -1\r\n"
+        " X: 7 Y: 8 Z: 9 U: 1 V: 1 nX: 0 nY: 0 nZ: -1\r\n"
+        "Faces: 2\r\n"
+        " A: 0 B: 1 C: 2 nX: 0 nY: 0 nZ: -1 Smoothing: 513 Material: Material #1\r\n"
+        " A: 2 B: 1 C: 0 nX: 0 nY: 0 nZ: 1 Smoothing: 0 Material: RUST\r\n"
+        "Matrix:\r\n1 0 0\r\n0 0 -1\r\n0 1 0\r\nTranslation:\r\n50 60 -70\r\n"
+        "OmniLight: X: 1 Y: 2 Z: 3\r\n";
+    const rr::Model m = rr::parse_mesh(bytes(text), bytes("rust,MET3\r\n"));
+    check(m.objects.size() == 1 && m.objects[0].name == "box" && m.objects[0].vertices.size() == 3, "object");
+    check(m.objects[0].vertices[1].y == 5 && m.objects[0].vertices[1].u == 0.5f, "vertex");
+    check(m.materials.size() == 2 && m.materials[0].texture == "MET3" && m.materials[1].name == "Material #1",
+          "materials of the .txt first, unknown ones without a texture");
+    check(m.objects[0].faces[0].material == 1 && m.objects[0].faces[0].smoothing == 513 &&
+              m.objects[0].faces[1].material == 0,
+          "faces");
+    check(m.objects[0].matrix[5] == -1 && m.objects[0].point[2] == -70, "matrix and translation");
+    check(rejects([] { rr::parse_mesh(bytes("Mesh: a\r\n A: 0 B: 0 C: 0 Smoothing: 0 Material: x\r\n"), {}); }),
+          "a face without its vertices is rejected");
+    check(rejects([] { rr::parse_mesh(bytes("BMSH\xff\xff"), {}); }), "a short binary file is rejected");
+    check(rejects([] { rr::parse_animation(bytes("BMSA")); }), "a short animation is rejected");
+}
+
+RE_TEST_DATA(map_reads_all_maps) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const auto classes = rr::load_obstacle_classes(paks);
+    const std::vector<std::string> names = rr::map_names(paks);
+    std::set<std::string> kinds;
+    int loaded = 0;
+    size_t objects = 0;
+    for (const std::string& name : names) {
+        try {
+            const rr::Map map = rr::load_map(paks, name);
+            for (const rr::MapObject& object : map.objects) {
+                const std::string kind = rr::lower(object.kind);
+                if (classes.count(kind) != 1) check(false, name + ": unknown object " + object.kind);
+                kinds.insert(kind);
+            }
+            objects += map.objects.size();
+            ++loaded;
+        } catch (const std::runtime_error& error) {
+            check(false, name + ": " + error.what());
+        }
+    }
+    check(names.size() == 44 && loaded == 44, std::to_string(loaded) + " of " + std::to_string(names.size()) + " maps");
+    check(objects == 13490, std::to_string(objects) + " placed objects");
+
+    // Every obstacle that stands on a map has its model, and the model its textures.
+    std::set<std::string> missing;
+    for (const std::string& kind : kinds) {
+        const auto found = classes.find(kind);
+        if (found == classes.end()) continue;
+        for (const std::string& part : {found->second.model, found->second.still}) {
+            if (part.empty()) continue;
+            try {
+                for (const rr::Material& material : rr::load_model(paks, "elements/" + part + ".msh").materials) {
+                    const std::string file = "elemtxt/" + material.texture + ".3df";
+                    if (material.texture.empty()) continue;
+                    if (paks.contains(file))
+                        rr::decode_3df(paks.read(file));
+                    else
+                        missing.insert(rr::lower(material.texture));
+                }
+            } catch (const std::runtime_error& error) {
+                check(false, part + ": " + error.what());
+            }
+        }
+    }
+    // The floor switch names a texture the game does not ship.
+    check(missing == std::set<std::string>{"switch"},
+          std::to_string(missing.size()) + " obstacle textures are missing");
+    re::test::progress("maps", loaded, static_cast<int>(names.size()));
+}
+
+RE_TEST_DATA(mesh_reads_all_models) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    int models = 0, animations = 0;
+    for (const std::string& name : paks.names()) {
+        try {
+            if (ends(name, ".msh")) {
+                rr::load_model(paks, name);
+                ++models;
+            } else if (ends(name, ".msa") && name != "elements/metal.msa") {  // shipped too short
+                rr::parse_animation(paks.read(name));
+                ++animations;
+            }
+        } catch (const std::runtime_error& error) {
+            check(false, name + ": " + error.what());
+        }
+    }
+    check(models == 244 && animations == 157,
+          std::to_string(models) + " models, " + std::to_string(animations) + " animations");
+}

@@ -50,9 +50,9 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 | Format | Aufbau | Geprüft |
 |---|---|---|
 | `.msh` binär | `"BMSH"`, u16 Materialzahl, je Material Name und Textur (u8-Länge), dann Blöcke: u32 Art, u32 absolutes Ende, u8-Länge und Name, Inhalt | 164 Dateien, 1889 Objekte |
-| Art 1 | u32 Vertexzahl, je 5 float (x y z u v), u32 Flächenzahl, je 16 Bytes (3 u16 Indizes, u16, u32, u32) | Indizes im Bereich |
+| Art 1 | u32 Vertexzahl, je 5 float (x y z u v), u32 Flächenzahl, je 16 Bytes: 3 u16 Indizes, u16 (immer 0), u32 Glättungsgruppen, u32 Materialindex | Indizes im Bereich; bei 2 Flächen von `lighthan.msh` liegt das Material hinter der Liste |
 | Art 2, Art 3 | 3x3-Matrix bzw. ein Punkt (3 float); Bedeutung **vermutet** Objektachsen und Drehpunkt | Länge stimmt überall |
-| `.msh` Text | `Mesh:`, `Vertices:`, `X: Y: Z: U: V: nX: nY: nZ:`; auch `Omni` und `Spot` (Lichter) | 80 Dateien, noch ohne Leser |
+| `.msh` Text | `Mesh:`, `Vertices:` (`X: Y: Z: U: V: nX: nY: nZ:`), `Faces:` (`A: B: C: ... Smoothing: Material:`), `Matrix:`, `Translation:`; auch `OmniLight` und `SpotLight` (nicht gelesen). Die Textur je Material steht in der `.txt` daneben (`Material,Textur`) | 80 Dateien (`engine/assets/mesh.cpp`, Testfall `mesh_reads_all_models`); `elements/redstill.msh` ist leer |
 | `.msa` | `"BMSA"`, u32 Bilder, u32 Objekte, Namen, dann Bilder mal Objekte Sätze: u16 Objektindex und 3x4-Matrix | 157 Dateien |
 
 `elements/metal.msa` passt nicht (Kopf nennt 100 Bilder, die Datei ist zu kurz) und steht als erwartete Ausnahme in `tools/formats.py`.
@@ -65,12 +65,14 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 | `.bf` Bytes 0 und 1 | Index der Bodentextur in `.dct` | belegt (Bild unten) |
 | `.bf` Bytes 2 bis 8 | Bytes 2 und 3 sind `0xFFFF` oder ein kleiner Wert (**vermutet** zweite Texturlage), Rest **vermutet** Höhe und Begehbarkeit | offen |
 | `.dct` | 138 Texturnamen aus `bkg/` | belegt |
-| `.map` | je Zeile `Objekt,x,y,Drehung,Schalter` in Zellen; alle 13490 Namen stehen in `obstcls.dat` | belegt |
-| `.ir` | Anzahl, dann je Zeile sechs Zahlen, **vermutet** `x y Spieler Waffe Beine Extra`: Startroboter. In Mission A1 neunmal Waffe 8 (Laser), passend zur Missionsbeschreibung | vermutet |
+| `.map` | je Zeile `Objekt,x,y,Drehung,Schalter` in Zellen; alle 13490 Namen stehen in `obstcls.dat`, Drehung 0 bis 3 in Vierteln (einmal 4), Schalter 0 bis 4 ungeklärt | belegt |
+| `.ir` | Anzahl, dann je Zeile sechs Zahlen, **vermutet** `x y Spieler Waffe Beine Extra` (die Anzahl stimmt in allen 44 Karten): Startroboter. In Mission A1 neunmal Waffe 8 (Laser), passend zur Missionsbeschreibung | vermutet |
 | `.trg` | Auslöser als Text: `pos:(x,y) obst_pos:(x,y) type: n name: gateani\|switch` | belegt |
 | `.lts` | Lichter als Text: Ort, Farbe, Stärke, Reichweite | belegt |
 | `.ini` | Schatten, Umgebungslicht, Nebel | belegt |
 | `.lgd`, `.flp`, `.shd` | unbekannt (`.flp` immer 2048 Bytes, `.shd` 65536 Bytes, nur 2 Stück) | offen |
+
+Alle 44 Karten samt Modellen und Texturen ihrer Hindernisse liest die Engine (Testfall `map_reads_all_maps`). `maps/a-10/a-09/` ist eine versehentlich mitgelieferte Kopie, keine Karte. Dem Modell des Bodenschalters fehlt die Textur `elemtxt/switch.3df`.
 
 `tools/render_map.py` zeichnet eine Karte von oben aus `.bf`, `.dct`, den Texturen und `.map`. Bei `a-01` passen Gräben, Pfeile und die Objektreihen an den Grabenrändern zusammen. Ob das Spiel die y-Achse spiegelt, klärt erst das Orakel.
 

@@ -1,0 +1,145 @@
+#include "assets/map.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <stdexcept>
+
+#include "assets/text.h"
+
+namespace rr {
+namespace {
+
+constexpr size_t kCellBytes = 9;
+constexpr uint32_t kMaxSide = 512;  // the largest map of the game has 100 cells
+
+void need(bool ok, const std::string& what) {
+    if (!ok) throw std::runtime_error(what);
+}
+
+int number(const std::string& field, const std::string& where) {
+    char* end = nullptr;
+    const long value = std::strtol(field.c_str(), &end, 10);
+    need(!field.empty() && *end == 0, where + ": not a number: " + field);
+    return static_cast<int>(value);
+}
+
+}  // namespace
+
+std::vector<std::string> map_names(const PakSet& paks) {
+    std::vector<std::string> names;
+    // Only maps/<name>/<name>.bf: maps/a-10/a-09/ is a copy the game ships by mistake.
+    for (const std::string& entry : paks.names()) {
+        if (entry.rfind("maps/", 0) != 0) continue;
+        const std::string name = entry.substr(5, entry.find('/', 5) - 5);
+        if (entry == "maps/" + name + "/" + name + ".bf") names.push_back(name);
+    }
+    return names;
+}
+
+Battlefield load_battlefield(const PakSet& paks, const std::string& name) {
+    const std::string base = "maps/" + name + "/" + name;
+    const std::vector<uint8_t> bf = paks.read(base + ".bf");
+    const auto u32 = [&](size_t at) {
+        return static_cast<uint32_t>(bf[at] | bf[at + 1] << 8 | bf[at + 2] << 16) | static_cast<uint32_t>(bf[at + 3])
+                                                                                        << 24;
+    };
+    need(bf.size() >= 8 && u32(0) >= 1 && u32(4) >= 1 && u32(0) <= kMaxSide && u32(4) <= kMaxSide &&
+             bf.size() == 8 + static_cast<size_t>(u32(0)) * u32(4) * kCellBytes,
+         base + ".bf: bad size");
+
+    Battlefield field;
+    field.width = static_cast<int>(u32(0));
+    field.height = static_cast<int>(u32(4));
+    field.textures = text_lines(paks.read(base + ".dct"));
+    field.cells.resize(static_cast<size_t>(field.width) * field.height);
+    for (size_t i = 0; i < field.cells.size(); ++i) {
+        const uint8_t* bytes = bf.data() + 8 + i * kCellBytes;
+        Cell& cell = field.cells[i];
+        cell.texture = static_cast<uint16_t>(bytes[0] | bytes[1] << 8);
+        for (size_t k = 0; k < cell.rest.size(); ++k) cell.rest[k] = bytes[2 + k];
+        need(cell.texture < field.textures.size(), base + ".bf: texture index out of range");
+    }
+    return field;
+}
+
+Map load_map(const PakSet& paks, const std::string& name) {
+    const std::string base = "maps/" + name + "/" + name;
+    Map map;
+    map.field = load_battlefield(paks, name);
+
+    for (const std::string& line : text_lines(paks.read(base + ".map"))) {
+        const std::vector<std::string> f = split(line, ',');
+        const std::string where = base + ".map";
+        need(f.size() == 5, where + ": " + line);
+        map.objects.push_back(
+            {f[0], number(f[1], where), number(f[2], where), number(f[3], where), number(f[4], where)});
+    }
+
+    int lights = -1;
+    for (const std::string& line : text_lines(paks.read(base + ".lts"))) {
+        if (std::sscanf(line.c_str(), "LightNo=%d", &lights) == 1) continue;
+        Light l{};
+        need(std::sscanf(line.c_str(), "x=%f y=%f z=%f r=%f g=%f b=%f intensity=%f range=%f shadow=%d", &l.x, &l.y,
+                         &l.z, &l.r, &l.g, &l.b, &l.intensity, &l.range, &l.shadow) == 9,
+             base + ".lts: " + line);
+        map.lights.push_back(l);
+    }
+    need(lights == static_cast<int>(map.lights.size()), base + ".lts: LightNo does not match");
+
+    MapSettings& s = map.settings;
+    for (const std::string& line : text_lines(paks.read(base + ".ini"))) {
+        const std::vector<std::string> f = split(line, '=');
+        if (f.size() != 2) continue;  // the section
+        const float value = std::strtof(f[1].c_str(), nullptr);
+        if (f[0] == "lightX")
+            s.light_x = value;
+        else if (f[0] == "lightY")
+            s.light_y = value;
+        else if (f[0] == "lightZ")
+            s.light_z = value;
+        else if (f[0] == "shadow_level")
+            s.shadow_level = static_cast<int>(value);
+        else if (f[0] == "battlefieldAmbient")
+            s.ground_ambient = value;
+        else if (f[0] == "obstacleAmbient")
+            s.object_ambient = value;
+        else if (f[0] == "fogScale")
+            s.fog_scale = value;
+        else if (f[0] == "fogColor")
+            s.fog_color = static_cast<int>(value);
+    }
+
+    for (const std::string& line : text_lines(paks.read(base + ".trg"))) {
+        Trigger t{};
+        char kind[32] = {};
+        need(std::sscanf(line.c_str(), "pos:(%d,%d) obst_pos:(%d,%d) type: %d name: %31s", &t.x, &t.y, &t.obstacle_x,
+                         &t.obstacle_y, &t.type, kind) == 6,
+             base + ".trg: " + line);
+        t.name = kind;
+        map.triggers.push_back(t);
+    }
+
+    const std::vector<std::string> robots = text_lines(paks.read(base + ".ir"));
+    need(!robots.empty() && number(robots[0], base + ".ir") == static_cast<int>(robots.size()) - 1,
+         base + ".ir: bad count");
+    for (size_t i = 1; i < robots.size(); ++i) {
+        StartRobot r{};
+        need(std::sscanf(robots[i].c_str(), "%d %d %d %d %d %d", &r[0], &r[1], &r[2], &r[3], &r[4], &r[5]) == 6,
+             base + ".ir: " + robots[i]);
+        map.robots.push_back(r);
+    }
+    return map;
+}
+
+std::map<std::string, ObstacleClass> load_obstacle_classes(const PakSet& paks) {
+    std::map<std::string, ObstacleClass> classes;
+    for (const std::string& line : text_lines(paks.read("obstcls.dat"))) {
+        const std::vector<std::string> f = split(line, ',');
+        need(f.size() == 4 || f.size() == 5, "obstcls.dat: " + line);
+        classes[lower(f[0])] = {f[1], number(f[2], "obstcls.dat"), number(f[3], "obstcls.dat"),
+                                f.size() == 5 ? f[4] : std::string()};
+    }
+    return classes;
+}
+
+}  // namespace rr
