@@ -39,7 +39,7 @@ Epic #5277. Angelegt und nacheinander gesperrt: #5278 (Schritt 1), #5279 (Schrit
 
 Schritte 4 bis 8 sind #5291 bis #5295, ebenfalls Kinder von #5277 und nacheinander gesperrt (Schritt 4 wartet auf #5280).
 
-**Noch ohne Karte: Meilenstein 2 (Red Star 2 bis 16) und Meilenstein 3 (Terraflux, Finale, danach Komfort und Release).** #5287 legt dafür je ein Epic mit einer Zerlegungskarte an, sobald das Board wieder neue Karten annimmt.
+Meilenstein 2 (Red Star 2 bis 16) ist Epic #5312 mit der Zerlegungskarte #5313 (wartet auf #5295). Meilenstein 3 (Terraflux, Finale, danach Komfort und Release) ist Epic #5314 mit der Zerlegungskarte #5315 (wartet auf #5312).
 
 ## Nach Meilenstein 1
 
