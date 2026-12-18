@@ -50,6 +50,8 @@ public:
     virtual bool begin_frame(int width, int height, uint32_t clear) = 0;
     // What is drawn after this covers what is there, however deep it lies.
     virtual void clear_depth() = 0;
+    // While on, what is drawn is added to what is there, channel by channel up to white, and leaves the depth as it is.
+    virtual void set_adding(bool on) = 0;
     // Triangle list; count is a multiple of 3.
     virtual void draw(int texture, const Vertex* vertices, int count) = 0;
     // Shows the frame in the window and copies it to readback if given.

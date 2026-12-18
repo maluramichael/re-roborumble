@@ -126,6 +126,9 @@ public:
         device_->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
         device_->SetRenderState(D3DRS_ZENABLE, TRUE);
         device_->SetRenderState(D3DRS_ZFUNC, D3DCMP_GREATEREQUAL);
+        device_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
+        device_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+        set_adding(false);
         device_->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
         device_->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
         device_->SetPixelShader(shader_.get());
@@ -134,6 +137,11 @@ public:
     }
 
     void clear_depth() override { device_->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 0.0f, 0); }
+
+    void set_adding(bool on) override {
+        device_->SetRenderState(D3DRS_ALPHABLENDENABLE, on ? TRUE : FALSE);
+        device_->SetRenderState(D3DRS_ZWRITEENABLE, on ? FALSE : TRUE);
+    }
 
     void draw(int texture, const Vertex* vertices, int count) override {
         if (count < 3) return;

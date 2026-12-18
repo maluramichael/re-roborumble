@@ -53,8 +53,11 @@ public:
         frame_.height = height;
         frame_.pixels.assign(static_cast<size_t>(width) * height, clear | 0xFF000000u);
         depth_.assign(frame_.pixels.size(), 0.0f);
+        adding_ = false;
         return true;
     }
+
+    void set_adding(bool on) override { adding_ = on; }
 
     void clear_depth() override { depth_.assign(depth_.size(), 0.0f); }
 
@@ -125,7 +128,7 @@ private:
                 const double depth = (w0 * p[0].z + w1 * p[1].z + w2 * p[2].z) / area;
                 const float z = static_cast<float>(std::floor(depth * 0xFFFFFF + 0.5));
                 if (z < depth_[at]) continue;
-                depth_[at] = z;
+                if (!adding_) depth_[at] = z;
                 const double q = w0 * p[0].q + w1 * p[1].q + w2 * p[2].q;
                 const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / q;
                 const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / q;
@@ -140,12 +143,20 @@ private:
                     };
                     texel = (texel & 0xFF000000u) | mix(16, &Point::r) | mix(8, &Point::g) | mix(0, &Point::b);
                 }
-                frame_.pixels[at] = texel;
+                frame_.pixels[at] = adding_ ? add(frame_.pixels[at], texel) : texel;
             }
         }
     }
 
+    static uint32_t add(uint32_t under, uint32_t over) {
+        uint32_t sum = 0xFF000000u;
+        for (int shift = 0; shift < 24; shift += 8)
+            sum |= std::min<uint32_t>((under >> shift & 255) + (over >> shift & 255), 255) << shift;
+        return sum;
+    }
+
     HWND window_;
+    bool adding_ = false;
     Image frame_;
     std::vector<float> depth_;  // 24 bit steps, larger is nearer
     std::vector<Image> textures_;

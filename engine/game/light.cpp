@@ -135,8 +135,9 @@ void ShadowMask::cast(const std::array<Position, 3>& triangle) {
 
 uint32_t ShadowMask::shade(uint32_t light, int x, int y) const {
     int sum = 0;
+    // Two texels beside each other in row 2y and two in row 2y + 2: the original skips the row between them.
     for (int i = 0; i < 4; ++i) {
-        const size_t at = static_cast<size_t>(2 * y + i / 2) * kSide + 2 * x + i % 2;
+        const size_t at = static_cast<size_t>(2 * y + i / 2 * 2) * kSide + 2 * x + i % 2;
         sum += at < mask_.size() && mask_[at] ? level_ : 255;
     }
     const uint32_t s = static_cast<uint32_t>(sum / 4);

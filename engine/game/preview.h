@@ -32,6 +32,7 @@ struct Ground {
     std::vector<uint32_t> light;  // row by row, (width + 1) * (height + 1) corners; may be empty (full light)
     std::vector<uint8_t> turns;      // row by row, how the texture lies in the cell (Cell::turn); may be empty
     std::vector<uint8_t> diagonals;  // as Map::diagonals; may be empty
+    std::vector<uint32_t> liquid;    // row by row, the colour of the water, acid or ice in the cell, 0 without; may be empty
 };
 
 // The triangles of a map, by texture. The textures live in the renderer the scene was made with.
@@ -46,6 +47,7 @@ struct Scene {
         // For the triangles that show the texture smaller than it is: a copy of half its size (or texture again).
         int half = 0;
         int width = 1, height = 1;  // of texture, in texels
+        bool adding = false;        // added to what lies below it (liquids)
     };
     std::vector<Batch> batches;
     // The first `ground` batches are the ground: everything after them stands on it and is never hidden by it, as in

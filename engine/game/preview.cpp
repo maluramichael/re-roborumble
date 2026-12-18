@@ -102,6 +102,12 @@ std::array<float, 2> ground_uv(uint8_t turn, int dx, int dy) {
     return {u < 0 ? u + 1 : u, v < 0 ? v + 1 : v};
 }
 
+// Split from the top right to the bottom left instead of from the top left to the bottom right.
+bool split_backwards(const Ground& ground, int x, int y) {
+    const size_t bit = static_cast<size_t>(y) * 128 + x;
+    return bit / 8 < ground.diagonals.size() && (ground.diagonals[bit / 8] >> bit % 8 & 1) != 0;
+}
+
 // The corners of a cell are those of the cells around it: one height per point of the grid.
 void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y) {
     const size_t cell = static_cast<size_t>(y) * ground.width + x;
@@ -118,8 +124,51 @@ void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y
         return Scene::Point{at[0], at[1], z, uv[0], uv[1], light};
     };
     const Scene::Point a = corner(0, 0), b = corner(1, 0), c = corner(1, 1), d = corner(0, 1);
-    const size_t bit = static_cast<size_t>(y) * 128 + x;
-    if (bit / 8 < ground.diagonals.size() && ground.diagonals[bit / 8] >> bit % 8 & 1)
+    if (split_backwards(ground, x, y))
+        out.insert(out.end(), {b, c, d, b, d, a});
+    else
+        out.insert(out.end(), {a, b, c, a, c, d});
+}
+
+// The liquids of the original (adjust.ini: wuc_water_color, wuc_acid_color, wuc_ice_color), by the name of the second
+// layer of a cell. It paints no texture of theirs.
+uint32_t liquid_colour(const std::string& texture) {
+    if (texture.empty()) return 0;
+    switch (texture[0] | 0x20) {
+        case 'w': return 0x0010A0;
+        case 'a': return 0x004000;
+        case 'i': return 0x808080;
+        default: return 0;
+    }
+}
+
+// The surface of a liquid in a cell: flat, a little below the ground of level 0, waving (still here, at time 0), and the
+// brighter the more light its corner gets. A corner on level 0 is the shore and gets the least. The original ORs the
+// colour onto the ground in 16 bit; Direct3D 9 cannot, so both backends add it.
+void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int y) {
+    const auto level = [&](int cx, int cy) -> int {
+        if (ground.levels.empty() || cx >= ground.width || cy >= ground.height) return 0;
+        return ground.levels[static_cast<size_t>(cy) * ground.width + cx];
+    };
+    // Only in a pit: elsewhere the ground covers it.
+    if (level(x, y) + level(x + 1, y) + level(x, y + 1) + level(x + 1, y + 1) == 0) return;
+    const auto corner = [&](int dx, int dy) {
+        const int cx = x + dx, cy = y + dy;
+        const float wave = std::sin((cy + 2 * cx) * 64 * kTurn);
+        const uint32_t light =
+            ground.light.empty() ? 0xFFFFFF : ground.light[static_cast<size_t>(cy) * (ground.width + 1) + cx];
+        const float factor = level(cx, cy) ? 0.7f + 0.15f * wave : 0.0f;
+        const float grey = 0.59f * (light >> 16 & 255) + 0.3f * (light >> 8 & 255) + 0.11f * (light & 255);
+        // Of 16 steps, 1 to 14; the colour table of the original has 256 entries, one sixteenth of a step each.
+        const int entry = static_cast<int>(std::clamp(factor * grey * 1.2f / 17, 1.0f, 14.0f) * 16);
+        const uint32_t shine = static_cast<uint32_t>((entry * 255 + 128) / 256) * 0x010101u;
+        const std::array<float, 2> at = ground_corner(ground, cx, cy);
+        // Half a unit lower than the original: exactly at 60 the line where the surface cuts a slope is a tie in the
+        // depth test of some pixels, which the two backends break differently.
+        return Scene::Point{at[0], at[1], -(60.5f + 10 * wave), 0.5f, 0.5f, shine};
+    };
+    const Scene::Point a = corner(0, 0), b = corner(1, 0), c = corner(1, 1), d = corner(0, 1);
+    if (split_backwards(ground, x, y))
         out.insert(out.end(), {b, c, d, b, d, a});
     else
         out.insert(out.end(), {a, b, c, a, c, d});
@@ -282,12 +331,25 @@ void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
     const size_t first = scene.batches.size();
     for (const Image& texture : ground.textures)
         scene.batches.push_back(batch_of(renderer, texture.pixels.empty() ? Image{1, 1, {0xFF000000u}} : texture));
-    scene.ground = scene.batches.size();
+    // The liquids after the ground, which hides them where it is higher, and before what stands on it.
+    std::map<uint32_t, size_t> liquids;
     for (int y = 0; y < ground.height; ++y)
         for (int x = 0; x < ground.width; ++x) {
-            const size_t index = ground.cells[static_cast<size_t>(y) * ground.width + x];
+            const size_t cell = static_cast<size_t>(y) * ground.width + x;
+            const size_t index = ground.cells[cell];
             if (index < ground.textures.size()) add_cell(scene.batches[first + index].points, ground, x, y);
+            if (ground.liquid.empty() || !ground.liquid[cell]) continue;
+            auto found = liquids.find(ground.liquid[cell]);
+            if (found == liquids.end()) {
+                found = liquids.emplace(ground.liquid[cell], scene.batches.size()).first;
+                Scene::Batch batch = batch_of(renderer, Image{1, 1, {0xFF000000u | ground.liquid[cell]}});
+                batch.adding = true;
+                scene.batches.push_back(std::move(batch));
+            }
+            // ponytail: what stands in a liquid is not tinted; the original draws liquids last of all.
+            add_liquid(scene.batches[found->second].points, ground, x, y);
         }
+    scene.ground = scene.batches.size();
 }
 
 Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer) {
@@ -300,6 +362,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         ground.levels.push_back(std::min<uint8_t>(cell.level, 4));
         ground.jitter.insert(ground.jitter.end(), cell.jitter.begin(), cell.jitter.end());
         ground.turns.push_back(cell.turn);
+        ground.liquid.push_back(cell.liquid == kNoTexture ? 0 : liquid_colour(map.field.textures[cell.liquid]));
     }
     ground.diagonals = map.diagonals;
     for (const std::string& texture : map.field.textures) {
@@ -410,6 +473,7 @@ Image render_preview(const Scene& scene, const Camera& camera, Renderer& rendere
                 to.insert(to.end(), {a, b, c});
             }
         }
+        renderer.set_adding(batch.adding);
         renderer.draw(batch.texture, vertices.data(), static_cast<int>(vertices.size()));
         renderer.draw(batch.half, halves.data(), static_cast<int>(halves.size()));
     }

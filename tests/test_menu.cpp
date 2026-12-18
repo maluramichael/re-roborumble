@@ -140,6 +140,10 @@ RE_TEST(light_and_shadow_as_the_original) {
     shadow.cast({rr::Position{-10, -10, 50}, rr::Position{300, -10, 50}, rr::Position{-10, 300, 50}});
     check(shadow.shade(0xBEBEBE, 0, 0) == 0x0E0E0E, "shaded: shadow_level 20 of 256");
     check(shadow.shade(0xBEBEBE, 2, 2) == 0xBDBDBD, "outside the triangle");
+
+    rr::ShadowMask below(sun, 2, 2);
+    below.cast({rr::Position{-10, 75, 50}, rr::Position{300, 75, 50}, rr::Position{-10, 125, 50}});
+    check(below.shade(0xBEBEBE, 0, 0) == 0x656565, "the second texel row of a corner is two rows further");
 }
 
 RE_TEST_DATA(preview_renders_every_map) {
