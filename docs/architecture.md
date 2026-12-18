@@ -1,6 +1,6 @@
 # Architecture
 
-An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. Today it shows the main menu, the talk with Zuom IV; the game itself is still to be written.
+An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. Today it runs from the president's talk over the choice of the side to the briefing of the first mission with its preview; the game itself is still to be written.
 
 ## Layers
 
@@ -17,7 +17,7 @@ app        command line, wiring, main loop, sound
 
 | Folder | Responsibility | Depends on |
 |---|---|---|
-| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: the main menu, composed at 640x480 | assets |
+| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, composed at 640x480; `preview.cpp`: the camera files and the view of the ground in the briefing | assets |
 | `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt` | |
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
 | `engine/platform` | Win32 window | anvil |
@@ -49,7 +49,7 @@ The contract between the program and a renderer is `engine/gfx/renderer.h`. Both
 
 | I want to | Look at |
 |---|---|
-| change a talk or the menu picture | `engine/game/`, `tests/test_menu.cpp`, compare with `tools/oracle/scenarios/menu.txt` |
+| change a talk or the menu picture | `engine/game/`, `tests/test_menu.cpp`, compare with `tools/oracle/scenarios/menu.txt` and `briefing.txt`, `briefing-b.txt` |
 | add a command line switch | `app/options.cpp`, `tests/test_app.cpp` |
 | read another file format | `engine/assets/`, a case in `tests/` that reads every such file |
 | draw something new | `engine/gfx/renderer.h`, both backends |

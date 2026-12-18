@@ -30,6 +30,17 @@ struct DialogFile {
 
 DialogFile parse_dialog(const std::string& text);
 
+// A sentence of the talk before a new campaign (intro.scr).
+struct IntroLine {
+    enum class Who { kPresident, kSideA, kSideB };
+    Who who;
+    std::vector<std::string> lines;
+};
+
+// Lines "president_text ..." and "side_a_text ..." go on while they end in a backslash; the other lines of the script
+// only fade the picture in.
+std::vector<IntroLine> parse_intro(const std::string& text);
+
 // What a label leads to.
 struct Talk {
     bool shown = false;  // false: nothing to say

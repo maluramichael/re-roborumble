@@ -96,7 +96,7 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 | `adjust.ini` | viele Stellgrößen (Ton, Kamera, Alien, Abspann, Testschalter wie `free_camera`, `disable_intro`) |
 | `level1.ini` | Zuordnung der Teile je Seite, Produktionszeiten |
 | `maps/levels.txt` | Reihenfolge: je Seite 16 Missionen, dann `gameover` |
-| `lev-a-N.seq`, `lev-b-N.seq` | Anzahl und Punkte, **vermutet** Kamerafahrt der Missionsvorschau |
+| `lev-a-N.seq`, `lev-b-N.seq` | Kameras der Mission, siehe „Missionsvorschau“ unten |
 | `*.dlg` | Gesprächsskript: Marken, `TALKER`, `YOU`, `SWITCH`, `IF`, `GOTO` und Befehle wie `OPEN_LEVEL_PREVIEW`, `RUNBANDIT`, `LISTBOOSTERS`, `STARTSERVER` |
 | `intro.scr`, `*.dsc` | Vorspanntexte und Untertitel zu den Videos |
 | `lang.ini` | alle Oberflächentexte, mit Nummern |
@@ -108,11 +108,39 @@ Das ganze Menü ist ein Gespräch: Der Roboter `Zuom IV` ist das Hauptmenü, Pr�
 
 Alle Maße in Pixeln bei 640x480, umgesetzt in `engine/game/menu.cpp`.
 
-- Hintergrund `briefing/bg.tga`, Anführer `briefing/a/leader.tga` bei (43, 40), sprechende Figur `briefing/a/<figur>.tga` bei (400, 200), Grün ist durchsichtig. Unten fünf Knöpfe (`g_` grau, `s_` gewählt) in der Reihenfolge der Namen 300 bis 304 aus `lang.ini`; um den gewählten ein gelber Rahmen, dessen Helligkeit sinusförmig mit 20 Bildern Periode schwankt.
+- Hintergrund `briefing/bg.tga`, Anführer `briefing/a/leader.tga` (Terraflux `briefing/b/`) bei (43, 40), sprechende Figur `briefing/a/<figur>.tga` bei (400, 200), Grün ist durchsichtig. Unten fünf Knöpfe (`g_` grau, `s_` gewählt) in der Reihenfolge der Namen 300 bis 304 aus `lang.ini`; um den gewählten ein gelber Rahmen, dessen Helligkeit sinusförmig mit 20 Bildern Periode schwankt.
 - Sprechblasen: Verlauf aus `talk_color1..4`, Rahmen `talk_window_frame` (`adjust.ini`), Zipfel 24 lang und 24 hoch. Figuren sprechen rechtsbündig bis x = 421, die Antworten stehen ab x = 230. Zeilenabstand 19 bei Rede, 25 bei Antworten.
 - Bei den Antworten zählt nur die Höhe der Maus, nicht ihre x-Position. Tasten (Pfeile, Enter, Esc) haben im Menü des Originals keine Wirkung.
 - Name eines Knopfs nach `talker_desc_timeout` (800 ms) an der Mausposition, Schrift `eusml2`.
 - Klickton `wav/menu1.wav`: **vermutet** aus den Aufrufstellen in der Exe, nicht gehört (das Orakel läuft stumm).
+
+## Vorspann und Anführerwahl (belegt am Bild des Originals)
+
+Umgesetzt in `engine/game/menu.cpp`.
+
+- Das Programm beginnt mit dem Gespräch des Präsidenten: acht Sätze aus `intro.scr` (`president_text`, `side_a_text`, `side_b_text`, ein `\` am Zeilenende setzt den Satz fort) vor `intro/prestalk.tga`, weiter mit der linken Maustaste. „Neue Kampagne starten“ führt wieder hierher.
+- Sprechblasen des Vorspanns: breiteste Zeile + 41 breit, 20 je Zeile + 21 hoch (die des Gesprächs sind 36 und 18). Präsident: linke obere Ecke (190, 260), Zipfel links. Anführer a: rechte obere Ecke (451, 130); Anführer b: rechte untere Ecke (431, 441).
+- Danach `intro/cyl.tga` mit „Wählen Sie einen Anführer“ (`lang.ini` 0 bis 2, `bigfont`); unter der Maus der Name der Seite (506 Firepower, 507 Brainpower). Oben Red Star, unten Terraflux. Die genauen Klickflächen des Originals sind nicht gemessen, die Rechtecke in `menu.cpp` sind **vermutet**.
+- Terraflux nutzt `briefing/b/` (`leader.tga` hat grünen Hintergrund), die Namen 310 bis 314 und `b-*.dlg`.
+
+## Missionsvorschau (belegt am Bild des Originals)
+
+`lev-a-N.seq`: erste Zeile die Anzahl, dann je Kamera `Blickrichtung Neigung x y z 90`. Die erste Kamera zeigt das Briefing nicht (**vermutet**: Kamera beim Missionsstart). `OPEN_LEVEL_PREVIEW` zeigt die zweite, jedes `ADVANCE_LEVEL_PREVIEW` die nächste. Die Ansichten stehen still, es gibt keine Kamerafahrt. Die sechste Zahl hatte keine sichtbare Wirkung.
+
+- Fenster 180x135 ab (271, 73).
+- Winkel in 256stel einer Umdrehung. Neigung 0 blickt senkrecht nach unten, A1 nutzt -35 (49 Grad).
+- (x, y) ist der Bodenpunkt in der Fenstermitte, eine Zelle misst 200. Der Abstand des Auges entlang der Blickachse ist -z.
+- Brennweite 180 Pixel waagrecht, 168,75 senkrecht.
+- Blickrichtung 0: rechts ist +x, unten ist +y. Mit wachsender Blickrichtung dreht sich die Karte im Uhrzeigersinn.
+- Texturen liegen mit u nach +x und v nach +y in der Zelle. Außerhalb der Karte ist es schwarz.
+
+Gemessen mit einer Probekarte in der Kopie des Orakels: in `maps/a-01` die Bodentexturen durch ein Schachbrett ersetzt, `.map` leer, `.lts` ohne Lichter, `Ambient=255`. Die Engine liest dieselben Dateien und trifft Zellgrenzen und Kartenrand in beiden Ansichten; nach Angleich der Helligkeit weichen 7 und 11 % des Fensters ab (Pflanzen, Licht, Senke).
+
+Offen für Schritt 5:
+
+- Die Engine zeichnet nur den Boden. Es fehlen Hindernisse, Modelle, Lichter und Umgebungslicht.
+- Selbst mit `Ambient=255` ist das Original dunkler: Faktor 0,67 bis 0,73 gegen die Texturfarbe.
+- Der Boden ist nicht eben: A1 hat auch auf der Probekarte eine Senke (zweite Ansicht). **Vermutet** aus den Bytes 6 bis 8 der `.bf`.
 
 ## Werkzeuge
 

@@ -27,7 +27,68 @@ const char* const kScript =
     ":ask\r\nYOU\r\n  >>gone\r\n    Volume #sound_fx_volume\r\n  >>start\r\n    No\r\nQUESTION I need...\r\n\r\n"
     ":later\r\nSWITCH\r\nRUNBANDIT\r\nIF SEEN > 0 THEN ask\r\n\r\n:end";
 
+// Through the talk of the president (eight sentences) to the choice of the leader.
+void skip_intro(rr::Menu& menu) {
+    for (int i = 0; i < 8; ++i) menu.click(320, 440);
+}
+
+// As in tools/oracle/scenarios/menu.txt: the Red Star leader, then Zuom IV wakes and greets.
+void to_the_greeting(rr::Menu& menu) {
+    skip_intro(menu);
+    menu.click(530, 130);
+    menu.click(360, 435);
+    menu.take_sounds();
+    menu.take_unbuilt();
+}
+
 }  // namespace
+
+RE_TEST(intro_reads_its_script) {
+    const std::vector<rr::IntroLine> intro = rr::parse_intro(
+        "black\r\nfadein intro\\a.tga\r\n\r\npresident_text One\\\r\ntwo\r\n\r\nside_b_text Three\r\nside_a_text Four");
+    check(intro.size() == 3, "three sentences, the other commands say nothing");
+    check(intro.size() == 3 && intro[0].who == rr::IntroLine::Who::kPresident &&
+              intro[0].lines == std::vector<std::string>{"One", "two"},
+          "a backslash goes on in the next line");
+    check(intro.size() == 3 && intro[1].who == rr::IntroLine::Who::kSideB && intro[2].who == rr::IntroLine::Who::kSideA,
+          "who speaks");
+}
+
+// The numbers are those of the original on a map of checkered ground (docs/exploration.md).
+RE_TEST(preview_sees_the_ground_as_the_original) {
+    const std::vector<rr::Camera> cameras =
+        rr::parse_seq("2\r\n0 -35 4100 4100 -1500 90\r\n90 0 4100 4100 -1500 90\r\n");
+    check(cameras.size() == 2 && cameras[0].pitch == -35 && cameras[1].heading == 90, "seq");
+    bool thrown = false;
+    try {
+        rr::parse_seq("3\r\n0 0 0 0 0 90\r\n");
+    } catch (const std::exception&) {
+        thrown = true;
+    }
+    check(thrown, "a short seq is refused");
+
+    rr::Ground ground;
+    ground.width = ground.height = 41;
+    for (int y = 0; y < 41; ++y)
+        for (int x = 0; x < 41; ++x)
+            ground.cells.push_back(static_cast<uint16_t>(x == 23 && y == 20 ? 2 : (x + y) % 2));
+    for (const uint32_t colour : {0xFFFF0000u, 0xFF00FF00u, 0xFF0000FFu}) ground.textures.push_back({1, 1, {colour}});
+
+    // Tilted: the rows where one cell gives way to the next, down the column 86 of the window.
+    const rr::Image tilted = rr::render_preview(ground, cameras[0]);
+    std::vector<int> borders;
+    for (int y = 1; y < tilted.height; ++y)
+        if (tilted.pixels[y * 180 + 86] != tilted.pixels[(y - 1) * 180 + 86]) borders.push_back(y);
+    const std::vector<int> original = {5, 10, 16, 22, 29, 38, 48, 61, 75, 93, 117};
+    bool close = borders.size() == original.size();
+    for (size_t i = 0; close && i < original.size(); ++i) close = std::abs(borders[i] - original[i]) <= 1;
+    check(close, "cell borders of the tilted view");
+
+    // Turned by 90 of 256, straight down: the cell three to the east appears down and to the left.
+    const rr::Image turned = rr::render_preview(ground, cameras[1]);
+    check(turned.pixels[120 * 180 + 47] == 0xFF0000FFu, "the marked cell");
+    check(rr::render_preview(ground, {0, 0, -9000, -9000, -1500}).pixels[0] == 0xFF000000u, "black beyond the map");
+}
 
 RE_TEST(dialog_reads_and_runs_a_script) {
     const rr::DialogFile file = rr::parse_dialog(kScript);
@@ -255,9 +316,10 @@ RE_TEST_DATA(menu_runs_and_renders) {
         menu.tick(1000);
     };
 
+    check(menu.screen() == rr::Menu::Screen::kIntro && menu.take_sounds().empty(), "the intro starts silent");
+    to_the_greeting(menu);
     menu.move(600, 300);
     shot(L"menu-gruss");
-    check(menu.take_sounds().empty(), "silent until something is clicked");
     click_and_leave(200, 250);
     shot(L"menu-haupt");
     check(menu.take_sounds() == std::vector<std::string>{"wav/menu1.wav"}, "a click sounds");
@@ -308,9 +370,9 @@ RE_TEST_DATA(menu_runs_and_renders) {
     click_and_leave(200, 250);
     menu.click(300, 145);  // "Ja"
     menu.move(600, 300);
-    check(menu.take_unbuilt() == std::vector<std::string>{"do_newgame"}, "reported");
-    check(!menu.quit() && menu.picture().pixels != main_menu, "a notice instead");
-    click_and_leave(200, 250);
+    check(menu.take_unbuilt().empty() && menu.screen() == rr::Menu::Screen::kIntro, "the campaign starts over");
+    check(!menu.quit() && menu.picture().pixels != main_menu, "with the president");
+    to_the_greeting(menu);
 
     // Keys: escape asks, up and down choose, return takes.
     menu.key(re::kVkEscape);
@@ -322,4 +384,94 @@ RE_TEST_DATA(menu_runs_and_renders) {
     check(!menu.quit(), "the robot says goodbye first");
     menu.key(re::kVkReturn);
     check(menu.quit(), "Spiel verlassen");
+}
+
+// From the main menu to the preview of the first mission, as tools/oracle/scenarios/briefing.txt does it in the
+// original (Terraflux: briefing-b.txt). The pictures are left in briefing-shots for tools/oracle_compare.py
+// (docs/slice.md).
+RE_TEST_DATA(briefing_leads_to_the_preview) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::Menu menu(paks);
+    const std::wstring folder = rr::test::exe_folder() + L"\\briefing-shots";
+    CreateDirectoryW(folder.c_str(), nullptr);
+    const auto shot = [&](const wchar_t* name) {
+        check(rr::write_png(folder + L"\\" + name + L".png", menu.picture()), "picture written");
+    };
+    const auto click = [&](int x, int y, int rest_x = 600, int rest_y = 300) {
+        menu.click(x, y);
+        menu.move(rest_x, rest_y);
+    };
+    // Main menu, "new campaign", "yes".
+    to_the_greeting(menu);
+    click(200, 250);
+    click(300, 70);
+    click(200, 250);
+    click(300, 145);
+    check(menu.screen() == rr::Menu::Screen::kIntro, "new campaign");
+
+    menu.move(600, 300);
+    shot(L"01-vorspann");
+    for (int i = 1; i <= 8; ++i) {
+        menu.click(320, 440);
+        if (i == 3) shot(L"01-seite-b");
+        if (i == 5) shot(L"01-seite-a");
+    }
+    check(menu.screen() == rr::Menu::Screen::kChoose, "choose a leader");
+    menu.move(320, 440);
+    shot(L"02-anfuehrer");
+    menu.move(530, 380);
+    shot(L"02-brainpower");
+    click(530, 130, 320, 240);
+    check(menu.screen() == rr::Menu::Screen::kTalk && menu.side() == 0, "Red Star");
+    shot(L"03-gespraech");
+
+    click(200, 250);
+    click(200, 250);  // "A woman?"
+    click(200, 250);
+    click(300, 169, 600, 300);  // the second of the two answers
+    click(200, 300);
+    shot(L"05-missionsfrage");
+    click(380, 141, 380, 141);
+    check(menu.preview() == 1, "the first view");
+    shot(L"br-1");
+    click(200, 250);
+    check(menu.preview() == 2, "the second view");
+    shot(L"br-2");
+    click(200, 250);
+    check(menu.preview() == 0, "closed");
+    shot(L"br-3");
+    click(200, 250);
+    shot(L"br-frage");
+    check(menu.take_unbuilt().empty(), "nothing on the way is unbuilt");
+    click(300, 169);  // "start the mission"
+    click(200, 250);
+    check(menu.take_unbuilt() == std::vector<std::string>{"play_level"}, "the mission itself is not built yet");
+
+    // Terraflux: its own president's representative, its own briefing. A second start of the game.
+    rr::Menu other(paks);
+    const auto go = [&](int x, int y, int rest_x = 600, int rest_y = 300) {
+        other.click(x, y);
+        other.move(rest_x, rest_y);
+    };
+    const auto picture = [&](const wchar_t* name) {
+        check(rr::write_png(folder + L"\\" + name + L".png", other.picture()), "picture written");
+    };
+    skip_intro(other);
+    go(530, 380, 320, 240);
+    check(other.screen() == rr::Menu::Screen::kTalk && other.side() == 1, "Terraflux");
+    picture(L"b-gespraech");
+    go(200, 250);  // after her greeting
+    go(300, 144);
+    go(200, 250);  // after the names
+    go(300, 125);
+    go(200, 250);
+    picture(L"b-frage");
+    go(300, 118, 300, 118);  // "What is my first task?"
+    go(200, 250);
+    check(other.preview() == 1, "a view of b-01");
+    picture(L"b-br-1");
+    go(200, 250);
+    check(other.preview() == 2, "and the next");
+    picture(L"b-br-2");
+    check(other.take_unbuilt().empty(), "nothing unbuilt");
 }

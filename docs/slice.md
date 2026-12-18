@@ -4,11 +4,11 @@ Meilenstein 1 aus `plan.md`, in Spielreihenfolge. Ein Schritt ist erst fertig, w
 
 | Prüfpunkt | Was man sieht | Schritt | Engine |
 |---|---|---|---|
-| `01-vorspann` | Gespräch mit dem Präsidenten, Porträts beider Anführer, Hinweis „Weiter mit linker Maustaste" | 3 | offen |
-| `02-anfuehrer` | „Wählen Sie einen Anführer" | 4 | offen |
-| `03-gespraech` | Gesprächsrahmen mit Konto ($2 500 000), Vertreterin spricht, fünf Figuren unten | 4 | offen |
+| `01-vorspann` | Gespräch mit dem Präsidenten, Porträts beider Anführer, Hinweis „Weiter mit linker Maustaste" | 3 | gleicht (`briefing.txt`) |
+| `02-anfuehrer` | „Wählen Sie einen Anführer" | 4 | gleicht (`briefing.txt`) |
+| `03-gespraech` | Gesprächsrahmen mit Konto ($2 500 000), Vertreterin spricht, fünf Figuren unten | 4 | gleicht (`briefing.txt`) |
 | `04-hauptmenue` | Zuom IV mit den fünf Menüpunkten | 3 | gleicht (unter 0,2 % abweichende Pixel, `menu.txt`) |
-| `05-missionsfrage` | Antwortmenü bei der Vertreterin | 4 | offen |
+| `05-missionsfrage` | Antwortmenü bei der Vertreterin | 4 | gleicht (`briefing.txt`) |
 | `06-a1-start` | Mission A1: Basis mit Strudel, Geld 1600, Übersichtskarte, Energieleiste | 5 | offen |
 | `07-a1-bau` | Baubildschirm mit Teilen, Preis 200 | 6 | offen |
 
@@ -30,7 +30,15 @@ uv run --no-project python -I tools/oracle_compare.py .local/oracle/runs/menu-<Z
 
 Stand 2026-12-18: alle 17 Bilder unter 0,2 % abweichende Pixel.
 
-Noch nicht gebaut: der Einstieg über Präsident und Wahl des Anführers (`01-vorspann`, `02-anfuehrer`). Die Engine beginnt direkt bei der Begrüßung durch Zuom IV, auf der Seite Red Star.
+## Vorspann, Seitenwahl und Briefing
+
+`tools/oracle/scenarios/briefing.txt` geht vom Vorspann über die Wahl von Red Star bis durch das Briefing von A1, `briefing-b.txt` dasselbe für Terraflux. Der Testfall `briefing_leads_to_the_preview` rendert dieselben Zustände nach `.local/bin/briefing-shots`:
+
+```sh
+uv run --no-project python -I tools/oracle_compare.py .local/oracle/runs/briefing-<Zeit> .local/bin/briefing-shots
+```
+
+Stand 2026-12-18: alle 15 Bilder unter 0,7 % abweichende Pixel. Das Vorschaufenster ist ausgenommen (`masks.txt`), solange Hindernisse und Licht fehlen; seine Geometrie belegt `exploration.md`.
 
 ## Beobachtungen am Ablauf
 

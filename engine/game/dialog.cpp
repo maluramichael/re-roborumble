@@ -1,6 +1,7 @@
 #include "game/dialog.h"
 
 #include <cstdlib>
+#include <cstring>
 #include <sstream>
 #include <utility>
 
@@ -75,6 +76,32 @@ DialogFile parse_dialog(const std::string& text) {
     }
     trim_blank_lines(file);
     return file;
+}
+
+std::vector<IntroLine> parse_intro(const std::string& text) {
+    static const std::pair<const char*, IntroLine::Who> kWho[] = {{"president_text ", IntroLine::Who::kPresident},
+                                                                  {"side_a_text ", IntroLine::Who::kSideA},
+                                                                  {"side_b_text ", IntroLine::Who::kSideB}};
+    std::vector<IntroLine> out;
+    bool goes_on = false;
+    std::istringstream in(text);
+    for (std::string line; std::getline(in, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!goes_on) {
+            size_t skip = 0;
+            for (const auto& [command, who] : kWho)
+                if (line.rfind(command, 0) == 0) {
+                    out.push_back({who, {}});
+                    skip = std::strlen(command);
+                }
+            if (!skip) continue;
+            line.erase(0, skip);
+        }
+        goes_on = !line.empty() && line.back() == '\\';
+        if (goes_on) line.pop_back();
+        out.back().lines.push_back(line);
+    }
+    return out;
 }
 
 Dialog::Dialog(DialogFile character, DialogFile common)

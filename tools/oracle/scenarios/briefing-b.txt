@@ -1,0 +1,51 @@
+# Card step 4, Terraflux: its representative and the briefing of its first mission. Same test as briefing.txt.
+
+frames 300
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+frames 100
+click 530 380
+frames 300
+move 320 240
+frames 60
+shot b-gespraech
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+shot b-frage
+click 300 118
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+shot b-br-1
+click 200 250
+frames 300
+move 600 300
+frames 60
+shot b-br-2
+quit

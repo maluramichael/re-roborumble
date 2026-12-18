@@ -1,7 +1,9 @@
-// The main menu of the game, which is a talk with the robot Zuom IV: the room of the briefing, the portraits, five
-// buttons for the characters, the money and the bubbles of the talk, driven by common.dlg and the *.dlg of the
-// character. The picture is composed here at 640x480, as the original draws it in software, and is the same for both
-// renderers. No window and no files of its own: it reads from the PakSet and says which sounds to play.
+// Everything between the start and a mission: the talk of the president, the choice of the leader, and the room of the
+// briefing with its portraits, five buttons for the characters, the money, the bubbles of the talk and the preview of
+// the mission, driven by intro.scr, common.dlg and the *.dlg of the character. The main menu is a talk with the robot
+// of the side (Zuom IV for Red Star). The picture is composed here at 640x480, as the original draws it in software,
+// and is the same for both renderers. No window and no files of its own: it reads from the PakSet and says which sounds
+// to play.
 #pragma once
 #include <string>
 #include <vector>
@@ -9,6 +11,7 @@
 #include "assets/font.h"
 #include "assets/pak.h"
 #include "game/dialog.h"
+#include "game/preview.h"
 #include "gfx/image.h"
 
 namespace rr {
@@ -16,8 +19,9 @@ namespace rr {
 class Menu {
 public:
     static constexpr int kWidth = 640, kHeight = 480;
+    enum class Screen { kIntro, kChoose, kTalk };
 
-    // Starts awake: Zuom IV has just greeted the player. Throws if a file of the menu is missing.
+    // Starts with the talk of the president. Throws if a file of the menu is missing.
     explicit Menu(const PakSet& paks);
 
     void move(int x, int y);
@@ -32,6 +36,10 @@ public:
     const Image& picture();
     bool changed() const { return dirty_; }
     bool quit() const { return quit_; }
+    Screen screen() const { return screen_; }
+    int side() const { return side_; }  // 0 Red Star, 1 Terraflux
+    // The view of the mission preview on screen, 1 for the first; 0 while there is none.
+    int preview() const { return view_; }
     // Sounds asked for since the last call, as names in the archives ("wav/menu1.wav").
     std::vector<std::string> take_sounds();
     // Commands and actions the engine cannot do yet, as they came up since the last call.
@@ -44,8 +52,14 @@ private:
         bool contains(int x, int y) const { return x >= left && x < right && y >= top && y < bottom; }
     };
 
+    void new_campaign();
+    void choose_side(int side);
+    void next_intro_line();
+    void load_side(int side);
+    void show_view(int view);
+    int leader_at(int x, int y) const;
     void talk_to(int character);
-    void say(const std::string& label);
+    void say(std::string label);
     void notice(const std::string& what);
     void choose(int line);
     void advance();
@@ -55,15 +69,28 @@ private:
     int button_at(int x, int y) const;
     int line_at(int y) const;
     void paint();
+    void paint_intro();
+    void paint_choice();
+    void paint_room();
     void paint_bubble(const Box& box, int tip_x, int tip_y);
     Image load(const std::string& name) const;
 
     const PakSet& paks_;
-    Font text_, bright_;
-    Image background_, leader_, cursor_, bullet_;
+    Font text_, bright_, red_, big_;
+    Image intro_background_, choice_background_, background_, leader_, cursor_, bullet_;
     std::vector<Image> portraits_, buttons_off_, buttons_on_;
     std::vector<std::string> names_;
     std::vector<Dialog> dialogs_;
+    std::string lang_;
+    std::vector<IntroLine> intro_;
+    Screen screen_ = Screen::kIntro;
+    int side_ = 0;
+    size_t intro_line_ = 0;
+    int view_ = 0;
+    std::string map_;  // of the ground loaded, empty before the first preview
+    Ground ground_;
+    std::vector<Camera> cameras_;
+    Image preview_;
     Variables variables_;
     Image picture_;
     Talk talk_, previous_;  // previous_: the choices a notice returns to

@@ -1,0 +1,76 @@
+# Card step 4: intro, choice of the leader, representative, briefing of Red Star 1 with its preview. The test
+# briefing_leads_to_the_preview (tests/test_menu.cpp) renders the same states under the same names (docs/slice.md).
+
+frames 300
+move 600 300
+frames 60
+shot 01-vorspann
+
+# Eight sentences, then the choice.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+shot 01-seite-b
+click 320 440
+frames 100
+click 320 440
+frames 100
+shot 01-seite-a
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+move 320 440
+frames 60
+shot 02-anfuehrer
+move 530 380
+frames 120
+shot 02-brainpower
+
+# Red Star.
+click 530 130
+frames 300
+move 320 240
+frames 60
+shot 03-gespraech
+
+# Through her greeting to the two answers.
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+# "What is the next mission about?", two views, closed.
+click 380 141
+frames 300
+shot br-1
+click 200 250
+frames 60
+move 600 300
+frames 200
+shot br-2
+click 200 250
+frames 60
+move 600 300
+frames 200
+shot br-3
+click 200 250
+frames 60
+move 600 300
+frames 200
+shot br-frage
+quit

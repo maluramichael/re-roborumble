@@ -86,8 +86,11 @@ RE_TEST_DATA(app_clicks_to_quit) {
         Sleep(10);
     }
     check(window != nullptr, "its window");
-    // Greeting, "Spiel verlassen", the question, "Ja.", goodbye.
-    const POINT clicks[] = {{200, 250}, {300, 171}, {200, 250}, {300, 145}, {200, 250}};
+    // The eight sentences of the president, the Red Star leader, the button of Zuom IV; then greeting, "Spiel
+    // verlassen", the question, "Ja.", goodbye.
+    std::vector<POINT> clicks(8, {320, 440});
+    for (const POINT& at : {POINT{530, 130}, {360, 435}, {200, 250}, {300, 171}, {200, 250}, {300, 145}, {200, 250}})
+        clicks.push_back(at);
     for (const POINT& at : clicks)
         if (window) PostMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(at.x, at.y));
     DWORD code = static_cast<DWORD>(-1);

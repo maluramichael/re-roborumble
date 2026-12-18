@@ -7,18 +7,18 @@
 An own engine for Robo Rumble (Metropolis Software / TopWare, 1998), written in C++ for Windows XP and later. It reads the data files of your own copy of the game. It contains no code from the original executables and no game data.
 
 <!-- status:start -->
-**Features: 10 of 153 (7 %).** Data 5/8, Platform 4/5, Audio and video 0/6, Menus 1/13, Economy 0/8, Build screen 0/3, Battle 0/9, Camera 0/7, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 0/8, Brainpower weapons 0/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 0/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-18 17:16, details in [docs/progress.md](docs/progress.md).
+**Features: 13 of 153 (8 %).** Data 5/8, Platform 4/5, Audio and video 0/6, Menus 4/13, Economy 0/8, Build screen 0/3, Battle 0/9, Camera 0/7, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 0/8, Brainpower weapons 0/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 0/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-18 18:02, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
 ## Status
 
-There is nothing to play yet. The program starts in the main menu, the talk with the robot Zuom IV: the answers, the five characters at the bottom and "Spiel verlassen" work. Starting a mission, loading, multiplayer and the settings are reported as not built yet. It draws with Direct3D 9 or with its own software renderer; both give the same pixels.
+There is nothing to play yet. The program starts like the original with the president's talk and the choice of the side (Red Star or Terraflux), then the briefing room: the talks, the main menu with the robot, and the briefing of the first mission with its map preview (ground only so far). Playing a mission, loading, multiplayer and the settings are reported as not built yet. It draws with Direct3D 9 or with its own software renderer; both give the same pixels.
 
 ## Running it
 
-Put `roborumble.exe` into your Robo Rumble folder and start it. It finds the data of an installed copy, the GOG version and the CD layout. The menu is played with the mouse; the arrow keys and `Enter` work too, and `Esc` asks to quit.
+Put `roborumble.exe` into your Robo Rumble folder and start it. It finds the data of an installed copy, the GOG version and the CD layout. The menu is played with the mouse; the arrow keys and `Enter` work too, `Esc` skips the intro, and in the briefing room it asks to quit.
 
 | Switch | Effect |
 |---|---|

@@ -28,12 +28,12 @@ Audio and video | Intro and other videos (Indeo 5) | -
 Audio and video | Skip intro setting | -
 
 Menus | Main menu as a talk with Zuom IV | dialog_reads_and_runs_a_script,dialogs_of_the_game_run,menu_runs_and_renders,app_clicks_to_quit
-Menus | President's representative | -
+Menus | President's representative | briefing_leads_to_the_preview
 Menus | Spy | -
 Menus | Advisor | -
 Menus | Professor | -
-Menus | Choose the campaign | -
-Menus | Mission briefing with camera flight | -
+Menus | Choose the campaign | intro_reads_its_script,briefing_leads_to_the_preview
+Menus | Mission briefing with a preview of the map | preview_sees_the_ground_as_the_original,briefing_leads_to_the_preview
 Menus | Debriefing | -
 Menus | Slot machine negotiation | -
 Menus | In-game menu (Esc) | -

@@ -17,13 +17,18 @@ constexpr int kNameDelayMs = 800;  // talker_desc_timeout in adjust.ini
 // The campaign account at its start, as the original shows it above the leader.
 constexpr const char* kStartMoney = "$2 500 000";
 constexpr const char* kClickSound = "wav/menu1.wav";
+// Top left of the preview window.
+constexpr int kPreviewX = 271, kPreviewY = 73;
+// The portraits of the two leaders on the picture of the choice: left, top, right, bottom. Our guess at where the
+// original takes a click; it names the side under the mouse.
+constexpr int kLeaders[2][4] = {{416, 42, 640, 236}, {430, 258, 625, 466}};
 constexpr int kPitch = 19;  // lines of a talk; its bubble counts 20 per line
 
 struct Character {
     const char* file;
     int x, y, width, height;  // its button and the frame around the chosen one
 };
-// In the order of their names in lang.ini (300..304). Red Star, the only campaign the engine starts yet.
+// In the order of their names in lang.ini (300..304 Red Star, 310..314 Terraflux).
 constexpr Character kCharacters[] = {
     {"pres", 93, 404, 46, 66},    {"advsr", 154, 404, 46, 66}, {"spy", 214, 403, 47, 67},
     {"proffs", 274, 403, 47, 67}, {"robo", 337, 405, 47, 66},
@@ -90,44 +95,119 @@ Menu::Menu(const PakSet& paks)
     : paks_(paks),
       text_(paks.read("eusml1.pcx"), paks.read("eusml1.fnt")),
       bright_(paks.read("eusml2.pcx"), paks.read("eusml2.fnt")),
+      red_(paks.read("eusml3.pcx"), paks.read("eusml3.fnt")),
+      big_(paks.read("bigfont.pcx"), paks.read("bigfont.fnt")),
       money_(kStartMoney) {
+    intro_background_ = load("intro/prestalk.tga");
+    choice_background_ = load("intro/cyl.tga");
     background_ = load("briefing/bg.tga");
-    leader_ = load("briefing/a/leader.tga");
     cursor_ = load("effect/mouse.pcx");
     make_transparent(cursor_, 0);
     bullet_ = load("effect/ar_rgt.pcx");
     make_transparent(bullet_, bullet_.pixels.front() & 0xFFFFFF);
-    const std::string lang = "\n" + text_of(paks.read("lang.ini"));
-    const DialogFile common = parse_dialog(text_of(paks.read("common.dlg")));
+    lang_ = "\n" + text_of(paks.read("lang.ini"));
+    intro_ = parse_intro(text_of(paks.read("intro.scr")));
+    if (intro_.empty()) throw std::runtime_error("intro.scr: nothing is said");
+    load_side(0);
+    new_campaign();
+}
+
+void Menu::load_side(int side) {
+    side_ = side;
+    const std::string folder = side == 0 ? "briefing/a/" : "briefing/b/";
+    const DialogFile common = parse_dialog(text_of(paks_.read("common.dlg")));
+    leader_ = load(folder + "leader.tga");
+    make_transparent(leader_, 0x00FF00);  // Terraflux's has a green back
+    portraits_.clear();
+    buttons_off_.clear();
+    buttons_on_.clear();
+    names_.clear();
+    dialogs_.clear();
     for (int i = 0; i <= kRobo; ++i) {
         const std::string name = kCharacters[i].file;
-        portraits_.push_back(load("briefing/a/" + name + ".tga"));
+        portraits_.push_back(load(folder + name + ".tga"));
         make_transparent(portraits_.back(), 0x00FF00);
-        buttons_off_.push_back(load("briefing/a/g_" + name + ".tga"));
-        buttons_on_.push_back(load("briefing/a/s_" + name + ".tga"));
-        names_.push_back(lang_text(lang, 300 + i));
+        buttons_off_.push_back(load(folder + "g_" + name + ".tga"));
+        buttons_on_.push_back(load(folder + "s_" + name + ".tga"));
+        names_.push_back(lang_text(lang_, (side == 0 ? 300 : 310) + i));
         const std::string file = name == "pres" ? "presid" : name;
-        dialogs_.emplace_back(parse_dialog(text_of(paks.read("a-" + file + ".dlg"))), common);
+        dialogs_.emplace_back(parse_dialog(text_of(paks_.read((side == 0 ? "a-" : "b-") + file + ".dlg"))), common);
     }
-    variables_["CURRENT_LEVEL"] = 1;
-    talk_to(kRobo);
-    sounds_.clear();  // nothing was clicked yet
+}
+
+void Menu::new_campaign() {
+    screen_ = Screen::kIntro;
+    intro_line_ = 0;
+    variables_ = {{"CURRENT_LEVEL", 1}};
+    talk_ = previous_ = Talk();
+    view_ = 0;
+    selected_ = -1;
+    dirty_ = true;
+}
+
+void Menu::next_intro_line() {
+    if (++intro_line_ == intro_.size()) screen_ = Screen::kChoose;
+    dirty_ = true;
+}
+
+void Menu::choose_side(int side) {
+    load_side(side);
+    screen_ = Screen::kTalk;
+    talk_to(0);  // the president's representative speaks first
+}
+
+int Menu::leader_at(int x, int y) const {
+    for (int side = 0; side < 2; ++side)
+        if (x >= kLeaders[side][0] && y >= kLeaders[side][1] && x < kLeaders[side][2] && y < kLeaders[side][3])
+            return side;
+    return -1;
 }
 
 void Menu::talk_to(int character) {
     character_ = character;
     previous_ = Talk();
+    view_ = 0;
     say(dialogs_[character].first());
 }
 
-void Menu::say(const std::string& label) {
+// The n-th view of the briefing of the current mission; a script that asks for more keeps the last one.
+void Menu::show_view(int view) {
+    const std::string side = side_ == 0 ? "a-" : "b-";
+    const int level = variables_["CURRENT_LEVEL"];
+    const std::string map = side + (level < 10 ? "0" : "") + std::to_string(level);
+    if (map != map_) {
+        cameras_ = parse_seq(text_of(paks_.read("lev-" + side + std::to_string(level) + ".seq")));
+        ground_ = load_ground(paks_, map);
+        map_ = map;
+    }
+    view_ = std::min(view, static_cast<int>(cameras_.size()) - 1);
+    if (view_ > 0) preview_ = render_preview(ground_, cameras_[static_cast<size_t>(view_)]);
+}
+
+void Menu::say(std::string label) {
+    // Actions of the engine that only lead to another label.
+    if (label == "R_run_briefing") label = "R_briefing_" + std::to_string(variables_["CURRENT_LEVEL"]);
     sounds_.emplace_back(kClickSound);
     dirty_ = true;
     selected_ = -1;
     Talk talk = dialogs_[character_].run(label, variables_);
+    std::vector<std::string> unbuilt;
+    for (const std::string& command : talk.unbuilt) {
+        if (command == "OPEN_LEVEL_PREVIEW")
+            show_view(1);
+        else if (command == "ADVANCE_LEVEL_PREVIEW")
+            show_view(view_ + 1);
+        else if (command == "CLOSE_LEVEL_PREVIEW")
+            view_ = 0;
+        else
+            unbuilt.push_back(command);
+    }
+    talk.unbuilt = std::move(unbuilt);
     for (const std::string& command : talk.unbuilt) unbuilt_.push_back(command);
     if (talk.missing == "do_quit" || talk.missing == "do_quit_2") {
         quit_ = true;
+    } else if (talk.missing == "do_newgame") {
+        new_campaign();
     } else if (!talk.missing.empty()) {
         unbuilt_.push_back(talk.missing);
         notice(talk.missing);
@@ -185,6 +265,7 @@ int Menu::caption_height() const {
 }
 
 int Menu::button_at(int x, int y) const {
+    if (screen_ != Screen::kTalk) return -1;
     for (int i = 0; i <= kRobo; ++i) {
         const Character& c = kCharacters[i];
         if (x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height) return i;
@@ -209,12 +290,18 @@ void Menu::move(int x, int y) {
     mouse_x_ = x;
     mouse_y_ = y;
     hover_ms_ = 0;
-    selected_ = line_at(y);
+    selected_ = screen_ == Screen::kTalk ? line_at(y) : -1;
     dirty_ = true;
 }
 
 void Menu::click(int x, int y) {
     move(x, y);
+    if (screen_ == Screen::kIntro) return next_intro_line();
+    if (screen_ == Screen::kChoose) {
+        const int side = leader_at(x, y);
+        if (side >= 0) choose_side(side);
+        return;
+    }
     const int button = button_at(x, y);
     if (button >= 0) return talk_to(button);
     if (kind() == Kind::kChoices) {
@@ -242,6 +329,17 @@ void Menu::advance() {
 }
 
 void Menu::key(int vk) {
+    // The talk of the president: return or space go on, escape skips it.
+    if (screen_ == Screen::kIntro) {
+        if (vk == re::kVkReturn || vk == re::kVkSpace) next_intro_line();
+        if (vk == re::kVkEscape) screen_ = Screen::kChoose, dirty_ = true;
+        return;
+    }
+    if (screen_ == Screen::kChoose) {
+        if (vk == re::kVkUp || vk == re::kVkDown) selected_ = vk == re::kVkDown, dirty_ = true;
+        if ((vk == re::kVkReturn || vk == re::kVkSpace) && selected_ >= 0) choose_side(selected_);
+        return;
+    }
     const int count = kind() == Kind::kChoices ? static_cast<int>(talk_.choices.size()) : 0;
     if (vk == re::kVkEscape) {
         character_ = kRobo;
@@ -260,7 +358,9 @@ void Menu::key(int vk) {
 }
 
 void Menu::tick(int milliseconds) {
-    if (screen_colour(pulse(clock_ms_ + milliseconds), 0, 0) != screen_colour(pulse(clock_ms_), 0, 0)) dirty_ = true;
+    if (screen_ == Screen::kTalk &&
+        screen_colour(pulse(clock_ms_ + milliseconds), 0, 0) != screen_colour(pulse(clock_ms_), 0, 0))
+        dirty_ = true;
     clock_ms_ = (clock_ms_ + milliseconds) % 333;
     if (hover_ms_ >= kNameDelayMs) return;
     hover_ms_ += milliseconds;
@@ -320,6 +420,66 @@ void Menu::paint_bubble(const Box& box, int tip_x, int tip_y) {
 }
 
 void Menu::paint() {
+    // The pictures of the intro are a line or two off 640x480: cut to it.
+    picture_.width = kWidth;
+    picture_.height = kHeight;
+    picture_.pixels.assign(static_cast<size_t>(kWidth) * kHeight, 0xFF000000u);
+    if (screen_ == Screen::kIntro)
+        paint_intro();
+    else if (screen_ == Screen::kChoose)
+        paint_choice();
+    else
+        paint_room();
+    blit(picture_, cursor_, mouse_x_ - 2, mouse_y_ - 2);
+}
+
+// The president speaks to the left of his portrait's right side, the leaders to the right of theirs.
+void Menu::paint_intro() {
+    blit(picture_, intro_background_, 0, 0);
+    const IntroLine& line = intro_[intro_line_];
+    int widest = 0;
+    for (const std::string& text : line.lines) widest = std::max(widest, text_.width(text));
+    // A little larger than the bubbles of the talk.
+    const int width = widest + 41, height = 20 * static_cast<int>(line.lines.size()) + 21;
+    Box b{};
+    int tip_x = 0;
+    if (line.who == IntroLine::Who::kPresident) {
+        b = {190, 260, 190 + width, 260 + height};
+        tip_x = b.left - 25;
+    } else {
+        const bool top = line.who == IntroLine::Who::kSideA;
+        b = top ? Box{451 - width, 130, 451, 130 + height} : Box{431 - width, 441 - height, 431, 441};
+        tip_x = b.right + 24;
+    }
+    paint_bubble(b, tip_x, b.top + 16);
+    const Font& font = line.who == IntroLine::Who::kPresident ? red_ : text_;
+    int y = b.top + 25;
+    for (const std::string& text : line.lines) {
+        font.draw(picture_, b.left + 15, y, text);
+        y += kPitch;
+    }
+    red_.draw(picture_, 10, 470, lang_text(lang_, 599));
+    text_.draw(picture_, 60, 470, lang_text(lang_, 601));
+}
+
+void Menu::paint_choice() {
+    blit(picture_, choice_background_, 0, 0);
+    for (int i = 0; i < 3; ++i) {
+        const std::string title = lang_text(lang_, i);
+        constexpr int kBaseline[] = {220, 250, 283};  // as measured, the lines are not evenly spaced
+        big_.draw(picture_, 120 - big_.width(title) / 2, kBaseline[i], title);
+    }
+    // The name of the side left of the mouse, or on the portrait chosen with the keys.
+    const int hovered = leader_at(mouse_x_, mouse_y_);
+    const int side = selected_ >= 0 ? selected_ : hovered;
+    if (side < 0) return;
+    const std::string name = lang_text(lang_, 506 + side);
+    const int x = selected_ >= 0 ? kLeaders[side][0] + 60 : mouse_x_ - red_.width(name);
+    const int y = selected_ >= 0 ? kLeaders[side][3] - 20 : mouse_y_;
+    red_.draw(picture_, x, y, name);
+}
+
+void Menu::paint_room() {
     picture_ = background_;
     blit(picture_, leader_, 43, 40);
     blit(picture_, portraits_[static_cast<size_t>(character_)], 400, 200);
@@ -331,6 +491,7 @@ void Menu::paint() {
         outline(picture_, c.x, c.y, c.width, c.height, screen_colour(yellow, yellow, 0));
         outline(picture_, c.x + 2, c.y + 2, c.width - 4, c.height - 4, screen_colour(yellow / 2, yellow / 2, 0));
     }
+    if (view_ > 0) blit(picture_, preview_, kPreviewX, kPreviewY);
     text_.draw(picture_, 269, 13, money_);
 
     if (talk_.shown) {
@@ -368,7 +529,6 @@ void Menu::paint() {
     const int button = button_at(mouse_x_, mouse_y_);
     if (button >= 0 && hover_ms_ >= kNameDelayMs)
         bright_.draw(picture_, mouse_x_, mouse_y_, names_[static_cast<size_t>(button)]);
-    blit(picture_, cursor_, mouse_x_ - 2, mouse_y_ - 2);
 }
 
 }  // namespace rr
