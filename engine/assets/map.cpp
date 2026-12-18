@@ -56,8 +56,13 @@ Battlefield load_battlefield(const PakSet& paks, const std::string& name) {
         const uint8_t* bytes = bf.data() + 8 + i * kCellBytes;
         Cell& cell = field.cells[i];
         cell.texture = static_cast<uint16_t>(bytes[0] | bytes[1] << 8);
-        for (size_t k = 0; k < cell.rest.size(); ++k) cell.rest[k] = bytes[2 + k];
+        cell.liquid = static_cast<uint16_t>(bytes[2] | bytes[3] << 8);
+        cell.turn = bytes[4];
+        cell.liquid_turn = bytes[5];
+        cell.level = bytes[6];
+        cell.jitter = {bytes[7], bytes[8]};
         need(cell.texture < field.textures.size(), base + ".bf: texture index out of range");
+        need(cell.liquid == kNoTexture || cell.liquid < field.textures.size(), base + ".bf: liquid index out of range");
     }
     return field;
 }
@@ -66,6 +71,9 @@ Map load_map(const PakSet& paks, const std::string& name) {
     const std::string base = "maps/" + name + "/" + name;
     Map map;
     map.field = load_battlefield(paks, name);
+    // One bit per cell of a grid of 128 x 128, row by row.
+    map.diagonals = paks.read(base + ".flp");
+    need(map.diagonals.size() == 128 * 128 / 8, base + ".flp: bad size");
 
     for (const std::string& line : text_lines(paks.read(base + ".map"))) {
         const std::vector<std::string> f = split(line, ',');

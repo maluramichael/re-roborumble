@@ -30,6 +30,8 @@ struct Ground {
     std::vector<Image> textures;  // an empty one is black
     std::vector<uint8_t> jitter;  // row by row, two per cell: the shift of its corner in x and y; may be empty
     std::vector<uint32_t> light;  // row by row, (width + 1) * (height + 1) corners; may be empty (full light)
+    std::vector<uint8_t> turns;      // row by row, how the texture lies in the cell (Cell::turn); may be empty
+    std::vector<uint8_t> diagonals;  // as Map::diagonals; may be empty
 };
 
 // The triangles of a map, by texture. The textures live in the renderer the scene was made with.

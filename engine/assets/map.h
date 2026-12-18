@@ -13,10 +13,15 @@
 
 namespace rr {
 
+constexpr uint16_t kNoTexture = 0xFFFF;
+
+// The nine bytes of a cell of the ground.
 struct Cell {
-    uint16_t texture;  // index into Battlefield::textures
-    std::array<uint8_t, 7>
-        rest;  // bytes 2 to 8 of the cell; rest[4] is the height step of the corner (0 to 4, downwards)
+    uint16_t texture;               // index into Battlefield::textures
+    uint16_t liquid;                // the second layer: water, acid or ice in a pit, kNoTexture without
+    uint8_t turn, liquid_turn;      // how the texture lies in the cell: quarter turns 0 to 3, +4 mirrored u, +8 mirrored v
+    uint8_t level;                  // height step of the corner at the top left of the cell, 0 to 4 downwards
+    std::array<uint8_t, 2> jitter;  // shift of that corner in x and y
 };
 
 struct Battlefield {
@@ -64,6 +69,7 @@ struct Map {
     MapSettings settings;
     std::vector<Trigger> triggers;
     std::vector<StartRobot> robots;
+    std::vector<uint8_t> diagonals;  // .flp: a set bit splits the cell from its top right to its bottom left
 };
 
 struct ObstacleClass {

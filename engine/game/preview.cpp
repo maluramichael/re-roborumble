@@ -88,8 +88,24 @@ private:
     std::map<std::string, size_t> batches_;
 };
 
+// Where the corner (dx, dy) of a cell lies on its texture. turn: quarter turns in bits 0 and 1, bit 2 mirrors u and bit 3
+// v before them. The original keeps half a texel of 64 off the left and top edge and a quarter off the others.
+std::array<float, 2> ground_uv(uint8_t turn, int dx, int dy) {
+    float u = dx ? 63.75f / 64 : 0.5f / 64, v = dy ? 63.75f / 64 : 0.5f / 64;
+    if (turn & 4) u = -u;
+    if (turn & 8) v = -v;
+    for (int i = 0; i < (turn & 3); ++i) {
+        const float old = u;
+        u = -v;
+        v = old;
+    }
+    return {u < 0 ? u + 1 : u, v < 0 ? v + 1 : v};
+}
+
 // The corners of a cell are those of the cells around it: one height per point of the grid.
 void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y) {
+    const size_t cell = static_cast<size_t>(y) * ground.width + x;
+    const uint8_t turn = ground.turns.empty() ? 0 : ground.turns[cell];
     const auto corner = [&](int dx, int dy) {
         const int cx = x + dx, cy = y + dy;
         float z = 0;
@@ -98,10 +114,15 @@ void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y
         const std::array<float, 2> at = ground_corner(ground, cx, cy);
         const uint32_t light =
             ground.light.empty() ? 0xFFFFFF : ground.light[static_cast<size_t>(cy) * (ground.width + 1) + cx];
-        return Scene::Point{at[0], at[1], z, static_cast<float>(dx), static_cast<float>(dy), light};
+        const std::array<float, 2> uv = ground_uv(turn, dx, dy);
+        return Scene::Point{at[0], at[1], z, uv[0], uv[1], light};
     };
     const Scene::Point a = corner(0, 0), b = corner(1, 0), c = corner(1, 1), d = corner(0, 1);
-    out.insert(out.end(), {a, b, c, a, c, d});
+    const size_t bit = static_cast<size_t>(y) * 128 + x;
+    if (bit / 8 < ground.diagonals.size() && ground.diagonals[bit / 8] >> bit % 8 & 1)
+        out.insert(out.end(), {b, c, d, b, d, a});
+    else
+        out.insert(out.end(), {a, b, c, a, c, d});
 }
 
 // How a model is put on its cells: the part of it that stands on the ground is stretched over the cells of its class;
@@ -276,9 +297,11 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     ground.height = map.field.height;
     for (const Cell& cell : map.field.cells) {
         ground.cells.push_back(cell.texture);
-        ground.levels.push_back(std::min<uint8_t>(cell.rest[4], 4));
-        ground.jitter.insert(ground.jitter.end(), {cell.rest[5], cell.rest[6]});
+        ground.levels.push_back(std::min<uint8_t>(cell.level, 4));
+        ground.jitter.insert(ground.jitter.end(), cell.jitter.begin(), cell.jitter.end());
+        ground.turns.push_back(cell.turn);
     }
+    ground.diagonals = map.diagonals;
     for (const std::string& texture : map.field.textures) {
         const std::string file = "bkg/" + texture + ".3df";
         ground.textures.push_back(paks.contains(file) ? decode_3df(paks.read(file)) : Image());

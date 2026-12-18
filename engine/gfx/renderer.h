@@ -25,7 +25,7 @@ inline float depth_value(float depth) {
     return depth > 0 ? 0.5f * kNearDepth * (1.0f / depth) : 0.75f;
 }
 // Added to u and v, in texels: a coordinate on a texel border falls to the same side in both backends.
-constexpr float kTexelNudge = 2.75f / 1024;
+constexpr float kTexelNudge = 3.25f / 1024;
 // Added to a lit texel before it is cut to a whole step, for the same reason; light.hlsl has the same number.
 constexpr double kLightNudge = 1.0 / 1024;
 
