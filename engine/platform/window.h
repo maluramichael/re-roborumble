@@ -1,0 +1,29 @@
+#pragma once
+#include <string>
+
+struct HWND__;
+
+namespace rr {
+
+// ROBORUMBLE_BACKGROUND (or -background): tests and agent runs while someone else uses the machine. The window is
+// never activated and sits outside all screens, no message boxes.
+bool background_mode();
+
+// A window with a client area of the given size. Escape and the close button end it.
+class Window {
+public:
+    Window(const std::wstring& title, int width, int height);
+    ~Window();
+    Window(const Window&) = delete;
+    Window& operator=(const Window&) = delete;
+
+    HWND__* handle() const { return handle_; }
+    // Handles pending messages; false once the window is closed.
+    bool pump();
+    void size(int& width, int& height) const;
+
+private:
+    HWND__* handle_ = nullptr;
+};
+
+}  // namespace rr

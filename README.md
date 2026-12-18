@@ -4,20 +4,45 @@
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-roborumble) [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-roborumble)
 <!-- links:end -->
 
-An own engine for Robo Rumble (Metropolis Software / TopWare, 1998), to be written in C++ for Windows XP and later. It will read the data files of your own copy of the game. It contains no code from the original executables and no game data.
+An own engine for Robo Rumble (Metropolis Software / TopWare, 1998), written in C++ for Windows XP and later. It reads the data files of your own copy of the game. It contains no code from the original executables and no game data.
+
+<!-- status:start -->
+**Features: 6 of 153 (4 %).** Data 3/8, Platform 3/5, Audio and video 0/6, Menus 0/13, Economy 0/8, Build screen 0/3, Battle 0/9, Camera 0/7, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 0/8, Brainpower weapons 0/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 0/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-18 15:35, details in [docs/progress.md](docs/progress.md).
+
+![Progress](docs/progress.svg)
+<!-- status:end -->
 
 ## Status
 
-Early exploration. There is nothing to play yet: no window, no menu, no engine. What exists:
+There is nothing to play yet. The program opens a window, reads the game's archives and shows one texture, with Direct3D 9 or with its own software renderer. Both draw the same pixels.
 
-- a reader for the game's PAK archives
-- checks for the model and animation formats
-- a script that draws a mission map from above
-- notes on the file formats and a plan up to the end of the first mission
+## Running it
+
+Put `roborumble.exe` into your Robo Rumble folder and start it. It finds the data of an installed copy, the GOG version and the CD layout. `Esc` closes the window.
+
+| Switch | Effect |
+|---|---|
+| `-data <folder>` | game folder, if the program is somewhere else |
+| `-renderer d3d9\|gdi\|auto` | default `auto`: Direct3D 9, software if that fails |
+| `-texture <name>` | another `.3df` texture from the archives |
+| `-shot <file.png>` | write one frame to a PNG and quit, window hidden |
+| `-quit <frames>` | quit after that many frames, window hidden |
+| `-background` | window off screen, no dialogs |
+
+## Building
+
+Visual Studio 2022 with the components "MSVC v141 x86/x64 (14.16)" and "C++ Windows XP Support for VS 2017 (v141)", CMake 3.20 or later.
+
+```
+pwsh -File tools/build.ps1          # build into .local/bin and run the tests
+pwsh -File tools/check.ps1          # format, lint, tests with AddressSanitizer
+```
+
+Tests that need game data look for it in `.local/game` and are skipped without it. How the code is laid out: [docs/architecture.md](docs/architecture.md).
 
 ## Tools
 
-The tools are Python scripts run with [uv](https://docs.astral.sh/uv/). They need your own installation of the game. The German CD release and the German GOG version 1.08 were compared and hold the same data apart from one setting.
+Python scripts for looking into the data, run with [uv](https://docs.astral.sh/uv/). The German CD release and the German GOG version 1.08 were compared and hold the same data apart from one setting.
 
 ```
 uv run --no-project python -I tools/pak.py extract "<game folder>/DATA/DATA/PAK" .local/pak
@@ -29,12 +54,14 @@ The extracted files stay on your machine; do not commit them.
 
 ## Documentation
 
-The notes are in German.
+The notes on formats, plan and game facts are in German.
 
+- [docs/architecture.md](docs/architecture.md): layers and where things are
 - [docs/exploration.md](docs/exploration.md): file formats, versions, the original executable
 - [docs/plan.md](docs/plan.md): the way to a playable first mission
 - [docs/spielwissen.md](docs/spielwissen.md): missions, parts and rules, with sources
 - [docs/quellen.md](docs/quellen.md): existing projects and their licenses
+- [docs/progress.md](docs/progress.md): progress per area
 
 ## Legal
 

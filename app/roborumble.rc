@@ -1,0 +1,2 @@
+// Icon of re-roborumble (executable, window, task bar), drawn by tools/make-icon.ps1. ID 1: engine/platform/window.cpp.
+1 ICON "roborumble.ico"

@@ -1,12 +1,14 @@
 # re-roborumble
 
-Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie liest die Original-Spieldaten und baut das Spiel nach: kein Code aus der Original-Exe, keine Hooks, keine Original-DLLs. Stand: Exploration, noch keine Engine.
+Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie liest die Original-Spieldaten und baut das Spiel nach: kein Code aus der Original-Exe, keine Hooks, keine Original-DLLs. Stand: Gerüst (PAK-Lader, beide Renderer, Hintergrundmodus, Tests), noch kein Spiel.
 
 ## Regeln
 
 - Basisbranch `master`, nur eigene Dateien per Pfad committen (`git add <pfade>`). Keine Merge-Commits, kein Force-Push.
 - Alles Eingecheckte ist öffentlich, auch diese Datei: keine Zugangsdaten, Rechnernamen, internen Adressen oder Benutzerpfade (Playbook Abschnitt 33). Was nicht raus soll, liegt unter `.local/` oder in `CLAUDE.local.md`.
-- `origin` ist der eigene Server. GitHub kommt erst nach der ersten Freigabe als zweite Push-Adresse dazu, danach nur nach großen Wellen pushen (Playbook Abschnitt 15).
+- `origin` hat zwei Push-Adressen: den eigenen Server und das öffentliche GitHub-Repo, ein `git push origin` geht an beide. Nach GitHub nur nach großen Wellen (Playbook Abschnitt 15), sonst die Server-Adresse aus `git remote get-url --push --all origin` direkt angeben.
+- Bauen und testen nur über `pwsh -File tools/build.ps1`, prüfen über `pwsh -File tools/check.ps1`. Spieldaten unter `.local/game/` (CD oder installiert), GOG-Fassung unter `.local/game-gog/`.
+- Spiel- und Testläufe nur im Hintergrundmodus (`ROBORUMBLE_BACKGROUND=1`).
 - Nie einchecken: Spieldateien, entpackte Archive, Exes, DLLs, Speicherabbilder.
 - `docs/` auf Deutsch mit echten Umlauten, ohne Em-Dashes. README, LICENSE und THIRD_PARTY.md englisch. Belegt und vermutet trennen.
 - Python nur über `uv run --no-project python -I`.
@@ -17,6 +19,8 @@ Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie
 
 | | |
 |---|---|
+| Aufbau der Engine | `docs/architecture.md`, Code in `engine/`, `app/`, `tests/` |
+| Funktionen und Fortschritt | `progress/features.txt`, `tools/progress.py --record` nach einem vollen Testlauf |
 | Plan, Meilenstein 1 | `docs/plan.md` |
 | Formate, Fassungen, Exe | `docs/exploration.md` |
 | Missionen, Teile, Regeln | `docs/spielwissen.md` |

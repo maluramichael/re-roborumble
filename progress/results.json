@@ -1,0 +1,27 @@
+{
+ "cases": [
+  "app_options",
+  "app_reports_missing_data",
+  "app_shot_same_in_both_renderers",
+  "app_starts_and_quits",
+  "gfx_fill_rule",
+  "gfx_png",
+  "gfx_renderers_match",
+  "pak_finds_folder",
+  "pak_reads_all",
+  "pak_reads_and_rejects",
+  "texture_decodes_all",
+  "texture_decodes_formats",
+  "window_background_offscreen"
+ ],
+ "progress": {
+  "pak_entries": [
+   2108,
+   2108
+  ],
+  "textures": [
+   702,
+   702
+  ]
+ }
+}

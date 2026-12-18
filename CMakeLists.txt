@@ -1,0 +1,30 @@
+# Own engine for Robo Rumble, Windows XP and later. Build: pwsh -File tools/build.ps1
+cmake_minimum_required(VERSION 3.20)
+project(roborumble LANGUAGES CXX RC)
+
+# RE_CHECK: check builds of tools/check.ps1 (Ninja, v143), see cmake/ReCheck.cmake.
+if(NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))
+  message(FATAL_ERROR "Configure with -A Win32 -T v141_xp only (tools/build.ps1)")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+# Static runtime: XP has no matching VC runtime.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+add_compile_options(/utf-8 /EHsc /Zc:threadSafeInit- /Zc:__cplusplus)
+add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=0x0501 _CRT_SECURE_NO_WARNINGS)
+include(cmake/ReCheck.cmake)
+
+# Shared code of the re-* projects, always a fixed tag.
+include(FetchContent)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.3.0)
+set(ANVIL_BUILD_TESTS OFF)
+FetchContent_MakeAvailable(anvil)
+
+# Warnings as errors for our own code only (anvil sets its own).
+add_compile_options(/W4 /WX)
+
+add_subdirectory(engine)
+add_subdirectory(app)
+add_subdirectory(tests)

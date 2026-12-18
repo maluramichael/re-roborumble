@@ -1,0 +1,88 @@
+#include <windows.h>
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "gfx/png.h"
+#include "gfx/renderer.h"
+#include "platform/window.h"
+#include "re/test.h"
+
+using re::test::check;
+
+namespace {
+
+rr::Image checker(int width, int height) {
+    rr::Image image{width, height, std::vector<uint32_t>(static_cast<size_t>(width) * height)};
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+            image.pixels[static_cast<size_t>(y) * width + x] =
+                0xFF000000u | (x * 37 & 255) << 16 | (y * 59 & 255) << 8 | ((x + y) & 1 ? 200u : 20u);
+    return image;
+}
+
+// Quads at whole scales, one reaching outside the frame, and triangles with slanted edges mapped 1:1.
+rr::Image scene(rr::Renderer& renderer, int texture, int width, int height) {
+    rr::Image out;
+    if (!renderer.begin_frame(width, height, 0x203040)) return out;
+    renderer.draw_quad(texture, 1, 2, 16, 8);
+    renderer.draw_quad(texture, 20, 3, 48, 24);
+    renderer.draw_quad(texture, -5, 40, 64, 32);
+    const auto at = [](float x, float y) { return rr::Vertex{x, y, x / 16, y / 8}; };
+    const rr::Vertex triangles[] = {at(70, 2),  at(97, 17), at(66, 41), at(97, 17), at(99, 60),
+                                    at(66, 41), at(30, 75), at(75, 60), at(62, 90)};
+    renderer.draw(texture, triangles, 9);
+    renderer.end_frame(&out);
+    return out;
+}
+
+}  // namespace
+
+RE_TEST(gfx_renderers_match) {
+    rr::Window window(L"test", 100, 80);
+    const auto soft = rr::make_soft_renderer(window.handle());
+    const auto d3d9 = rr::make_d3d9_renderer(window.handle());
+    check(d3d9 != nullptr, "Direct3D 9 device");
+    if (!d3d9) return;
+    const rr::Image picture = checker(16, 8);
+    const int a = soft->add_texture(picture), b = d3d9->add_texture(picture);
+    // The second size makes Direct3D reset its device.
+    for (const int height : {80, 96}) {
+        const rr::Image left = scene(*soft, a, 100, height), right = scene(*d3d9, b, 100, height);
+        check(left.height == height && right.width == 100 && right.height == height, "both read the frame back");
+        size_t differ = 0;
+        for (size_t i = 0; i < left.pixels.size() && i < right.pixels.size(); ++i)
+            differ += left.pixels[i] != right.pixels[i];
+        check(differ == 0, "same picture, " + std::to_string(differ) + " pixels differ");
+    }
+}
+
+RE_TEST(gfx_fill_rule) {
+    const auto soft = rr::make_soft_renderer(nullptr);
+    const int white = soft->add_texture({1, 1, {0xFFFFFFFF}});
+    rr::Image out;
+    soft->begin_frame(4, 4, 0);
+    soft->draw_quad(white, 1, 1, 2, 2);
+    soft->end_frame(&out);
+    check(std::count(out.pixels.begin(), out.pixels.end(), 0xFFFFFFFFu) == 4 && out.pixels[5] == 0xFFFFFFFF &&
+              out.pixels[10] == 0xFFFFFFFF,
+          "a 2x2 quad covers exactly its four pixels");
+}
+
+RE_TEST(gfx_png) {
+    const std::vector<uint8_t> png = rr::encode_png({1, 1, {0xFF102030}});
+    // Signature, IHDR, IDAT (zlib header, stored block of 4 bytes, checksum), IEND.
+    check(png.size() == 8 + 25 + (12 + 2 + 5 + 4 + 4) + 12 && png[1] == 'P', "1x1 PNG with one stored block");
+}
+
+RE_TEST(window_background_offscreen) {
+    check(rr::background_mode(), "tests run in background mode");
+    rr::Window window(L"test", 320, 200);
+    window.pump();
+    int width = 0, height = 0;
+    window.size(width, height);
+    check(width == 320 && height == 200, "client area as requested");
+    check(MonitorFromWindow(window.handle(), MONITOR_DEFAULTTONULL) == nullptr, "the window is on no screen");
+    check(GetForegroundWindow() != window.handle(), "the window is not in the foreground");
+}
