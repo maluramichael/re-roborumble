@@ -1,6 +1,6 @@
 # Architecture
 
-An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. Today it runs from the president's talk over the choice of the side to the briefing of the first mission with its preview; the game itself is still to be written.
+An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. Today it runs from the president's talk over the choice of the side and the briefing to the view of the first mission with its camera; the game itself is still to be written.
 
 ## Layers
 

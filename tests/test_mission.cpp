@@ -122,15 +122,15 @@ RE_TEST_DATA(mission_a1_runs_and_renders) {
         for (uint32_t& pixel : image.pixels) pixel = rr::rgb565(pixel);
         return image;
     };
-    const auto shot = [&](const wchar_t* name) {
+    const auto shot = [&](const std::string& what) {
         const rr::Image left = picture(software, *soft), right = picture(hardware, *d3d9);
         check(left.pixels.size() == 640 * 480 && right.pixels.size() == left.pixels.size(), "640x480");
         if (left.pixels.size() != right.pixels.size()) return;
         size_t differ = 0;
         for (size_t i = 0; i < left.pixels.size(); ++i) differ += left.pixels[i] != right.pixels[i];
-        const std::string what(name, name + wcslen(name));
-        check(differ <= rr::test::renderer_slack(left.pixels.size()), what + ": both renderers, " + std::to_string(differ) + " pixels differ");
-        check(rr::write_png(folder + L"\\" + name + L".png", left), "picture written");
+        check(differ <= rr::test::renderer_slack(left.pixels.size()),
+              what + ": both renderers, " + std::to_string(differ) + " pixels differ");
+        check(rr::write_png(folder + L"\\" + rr::test::widen(what) + L".png", left), "picture written");
         const rr::Camera& c = software.camera();
         re::test::progress(("camera " + what + " h " + std::to_string(c.heading) + " p " + std::to_string(c.pitch) +
                             " x " + std::to_string(c.x) + " y " + std::to_string(c.y) + " z " + std::to_string(c.z))
@@ -142,17 +142,17 @@ RE_TEST_DATA(mission_a1_runs_and_renders) {
     run({0x2E}, 1);  // held keys do nothing on the way
     run({}, 599);
     check(!software.flying(), "and arrives");
-    shot(L"06-a1-start");
+    shot("06-a1-start");
     run({0x26, 0x27}, 30);
     run({}, 60);
-    shot(L"07-a1-moved");
+    shot("07-a1-moved");
     run({0x2E}, 20);
     run({}, 60);
-    shot(L"08-a1-turned");
+    shot("08-a1-turned");
     run({0x21}, 8);
     run({}, 60);
-    shot(L"09-a1-zoomed");
+    shot("09-a1-zoomed");
     run({0x24}, 8);
     run({}, 60);
-    shot(L"10-a1-tilted");
+    shot("10-a1-tilted");
 }

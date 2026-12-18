@@ -64,7 +64,9 @@ Battle | Alien defense near bases | -
 Battle | Mission goals and defeat conditions | -
 Battle | Cheats to win or lose a mission | -
 
-Camera | Rotate, zoom and tilt | -
+Camera | Rotate, zoom and tilt | camera_moves_like_the_original,camera_controls_from_keys_and_pointer,mission_a1_runs_and_renders
+Camera | Mission view of the map with the flight to the own base | mission_a1_runs_and_renders
+Camera | Main bases with their vortex and diamond | lgd_holds_four_bases,mission_a1_runs_and_renders
 Camera | Jump to a base (Ctrl+F1 to F4) | -
 Camera | Pause | -
 Camera | Screenshot | -

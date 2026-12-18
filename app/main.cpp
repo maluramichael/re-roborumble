@@ -94,7 +94,7 @@ int run(const rr::Options& options) {
                 case rr::Event::Type::kMove:
                     pointer_x = event.x < 0 ? -1 : x;
                     pointer_y = event.y < 0 ? -1 : y;
-                    if (!mission) menu.move(x, y);
+                    if (!mission && event.x >= 0) menu.move(x, y);  // the menu keeps its pointer where it left
                     break;
                 case rr::Event::Type::kClick:
                     if (!mission) menu.click(x, y);
@@ -103,8 +103,12 @@ int run(const rr::Options& options) {
                     held.insert(event.key);
                     if (!mission) menu.key(event.key);
                     break;
-                case rr::Event::Type::kKeyUp: held.erase(event.key); break;
-                case rr::Event::Type::kBlur: held.clear(); break;
+                case rr::Event::Type::kKeyUp:
+                    held.erase(event.key);
+                    break;
+                case rr::Event::Type::kBlur:
+                    held.clear();
+                    break;
             }
         }
         const DWORD now = GetTickCount();
@@ -113,7 +117,10 @@ int run(const rr::Options& options) {
         if (mission) {
             // A stall does not make the camera jump: at most a quarter of a second is caught up.
             due = std::min(due + passed * rr::kFramesPerSecond / 1000.0, rr::kFramesPerSecond / 4.0);
-            for (; due >= 1; due -= 1) mission->frame(rr::controls_of(held, pointer_x, pointer_y));
+            while (due >= 1) {
+                mission->frame(rr::controls_of(held, pointer_x, pointer_y));
+                due -= 1;
+            }
         } else if (!shot) {
             menu.tick(passed);  // a screenshot shows the first picture
             if (const int level = menu.take_start()) {

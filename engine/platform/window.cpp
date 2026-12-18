@@ -39,7 +39,8 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
                             GET_Y_LPARAM(lparam), 0});
             return 0;
         case WM_SETCURSOR:
-            if (LOWORD(lparam) != HTCLIENT || (self && self->pointer_shown())) return DefWindowProcW(window, message, wparam, lparam);
+            if (LOWORD(lparam) != HTCLIENT || (self && self->pointer_shown()))
+                return DefWindowProcW(window, message, wparam, lparam);
             SetCursor(nullptr);
             return TRUE;
         case WM_ERASEBKGND:

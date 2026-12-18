@@ -210,6 +210,23 @@ Offen:
 - `.shd` (2 Karten) und `.lgd`: unbekannt, nicht benutzt.
 
 
+## Missionsansicht (aus `rr_soft.exe` GOG 1.08 gelesen und am Bild verglichen)
+
+- Die Kamera beginnt nicht bei der ersten Kamera der `.seq`: sie fliegt von der Kartenmitte (Blickrichtung 128, Neigung -45, 1,5-facher Abstand) zur eigenen Basis (`camera_rot_angle`, `camera_view_angle`, `camera_z` aus `adjust.ini`), Schrittweite `camera_move_speed` je Bild, Verlauf als Sinus. Tasten wirken erst danach.
+- Schwenken mit Pfeiltasten oder am Bildrand (5 Pixel), Drehen mit Entf und Bild ab, Zoom mit Einfg und Bild auf, Neigen mit Pos1 und Ende (-35 bis -10). Die Werte stehen in `adjust.ini`.
+- `.lgd`: vier Sätze zu 0x8c Bytes, eine Hauptbasis je Satz. Byte 0 Zustand (0 keine, 3 mit Strudel), ab 0x0c drei Floats (x, y, z), ab 0x28 die Zahl der Ringe (i32).
+- Strudel: `effect/base/baza_r`, `baza_y`, `baza_g` mit `.msa`, ein Bild des Spiels je Animationsbild (Umlauf 200). Darüber `effect/romb/romb-1` bis `romb-4`, drehen um `cukierek_rotate_speed` je Bild.
+- Beide leuchten: der Texel wird in 16-Bit-Farbe bitweise mit dem Bild verodert, der Tiefenpuffer wird geprüft und nicht geschrieben (`Renderer::draw_glow`, `engine/gfx/glow.hlsl`).
+- Der Software-Rasterer des Originals bildet Texturen affin ab, ohne perspektivische Korrektur. Die Engine tut es seitdem auch, auch in der Vorschau.
+- Die Engine läuft mit festen 60 Bildern je Sekunde, das Original hat keine Grenze.
+
+Offen (Vergleich `06-a1-start` bis `10-a1-tilted`, über 1 % abweichende Pixel):
+
+- Einzelne Texel im Boden und Zeilen an den Rohren liegen um einen Texel daneben. **Vermutet:** Rundung im Festkomma-Rasterer des Originals (`0x4e58f0` und die Funktion, die seine Zeilen baut, noch nicht gelesen).
+- Ein Fit gegen die fünf Bilder (Texturränder 0,5 und 63,75 Texel, Bildmitte um etwa -0,9 und -0,5 Pixel, Texelversatz -0,03) senkt die Abweichung auf 2,8 bis 5,2 %, nicht unter 1 %. Nicht übernommen.
+- Affine Koordinaten auf einer Texelkante rundet die Grafikkarte anders als die Software: auf Spieldaten dürfen die Renderer in 1 von 50 000 Pixeln abweichen (`tests/support.h`), bei erfundenen Daten in keinem.
+- Geschwindigkeit: bei 640x480 braucht der Software-Renderer auf einem ausgelasteten Rechner 60 bis 90 ms je Bild.
+
 ## Werkzeuge
 
 ```sh

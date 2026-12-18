@@ -9,7 +9,7 @@ Meilenstein 1 aus `plan.md`, in Spielreihenfolge. Ein Schritt ist erst fertig, w
 | `03-gespraech` | Gesprächsrahmen mit Konto ($2 500 000), Vertreterin spricht, fünf Figuren unten | 4 | gleicht (`briefing.txt`) |
 | `04-hauptmenue` | Zuom IV mit den fünf Menüpunkten | 3 | gleicht (unter 0,2 % abweichende Pixel, `menu.txt`) |
 | `05-missionsfrage` | Antwortmenü bei der Vertreterin | 4 | gleicht (`briefing.txt`) |
-| `06-a1-start` | Mission A1: Basis mit Strudel, Geld 1600, Übersichtskarte, Energieleiste | 5 | offen |
+| `06-a1-start` | Mission A1: Basis mit Strudel, Geld 1600, Übersichtskarte, Energieleiste | 5 | Ansicht steht, noch über 1 % (`mission.txt`, siehe „Mission“ unten) |
 | `07-a1-bau` | Baubildschirm mit Teilen, Preis 200 | 6 | offen |
 
 Vergleich:

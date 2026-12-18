@@ -67,7 +67,7 @@ CameraRules parse_camera_rules(const std::vector<uint8_t>& adjust_ini) {
     return {value(v, "zoom_speed"),        value(v, "rotate_speed"), value(v, "rotate_speed_factor"),
             value(v, "scroll_speed"),      value(v, "view_speed"),   value(v, "view_accuracy"),
             value(v, "max_zoom"),          value(v, "min_zoom"),     value(v, "board_frame"),
-            value(v, "camera_move_speed"), value(v, "camera_z"),    value(v, "camera_view_angle"),
+            value(v, "camera_move_speed"), value(v, "camera_z"),     value(v, "camera_view_angle"),
             value(v, "camera_rot_angle")};
 }
 
@@ -145,8 +145,8 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
                     const float d[3] = {v.x - part.point[0], v.y - part.point[1], v.z - part.point[2]};
                     float local[3];
                     for (int i = 0; i < 3; ++i)
-                        local[i] = d[0] * part.matrix[3 * i] + d[1] * part.matrix[3 * i + 1] +
-                                   d[2] * part.matrix[3 * i + 2];
+                        local[i] =
+                            d[0] * part.matrix[3 * i] + d[1] * part.matrix[3 * i + 1] + d[2] * part.matrix[3 * i + 2];
                     float at[3];
                     for (int i = 0; i < 3; ++i)
                         at[i] = (local[0] * m[i] + local[1] * m[3 + i] + local[2] * m[6 + i] + m[9 + i]) * scale;
@@ -189,14 +189,16 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
         rings_.push_back(load_animated(paks, model, model + ".msa", base_scale, shade));
     }
     for (int i = 1; i <= kBases; ++i)
-        diamonds_.push_back(load_animated(paks, "effect/romb/romb-" + std::to_string(i), "effect/romb/romb.msa",
-                                          diamond_scale, shade));
+        diamonds_.push_back(
+            load_animated(paks, "effect/romb/romb-" + std::to_string(i), "effect/romb/romb.msa", diamond_scale, shade));
     black_ = renderer.add_texture({1, 1, {0xFF000000u}});
 
     // Above the own base, turned as adjust.ini says: not as the first camera of the .seq, which the preview uses.
     const Base& own = bases_[side];
     to_ = {rules_.camera_rot_angle, rules_.camera_view_angle, own.x, own.y, rules_.camera_z};
-    from_ = {kFlightHeading, kFlightPitch, width_ / 2 * kCell, height_ / 2 * kCell, rules_.camera_z * 1.5f};
+    const int half_width = width_ / 2, half_height = height_ / 2;  // whole cells
+    from_ = {kFlightHeading, kFlightPitch, static_cast<float>(half_width) * kCell,
+             static_cast<float>(half_height) * kCell, rules_.camera_z * 1.5f};
     camera_ = from_;
 }
 
@@ -239,7 +241,8 @@ void Mission::draw(float x, float y, float scale) {
         if (base.state == 0) continue;
         if (base.state == 3)
             for (int k = 0; k < std::min<int>(base.rings, static_cast<int>(rings_.size())); ++k)
-                glow(rings_[k], base.x + ring_x_, base.y + ring_y_, -(base.z + ring_z_), frames_ % kRingFrames, 0, view);
+                glow(rings_[k], base.x + ring_x_, base.y + ring_y_, -(base.z + ring_z_), frames_ % kRingFrames, 0,
+                     view);
         // The heights of the original count downwards.
         const float turn = heading_of(frames_ * diamond_speed_) * kTurn;
         glow(diamonds_[i], base.x, base.y, -diamond_z_, frames_, turn, view);

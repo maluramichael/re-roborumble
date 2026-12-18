@@ -7,7 +7,9 @@ namespace rr::test {
 
 // How many of pixels the two renderers may differ in on game data: affine texture coordinates that fall on the edge of
 // a texel are rounded by the card in its own precision. Exact pictures of made up data: test_gfx.cpp.
-inline size_t renderer_slack(size_t pixels) { return pixels / 50000; }
+inline size_t renderer_slack(size_t pixels) {
+    return pixels / 50000;
+}
 std::wstring widen(const std::string& path);
 // A fresh folder below the test's own temp folder.
 std::wstring temp_folder(const wchar_t* name);

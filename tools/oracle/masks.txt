@@ -44,5 +44,5 @@ b-br-2 385 129 8 13
 10-a1-tilted 526 4 96 20  # HUD: money
 10-a1-tilted 543 32 80 80  # HUD: minimap
 10-a1-tilted 598 300 24 30  # the pointer
-06-a1-start 196 118 250 165  # the vortex of the base turns with the frame counter
+06-a1-start 196 118 250 182  # the vortex of the base turns with the frame counter
 06-a1-start 270 60 105 90  # the diamond over it turns and pulses
