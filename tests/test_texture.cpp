@@ -42,6 +42,7 @@ RE_TEST(texture_decodes_formats) {
     yiq[80] = 1 << 4 | 1 << 2 | 2;
     yiq[81] = 1 << 4;
     check(rr::decode_3df(file("yiq", two_by_one, yiq)).pixels == std::vector<uint32_t>{0xFF966482, 0xFF646464}, "yiq");
+    check(rr::decode_3df(file("yiq", two_by_one, yiq)).palette.size() == 256, "yiq: the colours of the table");
     check(rr::decode_3df(file("i8", "lod range: 1 2\naspect ratio: 1 1", {1, 2, 3, 4, 5})).pixels.size() == 4,
           "only the largest mip level");
     check(rejects(file("i8", two_by_one, {0})), "a short file is rejected");

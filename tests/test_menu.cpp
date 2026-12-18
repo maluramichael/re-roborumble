@@ -116,6 +116,13 @@ RE_TEST(preview_takes_the_half_texture_when_it_shrinks) {
     check(centre(8000) == 0xFF7B7D7Bu, "far away: the half texture, in 16 bit colour");
     const uint32_t close_by = centre(200);
     check(close_by == 0xFF000000u || close_by == 0xFFFFFFFFu, "near: the texture as it is");
+
+    // With a palette the half texture only takes its colours: black is nearer to the mean 127 than white.
+    ground.textures[0].palette = {0xFF000000u, 0xFFFFFFFFu};
+    rr::Scene paletted;
+    rr::add_ground(paletted, ground, *renderer);
+    check(rr::render_preview(paletted, {0, 0, 101, 101, -8000}, *renderer).pixels[67 * 180 + 90] == 0xFF000000u,
+          "far away: the nearest colour of the palette");
 }
 
 // The numbers follow the formulas of the original (docs/exploration.md).
