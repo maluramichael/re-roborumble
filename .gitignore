@@ -1,0 +1,16 @@
+.local/
+.tmp/
+CLAUDE.local.md
+.claude/settings*.json
+.claude/worktrees/
+graphify-out/
+__pycache__/
+
+# Spieldaten und Binärdateien
+*.pak
+*.PAK
+*.avi
+*.AVI
+*.exe
+*.dll
+*.dmp
