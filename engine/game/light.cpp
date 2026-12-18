@@ -106,6 +106,22 @@ uint32_t object_light(const std::vector<Light>& lights, const MapSettings& setti
     return pack(color, 255);
 }
 
+uint32_t Welds::add(const Position& at, uint32_t light, const void* owner) {
+    constexpr float kNear = 5;
+    for (auto i = by_x_.lower_bound(at[0] - kNear); i != by_x_.end() && i->first < at[0] + kNear; ++i) {
+        Weld& weld = welds_[i->second];
+        if (std::abs(weld.at[0] - at[0]) >= kNear || std::abs(weld.at[1] - at[1]) >= kNear ||
+            std::abs(weld.at[2] - at[2]) >= kNear)
+            continue;
+        if (weld.owner == owner) weld.light = light;
+        return i->second;
+    }
+    const auto place = static_cast<uint32_t>(welds_.size());
+    welds_.push_back({at, light, owner});
+    by_x_.emplace(at[0], place);
+    return place;
+}
+
 ShadowMask::ShadowMask(const MapSettings& settings, int width, int height)
     : sun_{settings.light_x, settings.light_y, -settings.light_z},
       // The original spreads two texels per cell over one cell less than the map has.

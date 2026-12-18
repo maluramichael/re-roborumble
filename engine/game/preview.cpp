@@ -103,8 +103,8 @@ private:
     std::map<std::string, size_t> batches_;
 };
 
-// Where the corner (dx, dy) of a cell lies on its texture. turn: quarter turns in bits 0 and 1, bit 2 mirrors u and bit 3
-// v before them. The original keeps half a texel of 64 off the left and top edge and a quarter off the others.
+// Where the corner (dx, dy) of a cell lies on its texture. turn: quarter turns in bits 0 and 1, bit 2 mirrors u and bit
+// 3 v before them. The original keeps half a texel of 64 off the left and top edge and a quarter off the others.
 std::array<float, 2> ground_uv(uint8_t turn, int dx, int dy) {
     float u = dx ? 63.75f / 64 : 0.5f / 64, v = dy ? 63.75f / 64 : 0.5f / 64;
     if (turn & 4) u = -u;
@@ -152,10 +152,14 @@ constexpr uint32_t kIce = 0x808080;
 uint32_t liquid_colour(const std::string& texture) {
     if (texture.empty()) return 0;
     switch (texture[0] | 0x20) {
-        case 'w': return 0x0010A0;
-        case 'a': return 0x004000;
-        case 'i': return kIce;
-        default: return 0;
+        case 'w':
+            return 0x0010A0;
+        case 'a':
+            return 0x004000;
+        case 'i':
+            return kIce;
+        default:
+            return 0;
     }
 }
 
@@ -169,9 +173,9 @@ bool flooded(const Ground& ground, int x, int y) {
     return false;
 }
 
-// The surface of a liquid in a cell: flat, a little below the ground of level 0, waving (still here, at time 0; ice does
-// not) and the brighter the more light its corner gets. A corner on level 0 is the shore and gets the least. The original ORs the
-// colour onto the ground in 16 bit; Direct3D 9 cannot, so both backends add it.
+// The surface of a liquid in a cell: flat, a little below the ground of level 0, waving (still here, at time 0; ice
+// does not) and the brighter the more light its corner gets. A corner on level 0 is the shore and gets the least. The
+// original ORs the colour onto the ground in 16 bit; Direct3D 9 cannot, so both backends add it.
 void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int y) {
     const auto level = [&](int cx, int cy) -> int {
         if (ground.levels.empty() || cx >= ground.width || cy >= ground.height) return 0;
@@ -268,9 +272,10 @@ Footprint footprint(const Model& model, int width, int depth) {
     return foot;
 }
 
-// The triangles of one part of an object where it stands, with their light; with a mask they also throw their shadow.
-void add_object(Textures& textures, ShadowMask* shadow, const Map& map, const Model& model, const Footprint& foot,
-                const MapObject& object, float light_mult) {
+// The triangles of one part of an object where it stands, with a mask they also throw their shadow. The light of a
+// point is its place in the welds.
+void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, const Map& map, const Model& model,
+                const Footprint& foot, const MapObject& object, float light_mult) {
     // Turned in quarters about the corner of the model. After half and three quarter turns the original moves it back
     // by one cell only, not by its size.
     const int turn = object.rotation & 3;
@@ -307,7 +312,8 @@ void add_object(Textures& textures, ShadowMask* shadow, const Map& map, const Mo
             Position& n = normals[i];
             const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
             if (length > 0) n = {n[0] / length, n[1] / length, n[2] / length};
-            light[i] = object_light(map.lights, map.settings, corners[i], n, light_mult);
+            light[i] =
+                welds.add(corners[i], object_light(map.lights, map.settings, corners[i], n, light_mult), &object);
         }
         for (const Face& face : part.faces) {
             const std::string texture =
@@ -407,6 +413,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         float light_mult = 1;
     };
     std::map<std::string, Loaded> models;
+    Welds welds;
     for (const MapObject& object : map.objects) {
         const auto type = classes.find(lower(object.kind));
         if (type == classes.end()) continue;
@@ -430,8 +437,10 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         // What stands in a liquid throws no shadow.
         ShadowMask* mask = flooded(ground, object.x, object.y) ? nullptr : &shadow;
         for (const Model& model : loaded.parts)
-            add_object(textures, mask, map, model, loaded.foot, object, loaded.light_mult);
+            add_object(textures, mask, welds, map, model, loaded.foot, object, loaded.light_mult);
     }
+    for (Scene::Batch& batch : objects.batches)
+        for (Scene::Point& point : batch.points) point.light = welds.light(point.light);
 
     for (int y = 0; y <= ground.height; ++y)
         for (int x = 0; x <= ground.width; ++x) {

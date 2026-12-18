@@ -17,10 +17,10 @@ constexpr uint16_t kNoTexture = 0xFFFF;
 
 // The nine bytes of a cell of the ground.
 struct Cell {
-    uint16_t texture;               // index into Battlefield::textures
-    uint16_t liquid;                // the second layer: water, acid or ice in a pit, kNoTexture without
-    uint8_t turn, liquid_turn;      // how the texture lies in the cell: quarter turns 0 to 3, +4 mirrored u, +8 mirrored v
-    uint8_t level;                  // height step of the corner at the top left of the cell, 0 to 4 downwards
+    uint16_t texture;           // index into Battlefield::textures
+    uint16_t liquid;            // the second layer: water, acid or ice in a pit, kNoTexture without
+    uint8_t turn, liquid_turn;  // how the texture lies in the cell: quarter turns 0 to 3, +4 mirrored u, +8 mirrored v
+    uint8_t level;              // height step of the corner at the top left of the cell, 0 to 4 downwards
     std::array<uint8_t, 2> jitter;  // shift of that corner in x and y
 };
 

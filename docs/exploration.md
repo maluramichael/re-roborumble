@@ -64,16 +64,16 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 | `.bf` | u32 Breite, u32 Höhe, je Zelle 9 Bytes, zeilenweise | belegt |
 | `.bf` Bytes 0 und 1 | Index der Bodentextur in `.dct` | belegt (Bild unten) |
 | `.bf` Byte 6 | Höhenstufe der Gitterecke links oben der Zelle, 0 bis 4, je Stufe 75 nach unten | belegt (Probekarte) |
-| `.bf` Bytes 2 und 3 | zweite Texturlage, `0xFFFF` ohne | gelesen, noch nicht gezeichnet |
+| `.bf` Bytes 2 und 3 | zweite Texturlage, `0xFFFF` ohne; in allen Karten nur `WATER1`, `ACID1` oder `ICE` | belegt |
 | `.bf` Bytes 7 und 8 | Verschiebung der Gitterecke in x und y (Abschnitt „Licht, Schatten und Texturstufen“) | belegt |
-| `.bf` Bytes 4 und 5 | **vermutet** Begehbarkeit | offen |
+| `.bf` Bytes 4 und 5 | Lage der Bodentextur und der zweiten Lage in der Zelle: Vierteldrehungen 0 bis 3, +4 u gespiegelt, +8 v gespiegelt | belegt (Exe und Vergleich) |
 | `.dct` | 138 Texturnamen aus `bkg/` | belegt |
 | `.map` | je Zeile `Objekt,x,y,Drehung,Schalter` in Zellen; alle 13490 Namen stehen in `obstcls.dat`, Drehung 0 bis 3 in Vierteln (einmal 4), die letzte Zahl setzt das Objekt je Stufe um 75 tiefer | belegt |
 | `.ir` | Anzahl, dann je Zeile sechs Zahlen, **vermutet** `x y Spieler Waffe Beine Extra` (die Anzahl stimmt in allen 44 Karten): Startroboter. In Mission A1 neunmal Waffe 8 (Laser), passend zur Missionsbeschreibung | vermutet |
 | `.trg` | Auslöser als Text: `pos:(x,y) obst_pos:(x,y) type: n name: gateani\|switch` | belegt |
 | `.lts` | Lichter als Text: Ort, Farbe, Stärke, Reichweite | belegt |
 | `.ini` | Schatten, Umgebungslicht, Nebel | belegt |
-| `.flp` | 2048 Bytes, ein Bit je Zelle eines 128x128-Rasters: andere Diagonale der Bodendreiecke | gelesen, Richtung offen |
+| `.flp` | 2048 Bytes, ein Bit je Zelle eines 128x128-Rasters: gesetzt teilt von rechts oben nach links unten statt von links oben nach rechts unten | belegt (Exe und Vergleich) |
 | `.lgd`, `.shd` | unbekannt (`.shd` 65536 Bytes, nur 2 Stück) | offen |
 
 Alle 44 Karten samt Modellen und Texturen ihrer Hindernisse liest die Engine (Testfall `map_reads_all_maps`). `maps/a-10/a-09/` ist eine versehentlich mitgelieferte Kopie, keine Karte. Dem Modell des Bodenschalters fehlt die Textur `elemtxt/switch.3df`.
@@ -163,11 +163,12 @@ Vergleich auf der echten A1 und B1 (Prüfpunkte `br-1`, `br-2`, `b-br-1`, `b-br-
 
 „Abweichend“ heißt mehr als 24 in einem Farbkanal. „Beste Verschiebung“: das Engine-Bild wurde um bis zu 3 Pixel verschoben und der örtliche Kontrast korreliert; ohne Verschiebung passt es überall am besten.
 
-Mit Licht, Schatten und Texturstufen (Abschnitt darunter) weichen am ganzen Bild ab: `br-1` 0,742 %, `br-2` 0,431 %, `b-br-1` 0,979 %, `b-br-2` 0,943 %. Bei `b-br-2` sind die acht Startroboter der `.ir` ausgenommen (ohne die Ausnahme 1,029 %). `b-br-1` liegt knapp unter der Grenze von 1 %.
+Mit Licht, Schatten und Texturstufen (Abschnitt darunter) weichen am ganzen Bild ab: `br-1` 0,713 %, `br-2` 0,374 %, `b-br-1` 0,890 %, `b-br-2` 0,736 %. Bei `b-br-2` sind die acht Startroboter der `.ir` ausgenommen (ohne die Ausnahme 0,813 %).
 
 Offen:
 
-- Startroboter, Basis (Strudel) und Effekte: keine Hindernisse, sie fehlen noch.
+- Startroboter, Basis (Strudel) und Effekte sind keine Hindernisse, sie fehlen noch. In `b-br-1` liegen allein auf der Basis rund 0,40 Prozentpunkte.
+- Einzelne Rohre am oberen Rand der Grube in `b-br-2` sind bei der Engine heller als im Original. Ursache nicht gefunden.
 
 ## Licht, Schatten und Texturstufen (aus `rr_soft.exe` GOG 1.08 gelesen)
 
@@ -183,27 +184,28 @@ Umgesetzt in `engine/game/light.cpp` und `engine/game/preview.cpp`. Die Adressen
 
 **Hindernisse** (`0x403dc0`, Normalen `0x4084b4`), je Ecke: Flächennormalen werden je Ecke summiert. Start beim Grundlicht; jedes Licht mit räumlichem `d2 < Reichweite` und positivem Kosinus zur Normale gibt `v = 255 * Kosinus * (1 - d2 / Reichweite)` (bei `d2 < 0,09 * Reichweite` immer 255), mal Stärke und `lightMult` aus `obstcls.ini`, höchstens 255, mal Farbe. Zeigt die Ecke von der Sonne weg (Kosinus `c < 0`), wird die Summe mit `-c` malgenommen, begrenzt auf 0,5 bis 1.
 
+**Gemeinsame Ecken** (`0x402520`, `0x4040fd`, `0x404150`): Ecken aller Hindernisse, die auf jeder Achse weniger als 5 Einheiten auseinander liegen, teilen sich eine Farbe. Das Original beleuchtet Objekt für Objekt in Listenreihenfolge, jede Ecke schreibt ihre Farbe in den gemeinsamen Platz, der letzte Schreiber gewinnt, danach lesen alle. Neue Objekte hängt es vorne ein, also gewinnt die letzte Ecke des ersten Objekts der `.map`.
+
 **Schatten** (`0x416370`, `0x416510`, Raster `0x45d130` und `0x45a580`):
 
-1. Maske 256x256. Jedes Dreieck jedes Hindernisses wird von der Sonne aus auf die Ebene z = -4 (intern) geworfen.
+1. Maske 256x256. Jedes Dreieck jedes Hindernisses, das nicht in Wasser, Säure oder Eis steht (`0x45e2b0`), wird von der Sonne aus auf die Ebene z = -4 (intern) geworfen.
 2. Maske x = Welt x * 2 * Breite / (200 * (Breite - 1)), y entsprechend. Ecke = gerundetes (x + 0,5).
 3. Gefüllt wird mit ganzen Zahlen in 1/256, je Zeile von links bis vor rechts.
-4. Ein Gitterpunkt mittelt die 2x2 Texel ab (2 Spalte, 2 Zeile): gesetzt zählt `shadow_level`, frei zählt 255.
+4. Ein Gitterpunkt mittelt vier Texel (`0x416455`): die Spalten 2x und 2x+1 in den Zeilen 2y und 2y+2, die Zeile dazwischen fehlt. Gesetzt zählt `shadow_level`, frei zählt 255.
 5. Bodenlicht = Licht * Mittel / 256.
 
-**Texturstufe** (`0x4b542c`, Stufen `0x4bf5cc`): zu jeder Textur gibt es eine halb so große (Mittel aus 2x2, nächste Farbe der Palette). Ein Dreieck nimmt sie, sobald eine der vier Ableitungen du/dx, dv/dx, du/dy, dv/dy (Texel je Bildpunkt, mit Vorzeichen) größer als 1 ist. Die Engine nimmt das reine Mittel ohne Palette.
+**Texturstufe** (`0x4b542c`, Stufen `0x4bf5cc`): zu jeder Textur gibt es eine halb so große (Mittel aus 2x2 je Kanal, abgeschnitten, dann die nächste der 256 Farben der Palette nach quadratischem RGB-Abstand, die erste gewinnt). Ein Dreieck nimmt sie, sobald eine der vier Ableitungen du/dx, dv/dx, du/dy, dv/dy (Texel je Bildpunkt, mit Vorzeichen) größer als 1 ist. Die Palette ist die NCC-Tabelle der YIQ-Textur. **Vermutet:** die Gammatabelle `0x537a60` ändert sie nicht.
 
 **Farbe:** Texel * Licht / 256, Ausgabe in RGB565. Die Engine rundet das fertige Vorschaubild auf RGB565.
 
-**Rauch:** das Material `ANI-SMOKE` (nur `AIR-SMOK`) zeichnet das Original nicht als deckende Fläche. Die Engine lässt es weg, wirft aber seinen Schatten (beides am Vergleich gemessen, wie das Original den Rauch zeichnet, ist nicht gelesen).
+**Flüssigkeiten** (`0x468800`): eine Zelle mit zweiter Lage, deren vier Ecken nicht alle auf Höhe 0 liegen, bekommt eine Fläche bei Höhe -60 (intern 60), Wasser und Säure mit einer Welle von 10. Sie hat keine Textur: das Original verodert eine Farbe aus einer Tabelle mit dem 16-Bit-Bildpuffer (Wasser 0,16,160, Säure 0,64,0, Eis 128,128,128 aus `adjust.ini`), heller bei mehr Bodenlicht. Direct3D 9 kann nicht verodern, deshalb addieren beide Renderer der Engine die Farbe. Die Engine zeichnet die Fläche vor den Hindernissen (das Original zuletzt) und eine halbe Einheit tiefer, sonst entscheiden die Renderer die Schnittlinie verschieden. Die Welle steht bei Zeit 0.
 
 **Beide Renderer gleich:** der Pixelshader `engine/gfx/light.hlsl` rundet selbst, die GPU rundet beim Schreiben sonst anders als die Software. `gfx_renderers_match` und `preview_renders_every_map` prüfen es Pixel für Pixel.
 
 Offen:
 
-- `.flp` (2048 Bytes, 128x128 Bit, Index y*128+x) wählt je Zelle die andere Diagonale der zwei Bodendreiecke (Taste F im Original schaltet es). Die Richtung ist nicht geprüft, die Engine liest es nicht. Am Vergleich ändert es fast nichts.
-- Bytes 2 und 3 der Zelle sind eine zweite Textur (-1 keine). Auf bestimmten davon wirft das Original keine Schatten. Die Engine wertet beides nicht aus.
-- Texturen mit dem Merkmal `0x4000` im Index zeichnet das Original ohne Licht und animiert.
+- **Animierte Texturen** (Merkmal `0x4000`, ohne Licht): keine der 45 Karten hat es am Boden oder in der zweiten Lage, die Engine baut das nicht. Unter den Modellen setzt der Lader es für Materialien mit `ANI-`, auf den Karten ist das nur der Rauch von `AIR-SMOK` (`ANI-SMOKE`, `elemtxt/dymek/s*`).
+- **Rauch:** im Vorschaubild des Originals ist an dieser Stelle (`b-br-2`) keiner zu sehen, als Fläche gezeichnet steigt die Abweichung von 0,736 auf 0,813 %. Die Engine lässt die Rauchflächen weg und wirft ihren Schatten. Wie das Original den Rauch in der laufenden Mission zeichnet, ist nicht gelesen; was `disable_smoke=1` in `adjust.ini` abschaltet, ist nicht geprüft.
 - Das Original verwirft abgewandte Flächen. An den Prüfpunkten ändert das keinen Pixel, die Engine tut es nicht.
 - `.shd` (2 Karten) und `.lgd`: unbekannt, nicht benutzt.
 

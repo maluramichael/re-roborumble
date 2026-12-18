@@ -24,15 +24,16 @@ struct Camera {
 std::vector<Camera> parse_seq(const std::string& text);
 
 struct Ground {
-    int width = 0, height = 0;    // in cells of 200 units
-    std::vector<uint16_t> cells;  // row by row, an index into textures
-    std::vector<uint8_t> levels;  // row by row, how deep the corner at the top left of the cell lies; may be empty
-    std::vector<Image> textures;  // an empty one is black
-    std::vector<uint8_t> jitter;  // row by row, two per cell: the shift of its corner in x and y; may be empty
-    std::vector<uint32_t> light;  // row by row, (width + 1) * (height + 1) corners; may be empty (full light)
+    int width = 0, height = 0;       // in cells of 200 units
+    std::vector<uint16_t> cells;     // row by row, an index into textures
+    std::vector<uint8_t> levels;     // row by row, how deep the corner at the top left of the cell lies; may be empty
+    std::vector<Image> textures;     // an empty one is black
+    std::vector<uint8_t> jitter;     // row by row, two per cell: the shift of its corner in x and y; may be empty
+    std::vector<uint32_t> light;     // row by row, (width + 1) * (height + 1) corners; may be empty (full light)
     std::vector<uint8_t> turns;      // row by row, how the texture lies in the cell (Cell::turn); may be empty
     std::vector<uint8_t> diagonals;  // as Map::diagonals; may be empty
-    std::vector<uint32_t> liquid;    // row by row, the colour of the water, acid or ice in the cell, 0 without; may be empty
+    std::vector<uint32_t>
+        liquid;  // row by row, the colour of the water, acid or ice in the cell, 0 without; may be empty
 };
 
 // The triangles of a map, by texture. The textures live in the renderer the scene was made with.

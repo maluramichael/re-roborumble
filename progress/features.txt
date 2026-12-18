@@ -70,7 +70,7 @@ Camera | Pause | -
 Camera | Screenshot | -
 Camera | Texture filter, mipmaps and shadows switches | -
 Camera | Coloured dynamic lights | -
-Camera | Light and shadows of a map | light_and_shadow_as_the_original,preview_takes_the_half_texture_when_it_shrinks,preview_renders_every_map
+Camera | Light and shadows of a map | light_and_shadow_as_the_original,corners_of_obstacles_share_their_light,preview_takes_the_half_texture_when_it_shrinks,preview_renders_every_map
 Camera | Mini map | -
 
 Firepower chassis | 2-Legs | -

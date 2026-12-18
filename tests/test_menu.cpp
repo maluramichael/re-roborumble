@@ -153,6 +153,15 @@ RE_TEST(light_and_shadow_as_the_original) {
     check(below.shade(0xBEBEBE, 0, 0) == 0x656565, "the second texel row of a corner is two rows further");
 }
 
+RE_TEST(corners_of_obstacles_share_their_light) {
+    rr::Welds welds;
+    const int first = 0, second = 0;  // two objects, in the order of the .map
+    const uint32_t a = welds.add({0, 0, 0}, 1, &first);
+    check(welds.add({0, 0, 0}, 2, &first) == a && welds.light(a) == 2, "the last corner of an object counts");
+    check(welds.add({4.9f, -4.9f, 0}, 3, &second) == a && welds.light(a) == 2, "the first object keeps its light");
+    check(welds.add({5, 0, 0}, 4, &second) != a, "5 units apart: a corner of its own");
+}
+
 RE_TEST_DATA(preview_renders_every_map) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::Window window(L"test", rr::kPreviewWidth, rr::kPreviewHeight);
