@@ -1,20 +1,39 @@
 {
  "cases": [
+  "app_clicks_to_quit",
+  "app_options",
+  "app_reports_missing_data",
+  "app_shot_same_in_both_renderers",
+  "app_starts_and_quits",
   "briefing_leads_to_the_preview",
   "camera_controls_from_keys_and_pointer",
   "camera_moves_like_the_original",
+  "corners_of_obstacles_share_their_light",
   "dialog_reads_and_runs_a_script",
   "dialogs_of_the_game_run",
+  "gfx_depth",
+  "gfx_fill_rule",
+  "gfx_png",
+  "gfx_renderers_match",
   "intro_reads_its_script",
   "lgd_holds_four_bases",
   "light_and_shadow_as_the_original",
+  "map_reads_all_maps",
   "menu_runs_and_renders",
+  "mesh_reads_all_models",
+  "mesh_reads_the_text_form",
   "mission_a1_runs_and_renders",
+  "pak_finds_folder",
+  "pak_reads_all",
+  "pak_reads_and_rejects",
   "pictures_decode",
   "pictures_decode_all",
   "preview_renders_every_map",
   "preview_sees_the_ground_as_the_original",
-  "preview_takes_the_half_texture_when_it_shrinks"
+  "preview_takes_the_half_texture_when_it_shrinks",
+  "texture_decodes_all",
+  "texture_decodes_formats",
+  "window_background_offscreen"
  ],
  "progress": {
   "camera 06-a1-start h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
@@ -41,9 +60,21 @@
    11,
    11
   ],
+  "maps": [
+   44,
+   44
+  ],
+  "pak_entries": [
+   2108,
+   2108
+  ],
   "pictures": [
    99,
    99
+  ],
+  "textures": [
+   702,
+   702
   ]
  }
 }

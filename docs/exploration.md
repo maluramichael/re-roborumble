@@ -223,7 +223,7 @@ Offen:
 Offen (Vergleich `06-a1-start` bis `10-a1-tilted`, über 1 % abweichende Pixel):
 
 - Einzelne Texel im Boden und Zeilen an den Rohren liegen um einen Texel daneben. **Vermutet:** Rundung im Festkomma-Rasterer des Originals (`0x4e58f0` und die Funktion, die seine Zeilen baut, noch nicht gelesen).
-- Ein Fit gegen die fünf Bilder (Texturränder 0,5 und 63,75 Texel, Bildmitte um etwa -0,9 und -0,5 Pixel, Texelversatz -0,03) senkt die Abweichung auf 2,8 bis 5,2 %, nicht unter 1 %. Nicht übernommen.
+- Die Lage des Bildes (1,625 und 1,0 Pixel) ist gegen die fünf Bilder angepasst, nicht gelesen. Stand 2026-12-19: 3,4 bis 6,1 % abweichende Pixel. Ein zusätzlich angepasster Texelversatz brachte in Versuchen noch etwas, er gilt aber auch für die Vorschau und blieb unverändert.
 - Affine Koordinaten auf einer Texelkante rundet die Grafikkarte anders als die Software: auf Spieldaten dürfen die Renderer in 1 von 50 000 Pixeln abweichen (`tests/support.h`), bei erfundenen Daten in keinem.
 - Geschwindigkeit: bei 640x480 braucht der Software-Renderer auf einem ausgelasteten Rechner 60 bis 90 ms je Bild.
 

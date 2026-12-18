@@ -232,9 +232,9 @@ void Mission::glow(Animated& model, float x, float y, float z, int frame, float 
 }
 
 void Mission::draw(float x, float y, float scale) {
-    // Columns 2 to 636 and rows 2 to 476 are shown, as by the original. Its focal length of 637 and the centre
-    // (321, 240) are measured against its pictures, not read from the exe.
-    const View view{637, 477, x + 2.5f * scale, y + 1.5f * scale, scale};
+    // Columns 2 to 636 and rows 2 to 476 are shown, as by the original. Its focal length of 637 and the place of the
+    // picture are fitted against its pictures, not read from the exe.
+    const View view{637, 477, x + 1.625f * scale, y + 1.0f * scale, scale};
     draw_scene(scene_, camera_, view, renderer_);
     for (int i = 0; i < kBases; ++i) {
         const Base& base = bases_[i];
