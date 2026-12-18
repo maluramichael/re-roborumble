@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <map>
 #include <sstream>
@@ -29,8 +30,22 @@ std::string lower(std::string text) {
     return text;
 }
 
-// Every 2 x 2 texels as their mean. The original takes the colour of the palette nearest to that mean.
-// ponytail: the plain mean; search the palette when a picture needs it.
+// The colour of the palette nearest to a mean, the first of equally near ones. Any colour without a palette.
+uint32_t nearest(const std::vector<uint32_t>& palette, uint32_t mean) {
+    uint32_t best = mean;
+    int least = INT_MAX;
+    for (const uint32_t colour : palette) {
+        int far = 0;
+        for (int shift = 0; shift < 24; shift += 8) {
+            const int d = static_cast<int>(colour >> shift & 255) - static_cast<int>(mean >> shift & 255);
+            far += d * d;
+        }
+        if (far < least) least = far, best = colour;
+    }
+    return best;
+}
+
+// Every 2 x 2 texels as their mean, in the colours of the texture: as the original makes its half textures.
 Image halved(const Image& image) {
     Image half{image.width / 2, image.height / 2, {}};
     for (int y = 0; y < half.height; ++y)
@@ -43,7 +58,7 @@ Image halved(const Image& image) {
                     sum += image.pixels[i] >> shift & 255;
                 texel |= sum / 4 << shift;
             }
-            half.pixels.push_back(texel);
+            half.pixels.push_back(nearest(image.palette, texel));
         }
     return half;
 }
@@ -144,6 +159,16 @@ uint32_t liquid_colour(const std::string& texture) {
     }
 }
 
+// Whether a cell has water, acid or ice one can see: it has the second layer and a corner lies in a pit.
+bool flooded(const Ground& ground, int x, int y) {
+    if (ground.liquid.empty() || x < 0 || y < 0 || x >= ground.width || y >= ground.height) return false;
+    if (!ground.liquid[static_cast<size_t>(y) * ground.width + x] || ground.levels.empty()) return false;
+    for (int cy = y; cy <= std::min(y + 1, ground.height - 1); ++cy)
+        for (int cx = x; cx <= std::min(x + 1, ground.width - 1); ++cx)
+            if (ground.levels[static_cast<size_t>(cy) * ground.width + cx]) return true;
+    return false;
+}
+
 // The surface of a liquid in a cell: flat, a little below the ground of level 0, waving (still here, at time 0; ice does
 // not) and the brighter the more light its corner gets. A corner on level 0 is the shore and gets the least. The original ORs the
 // colour onto the ground in 16 bit; Direct3D 9 cannot, so both backends add it.
@@ -152,8 +177,6 @@ void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int
         if (ground.levels.empty() || cx >= ground.width || cy >= ground.height) return 0;
         return ground.levels[static_cast<size_t>(cy) * ground.width + cx];
     };
-    // Only in a pit: elsewhere the ground covers it.
-    if (level(x, y) + level(x + 1, y) + level(x, y + 1) + level(x + 1, y + 1) == 0) return;
     const bool ice = ground.liquid[static_cast<size_t>(y) * ground.width + x] == kIce;
     const auto corner = [&](int dx, int dy) {
         const int cx = x + dx, cy = y + dy;
@@ -245,8 +268,8 @@ Footprint footprint(const Model& model, int width, int depth) {
     return foot;
 }
 
-// The triangles of one part of an object where it stands, with their light; they also throw their shadow.
-void add_object(Textures& textures, ShadowMask& shadow, const Map& map, const Model& model, const Footprint& foot,
+// The triangles of one part of an object where it stands, with their light; with a mask they also throw their shadow.
+void add_object(Textures& textures, ShadowMask* shadow, const Map& map, const Model& model, const Footprint& foot,
                 const MapObject& object, float light_mult) {
     // Turned in quarters about the corner of the model. After half and three quarter turns the original moves it back
     // by one cell only, not by its size.
@@ -299,7 +322,7 @@ void add_object(Textures& textures, ShadowMask& shadow, const Map& map, const Mo
                     out.push_back({at[0], at[1], at[2], v.u, v.v, light[index]});
                 }
             }
-            shadow.cast({corners[face.vertex[0]], corners[face.vertex[1]], corners[face.vertex[2]]});
+            if (shadow) shadow->cast({corners[face.vertex[0]], corners[face.vertex[1]], corners[face.vertex[2]]});
         }
     }
 }
@@ -341,7 +364,7 @@ void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
             const size_t cell = static_cast<size_t>(y) * ground.width + x;
             const size_t index = ground.cells[cell];
             if (index < ground.textures.size()) add_cell(scene.batches[first + index].points, ground, x, y);
-            if (ground.liquid.empty() || !ground.liquid[cell]) continue;
+            if (!flooded(ground, x, y)) continue;
             auto found = liquids.find(ground.liquid[cell]);
             if (found == liquids.end()) {
                 found = liquids.emplace(ground.liquid[cell], scene.batches.size()).first;
@@ -404,8 +427,10 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
             found = models.emplace(type->first, std::move(loaded)).first;
         }
         const Loaded& loaded = found->second;
+        // What stands in a liquid throws no shadow.
+        ShadowMask* mask = flooded(ground, object.x, object.y) ? nullptr : &shadow;
         for (const Model& model : loaded.parts)
-            add_object(textures, shadow, map, model, loaded.foot, object, loaded.light_mult);
+            add_object(textures, mask, map, model, loaded.foot, object, loaded.light_mult);
     }
 
     for (int y = 0; y <= ground.height; ++y)

@@ -52,14 +52,17 @@ Image decode_3df(const std::vector<uint8_t>& data) {
     image.pixels.resize(static_cast<size_t>(image.width) * image.height);
     const uint8_t* table = data.data() + pos;
     const uint8_t* in = table + (yiq ? kYiqTable : 0);
+    // A yiq texel is an index: 4 bits of brightness, 2 of I, 2 of Q.
+    for (int n = 0; yiq && n < 256; ++n) {
+        const int luma = s16be(table + (n >> 4) * 2);
+        const uint8_t* ci = table + 32 + ((n >> 2) & 3) * 6;
+        const uint8_t* cq = table + 56 + (n & 3) * 6;
+        image.palette.push_back(rgb(luma + s16be(ci) + s16be(cq), luma + s16be(ci + 2) + s16be(cq + 2),
+                                    luma + s16be(ci + 4) + s16be(cq + 4)));
+    }
     for (size_t i = 0; i < image.pixels.size(); ++i) {
         if (yiq) {
-            const int n = in[i];
-            const int luma = s16be(table + (n >> 4) * 2);
-            const uint8_t* ci = table + 32 + ((n >> 2) & 3) * 6;
-            const uint8_t* cq = table + 56 + (n & 3) * 6;
-            image.pixels[i] = rgb(luma + s16be(ci) + s16be(cq), luma + s16be(ci + 2) + s16be(cq + 2),
-                                  luma + s16be(ci + 4) + s16be(cq + 4));
+            image.pixels[i] = image.palette[in[i]];
         } else if (texel == 1) {
             image.pixels[i] = rgb(in[i], in[i], in[i]);
         } else {
