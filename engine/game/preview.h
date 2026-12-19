@@ -89,7 +89,14 @@ Ray ray_through(const Camera& camera, const View& view, float sx, float sy);
 
 // The triangles of one batch as the camera sees them; glow: see Renderer::draw_glow.
 void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer);
-void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer);
+// A flash that lights the ground about (x, y) for one picture: its colour is added to the light of the corners, less
+// the farther away they are, nothing from 640 units on.
+struct Flash {
+    float x, y;
+    uint32_t colour;
+};
+void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer,
+                const std::vector<Flash>& flashes = {});
 
 constexpr int kPreviewWidth = 180, kPreviewHeight = 135;
 // Black where there is nothing, and as a whole while the renderer cannot draw.

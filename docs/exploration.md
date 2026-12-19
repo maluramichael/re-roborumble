@@ -300,7 +300,7 @@ Umgesetzt in `engine/game/mission.cpp`.
 
 **Höhe (belegt am Speicher).** Alle Robos von A1 haben z = -10, das z der Exe zeigt nach unten: sie stehen 10 über dem Boden. Ohne diese 10 lag das Bild um 4 Pixel daneben.
 
-**Licht (aus der Exe).** Das Licht des Bodens unter dem Robo (bilinear aus den Ecken der Zelle) mal `robot_static_light_mult` (0,7) plus `robot_ambient` (10), eine Farbe für den ganzen Robo. Dazu addiert das Original farbiges Licht aus sechs Richtungen für Schüsse und Explosionen. Einen Schatten wirft ein Robo nicht: der Boden um ihn ist mit und ohne Robo gleich.
+**Licht (aus der Exe).** Das Licht des Bodens unter dem Robo (bilinear aus den Ecken der Zelle) mal `robot_static_light_mult` (0,7) plus `robot_ambient` (10), eine Farbe für den ganzen Robo. Dazu addiert das Original farbiges Licht aus sechs Richtungen für Schüsse und Explosionen (siehe „Kämpfen im Bild“). Einen Schatten wirft ein Robo nicht: der Boden um ihn ist mit und ohne Robo gleich.
 
 **Animation (belegt, 257 Zeilen des Protokolls).** Gezählt wird in halben Bildern: ein Takt Laufen zählt 2, ein Takt, der die Richtung ändert, 1. Das Bild ist die aufgerundete Hälfte. Nach dem ersten Durchlauf wiederholt sich `ShopLoopBegin` bis `ShopLoopEnd - 1`. Im Stehen bleibt das Bild stehen, der nächste Befehl zählt dort weiter.
 
@@ -311,7 +311,6 @@ Unterschiede:
 - Der Hinweis über dem Robo („MG + 2-Bein A“) fehlt. Vom HUD stehen Geld, Meldungen und der Robo in Arbeit (siehe „Baubildschirm“).
 - Die Enden der MG-Läufe sind im Original dunkel, in der Engine nicht. Keines der 31 Animationsbilder der Waffe und keine gespiegelte oder gedrehte Lage erklärt das. Ursache offen.
 - Zwei kleine Teile am Laser der Gegner sind in der Engine orange (so die Texturen `LAMOGPR` und `LASDZIA`), im Original dunkelviolett. Ursache offen.
-- Das farbige Licht von Schüssen und Explosionen fehlt, es kommt mit dem Kampf.
 - Der Effekt, mit dem ein fertiger Robo erscheint (30 Stufen, eigenes Modell), fehlt.
 - Die Höhe ist fest 10. Ob sie im Wasser dem Boden folgt, ist nicht gemessen.
 - Einzelne Texel weichen ab wie im übrigen Bild (affines Festkomma, siehe oben).
@@ -326,7 +325,7 @@ Umgesetzt in `engine/game/command.cpp`.
 
 **Kasten des Robos.** Ein Quadrat um die projizierte Mitte, halbe Seite so groß wie 100 Einheiten in dieser Entfernung. Am Original gemessen: Spalten 262 bis 376, Zeilen 282 bis 396. Die Engine zieht von ihrer Mitte 1 Pixel in x und 0,5 in y ab, das ist **angepasst**, nicht gelesen.
 
-**Anzeige.** Jeder eigene Robo hat Eckklammern in der Farbe des Spielers (`BoundColor` in `reflux.ini`), Länge ein Achtel der Breite, mindestens 4. Ein ausgewählter hat dazu den Lebensbalken darüber (`FillColor`, schwarz umrandet) und ein zweites Klammerpaar innen. Der Rahmen ist weiß.
+**Anzeige.** Jeder eigene Robo hat Eckklammern in der Farbe des Spielers (`BoundColor` in `reflux.ini`), Länge ein Achtel der Breite, mindestens 4. Ein ausgewählter hat dazu darüber in einem schwarzen Rahmen den Lebensbalken (`FillColor`; der Rahmen liegt auf seiner letzten Spalte), darunter in Gelb die restliche Nachladezeit (`show_reload_counter`, nur solange der Kopf lädt) und ein zweites Klammerpaar innen. Der Rahmen ist weiß.
 
 **Zeiger.** `effect/mouse1.pcx` ohne Auswahl, `mouse2` mit, `mouse4` und `mouse3` dasselbe über einem Gegner. Die Spitze liegt 2 Pixel innerhalb der Ecke, x ist auf gerade Spalten gerundet.
 
@@ -336,7 +335,7 @@ Umgesetzt in `engine/game/command.cpp`.
 
 **Gruppen.** Umschalt und eine Ziffer von 1 bis 6 speichert die ausgewählten eigenen Robos (ohne Auswahl wird die Gruppe leer), die Ziffer allein wählt sie wieder aus, und die Kamera fliegt zur Mitte ihrer Zellen. Blickrichtung, Neigung und Höhe bleiben.
 
-**Vergleich** (`scenarios/select.txt`, Aufnahmen `09-selected`, `10-mark1`, `16-drag-long`, `19-recalled` gegen `select-*` aus `tests/test_mission.cpp`): der Zeiger ist pixelgleich, der weiße Rahmen auch (1259 Pixel). Bei den roten Klammern und Balken weichen 0 bis 4 Pixel ab.
+**Vergleich** (`scenarios/select.txt`, Aufnahmen `09-selected`, `10-mark1`, `16-drag-long`, `19-recalled` gegen `select-*` aus `tests/test_mission.cpp`): der Zeiger ist pixelgleich, der weiße Rahmen auch (1259 Pixel). Bei den roten Klammern weichen 0 bis 4 Pixel ab. Der Lebensbalken in `09-selected` ist pixelgleich (nachgemessen mit ROB-5448).
 
 Noch nicht gebaut:
 
@@ -373,7 +372,37 @@ Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 
 **Robo Funds.** Die Kosten eines zerstörten eigenen Robos kommen zurück, wenn seine Seele die Basis erreicht (`soul_delay` 60 Takte, dann der Flug mit 60 je Takt).
 
-**Vereinfacht oder offen:** Booster, die anderen Waffen, die Drall-Bahn junger Raketen, Schaden an Basen, die Höhe (Geschosse über Gräben) und die zusätzliche Dicke von Hindernissen an ihren Ecken fehlen. Die Dauer des Seelenflugs ist aus dem Ablauf **abgeleitet**. Schüsse und Explosionen sind noch nicht im Bild.
+**Vereinfacht oder offen:** Booster, die anderen Waffen, die Drall-Bahn junger Raketen, Schaden an Basen, die Höhe (Geschosse über Gräben) und die zusätzliche Dicke von Hindernissen an ihren Ecken fehlen. Die Dauer des Seelenflugs ist aus dem Ablauf **abgeleitet**.
+
+## Kämpfen im Bild (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
+
+Umgesetzt in `engine/game/effects.cpp`, das Bodenlicht in `preview.cpp`. Die Zahlen stammen aus `adjust.ini`.
+
+**Mündungsfeuer (aus der Exe).** 35 Takte lang (`shooting_frames_no`) in jedem zweiten Bild: zwei Mündungen, 103 voraus und je 112 zur Seite, 55 über dem Sitz der Waffe, je zwei gekreuzte Quadrate mit `effect/gunfire/crossf01`, bis 120 groß, am Anfang und Ende kleiner und blasser. Am getroffenen Robo ein Funke (`effect/spark`, 140 hoch).
+
+**Rakete.** Netz `effect/rocket`, 70 dahinter ein Schein (`effect/flara3a`), eine Spur aus Rauchwolken (`effect/SMOKE1/smokea`), 60 über dem Sitz der Waffe. Laserbolzen: ein geneigtes Quadrat von 100 (`txt/laser1`), 37 über dem Sitz.
+
+**Einschlag und Zerstörung.** Eine Rakete platzt, wo sie endet, als Feuerball (`effect/bigjebut`, 14 Bilder zu je 3 Takten). Ein zerstörter Robo gibt 10 Feuerbälle (`explosion_no`) im Umkreis von 200, bis 30 Takte verzögert, und zerfällt in die Objekte der Netze seiner Beine und Waffe, die fliegen, fallen und liegen bleiben (48 Takte).
+
+**Seele.** Eigene Robos: nach `soul_delay` (60 Takte) die beiden Netze grau und addiert, in 14 Takten auf das Fünffache, dann schrumpfend zur Basis. Bei der Ankunft kommen die Robo Funds zurück, nach derselben Zahl von Takten wie vorher als Rechnung.
+
+**Licht auf den Boden (aus der Exe).** Nur Schüsse: jede Ecke des Bodens bekommt die Farbe mal (1 - Abstand / 640) dazu. Rakete gelb, jede vierte rot, Laser blau (`laser_flash_color`). Explosionen werfen kein Licht auf den Boden.
+
+**Licht auf Robos.** Rakete (255, 180, 0), voll bis 100, null ab 1500. Explosion weiß, ihr Umkreis schwillt in 32 Takten bis 1000 an und wieder ab. Gewichtet wird mit dem Winkel der Fläche zum Licht. Das Original sammelt je Robo in sechs Würfelseiten, die Engine rechnet je Dreieck: **angenähert**.
+
+**Vergleich** (`scenarios/fight.txt`, Aufnahmen `f001` bis `f200`; gegen `fight-*` aus `tests/test_mission.cpp`): Der Kampf im Original läuft nicht Takt für Takt wie der in der Engine (Spielzufall, andere Aufstellung), verglichen ist darum nach Augenmaß und nicht Pixel für Pixel. Laserbolzen mit blauem Bodenlicht, gelbes Bodenlicht unter Raketen, die Größe der Feuerbälle und die Balken stimmen sichtbar überein. Beide Renderer liefern dieselben Bilder.
+
+Unterschiede und Vermutetes:
+
+- Welches Bild ein Feuerball zeigt, zieht das Original aus dem Zufall; die Engine nimmt immer `bigjebut`. Seine Größe ist nach Augenmaß gesetzt (**angepasst**).
+- Tempo und Schwerkraft der fliegenden Teile sind nach Augenmaß gesetzt. Ihnen fehlen die Feuerspuren, und das Modell `effect/xplode` wird nicht gezeichnet.
+- Länge, Größe und Helligkeit der Rauchspur sind nach Augenmaß gesetzt; die Spur im Original ist heller und unregelmäßiger.
+- Das Original hat für den Schein und die Farbe des Bodenlichts einer Rakete den Zufall, die Engine die Nummer des Schützen.
+- Die Winkel des Mündungsfeuers wandern im Original in kleinen Schritten, in der Engine springen sie.
+- Die Seele schwillt im Original zusätzlich seitlich (`soul_xamp`, `soul_yamp`).
+- Die Exe baut für den Raketenwerfer des Spielers die Klasse der „trailed rocket“ (`fp:60`, `hs:10`), der Kampf der Engine rechnet mit `guided_rocket` (`fp:25`, `hs:70`). Das ist **nicht geprüft** und hier nicht geändert; das Bild folgt der gelesenen Klasse.
+- Die Geschosse haben keine Höhe über dem Gelände: sie fliegen in der Höhe des Robos, der sie abgefeuert hat.
+- Ton fehlt.
 
 ## Werkzeuge
 

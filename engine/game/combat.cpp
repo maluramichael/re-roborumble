@@ -214,7 +214,11 @@ void World::shoot(int robot, int victim) {
     r.settle = kSettle;
     const Robot& v = robots_[victim];
     // The chain gun hits at once, with three times its firepower.
-    if (r.weapon == kChainGun) return hurt(victim, chain_.power * 3);
+    if (r.weapon == kChainGun) {
+        r.fired = 0;
+        robots_[victim].struck = true;
+        return hurt(victim, chain_.power * 3);
+    }
     // Rockets and bolts fly straight on where the head faces, two of them side by side, past the enemy by a tenth.
     const double angle = ((r.heading + r.turret) & 255) * kHalfTurn / 128;
     const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
@@ -225,7 +229,7 @@ void World::shoot(int robot, int victim) {
         const float x = r.x + lead * ahead - side * across, y = r.y + lead * across + side * ahead;
         shots_.push_back({r.player, ammo.power, x, y, ammo.speed * ahead, ammo.speed * across,
                           1.1f * std::sqrt(square(x, y, v.x, v.y)), laser ? kLaserSteps : 1, laser ? kLaserDelay[i] : 0,
-                          laser});
+                          laser, 0, static_cast<size_t>(robot)});
     }
 }
 
@@ -255,6 +259,9 @@ void World::fly() {
             if (hit >= 0) hurt(hit, shot.power);
             if (hit >= 0 || (shot.walls && shot.age >= kWallAge && wall(at))) shot.left = -1;
         }
+        // A rocket bursts where it ends, on a robot or on the ground; a bolt just goes out.
+        if (shot.left < 0 && !shot.walls && grid_.inside(cell(shot.x, shot.y)))
+            blasts_.push_back({shot.x, shot.y, shot.from, false});
         ++shot.age;
     }
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.left < 0; }), shots_.end());
@@ -269,6 +276,7 @@ void World::hurt(int robot, int power) {
     r.dead = true;
     r.stepping = false;
     r.next = -1;
+    blasts_.push_back({r.x, r.y, static_cast<size_t>(robot), true});
     for (size_t i = 0; i < robots_.size(); ++i) {
         Robot& other = robots_[i];
         if (other.aim == robot) other.aim = -1;
@@ -281,8 +289,9 @@ void World::hurt(int robot, int power) {
     if (r.player != kHuman) return;
     ++losses_;
     const Tile base = base_[kHuman];
-    const float far = std::sqrt(square(r.x, r.y, base.x * kCell, base.y * kCell));
-    refunds_.push_back({rules_.cost(r.weapon, r.legs), kSoulDelay + kSoulGrow + static_cast<int>(far) / kSoulSpeed});
+    const float x = base.x * kCell, y = base.y * kCell;
+    const int ticks = kSoulDelay + kSoulGrow + static_cast<int>(std::sqrt(square(r.x, r.y, x, y))) / kSoulSpeed;
+    souls_.push_back({static_cast<size_t>(robot), x, y, rules_.cost(r.weapon, r.legs), ticks});
 }
 
 // Mission A1: the robots of the computer wait until one of them sees an enemy, then all of them go for it.
@@ -306,10 +315,10 @@ void World::alarm() {
 
 // The funds that come back and the end of the mission.
 void World::settle() {
-    for (Refund& refund : refunds_)
-        if (--refund.ticks_left <= 0) funds_[kHuman] += refund.amount;
-    refunds_.erase(std::remove_if(refunds_.begin(), refunds_.end(), [](const Refund& r) { return r.ticks_left <= 0; }),
-                   refunds_.end());
+    for (Soul& soul : souls_)
+        if (++soul.age >= soul.ticks) funds_[kHuman] += soul.refund;
+    souls_.erase(std::remove_if(souls_.begin(), souls_.end(), [](const Soul& s) { return s.age >= s.ticks; }),
+                 souls_.end());
     if (outcome_ != Outcome::kRunning) return;
     const auto computer = [](const Robot& r) { return !r.dead && r.player == kComputer; };
     if (losses_ > 2)

@@ -56,6 +56,10 @@ struct Robot {
     int aim = -1;             // the robot the head aims at
     int order = -1;           // the robot of an attack order
     std::vector<int> seen{};  // the enemies in range and in sight at the last look
+
+    // For the picture only.
+    int fired = -1;       // ticks since the chain gun fired, as long as its flash shows, else -1
+    bool struck = false;  // the chain gun hit it in the last tick
 };
 
 // A shot under way: a rocket or a bolt of the laser.
@@ -66,6 +70,23 @@ struct Shot {
     int steps;           // a tick, each tested for a hit
     int delay;           // ticks until it leaves the head
     bool walls;          // obstacles stop it
+    int age = 0;
+    size_t from = 0;  // the robot that fired it
+};
+
+// What a tick has to show and nothing else keeps: a rocket that burst or a robot that was destroyed.
+struct Blast {
+    float x, y;
+    size_t robot;  // the destroyed one, or the one that fired the rocket
+    bool death;
+};
+
+// The soul of a destroyed robot of the player: it rises, flies to the base and brings the funds there.
+struct Soul {
+    size_t robot;
+    float to_x, to_y;
+    int refund;
+    int ticks;  // until it arrives
     int age = 0;
 };
 
@@ -98,6 +119,10 @@ public:
     Outcome outcome() const { return outcome_; }
     int losses() const { return losses_; }
     const std::vector<Shot>& shots() const { return shots_; }
+    const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
+    const std::vector<Soul>& souls() const { return souls_; }
+    // The ticks the head of a weapon needs between two shots.
+    int reload_time(int weapon) const { return heads_.at(weapon).reload; }
 
     const ProductionRules& rules() const { return rules_; }
     bool offers_weapon(int weapon) const;
@@ -149,15 +174,13 @@ private:
     struct Ammo {
         int power = 0, speed = 0;
     };
-    struct Refund {
-        int amount, ticks_left;
-    };
     std::array<Head, kParts> heads_{};
     std::array<int, kParts> energy_{};
     Ammo chain_, rocket_, laser_;
     int damage_ = 100;  // percent of the firepower that is taken off
     std::vector<Shot> shots_;
-    std::vector<Refund> refunds_;  // for the human, when the soul of a destroyed robot reaches the base
+    std::vector<Blast> blasts_;
+    std::vector<Soul> souls_;  // of the human
     int losses_ = 0;
     int thought_ = 0;  // ticks since the computer last thought
     Outcome outcome_ = Outcome::kRunning;

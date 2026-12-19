@@ -106,8 +106,9 @@ private:
     struct Animated {
         // Per frame a triangle list for every material, about the origin of the model.
         std::vector<std::vector<std::vector<Scene::Point>>> frames;
-        std::vector<float> top;             // per frame the height of the highest vertex of the .msh
-        std::vector<Scene::Batch> batches;  // one per material
+        std::vector<float> top;               // per frame the height of the highest vertex of the .msh
+        std::vector<Scene::Batch> batches;    // one per material
+        std::vector<std::vector<int>> owner;  // per material the object of the mesh each triangle belongs to
     };
     // The weapon or the legs of a robot, from reflux.ini.
     struct Part {
@@ -120,6 +121,33 @@ private:
         std::unique_ptr<Font> font;
         std::array<std::optional<std::array<int, 5>>, 256> glyphs;  // texture (-1: none), width, height, top, advance
     };
+    // A sprite of the game: its frames lie in a grid in one texture.
+    struct Sprite {
+        Scene::Batch batch;
+        int columns = 1, rows = 1, count = 1;
+    };
+    // Something in the world that ages with the ticks: a fire, a puff of smoke, the light of an explosion.
+    struct Spot {
+        float x, y, z;
+        int age;  // ticks, below 0: not there yet
+    };
+    // A piece of a destroyed robot: the triangles of one object of a mesh about their middle, on their way down.
+    struct Shard {
+        Scene::Batch* batch;  // of the model it comes from
+        std::vector<Scene::Point> points;
+        float x, y, z, dx, dy, dz, turn, spin;
+        int age;
+    };
+    // A light on the side of the robots that face it, full within the inner range, gone beyond the outer one.
+    struct Lamp {
+        float x, y, z, r, g, b, range2, inner2;
+    };
+    void load_effects(const PakSet& paks);
+    void advance_effects();
+    std::vector<Flash> flashes() const;
+    std::vector<Lamp> lamps() const;
+    void light_up(std::vector<Scene::Point>& points) const;
+    void draw_effects(const View& view);
     Animated load_animated(const PakSet& paks, const std::string& model, const std::string& animation, float scale,
                            int level) const;
     Part load_part(const PakSet& paks, const std::vector<uint8_t>& reflux, const std::string& section) const;
@@ -171,6 +199,14 @@ private:
     std::map<int, Part> weapons_, legs_;  // by their number in reflux.ini
     float light_mult_ = 0, ambient_ = 0;  // of the robots
     int ticks_due_ = 0;                   // eighths of a tick
+
+    // The fighting in the picture.
+    Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_;
+    Animated rocket_;
+    std::vector<Spot> bursts_, puffs_, booms_;
+    std::vector<Shard> shards_;
+    std::vector<Lamp> lamps_;  // only while the robots are drawn
+    uint32_t seed_ = 0;
     float ring_x_ = 0, ring_y_ = 0, ring_z_ = 0, diamond_z_ = 0, diamond_speed_ = 0;
     int black_ = 0;
     Camera camera_{}, from_{}, to_{};
@@ -188,7 +224,7 @@ private:
     std::array<int, 4> pointers_{};                       // textures: mouse1 to mouse4.pcx
     std::array<Scene::Batch, 2> marks_{};                 // the ring of the click mark: green, red
     std::array<std::array<int, 2>, kPlayers> colours_{};  // textures per player: frame and filling
-    int white_ = 0;
+    int white_ = 0, yellow_bar_ = 0;
 
     // The build screen and the production on the view.
     std::string lang_;

@@ -118,6 +118,14 @@ bool World::order(int player, int weapon, int legs) {
 }
 
 void World::tick() {
+    constexpr int kFlashTicks = 35;  // adjust.ini: shooting_frames_no
+    blasts_.clear();
+    for (Robot& r : robots_) {
+        r.struck = false;
+        if (r.fired < 0) continue;
+        ++r.fired;
+        if (r.fired >= kFlashTicks) r.fired = -1;
+    }
     for (int player = 0; player < kPlayers; ++player) {
         std::deque<Order>& queue = orders_[player];
         if (queue.empty()) continue;

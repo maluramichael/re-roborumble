@@ -1,0 +1,344 @@
+// The fighting in the picture of a mission: muzzle flashes, rockets and bolts, what bursts and what is left of a robot,
+// and the light of all that. Read from rr_soft.exe, the numbers are those of adjust.ini (docs/exploration.md,
+// "Kämpfen im Bild", which also says what is only close to the original).
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <stdexcept>
+#include <string>
+
+#include "assets/mesh.h"
+#include "assets/texture.h"
+#include "game/mission.h"
+
+namespace rr {
+namespace {
+
+constexpr float kTurn = 6.2831853f / 256;
+constexpr float kRobotZ = 10;  // as in mission.cpp
+
+// Heights over the seat of the weapon, where shots leave it (chain_gun_level, trailed_rocket_level, laser_level).
+constexpr float kGunLevel = 55, kRocketLevel = 60, kLaserLevel = 37;
+constexpr float kGunAhead = 103, kGunSide = 112, kGunSize = 120;  // chain_gun_displacement, _width, _size
+constexpr int kFlashTicks = 35;                                   // shooting_frames_no
+constexpr float kSparkHeight = 140, kSparkHalf = 25;              // spark_pos_z, spark_scale
+constexpr float kGlowBehind = 70, kGlowHalf = 50;                 // trailed_rocket_glow_displacement, _size
+constexpr int kPuffTicks = 24;
+constexpr float kLaserHalf = 50, kLaserSlope = 60;                        // laser_len and laser_width, laser_slope
+constexpr int kBursts = 10, kBurstDelay = 30;                             // explosion_no, explosion_delay
+constexpr float kBurstSpread = 200, kBurstHeight = 100, kBurstHalf = 80;  // explosion_spread / 2, explosion_level
+constexpr int kBurstFrameTicks = 3;
+constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
+constexpr float kBoomRange = 1000;  // explosion_light_range
+constexpr int kShardTicks = 48;
+constexpr float kRocketRange2 = 1500.0f * 1500, kRocketInner2 = 100.0f * 100;  // as the original sets them
+constexpr int kSoulDelay = 60, kSoulGrow = 14;                                 // soul_delay, ticks up to soul_max_scale
+constexpr float kSoulStep = 0.3f, kSoulMax = 5, kSoulHeight = 100;
+
+uint32_t grey(int level) {
+    return static_cast<uint32_t>(std::min(std::max(level, 0), 255)) * 0x010101u;
+}
+
+// The same pseudo random number for the same seed: what flickers must not differ between two pictures of one tick.
+uint32_t noise(uint32_t seed) {
+    seed = (seed ^ 61) * 0x27d4eb2du;
+    return seed ^ (seed >> 15);
+}
+
+}  // namespace
+
+void Mission::load_effects(const PakSet& paks) {
+    const auto sprite = [&](const std::string& name) {
+        const std::vector<uint8_t> text = paks.read(name + ".bmd");
+        const std::string head(text.begin(), text.end());
+        int width = 0, height = 0, count = 0, cell_width = 0, cell_height = 0;
+        if (std::sscanf(head.c_str(), " width=%d height=%d frameNo=%d xSize=%d ySize=%d", &width, &height, &count,
+                        &cell_width, &cell_height) != 5 ||
+            cell_width <= 0 || cell_height <= 0 || width < cell_width || height < cell_height || count <= 0)
+            throw std::runtime_error(name + ".bmd: no sprite");
+        Sprite out{make_batch(renderer_, decode_3df(paks.read(name + ".3df"))), width / cell_width,
+                   height / cell_height, count};
+        out.batch.adding = true;
+        return out;
+    };
+    fire_ = sprite("effect/bigjebut");
+    smoke_ = sprite("effect/SMOKE1/smokea");
+    spark_ = sprite("effect/spark");
+    glow_ = sprite("effect/flara3a");
+    const auto whole = [&](const std::string& name) {
+        Sprite out{make_batch(renderer_, decode_3df(paks.read(name + ".3df")))};
+        out.batch.adding = true;
+        return out;
+    };
+    muzzle_ = whole("effect/gunfire/crossf01");
+    bolt_ = whole("txt/laser1");
+    rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
+}
+
+// Once after every tick of the world.
+void Mission::advance_effects() {
+    if (!world_) return;
+    const World& world = *world_;
+    const auto random = [&](float spread) { return (static_cast<float>(noise(++seed_) % 2001) / 1000 - 1) * spread; };
+    const auto age = [](auto& list, int last) {
+        for (auto& item : list) ++item.age;
+        list.erase(std::remove_if(list.begin(), list.end(), [last](const auto& i) { return i.age >= last; }),
+                   list.end());
+    };
+    age(bursts_, fire_.count * kBurstFrameTicks);
+    age(puffs_, kPuffTicks);
+    age(booms_, kBoomTicks);
+    age(shards_, kShardTicks);
+    for (Shard& s : shards_) {
+        s.x += s.dx, s.y += s.dy, s.z += s.dz;
+        s.dz -= 1.5f;
+        s.turn += s.spin;
+        if (s.z >= 0) continue;
+        s.z = 0;
+        s.dz *= -0.4f;
+        s.dx *= 0.6f, s.dy *= 0.6f, s.spin *= 0.6f;
+    }
+
+    const std::vector<Robot>& robots = world.robots();
+    for (const Shot& shot : world.shots()) {
+        if (shot.walls || shot.delay > 0) continue;
+        puffs_.push_back(
+            {shot.x + random(8), shot.y + random(8), pose(robots[shot.from]).second + kRocketLevel + random(8), 0});
+    }
+    for (const Blast& blast : world.blasts()) {
+        const Robot& robot = robots[blast.robot];
+        if (!blast.death) {
+            bursts_.push_back({blast.x, blast.y, pose(robot).second + kRocketLevel, 0});
+            continue;
+        }
+        for (int i = 0; i < kBursts; ++i)
+            bursts_.push_back({blast.x + random(kBurstSpread), blast.y + random(kBurstSpread), kRobotZ + kBurstHeight,
+                               -static_cast<int>(noise(++seed_) % kBurstDelay)});
+        booms_.push_back({blast.x, blast.y, kRobotZ + 60, 0});
+
+        // Legs and weapon fall apart into the objects of their meshes.
+        // ponytail: speed and gravity are chosen by eye, and the parts trail no fire as in the original.
+        const auto [frame, height] = pose(robot);
+        const auto shatter = [&](Animated& model, int picture, float z, float turn) {
+            const float c = std::cos(turn), s = std::sin(turn);
+            std::map<std::pair<int, size_t>, std::vector<Scene::Point>> parts;
+            const auto& skins = model.frames[picture % model.frames.size()];
+            for (size_t m = 0; m < skins.size(); ++m)
+                for (size_t i = 0; i < skins[m].size(); ++i) {
+                    Scene::Point p = skins[m][i];
+                    const float px = p.x, py = p.y;
+                    p.x = px * c - py * s, p.y = px * s + py * c, p.z += z;
+                    parts[{model.owner[m][i / 3], m}].push_back(p);
+                }
+            std::map<int, std::array<float, 3>> thrown;  // one throw for all materials of an object
+            for (auto& [key, points] : parts) {
+                std::array<float, 3> middle{};
+                for (const Scene::Point& p : points) middle[0] += p.x, middle[1] += p.y, middle[2] += p.z;
+                for (float& v : middle) v /= static_cast<float>(points.size());
+                for (Scene::Point& p : points) p.x -= middle[0], p.y -= middle[1], p.z -= middle[2];
+                auto found = thrown.find(key.first);
+                if (found == thrown.end())
+                    found = thrown
+                                .emplace(key.first, std::array<float, 3>{middle[0] * 0.12f + random(5),
+                                                                         middle[1] * 0.12f + random(5), 12 + random(8)})
+                                .first;
+                const std::array<float, 3>& d = found->second;
+                shards_.push_back({&model.batches[key.second], std::move(points), robot.x + middle[0],
+                                   robot.y + middle[1], middle[2], d[0], d[1], d[2], 0, d[0] * 0.03f, 0});
+            }
+        };
+        const float turn = (robot.heading + 128) * kTurn;
+        shatter(legs_.at(robot.legs).model, frame, kRobotZ, turn);
+        shatter(weapons_.at(robot.weapon).model, 0, height, turn + robot.turret * kTurn);
+    }
+}
+
+// What lights the ground: every rocket and bolt in flight.
+std::vector<Flash> Mission::flashes() const {
+    std::vector<Flash> out;
+    if (!world_) return out;
+    for (const Shot& shot : world_->shots()) {
+        if (shot.delay > 0) continue;
+        // A rocket flashes yellow, one in four red. ponytail: by its shooter, the original draws it at random.
+        out.push_back({shot.x, shot.y, shot.walls ? 0x0000FFu : shot.from % 4 == 3 ? 0xFF0000u : 0xFFFF00u});
+    }
+    return out;
+}
+
+// What lights the robots from a side: rockets and explosions.
+std::vector<Mission::Lamp> Mission::lamps() const {
+    std::vector<Lamp> out;
+    if (!world_) return out;
+    for (const Shot& shot : world_->shots())
+        if (!shot.walls && shot.delay == 0)
+            out.push_back({shot.x, shot.y, pose(world_->robots()[shot.from]).second + kRocketLevel, 255, 180, 0,
+                           kRocketRange2, kRocketInner2});
+    for (const Spot& boom : booms_) {
+        const float range = kBoomRange * std::sin(boom.age * 4 * kTurn);
+        out.push_back({boom.x, boom.y, boom.z, 255, 255, 255, range * range, range * range});
+    }
+    return out;
+}
+
+// Each face by how much it is turned to a lamp, less from the inner range on and nothing beyond the outer one.
+void Mission::light_up(std::vector<Scene::Point>& points) const {
+    for (size_t t = 0; t + 2 < points.size(); t += 3) {
+        const Scene::Point &a = points[t], &b = points[t + 1], &c = points[t + 2];
+        const float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+        const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const float length = std::hypot(nx, ny, nz);
+        if (length == 0) continue;
+        for (size_t i = t; i < t + 3; ++i) {
+            Scene::Point& p = points[i];
+            for (const Lamp& lamp : lamps_) {
+                const float dx = lamp.x - p.x, dy = lamp.y - p.y, dz = lamp.z - p.z;
+                const float far = dx * dx + dy * dy + dz * dz;
+                if (far >= lamp.range2 || far == 0) continue;
+                const float facing = (nx * dx + ny * dy + nz * dz) / (length * std::sqrt(far));
+                if (facing <= 0) continue;
+                const float weight =
+                    facing * (far < lamp.inner2 ? 1 : 1 - (far - lamp.inner2) / (lamp.range2 - lamp.inner2));
+                uint32_t light = 0;
+                const float colour[3] = {lamp.b, lamp.g, lamp.r};
+                for (int k = 0; k < 3; ++k)
+                    light |= std::min(255u, (p.light >> 8 * k & 255) + static_cast<uint32_t>(colour[k] * weight))
+                             << 8 * k;
+                p.light = light;
+            }
+        }
+    }
+}
+
+void Mission::draw_effects(const View& view) {
+    if (!world_) return;
+    const float tilt = -camera_.pitch * kTurn, heading = camera_.heading * kTurn;
+    const float ch = std::cos(heading), sh = std::sin(heading), ct = std::cos(tilt), st = std::sin(tilt);
+    // Across and up the picture, in world units.
+    const std::array<float, 3> right{ch, -sh, 0}, up{-ct * sh, -ct * ch, st};
+
+    const auto quad = [](Sprite& sprite, int frame, std::array<float, 3> at, std::array<float, 3> across,
+                         std::array<float, 3> high, uint32_t light) {
+        const float u = static_cast<float>(frame % sprite.columns) / sprite.columns;
+        const int line = frame / sprite.columns;
+        const float v = static_cast<float>(line) / sprite.rows;
+        const auto corner = [&](int x, int y) {
+            return Scene::Point{at[0] + x * across[0] + y * high[0], at[1] + x * across[1] + y * high[1],
+                                at[2] + x * across[2] + y * high[2], u + (x + 1) * 0.5f / sprite.columns,
+                                v + (1 - y) * 0.5f / sprite.rows,    light};
+        };
+        const Scene::Point a = corner(-1, 1), b = corner(1, 1), c = corner(1, -1), d = corner(-1, -1);
+        sprite.batch.points.insert(sprite.batch.points.end(), {a, b, c, a, c, d});
+    };
+    const auto times = [](const std::array<float, 3>& v, float f) {
+        return std::array<float, 3>{v[0] * f, v[1] * f, v[2] * f};
+    };
+    const auto board = [&](Sprite& sprite, int frame, std::array<float, 3> at, float half, uint32_t light) {
+        quad(sprite, frame, at, times(right, half), times(up, half), light);
+    };
+
+    const std::vector<Robot>& robots = world_->robots();
+    for (const Shard& shard : shards_) {
+        Scene::Batch& batch = *shard.batch;
+        batch.points = shard.points;
+        const float c = std::cos(shard.turn), s = std::sin(shard.turn);
+        for (Scene::Point& p : batch.points) {
+            const float px = p.x, py = p.y;
+            p.x = shard.x + px * c - py * s;
+            p.y = shard.y + px * s + py * c;
+            p.z += shard.z;
+            p.light = robot_light(shard.x, shard.y);
+        }
+        light_up(batch.points);
+        draw_batch(batch, camera_, view, false, renderer_);
+    }
+
+    for (size_t i = 0; i < robots.size(); ++i) {
+        const Robot& r = robots[i];
+        if (r.dead) continue;
+        if (r.struck)
+            board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count, {r.x, r.y, kRobotZ + kSparkHeight},
+                  kSparkHalf, 0xFFFFFF);
+        // Every other picture, two muzzles with two crossed squares each, growing and fading with the shooting.
+        if (r.fired < 0 || (frames_ & 1) == 0) continue;
+        const uint32_t flicker = noise(static_cast<uint32_t>(frames_ * 31 + i));
+        const int n = std::min(r.fired, kFlashTicks - r.fired) - static_cast<int>(flicker & 1);
+        const float size = kGunSize * std::min(n * 0.25f, 1.0f);
+        if (size <= 0) continue;
+        const int strength = 128 >> (4 - std::min(std::min(n, kFlashTicks - n), 4));
+        const float aim = (r.heading + r.turret) * kTurn, ax = std::cos(aim), ay = std::sin(aim);
+        const float height = pose(r).second + kGunLevel;
+        for (const float side : {-kGunSide, kGunSide}) {
+            const std::array<float, 3> at{r.x + kGunAhead * ax - side * ay, r.y + kGunAhead * ay + side * ax, height};
+            for (const float roll : {(flicker >> 1 & 255) * kTurn, (flicker >> 9 & 255) * kTurn}) {
+                const float c = std::cos(roll), s = std::sin(roll), half = size / 2;
+                quad(muzzle_, 0, at, {-ay * c * half, ax * c * half, s * half},
+                     {ay * s * half, -ax * s * half, c * half}, grey(strength));
+            }
+        }
+    }
+
+    for (const Shot& shot : world_->shots()) {
+        if (shot.delay > 0) continue;
+        const float length = std::hypot(shot.dx, shot.dy);
+        if (length == 0) continue;
+        const float ax = shot.dx / length, ay = shot.dy / length;
+        const float seat = pose(robots[shot.from]).second;
+        if (shot.walls) {
+            // A flat square along its way, its front lower than its back.
+            quad(bolt_, 0, {shot.x, shot.y, seat + kLaserLevel}, {-ay * kLaserHalf, ax * kLaserHalf, 0},
+                 {ax * kLaserHalf, ay * kLaserHalf, -kLaserSlope / 2}, 0xFFFFFF);
+            continue;
+        }
+        const float height = seat + kRocketLevel;
+        put(rocket_, 0, shot.x, shot.y, height - rocket_.top[0] / 2, std::atan2(ay, ax) + 128 * kTurn,
+            robot_light(shot.x, shot.y), false, camera_, view);
+        board(glow_, 0, {shot.x - kGlowBehind * ax, shot.y - kGlowBehind * ay, height}, kGlowHalf, 0xFFFFFF);
+    }
+
+    for (const Spot& puff : puffs_)
+        board(smoke_, puff.age * smoke_.count / kPuffTicks, {puff.x, puff.y, puff.z}, 14.0f + puff.age,
+              grey(255 - 220 * puff.age / kPuffTicks));
+    for (const Spot& burst : bursts_)
+        if (burst.age >= 0)
+            board(fire_, burst.age / kBurstFrameTicks, {burst.x, burst.y, burst.z}, kBurstHalf, 0xFFFFFF);
+
+    // The souls on their way home: the two meshes of the robot, grey, added to the picture, grown and then shrinking.
+    for (const Soul& soul : world_->souls()) {
+        const int grown = soul.age - kSoulDelay, under_way = grown - kSoulGrow;
+        if (grown < 0) continue;
+        const float scale = under_way < 0 ? 1 + kSoulStep * grown : std::max(1.0f, kSoulMax - kSoulStep * under_way);
+        const float t = std::max(0, under_way) / static_cast<float>(std::max(1, soul.ticks - kSoulDelay - kSoulGrow));
+        const Robot& r = robots[soul.robot];
+        const float x = r.x + (soul.to_x - r.x) * t, y = r.y + (soul.to_y - r.y) * t;
+        const uint32_t light = grey(40 + static_cast<int>(10 * std::sin(frames_ * 16 * kTurn)));
+        const float turn = (r.heading + 128) * kTurn;
+        const auto [frame, height] = pose(r);
+        const auto ghost = [&](Animated& model, int picture, float z, float angle) {
+            const float c = std::cos(angle), s = std::sin(angle), wide = 0.8f * scale, tall = 0.3f * scale;
+            const auto& skins = model.frames[picture % model.frames.size()];
+            for (size_t m = 0; m < model.batches.size(); ++m) {
+                Scene::Batch& batch = model.batches[m];
+                batch.points = skins[m];
+                for (Scene::Point& p : batch.points) {
+                    const float px = p.x * wide, py = p.y * wide;
+                    p.x = x + px * c - py * s;
+                    p.y = y + px * s + py * c;
+                    p.z = kSoulHeight + z + p.z * tall;
+                    p.light = light;
+                }
+                batch.adding = true;
+                draw_batch(batch, camera_, view, false, renderer_);
+                batch.adding = false;
+            }
+        };
+        ghost(legs_.at(r.legs).model, frame, kRobotZ, turn);
+        ghost(weapons_.at(r.weapon).model, 0, height, turn + r.turret * kTurn);
+    }
+
+    for (Sprite* sprite : {&muzzle_, &spark_, &bolt_, &smoke_, &glow_, &fire_}) {
+        draw_batch(sprite->batch, camera_, view, false, renderer_);
+        sprite->batch.points.clear();
+    }
+}
+
+}  // namespace rr

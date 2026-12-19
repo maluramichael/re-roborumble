@@ -102,4 +102,6 @@ Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle
 
 **Absturz (beobachtet, Ursache unbekannt):** Ein Lauf mit einem anderen zweiten Ziel endete beide Male um Bild 7100 mit `0xC0000005`, mit und ohne `trace`. `scenarios/walk.txt` läuft durch.
 
-**Offen:** Schießen und Gegner-KI sind nicht gemessen.
+**Kampf (`scenarios/fight.txt`):** baut je drei Robos mit MG und Raketenwerfer, wählt alle mit einem Rahmen, schickt sie über die kleine Karte zu den Gegnern und nimmt alle 20 Bilder ein Bild auf (`f001` bis `f200`). Die Bilder vergleicht `exploration.md`, Abschnitt „Kämpfen im Bild“.
+
+**Offen:** Die Regeln des Schießens und die Gegner-KI sind nicht gemessen, nur ihr Bild.

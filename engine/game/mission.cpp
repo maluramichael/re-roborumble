@@ -149,11 +149,13 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
         for (size_t i = 0; i < part.vertices.size(); ++i)
             if (!highest || part.vertices[i].z > highest->vertices[summit].z) highest = &part, summit = i;
 
+    out.owner.resize(mesh.materials.size());
     for (const auto& frame : moves.frames) {
         std::vector<std::vector<Scene::Point>> skins(mesh.materials.size());
         float lowest = 0, top = 0;
         bool first = true;
         for (const MeshObject& part : mesh.objects) {
+            const int object = static_cast<int>(&part - mesh.objects.data());
             const auto name = std::find(moves.objects.begin(), moves.objects.end(), part.name);
             if (name == moves.objects.end()) continue;
             const std::array<float, 12>& m = frame[name - moves.objects.begin()];
@@ -170,7 +172,8 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
                 return at;
             };
             if (&part == highest) top = moved(part.vertices[summit])[2];
-            for (const Face& face : part.faces)
+            for (const Face& face : part.faces) {
+                if (out.frames.empty()) out.owner.at(face.material).push_back(object);
                 for (const uint16_t index : face.vertex) {
                     const MeshVertex& v = part.vertices.at(index);
                     const std::array<float, 3> at = moved(v);
@@ -179,6 +182,7 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
                     first = false;
                     skins.at(face.material).push_back({at[1], at[0], at[2], v.u, v.v});
                 }
+            }
         }
         // Every frame stands on the height it is drawn at.
         for (std::vector<Scene::Point>& points : skins)
@@ -256,6 +260,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
         for (const int i : legs) legs_.emplace(i, load_part(paks, reflux, "Legs" + std::to_string(i)));
         load_commands(paks);
         load_shop(paks);
+        load_effects(paks);
     }
 
     // Above the own base, turned as adjust.ini says: not as the first camera of the .seq, which the preview uses.
@@ -280,7 +285,10 @@ void Mission::frame(const Controls& controls) {
     // 5 ticks in 8 frames.
     if (world_) {
         const size_t before = world_->robots().size();
-        for (ticks_due_ += 5; ticks_due_ >= 8; ticks_due_ -= 8) world_->tick();
+        for (ticks_due_ += 5; ticks_due_ >= 8; ticks_due_ -= 8) {
+            world_->tick();
+            advance_effects();
+        }
         advance_hud(*world_, before);
     }
     if (!flying()) {
@@ -311,12 +319,13 @@ void Mission::put(Animated& model, int frame, float x, float y, float z, float t
             p.light = light;
         }
         if (shaded) shade(batch.points);
+        if (!glow) light_up(batch.points);
         draw_batch(batch, camera, view, glow, renderer_);
     }
 }
 
-// The light of the ground below the robot, dimmed and lifted as adjust.ini says: one colour for the whole robot.
-// ponytail: the original adds coloured light by the side of a face for what shoots and explodes; with the fighting.
+// The light of the ground below the robot, dimmed and lifted as adjust.ini says: one colour for the whole robot. What
+// shoots and explodes adds its light by the side of a face (effects.cpp).
 uint32_t Mission::robot_light(float x, float y) const {
     const float cx = std::min(std::max(x / kCell, 0.0f), width_ - 0.001f);
     const float cy = std::min(std::max(y / kCell, 0.0f), height_ - 0.001f);
@@ -361,8 +370,9 @@ void Mission::draw_robots(const World& world, const View& view) {
 void Mission::draw(float x, float y, float scale) {
     if (building_) return draw_shop(x, y, scale);
     const View view = game_view(x, y, scale);
-    draw_scene(scene_, camera_, view, renderer_);
+    draw_scene(scene_, camera_, view, renderer_, flashes());
     draw_mark(view);
+    lamps_ = lamps();
     if (world_) draw_robots(*world_, view);
     for (int i = 0; i < kBases; ++i) {
         const Base& base = bases_[i];
@@ -375,6 +385,8 @@ void Mission::draw(float x, float y, float scale) {
         const float turn = heading_of(frames_ * diamond_speed_) * kTurn;
         put(diamonds_[i], frames_, base.x, base.y, -diamond_z_, turn, 0xFFFFFF, true, camera_, view);
     }
+    draw_effects(view);
+    lamps_.clear();
     draw_selection(x, y, scale);
     draw_hud(x, y, scale);
     const float left = x + 2 * scale, top = y + 2 * scale, right = x + 637 * scale, bottom = y + 477 * scale;

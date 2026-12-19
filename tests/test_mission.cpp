@@ -207,7 +207,8 @@ RE_TEST_DATA(mission_a1_draws_its_robots) {
     pair.shot("robots-enemy");
 }
 
-// A fight as the player sees it: three rocket robots come up to the enemy's, which turn their heads and shoot back.
+// A fight as the player sees it: rocket and chain gun robots come up to the enemy's, which turn their heads and shoot
+// back. Pictures of the shots, the muzzle flash, an explosion and a soul on its way home.
 RE_TEST_DATA(mission_a1_draws_a_fight) {
     Pair pair(game_dir);
     if (!pair.d3d9) return check(false, "Direct3D 9 device");
@@ -215,6 +216,8 @@ RE_TEST_DATA(mission_a1_draws_a_fight) {
     std::set<size_t> mine;
     for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
         for (int x = 28; x <= 30; ++x) mine.insert(m->world()->place(0, 1, 0, {x, 29}));
+        for (int x = 28; x <= 30; ++x) mine.insert(m->world()->place(0, 0, 0, {x, 30}));
+        mine.insert(m->world()->place(0, 0, 0, {31, 31}));  // alone among them: it falls
         rr::Camera camera = m->camera();
         camera.x = 5900, camera.y = 6300;
         m->look(camera);
@@ -226,11 +229,37 @@ RE_TEST_DATA(mission_a1_draws_a_fight) {
         m->input({rr::Event::Type::kRelease, 637, 477, 0}, {});
     }
     pair.shot("fight-start");
-    pair.run({}, 480);
-    const std::vector<rr::Robot>& robots = pair.software->world()->robots();
-    check(std::any_of(mine.begin(), mine.end(), [&](size_t i) { return robots[i].hp < robots[i].max_hp; }),
-          "they are hit");
-    pair.shot("fight");
+    const rr::World& world = *pair.software->world();
+    const std::vector<rr::Robot>& robots = world.robots();
+    // One picture of each thing, the first time it happens; the frame after the tick, so that it shows.
+    bool shots = false, flash = false, burst = false, soul = false, hit = false;
+    for (int frame = 0; frame < 3000 && !(shots && flash && burst && soul); ++frame) {
+        pair.run({}, 1);
+        hit = hit || std::any_of(mine.begin(), mine.end(), [&](size_t i) { return robots[i].hp < robots[i].max_hp; });
+        if (!flash && std::any_of(robots.begin(), robots.end(), [](const rr::Robot& r) { return r.fired == 8; })) {
+            pair.shot("fight-flash");
+            flash = true;
+        }
+        if (!shots && world.shots().size() >= 4 && world.shots().front().age >= 12) {
+            pair.shot("fight-shots");
+            shots = true;
+        }
+        if (!burst &&
+            std::any_of(world.blasts().begin(), world.blasts().end(), [](const rr::Blast& b) { return b.death; })) {
+            pair.run({}, 20);
+            pair.shot("fight-burst");
+            burst = true;
+        }
+        if (!soul && !world.souls().empty() && world.souls().front().age == 80) {
+            pair.shot("fight-soul");
+            soul = true;
+        }
+    }
+    check(hit, "they are hit");
+    check(flash, "a chain gun fired");
+    check(shots, "rockets flew");
+    check(burst, "a robot was destroyed");
+    check(soul, "the soul of an own one rose");
 }
 
 // As tools/oracle/scenarios/select.txt, with the events of mouse and keyboard only: the clicks are the same places of

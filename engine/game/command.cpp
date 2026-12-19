@@ -41,6 +41,7 @@ void Mission::load_commands(const PakSet& paks) {
         marks_[i].adding = true;
     }
     white_ = renderer_.add_texture({1, 1, {0xFFFFFFFFu}});
+    yellow_bar_ = renderer_.add_texture({1, 1, {0xFFFFFF00u}});
     // reflux.ini [Players]: BoundColor1 = 255,0,0 and so on.
     const auto colours = ini_values(paks.read("reflux.ini"), "Players");
     for (int player = 0; player < kPlayers; ++player)
@@ -286,9 +287,14 @@ void Mission::draw_selection(float x, float y, float scale) {
         const int length = std::max(4, (b->x2 - b->x1) / 8);
         brackets(colour[0], *b, length);
         if (!chosen) continue;
-        // The life bar, as long as the hit points left, and a second pair of brackets.
-        rect(colour[1], b->x1, b->y1 - 6, b->x1 + (b->x2 - b->x1) * robots[i].hp / robots[i].max_hp, b->y1 - 3);
+        // In a black frame the life bar, as long as the hit points left, below it in yellow what is left of the time to
+        // reload, and a second pair of brackets.
+        const int width = b->x2 - b->x1, life = width * std::max(0, robots[i].hp) / robots[i].max_hp;
+        if (life > 0) rect(colour[1], b->x1 + 1, b->y1 - 5, b->x1 + life, b->y1 - 4);
         outline(black_, b->x1, b->y1 - 6, b->x2, b->y1 - 3);
+        const int full = world_->reload_time(robots[i].weapon);
+        const int wait = full > 0 ? width * robots[i].reload / full : 0;
+        if (wait > 0) rect(yellow_bar_, b->x1, b->y1 - 2, b->x1 + wait - 1, b->y1 - 1);
         brackets(colour[1], {b->x1 + 1, b->y1 + 1, b->x2 - 1, b->y2 - 1}, length - 1);
     }
     if (dragging_)

@@ -8,6 +8,7 @@ add_library(rr_engine STATIC
   game/combat.cpp
   game/command.cpp
   game/dialog.cpp
+  game/effects.cpp
   game/grid.cpp
   game/light.cpp
   game/menu.cpp

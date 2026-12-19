@@ -501,10 +501,29 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
     if (batch.adding) renderer.set_adding(false);
 }
 
-void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer) {
+void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer,
+                const std::vector<Flash>& flashes) {
+    constexpr float kReach = 640;
     for (size_t at = 0; at < scene.batches.size(); ++at) {
         if (at == scene.ground) renderer.clear_depth();
-        draw_batch(scene.batches[at], camera, view, false, renderer);
+        const Scene::Batch& batch = scene.batches[at];
+        if (flashes.empty() || at >= scene.ground || batch.adding) {
+            draw_batch(batch, camera, view, false, renderer);
+            continue;
+        }
+        Scene::Batch lit = batch;
+        for (Scene::Point& p : lit.points)
+            for (const Flash& flash : flashes) {
+                const float weight = 1 - std::hypot(p.x - flash.x, p.y - flash.y) / kReach;
+                if (weight <= 0) continue;
+                uint32_t light = 0;
+                for (int shift = 0; shift < 24; shift += 8) {
+                    const float added = static_cast<float>(flash.colour >> shift & 255) * weight;
+                    light |= std::min(255u, (p.light >> shift & 255) + static_cast<uint32_t>(added)) << shift;
+                }
+                p.light = light;
+            }
+        draw_batch(lit, camera, view, false, renderer);
     }
 }
 
