@@ -375,6 +375,19 @@ RE_TEST_DATA(mission_a1_builds_a_robot) {
     pair.run({}, 3000);
     check(world.orders(0).empty() && pair.software->messages().empty(), "the messages go again");
 
+    // The robot built last takes an order: a click selects it, a click on the ground sends it.
+    const size_t built = world.robots().size() - 1;
+    const float x = world.robots()[built].x, y = world.robots()[built].y;
+    const std::optional<rr::Box> box = pair.software->box_of(world.robots()[built]);
+    if (!box) return check(false, "the built robot is in the picture");
+    click((box->x1 + box->x2) / 2, (box->y1 + box->y2) / 2);
+    check(pair.software->selected() == std::set<size_t>{built}, "a click selects the built robot");
+    click(320, 420);  // ground: the other robot stands further up
+    check(pair.software->selected() == std::set<size_t>{built} && world.robots()[built].next >= 0,
+          "and a click on the ground sends it");
+    pair.run({}, 600);
+    check(world.robots()[built].x != x || world.robots()[built].y != y, "where it walks");
+
     // Without funds nothing is ordered.
     press(kSpace);
     for (int i = 0; i < 20; ++i) press(kEnter);

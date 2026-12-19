@@ -238,7 +238,7 @@ Umgesetzt in `engine/game/world.cpp`.
 - **Missionswerte** (Tabelle `0x52f4f0`, je Seite 20 Einträge, A1 `0x4f6270`): jede Mission setzt in Code die Mittel beider Spieler, A1: 1600. Waffen und Beine von A1 laut Baubildschirm: MG, Raketenwerfer, 2-Bein.
 - `.ir`: die neun Zeilen von A1 sind Spieler 1, Waffe 8 (Laser), Beine 8, ohne Extra.
 
-Offen: die Grenze `max_robots`; Mittel und Teile der übrigen Missionen.
+Offen: die Grenze `max_robots` (`adjust.ini`: 10) ist nicht gebaut; in A1 ist sie nicht erreichbar, weil die Mittel nur für acht Robos reichen. Offen sind auch Mittel und Teile der übrigen Missionen.
 
 ## Baubildschirm (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
 

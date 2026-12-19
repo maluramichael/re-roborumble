@@ -51,4 +51,4 @@ Meilenstein 2 (Red Star 2 bis 16) ist Epic #5312 mit der Zerlegungskarte #5313 (
 
 ## Offen
 
-- Takt der Spiellogik: die Fertigung läuft in Takten (`exploration.md`, „Bauen“), der Strudel der Basis am Bild (`oracle.md`). Laufen, Schießen und KI: in Schritt 6 und 7 messen.
+- Takt der Spiellogik: die Fertigung läuft in Takten (`exploration.md`, „Bauen“), der Strudel der Basis am Bild (`oracle.md`). Das Laufen ist gemessen (`exploration.md`, „Laufen“), Schießen und KI: in Schritt 7 messen.
