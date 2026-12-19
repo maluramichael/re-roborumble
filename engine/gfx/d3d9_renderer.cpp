@@ -142,6 +142,8 @@ public:
         device_->SetRenderState(D3DRS_ZFUNC, D3DCMP_GREATEREQUAL);
         device_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
         device_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+        device_->SetRenderState(D3DRS_ALPHAREF, 0);
+        device_->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
         set_adding(false);
         device_->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
         device_->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
@@ -168,7 +170,10 @@ public:
         if (count < 3) return;
         fill(texture, vertices, count);
         device_->SetTexture(0, textures_[texture].get());
+        // Alpha 0 is a hole, as in the software renderer.
+        device_->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
         device_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, count / 3, batch_.data(), sizeof(D3dVertex));
+        device_->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
     }
 
     // Direct3D 9 cannot combine bits while blending: the shader reads a copy of the frame. One triangle at a time, so

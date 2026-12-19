@@ -34,6 +34,7 @@ struct Ground {
     std::vector<uint8_t> diagonals;  // as Map::diagonals; may be empty
     std::vector<uint32_t>
         liquid;  // row by row, the colour of the water, acid or ice in the cell, 0 without; may be empty
+    std::vector<float> heights;  // as light: the corners, z growing upwards
 };
 
 // The triangles of a map, by texture. The textures live in the renderer the scene was made with.
@@ -55,6 +56,7 @@ struct Scene {
     // the original.
     // The light of the corners of the ground, a row of them for every row of cells and one more.
     std::vector<uint32_t> light;
+    std::vector<float> heights;  // of the same corners, z growing upwards
     size_t ground = 0;
 };
 
@@ -74,6 +76,14 @@ struct View {
     int width, height;
     float x = 0, y = 0, scale = 1;
 };
+
+// Where a point of the world lies in the picture of draw_batch: x and y in the frame and the distance along the view.
+std::array<float, 3> project(const Camera& camera, const View& view, float x, float y, float z);
+// The way back: the line of the world that shows at (sx, sy) of the frame, the eye and one step along it.
+struct Ray {
+    std::array<float, 3> from, step;
+};
+Ray ray_through(const Camera& camera, const View& view, float sx, float sy);
 
 // The triangles of one batch as the camera sees them; glow: see Renderer::draw_glow.
 void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer);

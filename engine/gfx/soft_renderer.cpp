@@ -131,12 +131,14 @@ private:
                 const double depth = (w0 * p[0].z + w1 * p[1].z + w2 * p[2].z) / area;
                 const float z = static_cast<float>(std::floor(depth * 0xFFFFFF + 0.5));
                 if (z < depth_[at]) continue;
-                if (!glow && !adding_) depth_[at] = z;
                 // Affine, without perspective correction, as the software renderer of the original maps.
                 const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / area;
                 const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / area;
                 uint32_t texel =
                     image.pixels[static_cast<size_t>(wrap(v, image.height)) * image.width + wrap(u, image.width)];
+                // Alpha 0 is a hole (the pointer).
+                if (!glow && texel >> 24 == 0) continue;
+                if (!glow && !adding_) depth_[at] = z;
                 if (lit) {
                     // As the pixel shader of Direct3D: texel times light over 255, rounded.
                     const auto mix = [&](int shift, double Point::* channel) {

@@ -34,9 +34,17 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
         }
             [[fallthrough]];
         case WM_LBUTTONDOWN:
+        case WM_LBUTTONUP:
+        case WM_RBUTTONDOWN:
+            // The window keeps the mouse while the left button is down, so a drag ends wherever it is let go.
+            if (message == WM_LBUTTONDOWN) SetCapture(window);
+            if (message == WM_LBUTTONUP) ReleaseCapture();
             if (self)
-                self->push({message == WM_MOUSEMOVE ? Event::Type::kMove : Event::Type::kClick, GET_X_LPARAM(lparam),
-                            GET_Y_LPARAM(lparam), 0});
+                self->push({message == WM_MOUSEMOVE     ? Event::Type::kMove
+                            : message == WM_LBUTTONDOWN ? Event::Type::kClick
+                            : message == WM_LBUTTONUP   ? Event::Type::kRelease
+                                                        : Event::Type::kRightClick,
+                            GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam), 0});
             return 0;
         case WM_SETCURSOR:
             if (LOWORD(lparam) != HTCLIENT || (self && self->pointer_shown()))

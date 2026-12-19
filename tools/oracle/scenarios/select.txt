@@ -1,0 +1,137 @@
+# Selection and click mark of the original (ROB-5424): click, order, drag frame, group 1. A1 as in walk.txt.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+
+# The robot in the middle of the build screen orders it.
+key 32
+frames 100
+click 320 130
+frames 60
+key 32
+trace
+frames 600
+move 600 300
+frames 30
+shot 07-built
+
+# Over the own robot: the hint and the pointer without a selection.
+move 320 340
+frames 90
+shot 08-over
+
+# A click selects it: brackets, life bar, the pointer of a selection.
+click 320 340
+frames 30
+move 600 300
+frames 30
+shot 09-selected
+
+# An order: the mark on the ground, one and two pictures after the button comes up.
+move 150 150
+frames 10
+ldown
+frames 8
+lup
+frames 1
+shot 10-mark1
+frames 1
+shot 11-mark2
+frames 1
+shot 12-mark3
+frames 600
+shot 13-walked
+
+# Right click deselects.
+rclick 600 300
+frames 30
+shot 14-deselected
+
+# A frame: not at 40 pixels, from 61 on.
+move 80 80
+ldown
+frames 4
+move 120 120
+frames 10
+shot 15-drag-short
+move 560 420
+frames 10
+shot 16-drag-long
+lup
+frames 30
+shot 17-framed
+
+# Shift+1 keeps the selection as group 1, 1 brings it back and centres the camera.
+keydown 16
+frames 4
+key 49
+frames 4
+keyup 16
+frames 30
+shot 18-grouped
+rclick 600 300
+frames 30
+key 49
+frames 120
+shot 19-recalled
+quit

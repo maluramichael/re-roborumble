@@ -57,7 +57,7 @@ public:
     virtual void clear_depth() = 0;
     // While on, what is drawn is added to what is there, channel by channel up to white, and leaves the depth as it is.
     virtual void set_adding(bool on) = 0;
-    // Triangle list; count is a multiple of 3.
+    // Triangle list; count is a multiple of 3. A texel with alpha 0 leaves the pixel alone.
     virtual void draw(int texture, const Vertex* vertices, int count) = 0;
     // The glow of the original (the vortex of a base): as draw(), but the texel is ORed bit by bit into what is there,
     // both in 16 bit colour, and the depth buffer is tested and left as it is. light is not used.

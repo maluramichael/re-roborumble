@@ -224,6 +224,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
         }
         for (const int i : weapons) weapons_.emplace(i, load_part(paks, reflux, "Head" + std::to_string(i)));
         for (const int i : legs) legs_.emplace(i, load_part(paks, reflux, "Legs" + std::to_string(i)));
+        load_commands(paks);
     }
 
     // Above the own base, turned as adjust.ini says: not as the first camera of the .seq, which the preview uses.
@@ -242,6 +243,8 @@ void Mission::look(const Camera& camera) {
 
 void Mission::frame(const Controls& controls) {
     ++frames_;
+    // The camera and the robots move under a frame that is held still.
+    if (dragging_ && world_) drag(*world_, pointer_x_, pointer_y_);
     // 5 ticks in 8 frames.
     if (world_)
         for (ticks_due_ += 5; ticks_due_ >= 8; ticks_due_ -= 8) world_->tick();
@@ -293,28 +296,32 @@ uint32_t Mission::robot_light(float x, float y) const {
     return light;
 }
 
+// A half frame counts as begun. From the end of the loop of reflux.ini on it repeats; it stays where the walk ended.
+std::pair<int, float> Mission::pose(const Robot& robot) const {
+    const Part& legs = legs_.at(robot.legs);
+    const int length = std::max(1, legs.loop_end - legs.loop_begin), step = (robot.stride + 1) / 2;
+    const int frame = step < legs.loop_end ? step : legs.loop_begin + (step - legs.loop_begin) % length;
+    return {frame,
+            kRobotZ + legs.model.top[frame % legs.model.top.size()] + weapons_.at(robot.weapon).pivot_z + legs.pivot_z};
+}
+
 // The legs, and the weapon on their highest vertex. The original casts no shadow of them.
 void Mission::draw_robots(const World& world, const View& view) {
     for (const Robot& robot : world.robots()) {
         Part& legs = legs_.at(robot.legs);
         Part& weapon = weapons_.at(robot.weapon);
-        // A half frame counts as begun. From the end of the loop of reflux.ini on it repeats; it stays where the walk
-        // ended.
-        const int length = std::max(1, legs.loop_end - legs.loop_begin), step = (robot.stride + 1) / 2;
-        const int frame = step < legs.loop_end ? step : legs.loop_begin + (step - legs.loop_begin) % length;
+        const auto [frame, height] = pose(robot);
         const float turn = (robot.heading + 128) * kTurn;
         const uint32_t light = robot_light(robot.x, robot.y);
-        const float height = kRobotZ + legs.model.top[frame % legs.model.top.size()] + weapon.pivot_z + legs.pivot_z;
         put(legs.model, frame, robot.x, robot.y, kRobotZ, turn, light, false, view);
         put(weapon.model, 0, robot.x, robot.y, height, turn, light, false, view);
     }
 }
 
 void Mission::draw(float x, float y, float scale) {
-    // Columns 2 to 636 and rows 2 to 476 are shown, as by the original. Its focal length of 637 and the place of the
-    // picture are fitted against its pictures, not read from the exe.
-    const View view{637, 477, x + 1.625f * scale, y + 1.0f * scale, scale};
+    const View view = game_view(x, y, scale);
     draw_scene(scene_, camera_, view, renderer_);
+    draw_mark(view);
     if (world_) draw_robots(*world_, view);
     for (int i = 0; i < kBases; ++i) {
         const Base& base = bases_[i];
@@ -327,12 +334,14 @@ void Mission::draw(float x, float y, float scale) {
         const float turn = heading_of(frames_ * diamond_speed_) * kTurn;
         put(diamonds_[i], frames_, base.x, base.y, -diamond_z_, turn, 0xFFFFFF, true, view);
     }
+    draw_selection(x, y, scale);
     const float left = x + 2 * scale, top = y + 2 * scale, right = x + 637 * scale, bottom = y + 477 * scale;
     constexpr float kFar = 4096;
     renderer_.draw_quad(black_, left - kFar, top - kFar, kFar, 2 * kFar);
     renderer_.draw_quad(black_, right, top - kFar, kFar, 2 * kFar);
     renderer_.draw_quad(black_, left, top - kFar, right - left, kFar);
     renderer_.draw_quad(black_, left, bottom, right - left, kFar);
+    draw_pointer(x, y, scale);
 }
 
 }  // namespace rr

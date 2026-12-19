@@ -25,6 +25,7 @@
   "mesh_reads_the_text_form",
   "mission_a1_draws_its_robots",
   "mission_a1_runs_and_renders",
+  "mission_a1_selects_and_commands",
   "pak_finds_folder",
   "pak_reads_all",
   "pak_reads_and_rejects",
@@ -76,6 +77,22 @@
    1
   ],
   "camera robots-walking h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera select-09-selected h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera select-10-mark h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera select-16-frame h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera select-19-recalled h 128.000000 p -35.000000 x 7500.000000 y 1300.000000 z -1484.333374": [
    1,
    1
   ],

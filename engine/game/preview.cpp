@@ -408,13 +408,38 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
             const std::array<float, 2> at = ground_corner(ground, x, y);
             const uint32_t light = ground_light(map.lights, map.settings.ground_ambient, at[0], at[1]);
             ground.light.push_back(shadow.shade(light, x, y));
+            const bool cell = x < ground.width && y < ground.height;
+            ground.heights.push_back(cell ? -kLevel * ground.levels[static_cast<size_t>(y) * ground.width + x] : 0);
         }
 
     Scene scene;
     add_ground(scene, ground, renderer);
     scene.light = std::move(ground.light);
+    scene.heights = std::move(ground.heights);
     for (Scene::Batch& batch : objects.batches) scene.batches.push_back(std::move(batch));
     return scene;
+}
+
+std::array<float, 3> project(const Camera& camera, const View& view, float x, float y, float z) {
+    const float tilt = -camera.pitch * kTurn, heading = camera.heading * kTurn, distance = -camera.z;
+    const float ct = std::cos(tilt), st = std::sin(tilt), ch = std::cos(heading), sh = std::sin(heading);
+    const float dx = x - camera.x, dy = y - camera.y;
+    const float along = dx * sh + dy * ch - distance * st, up = z - distance * ct;
+    const float depth = -st * along - ct * up, focal = view.width * view.scale;
+    return {view.x + view.width * view.scale / 2 + focal * (dx * ch - dy * sh) / depth,
+            view.y + view.height * view.scale / 2 + focal * kFocalRatio * (ct * along - st * up) / depth, depth};
+}
+
+Ray ray_through(const Camera& camera, const View& view, float sx, float sy) {
+    const float tilt = -camera.pitch * kTurn, heading = camera.heading * kTurn, distance = -camera.z;
+    const float ct = std::cos(tilt), st = std::sin(tilt), ch = std::cos(heading), sh = std::sin(heading);
+    const float focal = view.width * view.scale;
+    const float right = (sx - view.x - view.width * view.scale / 2) / focal;
+    const float down = (sy - view.y - view.height * view.scale / 2) / (focal * kFocalRatio);
+    // Per unit of depth.
+    const float along = ct * down - st, up = -st * down - ct;
+    return {{camera.x + distance * st * sh, camera.y + distance * st * ch, distance * ct},
+            {right * ch + along * sh, -right * sh + along * ch, up}};
 }
 
 void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer) {

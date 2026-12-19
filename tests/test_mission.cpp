@@ -206,3 +206,94 @@ RE_TEST_DATA(mission_a1_draws_its_robots) {
     }
     pair.shot("robots-enemy");
 }
+
+// As tools/oracle/scenarios/select.txt, with the events of mouse and keyboard only: the clicks are the same places of
+// the picture, and the robot ends where the original sends its own.
+RE_TEST_DATA(mission_a1_selects_and_commands) {
+    Pair pair(game_dir);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    rr::World& world = *pair.software->world();
+    size_t built = 0;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) built = m->world()->place(0, 0, 0, {35, 2});
+
+    std::set<int> held;
+    const auto send = [&](rr::Event::Type type, int x, int y, int key = 0) {
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->input({type, x, y, key}, held);
+    };
+    const auto click = [&](int x, int y) {
+        send(rr::Event::Type::kMove, x, y);
+        send(rr::Event::Type::kClick, x, y);
+        send(rr::Event::Type::kRelease, x, y);
+    };
+    const auto right_click = [&] { send(rr::Event::Type::kRightClick, 600, 300); };
+    const auto press = [&](int key) { send(rr::Event::Type::kKey, 0, 0, key); };
+    const std::set<size_t> none, own{built};
+    const auto selected = [&]() -> const std::set<size_t>& { return pair.software->selected(); };
+
+    // Nothing is selected after building, so a click on the ground sends nobody.
+    click(150, 150);
+    check(selected() == none && world.robots()[built].next < 0, "no selection, no order");
+    send(rr::Event::Type::kMove, 600, 300);
+
+    // The box of the original about this robot: columns 262 to 376, rows 282 to 396.
+    const std::optional<rr::Box> box = pair.software->box_of(world.robots()[built]);
+    check(box && std::abs(box->x1 - 262) <= 1 && std::abs(box->y1 - 282) <= 1 && std::abs(box->x2 - 376) <= 1 &&
+              std::abs(box->y2 - 396) <= 1,
+          box ? "box " + std::to_string(box->x1) + " " + std::to_string(box->y1) + " " + std::to_string(box->x2) + " " +
+                    std::to_string(box->y2)
+              : "no box");
+
+    click(320, 340);
+    check(selected() == own, "a click selects the own robot");
+    send(rr::Event::Type::kMove, 600, 300);
+    pair.run({}, 60);
+    pair.shot("select-09-selected");
+
+    click(150, 150);
+    check(world.robots()[built].next >= 0, "a click on the ground sends it");
+    pair.run({}, 1);
+    pair.shot("select-10-mark");
+    pair.run({}, 600);
+    const rr::Robot& robot = world.robots()[built];
+    check(std::fabs(robot.x - 7500.861f) < 1 && std::fabs(robot.y - 1294.484f) < 1 && robot.heading == 64,
+          "where the original stops: " + std::to_string(robot.x) + " " + std::to_string(robot.y));
+
+    right_click();
+    check(selected() == none, "the right button deselects");
+
+    // A frame only from 61 pixels on.
+    send(rr::Event::Type::kClick, 80, 80);
+    send(rr::Event::Type::kMove, 120, 120);
+    check(selected() == none, "40 pixels draw no frame");
+    send(rr::Event::Type::kMove, 560, 420);
+    check(selected() == own, "a frame selects what it touches");
+    pair.run({}, 1);
+    pair.shot("select-16-frame");
+    // Left out of the window: the frame stays where it last was.
+    send(rr::Event::Type::kMove, -1, -1);
+    pair.run({}, 1);
+    check(selected() == own, "a frame does not jump when the pointer leaves the picture");
+    send(rr::Event::Type::kRelease, 560, 420);
+    check(selected() == own, "and keeps it");
+
+    held = {0x11};
+    const rr::Box walked = pair.software->box_of(robot).value_or(rr::Box{});
+    click(walked.x1 + 20, walked.y1 + 20);
+    check(selected() == none, "Ctrl and a click take it out");
+    click(walked.x1 + 20, walked.y1 + 20);
+    check(selected() == own, "and put it back");
+
+    held = {0x10};
+    press('1');
+    held = {};
+    right_click();
+    press('2');
+    check(selected() == none, "an empty group does nothing");
+    press('1');
+    check(selected() == own && pair.software->flying(), "1 brings the group back and flies to it");
+    send(rr::Event::Type::kMove, 600, 300);
+    pair.run({}, 120);
+    check(pair.software->camera().x == 7500 && pair.software->camera().y == 1300, "to the middle of its cell");
+    pair.shot("select-19-recalled");
+}

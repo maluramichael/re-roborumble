@@ -281,13 +281,41 @@ Umgesetzt in `engine/game/mission.cpp`.
 
 Unterschiede:
 
-- Auswahlklammern, Lebensbalken, Hinweis („MG + 2-Bein A“), Mauszeiger und HUD fehlen.
+- Der Hinweis über dem Robo („MG + 2-Bein A“) und das HUD fehlen.
 - Die Enden der MG-Läufe sind im Original dunkel, in der Engine nicht. Keines der 31 Animationsbilder der Waffe und keine gespiegelte oder gedrehte Lage erklärt das. Ursache offen.
 - Zwei kleine Teile am Laser der Gegner sind in der Engine orange (so die Texturen `LAMOGPR` und `LASDZIA`), im Original dunkelviolett. Ursache offen.
 - Das farbige Licht von Schüssen und Explosionen fehlt, es kommt mit dem Kampf.
 - Der Effekt, mit dem ein fertiger Robo erscheint (30 Stufen, eigenes Modell), fehlt.
 - Die Höhe ist fest 10. Ob sie im Wasser dem Boden folgt, ist nicht gemessen.
 - Einzelne Texel weichen ab wie im übrigen Bild (affines Festkomma, siehe oben).
+
+## Auswählen und befehlen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
+
+Umgesetzt in `engine/game/command.cpp`.
+
+**Klick.** Über einem Robo wirkt er beim Drücken (`weird_mouse_behavior`), sonst beim Loslassen. Ein Klick auf einen Robo wählt ihn allein aus, mit Strg kommt ein eigener dazu oder wird abgewählt. Ein Gegner lässt sich zum Ansehen auswählen. Die rechte Taste wählt alles ab.
+
+**Rahmen.** Er entsteht erst, wenn die Maus gedrückt mehr als 60 Pixel weit weg ist (`click_tollerancy`, am Original: 40 Pixel ergeben keinen). Er wählt alle eigenen Robos, deren Kasten er überlappt, mit Strg zusätzlich zu den schon gewählten. Bei mehreren Treffern eines Klicks gilt der neueste Robo.
+
+**Kasten des Robos.** Ein Quadrat um die projizierte Mitte, halbe Seite so groß wie 100 Einheiten in dieser Entfernung. Am Original gemessen: Spalten 262 bis 376, Zeilen 282 bis 396. Die Engine zieht von ihrer Mitte 1 Pixel in x und 0,5 in y ab, das ist **angepasst**, nicht gelesen.
+
+**Anzeige.** Jeder eigene Robo hat Eckklammern in der Farbe des Spielers (`BoundColor` in `reflux.ini`), Länge ein Achtel der Breite, mindestens 4. Ein ausgewählter hat dazu den Lebensbalken darüber (`FillColor`, schwarz umrandet) und ein zweites Klammerpaar innen. Der Rahmen ist weiß.
+
+**Zeiger.** `effect/mouse1.pcx` ohne Auswahl, `mouse2` mit, `mouse4` und `mouse3` dasselbe über einem Gegner. Die Spitze liegt 2 Pixel innerhalb der Ecke, x ist auf gerade Spalten gerundet.
+
+**Befehl.** Ein Klick auf den Boden schickt alle ausgewählten eigenen Robos zur getroffenen Zelle (Befehl `0x16`), die äußerste Zellenreihe zählt nicht.
+
+**Klickmarke.** Ein Ring auf der Zielzelle (`effect/click_g.3df`, auf und neben der Basis eines Gegners `click_r`), der 5 Bilder lang wächst und verblasst (`click_mark_*` in `adjust.ini`). Größe und Lage sind am Bild verglichen (erstes Bild nach dem Klick: Spalten 152 bis 201 gegen 152 bis 202). **Angenommen:** er wird zum Bild addiert.
+
+**Gruppen.** Umschalt und eine Ziffer von 1 bis 6 speichert die ausgewählten eigenen Robos (ohne Auswahl wird die Gruppe leer), die Ziffer allein wählt sie wieder aus, und die Kamera fliegt zur Mitte ihrer Zellen. Blickrichtung, Neigung und Höhe bleiben.
+
+**Vergleich** (`scenarios/select.txt`, Aufnahmen `09-selected`, `10-mark1`, `16-drag-long`, `19-recalled` gegen `select-*` aus `tests/test_mission.cpp`): der Zeiger ist pixelgleich, der weiße Rahmen auch (1259 Pixel). Bei den roten Klammern und Balken weichen 0 bis 4 Pixel ab.
+
+Noch nicht gebaut:
+
+- Der Klick auf einen Gegner mit eigener Auswahl befiehlt im Original den Angriff, das kommt mit dem Kampf.
+- Die kleine Karte (Linksklick schickt hin, Rechtsklick springt hin), der Hinweis über dem Robo, die Meldung beim Speichern einer Gruppe („Gruppe 1 gespeichert. …“) und die Hinweiszeile unten.
+- Die Antworttöne der Robos.
 
 ## Werkzeuge
 

@@ -91,6 +91,9 @@ int run(const rr::Options& options) {
             const int x = static_cast<int>(std::floor(view.to_virtual_x(static_cast<float>(event.x))));
             const int y = static_cast<int>(std::floor(view.to_virtual_y(static_cast<float>(event.y))));
             switch (event.type) {
+                case rr::Event::Type::kRelease:
+                case rr::Event::Type::kRightClick:
+                    break;  // the mission takes them below
                 case rr::Event::Type::kMove:
                     pointer_x = event.x < 0 ? -1 : x;
                     pointer_y = event.y < 0 ? -1 : y;
@@ -110,6 +113,9 @@ int run(const rr::Options& options) {
                     held.clear();
                     break;
             }
+            // The pointer that left the picture stays at -1, -1.
+            const bool outside = event.type == rr::Event::Type::kMove && event.x < 0;
+            if (mission) mission->input({event.type, outside ? -1 : x, outside ? -1 : y, event.key}, held);
         }
         const DWORD now = GetTickCount();
         const int passed = static_cast<int>(now - before);
@@ -125,7 +131,10 @@ int run(const rr::Options& options) {
             menu.tick(passed);  // a screenshot shows the first picture
             if (const int level = menu.take_start()) {
                 mission = std::make_unique<rr::Mission>(paks, menu.side(), level, *renderer);
-                window.show_pointer(true);
+                mission->input({rr::Event::Type::kMove, pointer_x, pointer_y, 0}, held);
+                // A mission draws the pointer of the original; one without rules has no commands and shows the
+                // system's.
+                window.show_pointer(!mission->world());
             }
         }
         play(paks, menu.take_sounds());
