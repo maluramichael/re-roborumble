@@ -19,19 +19,25 @@ uint32_t ground_light(const std::vector<Light>& lights, float ambient, float x, 
 uint32_t object_light(const std::vector<Light>& lights, const MapSettings& settings, const Position& at,
                       const Position& normal, float mult);
 
-// The corners of all obstacles that are less than 5 units apart on every axis take one light, as in the original
-// (0x402520). It lights them object by object, the last of the .map first, and the last corner written counts: the
-// last one of the first object that has a corner there.
+// The corners of all obstacles that are less than 5 units apart on every axis share one place, as in the original
+// (0x402470): the faces of all of them make up one normal there (0x45e120), and they take one light.
 class Welds {
 public:
-    // The place the corner shares, to be exchanged for its light when all corners are added. Corners are added in
-    // the order of the .map; owner names the object.
-    uint32_t add(const Position& at, uint32_t light, const void* owner);
+    // The place the corner shares. Corners are added in the order of the .map.
+    uint32_t add(const Position& at);
+    // Adds the unit normal of a face that has a corner at this place.
+    void turn(uint32_t place, const Position& normal);
+    // The normal of the place, of length 1 (or 0 where the faces cancel out).
+    Position normal(uint32_t place) const;
+    // The original lights the objects the last of the .map first, and the last corner written counts: the last one
+    // of the first object that has a corner there. So corners shine in the order of the .map; owner names the object.
+    void shine(uint32_t place, uint32_t light, const void* owner);
     uint32_t light(uint32_t place) const { return welds_[place].light; }
 
 private:
     struct Weld {
         Position at;
+        Position sum;
         uint32_t light;
         const void* owner;
     };

@@ -224,9 +224,17 @@ uint32_t blend(uint32_t a, uint32_t b, float t) {
     return light;
 }
 
+// A corner of an obstacle that waits for its light until the faces of all obstacles are in the welds.
+struct Corner {
+    Position at;
+    uint32_t place;
+    const MapObject* object;
+    float light_mult;
+};
+
 // The triangles of one part of an object where it stands, with a mask they also throw their shadow. The light of a
 // point is its place in the welds.
-void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, const Map& map, const Model& model,
+void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, std::vector<Corner>& lit, const Model& model,
                 const Footprint& foot, const MapObject& object, float light_mult) {
     // Turned in quarters about the corner of the model. After half and three quarter turns the original moves it back
     // by one cell only, not by its size.
@@ -247,8 +255,11 @@ void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, const Map&
             corners.push_back({x + shift_x + object.x * kCell, y + shift_y + object.y * kCell,
                                v.z * foot.scale_z - object.flags * kLevel});
         }
-        // The normal of a corner: the mean of the unit normals of its faces.
-        std::vector<Position> normals(corners.size(), Position{});
+        std::vector<uint32_t> places(corners.size());
+        for (size_t i = 0; i < corners.size(); ++i) {
+            places[i] = welds.add(corners[i]);
+            lit.push_back({corners[i], places[i], &object, light_mult});
+        }
         for (const Face& face : part.faces) {
             const Position &a = corners.at(face.vertex[0]), &b = corners.at(face.vertex[1]),
                            &c = corners.at(face.vertex[2]);
@@ -257,15 +268,7 @@ void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, const Map&
             const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
             if (length <= 1e-5f) continue;
             for (const uint16_t index : face.vertex)
-                for (int k = 0; k < 3; ++k) normals[index][k] += n[k] / length;
-        }
-        std::vector<uint32_t> light(corners.size());
-        for (size_t i = 0; i < corners.size(); ++i) {
-            Position& n = normals[i];
-            const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-            if (length > 0) n = {n[0] / length, n[1] / length, n[2] / length};
-            light[i] =
-                welds.add(corners[i], object_light(map.lights, map.settings, corners[i], n, light_mult), &object);
+                welds.turn(places[index], {n[0] / length, n[1] / length, n[2] / length});
         }
         for (const Face& face : part.faces) {
             const std::string texture =
@@ -277,7 +280,7 @@ void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, const Map&
                 for (const uint16_t index : face.vertex) {
                     const Position& at = corners[index];
                     const MeshVertex& v = part.vertices[index];
-                    out.push_back({at[0], at[1], at[2], v.u, v.v, light[index]});
+                    out.push_back({at[0], at[1], at[2], v.u, v.v, places[index]});
                 }
             }
             if (shadow) shadow->cast({corners[face.vertex[0]], corners[face.vertex[1]], corners[face.vertex[2]]});
@@ -373,6 +376,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     };
     std::map<std::string, Loaded> models;
     Welds welds;
+    std::vector<Corner> lit;
     for (const MapObject& object : map.objects) {
         const auto type = classes.find(lower(object.kind));
         if (type == classes.end()) continue;
@@ -396,8 +400,11 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         // What stands in a liquid throws no shadow.
         ShadowMask* mask = flooded(ground, object.x, object.y) ? nullptr : &shadow;
         for (const Model& model : loaded.parts)
-            add_object(textures, mask, welds, map, model, loaded.foot, object, loaded.light_mult);
+            add_object(textures, mask, welds, lit, model, loaded.foot, object, loaded.light_mult);
     }
+    for (const Corner& c : lit)
+        welds.shine(c.place, object_light(map.lights, map.settings, c.at, welds.normal(c.place), c.light_mult),
+                    c.object);
     for (Scene::Batch& batch : objects.batches)
         for (Scene::Point& point : batch.points) point.light = welds.light(point.light);
 

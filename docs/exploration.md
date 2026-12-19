@@ -188,12 +188,13 @@ Vergleich auf der echten A1 und B1 (Prüfpunkte `br-1`, `br-2`, `b-br-1`, `b-br-
 
 „Abweichend“ heißt mehr als 24 in einem Farbkanal. „Beste Verschiebung“: das Engine-Bild wurde um bis zu 3 Pixel verschoben und der örtliche Kontrast korreliert; ohne Verschiebung passt es überall am besten.
 
-Mit Licht, Schatten und Texturstufen (Abschnitt darunter) weichen am ganzen Bild ab: `br-1` 0,713 %, `br-2` 0,374 %, `b-br-1` 0,890 %, `b-br-2` 0,736 %. Bei `b-br-2` sind die acht Startroboter der `.ir` ausgenommen (ohne die Ausnahme 0,813 %).
+Mit Licht, Schatten und Texturstufen (Abschnitt darunter) weichen am ganzen Bild ab (Stand 2026-12-20): `br-1` 0,603 %, `br-2` 0,374 %, `b-br-1` 0,804 %, `b-br-2` 0,643 %. Bei `b-br-2` sind die acht Startroboter der `.ir` ausgenommen.
 
 Offen:
 
 - Startroboter, Basis (Strudel) und Effekte sind keine Hindernisse, sie fehlen in der Vorschau noch. In `b-br-1` liegen allein auf der Basis rund 0,40 Prozentpunkte.
-- Einzelne Rohre am oberen Rand der Grube in `b-br-2` sind bei der Engine heller als im Original. Ursache nicht gefunden.
+- In `b-br-2` sind die Rohre am oberen Rand der Grube noch etwas heller als im Original. Es ist die Deckfläche des Standbilds `11still` (Zelle 16,8). Seit die Ecken ihre Normale teilen (unten), ist der Abstand kleiner, der Rest ist nicht erklärt.
+- Von den animierten Hindernissen zeichnet das Original immer auch den beweglichen Teil (`0x4a7cb0`), mit eigenem Licht aus sechs Richtungen und um `level` und `disp_x/y` aus `obstcls.ini` versetzt. Die Engine zeichnet ihn nur bei den Toren.
 
 ## Licht, Schatten und Texturstufen (aus `rr_soft.exe` GOG 1.08 gelesen)
 
@@ -207,9 +208,9 @@ Umgesetzt in `engine/game/light.cpp` und `engine/game/preview.cpp`. Die Adressen
 
 **Gitterpunkte** (`0x462be0`): die Bytes 7 und 8 der Zelle verschieben die Ecke in x und y um 0, -30, -20, -10, 10, 20, 30 oder 0. Liegt die Ecke tiefer (Byte 6 nicht 0), bleibt sie im Raster.
 
-**Hindernisse** (`0x403dc0`, Normalen `0x4084b4`), je Ecke: Flächennormalen werden je Ecke summiert. Start beim Grundlicht; jedes Licht mit räumlichem `d2 < Reichweite` und positivem Kosinus zur Normale gibt `v = 255 * Kosinus * (1 - d2 / Reichweite)` (bei `d2 < 0,09 * Reichweite` immer 255), mal Stärke und `lightMult` aus `obstcls.ini`, höchstens 255, mal Farbe. Zeigt die Ecke von der Sonne weg (Kosinus `c < 0`), wird die Summe mit `-c` malgenommen, begrenzt auf 0,5 bis 1.
+**Hindernisse** (`0x403dc0`, Normalen `0x4084b4`), je Ecke: die Normale ist die Summe der Flächennormalen aller verschweißten Ecken (unten), auf Länge 1 gebracht. Start beim Grundlicht; jedes Licht mit räumlichem `d2 < Reichweite` und positivem Kosinus zur Normale gibt `v = 255 * Kosinus * (1 - d2 / Reichweite)` (bei `d2 < 0,09 * Reichweite` immer 255), mal Stärke und `lightMult` aus `obstcls.ini`, höchstens 255, mal Farbe. Zeigt die Ecke von der Sonne weg (Kosinus `c < 0`), wird die Summe mit `-c` malgenommen, begrenzt auf 0,5 bis 1.
 
-**Gemeinsame Ecken** (`0x402520`, `0x4040fd`, `0x404150`): Ecken aller Hindernisse, die auf jeder Achse weniger als 5 Einheiten auseinander liegen, teilen sich eine Farbe. Das Original beleuchtet Objekt für Objekt in Listenreihenfolge, jede Ecke schreibt ihre Farbe in den gemeinsamen Platz, der letzte Schreiber gewinnt, danach lesen alle. Neue Objekte hängt es vorne ein, also gewinnt die letzte Ecke des ersten Objekts der `.map`.
+**Gemeinsame Ecken** (`0x402470`, `0x45e120`, `0x45e1e0`, `0x4040fd`, `0x404150`): Ecken aller Hindernisse, die auf jeder Achse weniger als 5 Einheiten auseinander liegen, teilen sich eine Normale und eine Farbe. Nach dem Verschweißen addiert das Original die Flächennormalen jeder Ecke in die Normale der gemeinsamen Ecke, alle anderen kopieren sie. So wird zum Beispiel die Kante zwischen Deckfläche und Seitenwand schräg beleuchtet. Danach beleuchtet es Objekt für Objekt in Listenreihenfolge, jede Ecke schreibt ihre Farbe in den gemeinsamen Platz, der letzte Schreiber gewinnt, dann lesen alle. Neue Objekte hängt es vorne ein, also gewinnt die letzte Ecke des ersten Objekts der `.map`.
 
 **Schatten** (`0x416370`, `0x416510`, Raster `0x45d130` und `0x45a580`):
 
@@ -232,6 +233,7 @@ Offen:
 - **Animierte Texturen** (Merkmal `0x4000`, ohne Licht): keine der 45 Karten hat es am Boden oder in der zweiten Lage, die Engine baut das nicht. Unter den Modellen setzt der Lader es für Materialien mit `ANI-`, auf den Karten ist das nur der Rauch von `AIR-SMOK` (`ANI-SMOKE`, `elemtxt/dymek/s*`).
 - **Rauch:** im Vorschaubild des Originals ist an dieser Stelle (`b-br-2`) keiner zu sehen, als Fläche gezeichnet steigt die Abweichung von 0,736 auf 0,813 %. Die Engine lässt die Rauchflächen weg und wirft ihren Schatten. Wie das Original den Rauch in der laufenden Mission zeichnet, ist nicht gelesen; was `disable_smoke=1` in `adjust.ini` abschaltet, ist nicht geprüft.
 - Das Original verwirft abgewandte Flächen. An den Prüfpunkten ändert das keinen Pixel, die Engine tut es nicht.
+- **Nur gelesen, nicht gemessen:** beim Neubeleuchten rechnet das Original das Standbild mit Faktor 1 (`0x45a4c0`), `lightMult` eines animierten Hindernisses gilt nur seinem beweglichen Teil. Die Engine nimmt `lightMult` für beide. In `b-br-1` und `b-br-2` ändert das die Zahlen nicht.
 
 
 ## Missionsansicht (aus `rr_soft.exe` GOG 1.08 gelesen und am Bild verglichen)

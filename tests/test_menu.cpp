@@ -156,10 +156,17 @@ RE_TEST(light_and_shadow_as_the_original) {
 RE_TEST(corners_of_obstacles_share_their_light) {
     rr::Welds welds;
     const int first = 0, second = 0;  // two objects, in the order of the .map
-    const uint32_t a = welds.add({0, 0, 0}, 1, &first);
-    check(welds.add({0, 0, 0}, 2, &first) == a && welds.light(a) == 2, "the last corner of an object counts");
-    check(welds.add({4.9f, -4.9f, 0}, 3, &second) == a && welds.light(a) == 2, "the first object keeps its light");
-    check(welds.add({5, 0, 0}, 4, &second) != a, "5 units apart: a corner of its own");
+    const uint32_t a = welds.add({0, 0, 0});
+    welds.shine(a, 1, &first);
+    welds.shine(a, 2, &first);
+    check(welds.light(a) == 2, "the last corner of an object counts");
+    welds.shine(a, 3, &second);
+    check(welds.add({4.9f, -4.9f, 0}) == a && welds.light(a) == 2, "the first object keeps its light");
+    check(welds.add({5, 0, 0}) != a, "5 units apart: a corner of its own");
+    welds.turn(a, {1, 0, 0});
+    welds.turn(a, {0, 0, 1});
+    const rr::Position n = welds.normal(a);
+    check(std::abs(n[0] - 0.7071f) < 0.001f && n[1] == 0 && n[2] == n[0], "welded faces share one normal");
 }
 
 RE_TEST_DATA(preview_renders_every_map) {

@@ -106,20 +106,37 @@ uint32_t object_light(const std::vector<Light>& lights, const MapSettings& setti
     return pack(color, 255);
 }
 
-uint32_t Welds::add(const Position& at, uint32_t light, const void* owner) {
+uint32_t Welds::add(const Position& at) {
     constexpr float kNear = 5;
     for (auto i = by_x_.lower_bound(at[0] - kNear); i != by_x_.end() && i->first < at[0] + kNear; ++i) {
-        Weld& weld = welds_[i->second];
+        const Weld& weld = welds_[i->second];
         if (std::abs(weld.at[0] - at[0]) >= kNear || std::abs(weld.at[1] - at[1]) >= kNear ||
             std::abs(weld.at[2] - at[2]) >= kNear)
             continue;
-        if (weld.owner == owner) weld.light = light;
         return i->second;
     }
     const auto place = static_cast<uint32_t>(welds_.size());
-    welds_.push_back({at, light, owner});
+    welds_.push_back({at, {}, 0, nullptr});
     by_x_.emplace(at[0], place);
     return place;
+}
+
+void Welds::turn(uint32_t place, const Position& normal) {
+    for (int k = 0; k < 3; ++k) welds_[place].sum[k] += normal[k];
+}
+
+Position Welds::normal(uint32_t place) const {
+    Position n = welds_[place].sum;
+    const float size = length(n);
+    if (size > 0) n = {n[0] / size, n[1] / size, n[2] / size};
+    return n;
+}
+
+void Welds::shine(uint32_t place, uint32_t light, const void* owner) {
+    Weld& weld = welds_[place];
+    if (weld.owner && weld.owner != owner) return;
+    weld.owner = owner;
+    weld.light = light;
 }
 
 ShadowMask::ShadowMask(const MapSettings& settings, int width, int height)
