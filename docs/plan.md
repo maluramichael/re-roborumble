@@ -52,11 +52,11 @@ Epic #5312, zerlegt am 19.12.2026 (#5313). Die Karten laufen in dieser Reihenfol
 | 3 | Mission 3: Alien-Boni, Caterpillar (`ai_a3`) | #5458 |
 | 4 | Mission 4: Konvoi, Schalter und Tore, Mine Spreader | #5459 |
 | 5 | Einkauf 1: Spion, Professor, Booster | #5460 |
-| 6 | Einkauf 2: Basis- und Fertigungs-Upgrades, Erfindungen, Spielautomat | offen |
-| 7 | Missionen 5 und 6: Wasser, Gebläse, Magneton, Heavy 4-Legs (`ai_a5`) | offen |
-| 8 | Missionen 7 und 8: 4-Tires, Oiler, Tunnel (`ai_a8`) | offen |
-| 9 | Missionen 9 und 10: Force Field, Amphibian, schwebende Festung (`ai_a9`, `ai_a10`) | offen |
-| 10 | Missionen 11 bis 16 in Karten zerlegen (`ai_a11`, `a13`, `a14`, `a15`, `ai_alien`), mit Finale der Kampagne | offen |
+| 6 | Einkauf 2: Basis- und Fertigungs-Upgrades, Erfindungen, Spielautomat | #5463 |
+| 7 | Missionen 5 und 6: Wasser, Gebläse, Magneton, Heavy 4-Legs (`ai_a5`) | #5464 |
+| 8 | Missionen 7 und 8: 4-Tires, Oiler, Tunnel (`ai_a8`) | #5465 |
+| 9 | Missionen 9 und 10: Force Field, Amphibian, schwebende Festung (`ai_a9`, `ai_a10`) | #5466 |
+| 10 | Missionen 11 bis 16 in Karten zerlegen (`ai_a11`, `a13`, `a14`, `a15`, `ai_alien`), mit Finale der Kampagne | #5467 |
 
 Die Missionen 4, 6, 7 und 12 haben keine eigene KI-Datei in der Exe (belegt an den Dateinamen in `rr_soft.exe`, `exploration.md`).
 
