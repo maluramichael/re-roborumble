@@ -1,12 +1,15 @@
 // The end of a mission and the saved games, driven by the events a player makes.
 #include <windows.h>
 
+#include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "assets/pak.h"
 #include "game/game.h"
+#include "game/preview.h"
 #include "game/save.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
@@ -237,4 +240,133 @@ RE_TEST_DATA(campaign_defeat_restarts_the_mission) {
     player.click(200, 250);
     player.click(300, 168);  // no
     check(player.says("Verlorene Robos: \\0") && game.menu().level() == 2, "the report, without saving");
+}
+
+namespace {
+
+constexpr int kSpaceKey = 0x20, kEnterKey = 0x0D;
+constexpr int kLeftKey = 0x25, kUpKey = 0x26, kRightKey = 0x27, kDownKey = 0x28;
+
+// Plays a mission as a player does: it reads the positions of the robots and acts with mouse and keyboard only.
+struct Autopilot {
+    Player& player;
+
+    rr::Mission& mission() { return *player.game.mission(); }
+    const rr::World& world() { return *mission().world(); }
+
+    std::array<float, 3> on_screen(const rr::Robot& r) {
+        return rr::project(mission().camera(), rr::game_view(0, 0, 1), r.x, r.y, 0);
+    }
+    // Holds the arrow keys until the robot is well inside the picture, or the camera stops at the edge of the map.
+    void scroll_to(const rr::Robot& r) {
+        for (int i = 0; i < 400; ++i) {
+            const std::array<float, 3> at = on_screen(r);
+            std::vector<int> keys;
+            if (at[0] < 160) keys.push_back(kLeftKey);
+            if (at[0] > 480) keys.push_back(kRightKey);
+            if (at[1] < 120) keys.push_back(kUpKey);
+            if (at[1] > 360) keys.push_back(kDownKey);
+            if (keys.empty()) return;
+            for (const int key : keys) player.send(rr::Event::Type::kKey, 0, 0, key);
+            player.frames(1);
+            for (const int key : keys) player.send(rr::Event::Type::kKeyUp, 0, 0, key);
+        }
+    }
+    // A point of the robot's box that no robot built after it covers: the click takes the newest one there.
+    std::optional<std::pair<int, int>> point_on(size_t robot) {
+        const std::vector<rr::Robot>& robots = world().robots();
+        const std::optional<rr::Box> box = mission().box_of(robots[robot]);
+        if (!box) return std::nullopt;
+        for (int y = box->y1 + 4; y < box->y2 - 3; y += 6)
+            for (int x = box->x1 + 4; x < box->x2 - 3; x += 6) {
+                if (x < 8 || y < 8 || x > 631 || y > 471) continue;
+                bool covered = false;
+                for (size_t i = robot + 1; i < robots.size() && !covered; ++i) {
+                    const std::optional<rr::Box> other = robots[i].dead ? std::nullopt : mission().box_of(robots[i]);
+                    covered = other && other->x1 < x && x < other->x2 && other->y1 < y && y < other->y2;
+                }
+                if (!covered) return std::pair{x, y};
+            }
+        return std::nullopt;
+    }
+    // The living own robots, by group 1.
+    std::vector<size_t> own() {
+        std::vector<size_t> out;
+        for (size_t i = 0; i < world().robots().size(); ++i)
+            if (!world().robots()[i].dead && world().robots()[i].player == 0) out.push_back(i);
+        return out;
+    }
+    // Every own robot into the selection: Ctrl and a click on each one not yet in it.
+    void gather() {
+        player.send(rr::Event::Type::kRightClick, 600, 300, 0);
+        player.send(rr::Event::Type::kKey, 0, 0, 0x11);
+        for (const size_t i : own()) {
+            scroll_to(world().robots()[i]);
+            if (mission().selected().count(i)) continue;
+            if (const auto at = point_on(i)) player.click(at->first, at->second);
+        }
+        player.send(rr::Event::Type::kKeyUp, 0, 0, 0x11);
+    }
+    // The enemy closest to the own robots, -1 with none left.
+    int next_enemy() {
+        float x = 0, y = 0;
+        const std::vector<size_t> mine = own();
+        if (mine.empty()) return -1;
+        for (const size_t i : mine) x += world().robots()[i].x, y += world().robots()[i].y;
+        x /= mine.size(), y /= mine.size();
+        int best = -1;
+        float nearest = 0;
+        for (size_t i = 0; i < world().robots().size(); ++i) {
+            const rr::Robot& r = world().robots()[i];
+            if (r.dead || r.player == 0) continue;
+            const float d = (r.x - x) * (r.x - x) + (r.y - y) * (r.y - y);
+            if (best < 0 || d < nearest) best = static_cast<int>(i), nearest = d;
+        }
+        return best;
+    }
+};
+
+}  // namespace
+
+// From the start of the program to the debriefing of the first mission, won by fighting: no cheat, no state set.
+RE_TEST_DATA(autopilot_wins_the_first_mission) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
+    CreateDirectoryW(shots.c_str(), nullptr);
+
+    rr::Game game(paks, *renderer, no_saves(L"rr-autopilot"));
+    Player player{game, *renderer, shots};
+    player.to_the_first_mission();
+    if (!game.mission() || !game.mission()->world()) return check(false, "the first mission runs");
+    Autopilot pilot{player};
+    for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
+    // As many chain guns as the funds pay for.
+    player.press(kSpaceKey);
+    while (pilot.world().funds(0) >= pilot.world().rules().cost(0, 0)) player.press(kEnterKey);
+    player.press(kSpaceKey);
+    for (int i = 0; i < 20000 && !pilot.world().orders(0).empty(); ++i) player.frames(1);
+    check(pilot.world().orders(0).empty(), "the army is built");
+
+    int target = -1;
+    for (int round = 0; round < 600 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+        if (round % 4 == 0 || target < 0 || pilot.world().robots()[target].dead) {
+            pilot.gather();
+            target = pilot.next_enemy();
+            if (target < 0) break;
+            pilot.scroll_to(pilot.world().robots()[target]);
+            if (const auto at = pilot.point_on(target)) player.click(at->first, at->second);
+        }
+        player.frames(rr::kFramesPerSecond);
+    }
+    check(pilot.world().outcome() == rr::Outcome::kWon,
+          "won by fighting, lost robots: " + std::to_string(pilot.world().losses()));
+    if (pilot.world().outcome() != rr::Outcome::kWon) return;
+    player.shot(L"autopilot-won");
+    player.press(kEnterKey);
+    player.doors();
+    player.click(200, 250);
+    player.click(300, 168);  // no saving
+    check(player.says("Verlorene Robos") && game.menu().level() == 2, "the debriefing of the advisor");
+    player.shot(L"autopilot-report");
 }

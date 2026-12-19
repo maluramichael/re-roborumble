@@ -139,7 +139,7 @@ Terrain | Tunnels | -
 Terrain | Pipes | -
 Terrain | Animated sky and ground | -
 
-Firepower campaign | Mission 1 with its enemy behaviour | a1_enemies_attack_together,a1_is_won_and_lost
+Firepower campaign | Mission 1 with its enemy behaviour | a1_enemies_attack_together,a1_is_won_and_lost,autopilot_wins_the_first_mission
 Firepower campaign | Mission 2 with its enemy behaviour | -
 Firepower campaign | Mission 3 with its enemy behaviour | -
 Firepower campaign | Mission 4 with its enemy behaviour | -
