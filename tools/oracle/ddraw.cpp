@@ -182,9 +182,9 @@ void trace_robots() {
         const char* legs = peek<const char*>(r + 0x20);
         if (!legs) continue;
         char line[160];
-        std::snprintf(line, sizeof line, "player %d x %.3f y %.3f heading %d next %d sel %d", peek<int>(r + 0x414),
-                      peek<float>(r + 0x44c), peek<float>(r + 0x450), peek<uint8_t>(r + 0x46c), peek<int>(legs + 0x6c),
-                      peek<uint8_t>(r + 0x39d));
+        std::snprintf(line, sizeof line, "player %d x %.3f y %.3f heading %d next %d sel %d frame %d z %.3f",
+                      peek<int>(r + 0x414), peek<float>(r + 0x44c), peek<float>(r + 0x450), peek<uint8_t>(r + 0x46c),
+                      peek<int>(legs + 0x6c), peek<uint8_t>(r + 0x39d), peek<int>(legs + 0x14), peek<float>(r + 0x454));
         if (last[r] == line) continue;
         last[r] = line;
         say("robot %p %s", r, line);

@@ -7,14 +7,14 @@
 An own engine for Robo Rumble (Metropolis Software / TopWare, 1998), written in C++ for Windows XP and later. It reads the data files of your own copy of the game. It contains no code from the original executables and no game data.
 
 <!-- status:start -->
-**Features: 21 of 156 (13 %).** Data 7/8, Platform 4/5, Audio and video 0/6, Menus 4/13, Economy 0/8, Build screen 1/3, Battle 1/9, Camera 4/10, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 0/8, Brainpower weapons 0/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 0/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-19 17:23, details in [docs/progress.md](docs/progress.md).
+**Features: 22 of 157 (14 %).** Data 7/8, Platform 4/5, Audio and video 0/6, Menus 4/13, Economy 0/8, Build screen 1/3, Battle 2/10, Camera 4/10, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 0/8, Brainpower weapons 0/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 0/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-19 18:25, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
 ## Status
 
-There is nothing to play yet. The program starts like the original with the president's talk and the choice of the side (Red Star or Terraflux), then the briefing room: the talks, the main menu with the robot, and the briefing of the first mission with its map preview. Starting the mission shows its map in 3D: the flight to your base with its vortex, then scrolling, turning, zooming and tilting. There are no robots and no HUD yet, so nothing to play. Loading, multiplayer and the settings are reported as not built yet. It draws with Direct3D 9 or with its own software renderer; on the game data they agree on all but a handful of pixels.
+There is nothing to play yet. The program starts like the original with the president's talk and the choice of the side (Red Star or Terraflux), then the briefing room: the talks, the main menu with the robot, and the briefing of the first mission with its map preview. Starting the mission shows its map in 3D: the flight to your base with its vortex, then scrolling, turning, zooming and tilting. The robots of the enemy stand in their base and the world of the mission runs, but there are no commands and no HUD yet, so nothing to play. Loading, multiplayer and the settings are reported as not built yet. It draws with Direct3D 9 or with its own software renderer; on the game data they agree on all but a handful of pixels.
 
 ## Running it
 

@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <set>
@@ -95,25 +96,33 @@ RE_TEST(lgd_holds_four_bases) {
           "the second one");
 }
 
-// The shots are left in mission-shots next to the test program, for tools/oracle_compare.py against the run of the
-// original with tools/oracle/scenarios/mission.txt (docs/slice.md). The steps here are those of the scenario.
-RE_TEST_DATA(mission_a1_runs_and_renders) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    rr::Window window(L"test", 640, 480);
-    const auto soft = rr::make_soft_renderer(nullptr);
-    const auto d3d9 = rr::make_d3d9_renderer(window.handle());
-    if (!d3d9) return check(false, "Direct3D 9 device");
-    rr::Mission software(paks, 0, 1, *soft), hardware(paks, 0, 1, *d3d9);
+namespace {
 
+// A mission run by both renderers side by side. The shots are left in mission-shots next to the test program, for
+// tools/oracle_compare.py against the runs of the original (docs/slice.md).
+struct Pair {
+    rr::PakSet paks;
+    rr::Window window{L"test", 640, 480};
+    std::unique_ptr<rr::Renderer> soft = rr::make_soft_renderer(nullptr);
+    std::unique_ptr<rr::Renderer> d3d9 = rr::make_d3d9_renderer(window.handle());
+    std::unique_ptr<rr::Mission> software, hardware;
     const std::wstring folder = rr::test::exe_folder() + L"\\mission-shots";
-    CreateDirectoryW(folder.c_str(), nullptr);
-    const auto run = [&](const std::set<int>& keys, int frames) {
+
+    explicit Pair(const std::string& game) : paks(rr::find_pak_folder(rr::test::widen(game))) {
+        CreateDirectoryW(folder.c_str(), nullptr);
+        if (!d3d9) return;
+        software = std::make_unique<rr::Mission>(paks, 0, 1, *soft);
+        hardware = std::make_unique<rr::Mission>(paks, 0, 1, *d3d9);
+    }
+
+    void run(const std::set<int>& keys, int frames) {
         for (int i = 0; i < frames; ++i) {
-            software.frame(rr::controls_of(keys, 320, 240));
-            hardware.frame(rr::controls_of(keys, 320, 240));
+            software->frame(rr::controls_of(keys, 320, 240));
+            hardware->frame(rr::controls_of(keys, 320, 240));
         }
-    };
-    const auto picture = [](rr::Mission& mission, rr::Renderer& renderer) {
+    }
+
+    static rr::Image picture(rr::Mission& mission, rr::Renderer& renderer) {
         rr::Image image;
         if (renderer.begin_frame(640, 480, 0xFF000000u)) {
             mission.draw();
@@ -121,9 +130,10 @@ RE_TEST_DATA(mission_a1_runs_and_renders) {
         }
         for (uint32_t& pixel : image.pixels) pixel = rr::rgb565(pixel);
         return image;
-    };
-    const auto shot = [&](const std::string& what) {
-        const rr::Image left = picture(software, *soft), right = picture(hardware, *d3d9);
+    }
+
+    void shot(const std::string& what) {
+        const rr::Image left = picture(*software, *soft), right = picture(*hardware, *d3d9);
         check(left.pixels.size() == 640 * 480 && right.pixels.size() == left.pixels.size(), "640x480");
         if (left.pixels.size() != right.pixels.size()) return;
         size_t differ = 0;
@@ -131,28 +141,68 @@ RE_TEST_DATA(mission_a1_runs_and_renders) {
         check(differ <= rr::test::renderer_slack(left.pixels.size()),
               what + ": both renderers, " + std::to_string(differ) + " pixels differ");
         check(rr::write_png(folder + L"\\" + rr::test::widen(what) + L".png", left), "picture written");
-        const rr::Camera& c = software.camera();
+        const rr::Camera& c = software->camera();
         re::test::progress(("camera " + what + " h " + std::to_string(c.heading) + " p " + std::to_string(c.pitch) +
                             " x " + std::to_string(c.x) + " y " + std::to_string(c.y) + " z " + std::to_string(c.z))
                                .c_str(),
                            1, 1);
-    };
+    }
+};
 
-    check(software.flying(), "the camera starts on its way to the base");
-    run({0x2E}, 1);  // held keys do nothing on the way
-    run({}, 599);
-    check(!software.flying(), "and arrives");
-    shot("06-a1-start");
-    run({0x26, 0x27}, 30);
-    run({}, 60);
-    shot("07-a1-moved");
-    run({0x2E}, 20);
-    run({}, 60);
-    shot("08-a1-turned");
-    run({0x21}, 8);
-    run({}, 60);
-    shot("09-a1-zoomed");
-    run({0x24}, 8);
-    run({}, 60);
-    shot("10-a1-tilted");
+}  // namespace
+
+// The steps are those of tools/oracle/scenarios/mission.txt.
+RE_TEST_DATA(mission_a1_runs_and_renders) {
+    Pair pair(game_dir);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+
+    check(pair.software->flying(), "the camera starts on its way to the base");
+    pair.run({0x2E}, 1);  // held keys do nothing on the way
+    pair.run({}, 599);
+    check(!pair.software->flying(), "and arrives");
+    pair.shot("06-a1-start");
+    pair.run({0x26, 0x27}, 30);
+    pair.run({}, 60);
+    pair.shot("07-a1-moved");
+    pair.run({0x2E}, 20);
+    pair.run({}, 60);
+    pair.shot("08-a1-turned");
+    pair.run({0x21}, 8);
+    pair.run({}, 60);
+    pair.shot("09-a1-zoomed");
+    pair.run({0x24}, 8);
+    pair.run({}, 60);
+    pair.shot("10-a1-tilted");
+}
+
+// As tools/oracle/scenarios/robots.txt: a robot at the base walks off, and a look at the robots of the enemy.
+RE_TEST_DATA(mission_a1_draws_its_robots) {
+    Pair pair(game_dir);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    rr::World& world = *pair.software->world();
+    check(world.robots().size() == 9, "the robots of the .ir");
+    size_t built = 0;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) built = m->world()->place(0, 0, 0, {35, 2});
+    pair.shot("robots-built");
+
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) check(m->world()->move(built, {38, 6}), "a way");
+    for (int i = 0; i < 100 && world.robots()[built].stride < 20; ++i) pair.run({}, 1);
+    pair.shot("robots-walking");
+    pair.run({}, 600);
+    const rr::Robot& robot = world.robots()[built];
+    // Where the original stops, and the frame its legs keep (trace of the scenario).
+    check(
+        std::fabs(robot.x - 7694.8f) < 1 && std::fabs(robot.y - 1296.4f) < 1 && robot.heading == 32,
+        "arrived at " + std::to_string(robot.x) + " " + std::to_string(robot.y) + " " + std::to_string(robot.heading));
+    check(11 + ((robot.stride + 1) / 2 - 11) % 39 == 23, "frame of the legs at stride " + std::to_string(robot.stride));
+    pair.shot("robots-walked");
+
+    // The start robots of the enemy, in the south.
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        rr::Camera camera = m->camera();
+        camera.x = 2900, camera.y = 6052;  // where the click on the small map of the scenario ends
+        m->look(camera);
+    }
+    pair.shot("robots-enemy");
 }

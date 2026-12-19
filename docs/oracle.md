@@ -56,7 +56,7 @@ Eine Anweisung je Zeile, `#` leitet einen Kommentar ein.
 | `key vk` | Taste (Windows-VK-Code, dezimal) |
 | `keydown vk`, `keyup vk` | Taste gedrückt halten und loslassen (mit `frames` dazwischen) |
 | `shot name` | aktuelles Bild als `name.png` |
-| `trace` | ab jetzt jeden Robo in `game.log` schreiben, sobald er sich ändert: Ort, Blickrichtung (0 bis 255), nächster Wegpunkt, ausgewählt |
+| `trace` | ab jetzt jeden Robo in `game.log` schreiben, sobald er sich ändert: Ort, Blickrichtung (0 bis 255), nächster Wegpunkt, ausgewählt, Animationsbild der Beine, Höhe (z, nach unten) |
 | `quit` | Spiel beenden |
 
 Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel ohne neues Bild (etwa bis eine Taste losgelassen wird), zählen je 20000 Abfragen als ein Bild. So hängt kein Szenario an der Geschwindigkeit des Rechners.
@@ -92,6 +92,8 @@ Die frühere Vermutung, die ganze Spiellogik hänge an der Bildrate, stimmt so n
 Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle mitgeschriebenen Orte und Richtungen (262 und 1171 Bilder) kommen in derselben Reihenfolge in der Engine vor. Rechnet das Original zwei Takte in einem Bild, fehlt der erste im Protokoll (8 und 34 Mal).
 
 **Fertiger Robo (belegt):** Er steht sofort zwei Zellen neben der Basis, Richtung 0, im gemessenen Lauf auf (35,2). Die Zelle zieht die Zufallszahl der Spiellogik, die auch andere Stellen verbrauchen. Darum war sie bei `-Rate 30` eine andere als bei `-Rate 60`, und die Engine zieht in diesem Lauf eine andere Zelle.
+
+**Roboter im Bild (`scenarios/robots.txt`):** baut den ersten Robo, schickt ihn zweimal los und springt mit Rechtsklick auf die kleine Karte zu den Gegnern (Kamera danach bei 2900, 6052). Die Bilder vergleicht `exploration.md`, Abschnitt „Roboter im Bild“.
 
 **Absturz (beobachtet, Ursache unbekannt):** Ein Lauf mit einem anderen zweiten Ziel endete beide Male um Bild 7100 mit `0xC0000005`, mit und ohne `trace`. `scenarios/walk.txt` läuft durch.
 

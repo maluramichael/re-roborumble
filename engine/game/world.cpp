@@ -227,11 +227,12 @@ bool World::plan(int robot, Tile to, bool avoid_robots, bool may_ignore_them) {
 }
 
 void World::turn(Robot& robot, float x, float y, int times) const {
-    const int target = angle(x - robot.x, y - robot.y);
+    const int target = angle(x - robot.x, y - robot.y), before = robot.heading;
     for (int i = 0; i < times && angle_between(robot.heading, target) > 1; ++i) {
         const bool up = angle_between(robot.heading + 1, target) < angle_between(robot.heading - 1, target);
         robot.heading = (robot.heading + (up ? 1 : 255)) & 255;
     }
+    if (robot.heading != before) ++robot.stride;
 }
 
 // One tick towards the next cell of the way: 1 there, 0 on the way or waiting, -1 the way is blocked.
@@ -282,6 +283,7 @@ int World::step(int robot, Tile to) {
             r.x += speed * along;
             r.y += speed * across;
         }
+        r.stride += 2;
     }
     if ((x - r.x) * (x - r.x) + (y - r.y) * (y - r.y) >= 50) return 0;
     unmark(robot);

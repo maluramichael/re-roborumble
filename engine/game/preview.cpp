@@ -412,6 +412,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
 
     Scene scene;
     add_ground(scene, ground, renderer);
+    scene.light = std::move(ground.light);
     for (Scene::Batch& batch : objects.batches) scene.batches.push_back(std::move(batch));
     return scene;
 }

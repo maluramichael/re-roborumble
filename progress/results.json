@@ -23,6 +23,7 @@
   "menu_runs_and_renders",
   "mesh_reads_all_models",
   "mesh_reads_the_text_form",
+  "mission_a1_draws_its_robots",
   "mission_a1_runs_and_renders",
   "pak_finds_folder",
   "pak_reads_all",
@@ -59,6 +60,22 @@
    1
   ],
   "camera 10-a1-tilted h 208.000000 p -20.000000 x 4650.000000 y 3350.000000 z -1884.333374": [
+   1,
+   1
+  ],
+  "camera robots-built h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera robots-enemy h 128.000000 p -35.000000 x 2900.000000 y 6052.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera robots-walked h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera robots-walking h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
    1,
    1
   ],

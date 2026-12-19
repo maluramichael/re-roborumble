@@ -1,8 +1,10 @@
-// The view of a mission: the map with the main bases and their vortex, the camera and its flight to the own base at
-// the start. No robots and no commands yet. The numbers come from adjust.ini, the behaviour is read from rr_soft.exe
-// (docs/exploration.md).
+// The view of a mission: the map with the main bases and their vortex, the robots, the camera and its flight to the
+// own base at the start. No commands yet. The numbers come from adjust.ini and reflux.ini, the behaviour is read from
+// rr_soft.exe (docs/exploration.md).
 #pragma once
 #include <cstdint>
+#include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -10,6 +12,7 @@
 #include "assets/map.h"
 #include "assets/pak.h"
 #include "game/preview.h"
+#include "game/world.h"
 
 namespace rr {
 
@@ -43,10 +46,14 @@ public:
     // Throws std::runtime_error.
     Mission(const PakSet& paks, int side, int level, Renderer& renderer);
 
-    // One frame of the game. The controls have no effect while the camera still flies to the base.
+    // One frame of the game, with 5 ticks of the world in 8 frames. The controls have no effect while the camera still
+    // flies to the base.
     void frame(const Controls& controls);
     // The 640x480 picture at (x, y) of the open frame, scale times as large, black around it.
     void draw(float x = 0, float y = 0, float scale = 1);
+
+    // The robots and their rules; null in a mission without rules yet, which shows none.
+    World* world() { return world_ ? &*world_ : nullptr; }
 
     const Camera& camera() const { return camera_; }
     bool flying() const { return flight_ < 1; }
@@ -59,12 +66,25 @@ public:
 private:
     // A model whose parts move with its .msa.
     struct Animated {
-        std::vector<std::vector<Scene::Point>> frames;  // triangle list per frame, about the origin of the model
-        Scene::Batch batch;
+        // Per frame a triangle list for every material, about the origin of the model.
+        std::vector<std::vector<std::vector<Scene::Point>>> frames;
+        std::vector<float> top;             // per frame the height of the highest vertex of the .msh
+        std::vector<Scene::Batch> batches;  // one per material
+    };
+    // The weapon or the legs of a robot, from reflux.ini.
+    struct Part {
+        Animated model;
+        float pivot_z = 0;
+        int loop_begin = 0, loop_end = 30;  // the frames a walk repeats
     };
     Animated load_animated(const PakSet& paks, const std::string& model, const std::string& animation, float scale,
                            int level) const;
-    void glow(Animated& model, float x, float y, float z, int frame, float turn, const View& view);
+    Part load_part(const PakSet& paks, const std::vector<uint8_t>& reflux, const std::string& section) const;
+    // One frame of the model, turned about its origin and put at (x, y, z).
+    void put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
+             const View& view);
+    uint32_t robot_light(float x, float y) const;
+    void draw_robots(const World& world, const View& view);
 
     Renderer& renderer_;
     CameraRules rules_{};
@@ -72,6 +92,10 @@ private:
     int width_ = 0, height_ = 0;  // of the map, in cells
     std::vector<Base> bases_;
     std::vector<Animated> rings_, diamonds_;
+    std::optional<World> world_;
+    std::map<int, Part> weapons_, legs_;  // by their number in reflux.ini
+    float light_mult_ = 0, ambient_ = 0;  // of the robots
+    int ticks_due_ = 0;                   // eighths of a tick
     float ring_x_ = 0, ring_y_ = 0, ring_z_ = 0, diamond_z_ = 0, diamond_speed_ = 0;
     int black_ = 0;
     Camera camera_{}, from_{}, to_{};

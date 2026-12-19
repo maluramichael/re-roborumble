@@ -19,6 +19,9 @@ constexpr float kCell = 200;
 // The pitch the camera keeps without free_camera, and where the flight to the base starts.
 constexpr float kLowestPitch = -35, kHighestPitch = -10, kFlightPitch = -45, kFlightHeading = 128;
 constexpr int kRingFrames = 200;
+// How high over the ground the original keeps its robots (their z, traced on the oracle).
+// ponytail: over level ground only; in water they sink with the ground, once a mission needs it.
+constexpr float kRobotZ = 10;
 
 float value(const std::map<std::string, std::string>& values, const char* key) {
     const auto found = values.find(key);
@@ -97,45 +100,82 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
     const Animation moves = parse_animation(paks.read(animation));
     if (mesh.materials.empty() || moves.frames.empty()) throw std::runtime_error(model + ": nothing to draw");
 
-    // The glow is drawn at one light level of the palette: level of 15.
-    Image image = decode_3df(paks.read("txt/" + mesh.materials.front().texture + ".3df"));
-    for (uint32_t& texel : image.pixels) {
-        uint32_t lit = texel & 0xFF000000u;
-        for (int shift = 0; shift < 24; shift += 8) lit |= (texel >> shift & 255) * level / 15 << shift;
-        texel = lit;
-    }
     Animated out;
-    out.batch = make_batch(renderer_, image);
+    for (const Material& material : mesh.materials) {
+        // A glow is drawn at one light level of the palette: level of 15.
+        Image image = decode_3df(paks.read("txt/" + material.texture + ".3df"));
+        for (uint32_t& texel : image.pixels) {
+            uint32_t lit = texel & 0xFF000000u;
+            for (int shift = 0; shift < 24; shift += 8) lit |= (texel >> shift & 255) * level / 15 << shift;
+            texel = lit;
+        }
+        out.batches.push_back(make_batch(renderer_, image));
+    }
+
+    // Where a weapon sits: on the first of the highest vertices of the .msh.
+    const MeshObject* highest = nullptr;
+    size_t summit = 0;
+    for (const MeshObject& part : mesh.objects)
+        for (size_t i = 0; i < part.vertices.size(); ++i)
+            if (!highest || part.vertices[i].z > highest->vertices[summit].z) highest = &part, summit = i;
 
     for (const auto& frame : moves.frames) {
-        std::vector<Scene::Point> points;
-        float lowest = 0;
+        std::vector<std::vector<Scene::Point>> skins(mesh.materials.size());
+        float lowest = 0, top = 0;
+        bool first = true;
         for (const MeshObject& part : mesh.objects) {
             const auto name = std::find(moves.objects.begin(), moves.objects.end(), part.name);
             if (name == moves.objects.end()) continue;
             const std::array<float, 12>& m = frame[name - moves.objects.begin()];
+            // Out of the axes of the object, into those of the frame.
+            const auto moved = [&](const MeshVertex& v) {
+                const float d[3] = {v.x - part.point[0], v.y - part.point[1], v.z - part.point[2]};
+                float local[3];
+                for (int i = 0; i < 3; ++i)
+                    local[i] =
+                        d[0] * part.matrix[3 * i] + d[1] * part.matrix[3 * i + 1] + d[2] * part.matrix[3 * i + 2];
+                std::array<float, 3> at;
+                for (int i = 0; i < 3; ++i)
+                    at[i] = (local[0] * m[i] + local[1] * m[3 + i] + local[2] * m[6 + i] + m[9 + i]) * scale;
+                return at;
+            };
+            if (&part == highest) top = moved(part.vertices[summit])[2];
             for (const Face& face : part.faces)
                 for (const uint16_t index : face.vertex) {
                     const MeshVertex& v = part.vertices.at(index);
-                    // Out of the axes of the object, into those of the frame.
-                    const float d[3] = {v.x - part.point[0], v.y - part.point[1], v.z - part.point[2]};
-                    float local[3];
-                    for (int i = 0; i < 3; ++i)
-                        local[i] =
-                            d[0] * part.matrix[3 * i] + d[1] * part.matrix[3 * i + 1] + d[2] * part.matrix[3 * i + 2];
-                    float at[3];
-                    for (int i = 0; i < 3; ++i)
-                        at[i] = (local[0] * m[i] + local[1] * m[3 + i] + local[2] * m[6 + i] + m[9 + i]) * scale;
+                    const std::array<float, 3> at = moved(v);
                     // The original draws these with x and y swapped and stands them on their lowest point.
-                    lowest = points.empty() ? at[2] : std::min(lowest, at[2]);
-                    points.push_back({at[1], at[0], at[2], v.u, v.v});
+                    lowest = first ? at[2] : std::min(lowest, at[2]);
+                    first = false;
+                    skins.at(face.material).push_back({at[1], at[0], at[2], v.u, v.v});
                 }
         }
         // Every frame stands on the height it is drawn at.
-        for (Scene::Point& p : points) p.z -= lowest;
-        out.frames.push_back(std::move(points));
+        for (std::vector<Scene::Point>& points : skins)
+            for (Scene::Point& p : points) p.z -= lowest;
+        out.frames.push_back(std::move(skins));
+        out.top.push_back(top - lowest);
     }
     return out;
+}
+
+Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>& reflux,
+                                 const std::string& section) const {
+    const std::map<std::string, std::string> values = ini_values(reflux, section);
+    const auto number = [&](const char* key, float fallback) {
+        const auto found = values.find(key);
+        return found == values.end() ? fallback : std::strtof(found->second.c_str(), nullptr);
+    };
+    const auto file = values.find("PartFile");
+    if (file == values.end()) throw std::runtime_error("reflux.ini [" + section + "]: no PartFile");
+    const std::string model = "robots/" + file->second;
+    Part part;
+    // The defaults of the original.
+    part.model = load_animated(paks, model, model + ".msa", number("LoadScale", 0.6f), 15);
+    part.pivot_z = number("PivotZ", 0);
+    part.loop_begin = static_cast<int>(number("ShopLoopBegin", 0));
+    part.loop_end = static_cast<int>(number("ShopLoopEnd", 30));
+    return part;
 }
 
 Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : renderer_(renderer) {
@@ -169,6 +209,23 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
             load_animated(paks, "effect/romb/romb-" + std::to_string(i), "effect/romb/romb.msa", diamond_scale, shade));
     black_ = renderer.add_texture({1, 1, {0xFF000000u}});
 
+    // Only Red Star 1 has rules so far; the other missions show no robots.
+    if (side == 0 && level == 1) {
+        world_.emplace(paks, side, level);
+        light_mult_ = value(v, "robot_static_light_mult");
+        ambient_ = value(v, "robot_ambient");
+        // The textures of all parts the mission can show are loaded now, not in the middle of a frame.
+        const std::vector<uint8_t> reflux = paks.read("reflux.ini");
+        std::set<int> weapons, legs;
+        for (const Robot& robot : world_->robots()) weapons.insert(robot.weapon), legs.insert(robot.legs);
+        for (int i = 0; i < kParts; ++i) {
+            if (world_->offers_weapon(i)) weapons.insert(i);
+            if (world_->offers_legs(i)) legs.insert(i);
+        }
+        for (const int i : weapons) weapons_.emplace(i, load_part(paks, reflux, "Head" + std::to_string(i)));
+        for (const int i : legs) legs_.emplace(i, load_part(paks, reflux, "Legs" + std::to_string(i)));
+    }
+
     // Above the own base, turned as adjust.ini says: not as the first camera of the .seq, which the preview uses.
     const Base& own = bases_[side];
     to_ = {rules_.camera_rot_angle, rules_.camera_view_angle, own.x, own.y, rules_.camera_z};
@@ -185,6 +242,9 @@ void Mission::look(const Camera& camera) {
 
 void Mission::frame(const Controls& controls) {
     ++frames_;
+    // 5 ticks in 8 frames.
+    if (world_)
+        for (ticks_due_ += 5; ticks_due_ >= 8; ticks_due_ -= 8) world_->tick();
     if (!flying()) return steer(camera_, controls, rules_, width_, height_);
     flight_ = std::min(flight_ + rules_.camera_move_speed, 1.0f);
     const float t = std::sin(flight_ * 1.5707963f);
@@ -195,16 +255,59 @@ void Mission::frame(const Controls& controls) {
                between(from_.x, to_.x), between(from_.y, to_.y), between(from_.z, to_.z)};
 }
 
-void Mission::glow(Animated& model, float x, float y, float z, int frame, float turn, const View& view) {
+void Mission::put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
+                  const View& view) {
     const float c = std::cos(turn), s = std::sin(turn);
-    model.batch.points = model.frames[frame % model.frames.size()];
-    for (Scene::Point& p : model.batch.points) {
-        const float px = p.x, py = p.y;
-        p.x = x + px * c - py * s;
-        p.y = y + px * s + py * c;
-        p.z += z;
+    const auto& skins = model.frames[frame % model.frames.size()];
+    for (size_t i = 0; i < model.batches.size(); ++i) {
+        Scene::Batch& batch = model.batches[i];
+        batch.points = skins[i];
+        for (Scene::Point& p : batch.points) {
+            const float px = p.x, py = p.y;
+            p.x = x + px * c - py * s;
+            p.y = y + px * s + py * c;
+            p.z += z;
+            p.light = light;
+        }
+        draw_batch(batch, camera_, view, glow, renderer_);
     }
-    draw_batch(model.batch, camera_, view, true, renderer_);
+}
+
+// The light of the ground below the robot, dimmed and lifted as adjust.ini says: one colour for the whole robot.
+// ponytail: the original adds coloured light by the side of a face for what shoots and explodes; with the fighting.
+uint32_t Mission::robot_light(float x, float y) const {
+    const float cx = std::min(std::max(x / kCell, 0.0f), width_ - 0.001f);
+    const float cy = std::min(std::max(y / kCell, 0.0f), height_ - 0.001f);
+    const int column = static_cast<int>(cx), row = static_cast<int>(cy);
+    const float fx = cx - column, fy = cy - row;
+    const uint32_t* upper = &scene_.light.at(static_cast<size_t>(row) * (width_ + 1) + column);
+    const uint32_t* lower = upper + width_ + 1;
+    uint32_t light = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        const auto channel = [shift](uint32_t colour) { return static_cast<float>(colour >> shift & 255); };
+        const float top = channel(upper[0]) * (1 - fx) + channel(upper[1]) * fx;
+        const float bottom = channel(lower[0]) * (1 - fx) + channel(lower[1]) * fx;
+        const float lit = (top * (1 - fy) + bottom * fy) * light_mult_ + ambient_;
+        light |= static_cast<uint32_t>(std::min(lit, 255.0f)) << shift;
+    }
+    return light;
+}
+
+// The legs, and the weapon on their highest vertex. The original casts no shadow of them.
+void Mission::draw_robots(const World& world, const View& view) {
+    for (const Robot& robot : world.robots()) {
+        Part& legs = legs_.at(robot.legs);
+        Part& weapon = weapons_.at(robot.weapon);
+        // A half frame counts as begun. From the end of the loop of reflux.ini on it repeats; it stays where the walk
+        // ended.
+        const int length = std::max(1, legs.loop_end - legs.loop_begin), step = (robot.stride + 1) / 2;
+        const int frame = step < legs.loop_end ? step : legs.loop_begin + (step - legs.loop_begin) % length;
+        const float turn = (robot.heading + 128) * kTurn;
+        const uint32_t light = robot_light(robot.x, robot.y);
+        const float height = kRobotZ + legs.model.top[frame % legs.model.top.size()] + weapon.pivot_z + legs.pivot_z;
+        put(legs.model, frame, robot.x, robot.y, kRobotZ, turn, light, false, view);
+        put(weapon.model, 0, robot.x, robot.y, height, turn, light, false, view);
+    }
 }
 
 void Mission::draw(float x, float y, float scale) {
@@ -212,16 +315,17 @@ void Mission::draw(float x, float y, float scale) {
     // picture are fitted against its pictures, not read from the exe.
     const View view{637, 477, x + 1.625f * scale, y + 1.0f * scale, scale};
     draw_scene(scene_, camera_, view, renderer_);
+    if (world_) draw_robots(*world_, view);
     for (int i = 0; i < kBases; ++i) {
         const Base& base = bases_[i];
         if (base.state == 0) continue;
         if (base.state == 3)
             for (int k = 0; k < std::min<int>(base.rings, static_cast<int>(rings_.size())); ++k)
-                glow(rings_[k], base.x + ring_x_, base.y + ring_y_, -(base.z + ring_z_), frames_ % kRingFrames, 0,
-                     view);
+                put(rings_[k], frames_ % kRingFrames, base.x + ring_x_, base.y + ring_y_, -(base.z + ring_z_), 0,
+                    0xFFFFFF, true, view);
         // The heights of the original count downwards.
         const float turn = heading_of(frames_ * diamond_speed_) * kTurn;
-        glow(diamonds_[i], base.x, base.y, -diamond_z_, frames_, turn, view);
+        put(diamonds_[i], frames_, base.x, base.y, -diamond_z_, turn, 0xFFFFFF, true, view);
     }
     const float left = x + 2 * scale, top = y + 2 * scale, right = x + 637 * scale, bottom = y + 477 * scale;
     constexpr float kFar = 4096;

@@ -53,6 +53,8 @@ struct Scene {
     std::vector<Batch> batches;
     // The first `ground` batches are the ground: everything after them stands on it and is never hidden by it, as in
     // the original.
+    // The light of the corners of the ground, a row of them for every row of cells and one more.
+    std::vector<uint32_t> light;
     size_t ground = 0;
 };
 

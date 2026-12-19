@@ -168,7 +168,7 @@ Mit Licht, Schatten und Texturstufen (Abschnitt darunter) weichen am ganzen Bild
 
 Offen:
 
-- Startroboter, Basis (Strudel) und Effekte sind keine Hindernisse, sie fehlen noch. In `b-br-1` liegen allein auf der Basis rund 0,40 Prozentpunkte.
+- Startroboter, Basis (Strudel) und Effekte sind keine Hindernisse, sie fehlen in der Vorschau noch. In `b-br-1` liegen allein auf der Basis rund 0,40 Prozentpunkte.
 - Einzelne Rohre am oberen Rand der Grube in `b-br-2` sind bei der Engine heller als im Original. Ursache nicht gefunden.
 
 ## Licht, Schatten und Texturstufen (aus `rr_soft.exe` GOG 1.08 gelesen)
@@ -264,6 +264,30 @@ Umgesetzt in `engine/game/grid.cpp`, `path.cpp` und `world.cpp`. Zwei Laufbefehl
 **Fertiger Robo.** Er erscheint auf einer der 16 Zellen im Abstand zwei um die Basis, gezogen mit `z = (z * 0x33161 + 0x427) & 0xffff`, `z & 15`. Ist sie besetzt, zieht er im nächsten Takt neu. Er läuft nicht von selbst los.
 
 Offen: die Masken der übrigen Beine, die Gerade, die das Original ohne Weg bis zur ersten besetzten Zelle läuft, und dass es einen stehenden Robo bittet, Platz zu machen.
+
+## Roboter im Bild (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
+
+Umgesetzt in `engine/game/mission.cpp`.
+
+**Aufbau (belegt am Bild).** Die Beine stehen am Ort des Robos, die Waffe (erstes Animationsbild) sitzt auf der ersten höchsten Ecke der `.msh` der Beine, so wie das jeweilige Animationsbild sie bewegt, dazu `PivotZ` beider Teile. Wie bei den Strudeln werden x und y vertauscht und jedes Modell auf seinen tiefsten Punkt gestellt, dann dreht es um (Blickrichtung + 128) * 2 pi / 256. Die Farbe des Spielers steckt in den Texturen der Teile (eigene rot, Gegner grün). `LoadScale`, `PivotZ`, `ShopLoopBegin` und `ShopLoopEnd` kommen aus `reflux.ini`.
+
+**Höhe (belegt am Speicher).** Alle Robos von A1 haben z = -10, das z der Exe zeigt nach unten: sie stehen 10 über dem Boden. Ohne diese 10 lag das Bild um 4 Pixel daneben.
+
+**Licht (aus der Exe).** Das Licht des Bodens unter dem Robo (bilinear aus den Ecken der Zelle) mal `robot_static_light_mult` (0,7) plus `robot_ambient` (10), eine Farbe für den ganzen Robo. Dazu addiert das Original farbiges Licht aus sechs Richtungen für Schüsse und Explosionen. Einen Schatten wirft ein Robo nicht: der Boden um ihn ist mit und ohne Robo gleich.
+
+**Animation (belegt, 257 Zeilen des Protokolls).** Gezählt wird in halben Bildern: ein Takt Laufen zählt 2, ein Takt, der die Richtung ändert, 1. Das Bild ist die aufgerundete Hälfte. Nach dem ersten Durchlauf wiederholt sich `ShopLoopBegin` bis `ShopLoopEnd - 1`. Im Stehen bleibt das Bild stehen, der nächste Befehl zählt dort weiter.
+
+**Vergleich** (`scenarios/robots.txt`, Aufnahmen `07-built`, `10-walked`, `12-enemy` gegen `robots-built`, `robots-walked`, `robots-enemy` aus `tests/test_mission.cpp`): die Robos liegen ohne Versatz auf denen des Originals, beim gelaufenen Robo weichen die unteren Beine im Mittel um 1,9 von 255 ab. Beide Renderer liefern dieselben Bilder.
+
+Unterschiede:
+
+- Auswahlklammern, Lebensbalken, Hinweis („MG + 2-Bein A“), Mauszeiger und HUD fehlen.
+- Die Enden der MG-Läufe sind im Original dunkel, in der Engine nicht. Keines der 31 Animationsbilder der Waffe und keine gespiegelte oder gedrehte Lage erklärt das. Ursache offen.
+- Zwei kleine Teile am Laser der Gegner sind in der Engine orange (so die Texturen `LAMOGPR` und `LASDZIA`), im Original dunkelviolett. Ursache offen.
+- Das farbige Licht von Schüssen und Explosionen fehlt, es kommt mit dem Kampf.
+- Der Effekt, mit dem ein fertiger Robo erscheint (30 Stufen, eigenes Modell), fehlt.
+- Die Höhe ist fest 10. Ob sie im Wasser dem Boden folgt, ist nicht gemessen.
+- Einzelne Texel weichen ab wie im übrigen Bild (affines Festkomma, siehe oben).
 
 ## Werkzeuge
 

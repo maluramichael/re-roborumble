@@ -33,6 +33,7 @@ struct Robot {
     int player, weapon, legs, booster;  // booster -1: none
     float x, y;                         // 200 to a cell
     int heading = 0;                    // 256 to a turn: 0 along x, 64 along y
+    int stride = 0;                     // of the legs' animation, in half frames: two a step, one a turn
 
     // The way it walks: the goal first. `next` is the cell of it walked to, -1 while the robot stands.
     std::vector<Tile> route{};
