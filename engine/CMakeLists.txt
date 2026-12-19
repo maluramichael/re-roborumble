@@ -13,6 +13,7 @@ add_library(rr_engine STATIC
   game/mission.cpp
   game/path.cpp
   game/preview.cpp
+  game/shop.cpp
   game/world.cpp
   gfx/d3d9_renderer.cpp
   gfx/png.cpp

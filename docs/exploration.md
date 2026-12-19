@@ -240,6 +240,33 @@ Umgesetzt in `engine/game/world.cpp`.
 
 Offen: die Grenze `max_robots`; Mittel und Teile der übrigen Missionen.
 
+## Baubildschirm (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
+
+Umgesetzt in `engine/game/shop.cpp`.
+
+**Öffnen und Schließen.** Die Leertaste öffnet ihn, solange die eigene Basis steht. Leertaste oder rechte Maustaste schließen, Esc ebenso (**angenommen**). Die Fertigung läuft weiter, während er offen ist (am Bild: der erste bestellte Robo steht direkt nach dem Schließen da).
+
+**Plätze.** Acht für Waffen links, acht für Beine rechts, je mit Rechteck im 640x480-Bild, Lage des Modells, Abstand und Neigung aus einer Tabelle der Exe. Die Brennweite ist quer die Breite des Rechtecks, hoch 5/4 seiner Höhe. Platz n zeigt Teil n, das ist Red Star; Terraflux (Teile 8 bis 15) ist nicht gebaut.
+
+**Robo in der Mitte.** Er steht am Ort, den die gewählten Beine in ihrem eigenen Platz haben, 67 tiefer, in einem eigenen Rechteck. Ein Klick darauf oder Enter bestellt.
+
+**Drehung und Animation.** Ein Zähler, je Bild um 1: die Blickrichtung (256 = Vollkreis) und das Animationsbild zwischen `ShopLoopBegin` und `ShopLoopEnd`. Er beginnt beim ersten Öffnen bei 0 und wird nicht zurückgesetzt. Die Bilder des Originals passen mit 8 bis 268 Bildern nach dem Öffnen ohne Versatz.
+
+**Licht.** Je Ecke, aus sechs Richtungen: die Anteile der Normale (Länge 15) zu den hellen Seiten werden addiert (v), dazu kommt `17 * v` je Farbkanal, ab v = 15 volles Weiß. Die hellen Seiten sind am Bild bestimmt (in den Achsen der Engine -x, -y und oben). Darunter liegt im Original, was die Mission zuletzt gezeichnet hat; die Engine nimmt ein festes Grau von 100 (**angepasst**). Die Normalen rechnet die Engine aus den Flächen, Ecken am selben Ort teilen sich eine (**angenommen**).
+
+**Anzeigen.** Zwei rote Klammern um das gewählte Teil, 1 Pixel auseinander (`double_sel_frame`), gebaut für die ersten zwei Plätze jeder Seite. Beim Bestellen steigt eine rote Linie mit 8 Pixeln je Bild durch die Mitte, und „Robo bestellt" (lang 560, ohne Geld 561) schreibt sich Buchstabe für Buchstabe. „Preis" und „Geld" darunter. Unten die Tippzeile: beim ersten Öffnen lang 602, beim zweiten 605, mit blinkendem „TIP" (30 Bilder an, 30 aus). Zeiger `effect/mouse.pcx`.
+
+**In der Missionsansicht.** Oben rechts das Geld. Ist ein Robo fertig, steht oben links „Robo fertiggestellt: MG + 2-Bein A." in Rot, höchstens fünf Zeilen; die erste verschwindet nach 300 Bildern, danach jede Sekunde eine. Unten links der Robo in Arbeit auf rotem Feld, eine Linie wandert mit dem Fortschritt 50 Pixel nach unten, daneben die Länge der Warteschlange.
+
+**Töne.** `shop-on.wav` beim Öffnen und Wählen, `shop-off.wav` beim Schließen, `release.wav` beim Bestellen, `teksty.wav` je Schritt der Fertigung, `window.wav` und `scanner.wav` beim fertigen Robo.
+
+**Vergleich** (`scenarios/build.txt`, `07-a1-bau` gegen `build-07-open` aus `tests/test_mission.cpp`): 1,7 % der Pixel weichen ab, fast alle in den Modellen (affine Texturen und Licht), ohne Versatz; der Rest des Bildes stimmt.
+
+Noch nicht gebaut:
+
+- Die Beschreibung eines Teils, wenn die Maus darauf ruht.
+- Extras (Booster); A1 bietet keine an.
+
 ## Laufen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
 
 Umgesetzt in `engine/game/grid.cpp`, `path.cpp` und `world.cpp`. Zwei Laufbefehle stimmen mit dem Original Takt für Takt überein (`docs/oracle.md`).
@@ -281,7 +308,7 @@ Umgesetzt in `engine/game/mission.cpp`.
 
 Unterschiede:
 
-- Der Hinweis über dem Robo („MG + 2-Bein A“) und das HUD fehlen.
+- Der Hinweis über dem Robo („MG + 2-Bein A“) fehlt. Vom HUD stehen Geld, Meldungen und der Robo in Arbeit (siehe „Baubildschirm“).
 - Die Enden der MG-Läufe sind im Original dunkel, in der Engine nicht. Keines der 31 Animationsbilder der Waffe und keine gespiegelte oder gedrehte Lage erklärt das. Ursache offen.
 - Zwei kleine Teile am Laser der Gegner sind in der Engine orange (so die Texturen `LAMOGPR` und `LASDZIA`), im Original dunkelviolett. Ursache offen.
 - Das farbige Licht von Schüssen und Explosionen fehlt, es kommt mit dem Kampf.

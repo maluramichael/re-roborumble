@@ -20,8 +20,6 @@ namespace {
 constexpr float kCell = 200;
 // One step down of the ground and of an object's flags.
 constexpr float kLevel = 75;
-// The focal length across is the width of the picture, the one downwards 15/16 of it.
-constexpr float kFocalRatio = 0.9375f;
 constexpr float kTurn = 6.2831853f / 256;
 // How far a corner of the ground is moved, by bytes 7 and 8 of its cell.
 constexpr std::array<float, 8> kJitter{0, -30, -20, -10, 10, 20, 30, 0};
@@ -427,7 +425,7 @@ std::array<float, 3> project(const Camera& camera, const View& view, float x, fl
     const float along = dx * sh + dy * ch - distance * st, up = z - distance * ct;
     const float depth = -st * along - ct * up, focal = view.width * view.scale;
     return {view.x + view.width * view.scale / 2 + focal * (dx * ch - dy * sh) / depth,
-            view.y + view.height * view.scale / 2 + focal * kFocalRatio * (ct * along - st * up) / depth, depth};
+            view.y + view.height * view.scale / 2 + focal * view.tall * (ct * along - st * up) / depth, depth};
 }
 
 Ray ray_through(const Camera& camera, const View& view, float sx, float sy) {
@@ -435,7 +433,7 @@ Ray ray_through(const Camera& camera, const View& view, float sx, float sy) {
     const float ct = std::cos(tilt), st = std::sin(tilt), ch = std::cos(heading), sh = std::sin(heading);
     const float focal = view.width * view.scale;
     const float right = (sx - view.x - view.width * view.scale / 2) / focal;
-    const float down = (sy - view.y - view.height * view.scale / 2) / (focal * kFocalRatio);
+    const float down = (sy - view.y - view.height * view.scale / 2) / (focal * view.tall);
     // Per unit of depth.
     const float along = ct * down - st, up = -st * down - ct;
     return {{camera.x + distance * st * sh, camera.y + distance * st * ch, distance * ct},
@@ -479,7 +477,7 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
         }
         const auto project = [&](const Seen& s) {
             return Vertex{middle_x + focal * s.right / s.depth,
-                          middle_y + focal * kFocalRatio * s.down / s.depth,
+                          middle_y + focal * view.tall * s.down / s.depth,
                           s.u,
                           s.v,
                           s.depth,

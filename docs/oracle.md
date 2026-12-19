@@ -62,6 +62,8 @@ Eine Anweisung je Zeile, `#` leitet einen Kommentar ein.
 
 Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel ohne neues Bild (etwa bis eine Taste losgelassen wird), zählen je 20000 Abfragen als ein Bild. So hängt kein Szenario an der Geschwindigkeit des Rechners.
 
+`scenarios/build.txt` hält den Baubildschirm fest (mehrere Bilder nach dem Öffnen, Wahl eines Teils, Bestellen, ohne Geld) und die Fertigung in der Missionsansicht. Der Testfall `mission_a1_builds_a_robot` rendert die passenden Zustände nach `.local/bin/mission-shots/build-*.png`.
+
 ## Gleichheit zweier Läufe
 
 Gemessen mit `scenarios/start.txt`: sieben Bilder, sechs davon bis zum Start von Mission A1 und der Baubildschirm. Zwei Läufe sind pixelgleich bis auf das blinkende „TIP" unten links (0,06 % eines Bildes, in `masks.txt` ausgenommen).

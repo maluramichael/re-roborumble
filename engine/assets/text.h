@@ -46,6 +46,15 @@ inline std::map<std::string, std::string> ini_values(const std::vector<uint8_t>&
     return values;
 }
 
+// "304=Zuom IV" of lang.ini, in code page 1252; empty without that line. ini starts with a line break.
+inline std::string lang_text(const std::string& ini, int number) {
+    const std::string key = "\n" + std::to_string(number) + "=";
+    const size_t at = ini.find(key);
+    if (at == std::string::npos) return {};
+    const size_t from = at + key.size();
+    return ini.substr(from, ini.find_first_of("\r\n", from) - from);
+}
+
 inline std::string lower(std::string s) {
     for (char& c : s)
         if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + ('a' - 'A'));

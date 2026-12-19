@@ -1,15 +1,20 @@
 // The view of a mission: the map with the main bases and their vortex, the robots, the camera and its flight to the
-// own base at the start, and the commands of the player: select, send, group. The numbers come from adjust.ini and
-// reflux.ini, the behaviour is read from rr_soft.exe (docs/exploration.md).
+// own base at the start, the commands of the player (select, send, group), the build screen and what the view shows of
+// the production. The numbers come from adjust.ini and reflux.ini, the behaviour is read from rr_soft.exe
+// (docs/exploration.md).
 #pragma once
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "assets/font.h"
 #include "assets/map.h"
 #include "assets/pak.h"
 #include "game/preview.h"
@@ -64,7 +69,8 @@ public:
     void frame(const Controls& controls);
     // One event of the mouse or keyboard, x and y in the 640x480 picture, with the keys held. The left button selects
     // by click and by frame and sends the selected robots, the right one deselects, 1 to 6 bring a group back, with
-    // Shift they keep one. Does nothing in a mission without rules.
+    // Shift they keep one. Space opens the build screen: a click takes a weapon or legs, a click on the robot in the
+    // middle or Enter orders it; space, Esc or the right button close it. Does nothing in a mission without rules.
     void input(const Event& event, const std::set<int>& held);
     // Indices into world()->robots().
     const std::set<size_t>& selected() const { return selected_; }
@@ -80,6 +86,17 @@ public:
     bool flying() const { return flight_ < 1; }
     // Puts the camera somewhere and ends the flight.
     void look(const Camera& camera);
+    // The build screen is open instead of the map; the game goes on behind it.
+    bool building() const { return building_; }
+    // The weapon and legs chosen there, as the numbers of reflux.ini.
+    std::pair<int, int> chosen() const { return {chosen_weapon_, chosen_legs_}; }
+    // Frames the build screen was open so far: its models turn and walk with them.
+    int spin() const { return spin_; }
+    void set_spin(int spin) { spin_ = spin; }
+    // The messages on the mission view, the oldest first.
+    const std::deque<std::string>& messages() const { return messages_; }
+    // Sounds to play since the last call, as names in the archives.
+    std::vector<std::string> take_sounds() { return std::exchange(sounds_, {}); }
     // The number of the frame on screen, which the vortex and the diamonds turn with.
     int frames() const { return frames_; }
     void set_frames(int frames) { frames_ = frames; }
@@ -98,6 +115,11 @@ private:
         float pivot_z = 0;
         int loop_begin = 0, loop_end = 30;  // the frames a walk repeats
     };
+    // A font of the game, its letters put into textures when first written.
+    struct Letters {
+        std::unique_ptr<Font> font;
+        std::array<std::optional<std::array<int, 5>>, 256> glyphs;  // texture (-1: none), width, height, top, advance
+    };
     Animated load_animated(const PakSet& paks, const std::string& model, const std::string& animation, float scale,
                            int level) const;
     Part load_part(const PakSet& paks, const std::vector<uint8_t>& reflux, const std::string& section) const;
@@ -106,7 +128,7 @@ private:
     std::pair<int, float> pose(const Robot& robot) const;
     // One frame of the model, turned about its origin and put at (x, y, z).
     void put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
-             const View& view);
+             const Camera& camera, const View& view, bool shaded = false);
     uint32_t robot_light(float x, float y) const;
     void draw_robots(const World& world, const View& view);
     float height_at(float x, float y) const;
@@ -121,6 +143,23 @@ private:
     // Brackets, life bars and the frame being drawn with the mouse; (x, y) and scale as in draw().
     void draw_selection(float x, float y, float scale);
     void draw_pointer(float x, float y, float scale);
+
+    void load_shop(const PakSet& paks);
+    void open_shop();
+    void shop_input(World& world, const Event& event);
+    void order(World& world);
+    // Messages and the line of the production, one tick or frame further.
+    void advance_hud(const World& world, size_t robots_before);
+    void draw_shop(float x, float y, float scale);
+    void draw_hud(float x, float y, float scale);
+    // Rectangle of the 640x480 picture, the last column and row included.
+    void fill(int texture, float x, float y, float scale, int x1, int y1, int x2, int y2);
+    // The corner brackets about a box, their legs length pixels long.
+    void corners(int texture, float x, float y, float scale, const Box& box, int length);
+    // Text of code page 1252 with the pen at (tx, ty) of the 640x480 picture; returns its width. light tints it.
+    int write(Letters& letters, float x, float y, float scale, int tx, int ty, const std::string& text,
+              uint32_t light = 0xFFFFFF, bool shadow = true);
+    const std::array<int, 5>& glyph(Letters& letters, uint8_t c);
 
     Renderer& renderer_;
     CameraRules rules_{};
@@ -150,6 +189,22 @@ private:
     std::array<Scene::Batch, 2> marks_{};                 // the ring of the click mark: green, red
     std::array<std::array<int, 2>, kPlayers> colours_{};  // textures per player: frame and filling
     int white_ = 0;
+
+    // The build screen and the production on the view.
+    std::string lang_;
+    Letters yellow_, red_, small_;  // eusml1, eusml3, plain
+    int shop_picture_ = 0, shop_pointer_ = 0, line_red_ = 0, box_red_ = 0, box_line_ = 0;
+    bool building_ = false;
+    int chosen_weapon_ = -1, chosen_legs_ = -1;
+    int spin_ = 0, openings_ = 0;
+    int hint_ = 0;            // the number in lang.ini of the tip line, 0 without
+    int ordered_at_ = -1000;  // frame of the last order or refusal
+    int line_at_ = -1000;     // frame the red line of an accepted order started
+    std::string notice_;      // "Robo bestellt" or "kein Geld"
+    std::deque<std::string> messages_;
+    int message_frames_ = 0;  // until the oldest message goes
+    int progress_ = 0;        // of the robot being built, 0 to 50
+    std::vector<std::string> sounds_;
 };
 
 }  // namespace rr

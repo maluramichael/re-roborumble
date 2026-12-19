@@ -50,7 +50,8 @@ Economy | Shop: base energy, regeneration and explosions | -
 Economy | Shop: three secret inventions | -
 Economy | Save and load between missions | -
 
-Build screen | Assemble a robot from chassis, weapon and booster | -
+Build screen | Assemble a robot from chassis and weapon | mission_a1_builds_a_robot
+Build screen | Boosters on the build screen | -
 Build screen | Production times at the base | world_builds_robots_in_a1
 Build screen | Groups (Shift+1 to 6) | mission_a1_selects_and_commands
 

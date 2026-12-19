@@ -297,3 +297,91 @@ RE_TEST_DATA(mission_a1_selects_and_commands) {
     check(pair.software->camera().x == 7500 && pair.software->camera().y == 1300, "to the middle of its cell");
     pair.shot("select-19-recalled");
 }
+
+// The build screen, as tools/oracle/scenarios/build.txt drives the original: with events of mouse and keyboard only a
+// robot is chosen, ordered and built.
+RE_TEST_DATA(mission_a1_builds_a_robot) {
+    Pair pair(game_dir);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    rr::World& world = *pair.software->world();
+    const auto send = [&](rr::Event::Type type, int x, int y, int key = 0) {
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->input({type, x, y, key}, {});
+    };
+    const auto click = [&](int x, int y) {
+        send(rr::Event::Type::kMove, x, y);
+        send(rr::Event::Type::kClick, x, y);
+        send(rr::Event::Type::kRelease, x, y);
+    };
+    const auto move = [&](int x, int y) { send(rr::Event::Type::kMove, x, y); };
+    const auto press = [&](int key) { send(rr::Event::Type::kKey, 0, 0, key); };
+    const auto heard = [&](const char* name) {
+        const std::vector<std::string> sounds = pair.software->take_sounds();
+        return std::find(sounds.begin(), sounds.end(), name) != sounds.end();
+    };
+    constexpr int kSpace = 0x20, kEnter = 0x0D, kEscape = 0x1B;
+
+    pair.software->take_sounds();
+    move(600, 300);
+    press(kSpace);
+    check(pair.software->building() && heard("wav/shop-on.wav"), "space opens the build screen");
+    check(pair.software->chosen() == std::pair{0, 0}, "chain gun on two legs");
+    pair.run({}, 208);  // the 200 frames of the scenario and those the oracle holds the key
+    pair.shot("build-07-open");
+
+    click(80, 160);
+    check(pair.software->chosen() == std::pair{1, 0}, "a click takes the rocket launcher");
+    click(80, 250);  // a slot the mission leaves empty
+    click(505, 150);
+    check(pair.software->chosen() == std::pair{1, 0}, "and an empty slot takes nothing");
+    click(80, 60);
+    click(505, 60);
+    check(pair.software->chosen() == std::pair{0, 0}, "back to the chain gun");
+
+    const int funds = world.funds(0), cost = world.rules().cost(0, 0);
+    check(cost == 200 && world.orders(0).empty(), "it costs 200");
+    click(320, 130);
+    check(world.funds(0) == funds - cost && world.orders(0).size() == 1, "a click on the robot orders it");
+    check(heard("wav/release.wav") && pair.software->building(), "and the screen stays open");
+    pair.run({}, 4);
+    pair.shot("build-ordering");
+    pair.run({}, 26);
+    pair.shot("build-ordered");
+
+    press(kEnter);
+    check(world.orders(0).size() == 2, "Enter orders one more");
+    press(kEscape);
+    check(!pair.software->building(), "Esc closes");
+    press(kSpace);
+    send(rr::Event::Type::kRightClick, 600, 300);
+    check(!pair.software->building(), "so does the right button");
+    press(kSpace);
+    press(kSpace);
+    check(!pair.software->building(), "and space");
+
+    pair.run({}, 60);
+    pair.shot("build-pending");
+    const size_t robots = world.robots().size();
+    pair.software->take_sounds();
+    for (int i = 0; i < 3000 && world.robots().size() == robots; ++i) pair.run({}, 1);
+    check(world.robots().size() == robots + 1 && world.robots().back().weapon == 0 && world.robots().back().legs == 0,
+          "the robot is built");
+    check(pair.software->messages().size() == 1 && heard("wav/scanner.wav"), "and reported");
+    if (!pair.software->messages().empty())
+        check(pair.software->messages().back() == "Robo fertiggestellt: MG + 2-Bein A.",
+              pair.software->messages().back());
+    pair.run({}, 1);
+    pair.shot("build-ready");
+    pair.run({}, 3000);
+    check(world.orders(0).empty() && pair.software->messages().empty(), "the messages go again");
+
+    // Without funds nothing is ordered.
+    press(kSpace);
+    for (int i = 0; i < 20; ++i) press(kEnter);
+    check(world.funds(0) < world.rules().cost(0, 0) && world.funds(0) >= 0, "the funds run out");
+    const size_t queued = world.orders(0).size();
+    press(kEnter);
+    check(world.orders(0).size() == queued, "kein Geld, no order");
+    pair.run({}, 12);
+    pair.shot("build-no-funds");
+}

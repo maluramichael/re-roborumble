@@ -88,6 +88,7 @@ int run(const rr::Options& options) {
         window.size(width, height);
         const re::Fit view = re::fit(width, height, rr::Menu::kWidth, rr::Menu::kHeight, true, 0, false);
         for (const rr::Event& event : window.take_events()) {
+            bool repeated = false;  // a key held down: the mission takes it once
             const int x = static_cast<int>(std::floor(view.to_virtual_x(static_cast<float>(event.x))));
             const int y = static_cast<int>(std::floor(view.to_virtual_y(static_cast<float>(event.y))));
             switch (event.type) {
@@ -103,7 +104,7 @@ int run(const rr::Options& options) {
                     if (!mission) menu.click(x, y);
                     break;
                 case rr::Event::Type::kKey:
-                    held.insert(event.key);
+                    repeated = !held.insert(event.key).second;
                     if (!mission) menu.key(event.key);
                     break;
                 case rr::Event::Type::kKeyUp:
@@ -115,7 +116,7 @@ int run(const rr::Options& options) {
             }
             // The pointer that left the picture stays at -1, -1.
             const bool outside = event.type == rr::Event::Type::kMove && event.x < 0;
-            if (mission) mission->input({event.type, outside ? -1 : x, outside ? -1 : y, event.key}, held);
+            if (mission && !repeated) mission->input({event.type, outside ? -1 : x, outside ? -1 : y, event.key}, held);
         }
         const DWORD now = GetTickCount();
         const int passed = static_cast<int>(now - before);
@@ -138,6 +139,7 @@ int run(const rr::Options& options) {
             }
         }
         play(paks, menu.take_sounds());
+        if (mission) play(paks, mission->take_sounds());
         for (const std::string& what : menu.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
 
         if (renderer->begin_frame(width, height, 0)) {

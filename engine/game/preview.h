@@ -75,6 +75,8 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
 struct View {
     int width, height;
     float x = 0, y = 0, scale = 1;
+    // The focal length across is the width of the picture, the one downwards this part of it.
+    float tall = 0.9375f;
 };
 
 // Where a point of the world lies in the picture of draw_batch: x and y in the frame and the distance along the view.

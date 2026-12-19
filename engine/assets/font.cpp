@@ -1,5 +1,6 @@
 #include "assets/font.h"
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "assets/picture.h"
@@ -30,6 +31,18 @@ int Font::width(const std::string& text) const {
     int width = 0;
     for (const char c : text) width += glyphs_[static_cast<uint8_t>(c)].advance;
     return width;
+}
+
+Image Font::glyph(char c, int& top, int& advance) const {
+    const Glyph& g = glyphs_[static_cast<uint8_t>(c)];
+    top = g.top - g.baseline;
+    advance = g.advance;
+    Image out{std::max(0, g.right - g.left + 1), g.right < g.left ? 0 : g.bottom - g.top + 1, {}};
+    for (int row = 0; row < out.height; ++row) {
+        const uint32_t* from = &picture_.pixels[static_cast<size_t>(g.top + row) * picture_.width + g.left];
+        out.pixels.insert(out.pixels.end(), from, from + out.width);
+    }
+    return out;
 }
 
 void Font::draw(Image& to, int x, int y, const std::string& text, bool shadow) const {

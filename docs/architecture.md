@@ -51,6 +51,7 @@ The contract between the program and a renderer is `engine/gfx/renderer.h`. Both
 | I want to | Look at |
 |---|---|
 | change a talk or the menu picture | `engine/game/`, `tests/test_menu.cpp`, compare with `tools/oracle/scenarios/menu.txt` and `briefing.txt`, `briefing-b.txt` |
+| change the build screen or the view's funds, messages and production | `engine/game/shop.cpp`, `tests/test_mission.cpp`, compare with `tools/oracle/scenarios/build.txt` |
 | add a command line switch | `app/options.cpp`, `tests/test_app.cpp` |
 | read another file format | `engine/assets/`, a case in `tests/` that reads every such file |
 | draw something new | `engine/gfx/renderer.h`, both backends |

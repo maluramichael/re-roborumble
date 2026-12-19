@@ -15,6 +15,9 @@ public:
     // Throws std::runtime_error if the two files do not fit together.
     Font(const std::vector<uint8_t>& pcx, const std::vector<uint8_t>& fnt);
     int width(const std::string& text) const;
+    // One letter cut out of the picture, empty if there is nothing to see; top is its first row and counts from the
+    // baseline, the pen then moves on by advance.
+    Image glyph(char c, int& top, int& advance) const;
     // x is the pen, y the baseline. With shadow the text is first drawn black one, two and three pixels down right.
     void draw(Image& to, int x, int y, const std::string& text, bool shadow = true) const;
 

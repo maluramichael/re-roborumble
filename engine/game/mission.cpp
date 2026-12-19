@@ -34,6 +34,36 @@ float heading_of(float angle) {
     return static_cast<float>(static_cast<int>(std::nearbyint(angle)) & 255);
 }
 
+// The light of the build screen falls from one side: each corner by its normal, the faces about it summed and 15 long
+// as the original keeps them. What it adds to the light the corner has reaches white from 15 on. The sides it comes
+// from are measured on pictures of the original. ponytail: the smoothing groups of the faces are ignored, corners on
+// one spot share their light.
+void shade(std::vector<Scene::Point>& points) {
+    std::map<std::array<float, 3>, std::array<float, 3>> sums;
+    for (size_t t = 0; t + 2 < points.size(); t += 3) {
+        const Scene::Point &a = points[t], &b = points[t + 1], &c = points[t + 2];
+        const std::array<float, 3> u{b.x - a.x, b.y - a.y, b.z - a.z}, v{c.x - a.x, c.y - a.y, c.z - a.z};
+        const std::array<float, 3> n{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+        const float length = std::hypot(n[0], n[1], n[2]);
+        if (length == 0) continue;
+        for (const Scene::Point* p : {&a, &b, &c}) {
+            std::array<float, 3>& sum = sums[{p->x, p->y, p->z}];
+            for (int i = 0; i < 3; ++i) sum[i] += n[i] / length;
+        }
+    }
+    for (Scene::Point& p : points) {
+        const std::array<float, 3> n = sums[{p.x, p.y, p.z}];
+        const float length = std::hypot(n[0], n[1], n[2]);
+        int towards = 0;
+        if (length > 0)
+            for (const float side : {-n[0], -n[1], n[2]}) towards += std::max(0, static_cast<int>(15 * side / length));
+        const uint32_t added = towards < 15 ? 17u * towards : 255u;
+        uint32_t light = 0;
+        for (int shift = 0; shift < 24; shift += 8) light |= std::min(255u, (p.light >> shift & 255) + added) << shift;
+        p.light = light;
+    }
+}
+
 }  // namespace
 
 Controls controls_of(const std::set<int>& keys, int x, int y) {
@@ -225,6 +255,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
         for (const int i : weapons) weapons_.emplace(i, load_part(paks, reflux, "Head" + std::to_string(i)));
         for (const int i : legs) legs_.emplace(i, load_part(paks, reflux, "Legs" + std::to_string(i)));
         load_commands(paks);
+        load_shop(paks);
     }
 
     // Above the own base, turned as adjust.ini says: not as the first camera of the .seq, which the preview uses.
@@ -245,10 +276,17 @@ void Mission::frame(const Controls& controls) {
     ++frames_;
     // The camera and the robots move under a frame that is held still.
     if (dragging_ && world_) drag(*world_, pointer_x_, pointer_y_);
+    if (building_) ++spin_;
     // 5 ticks in 8 frames.
-    if (world_)
+    if (world_) {
+        const size_t before = world_->robots().size();
         for (ticks_due_ += 5; ticks_due_ >= 8; ticks_due_ -= 8) world_->tick();
-    if (!flying()) return steer(camera_, controls, rules_, width_, height_);
+        advance_hud(*world_, before);
+    }
+    if (!flying()) {
+        if (!building_) steer(camera_, controls, rules_, width_, height_);
+        return;
+    }
     flight_ = std::min(flight_ + rules_.camera_move_speed, 1.0f);
     const float t = std::sin(flight_ * 1.5707963f);
     const auto between = [t](float from, float to) { return from + (to - from) * t; };
@@ -259,7 +297,7 @@ void Mission::frame(const Controls& controls) {
 }
 
 void Mission::put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
-                  const View& view) {
+                  const Camera& camera, const View& view, bool shaded) {
     const float c = std::cos(turn), s = std::sin(turn);
     const auto& skins = model.frames[frame % model.frames.size()];
     for (size_t i = 0; i < model.batches.size(); ++i) {
@@ -272,7 +310,8 @@ void Mission::put(Animated& model, int frame, float x, float y, float z, float t
             p.z += z;
             p.light = light;
         }
-        draw_batch(batch, camera_, view, glow, renderer_);
+        if (shaded) shade(batch.points);
+        draw_batch(batch, camera, view, glow, renderer_);
     }
 }
 
@@ -313,12 +352,13 @@ void Mission::draw_robots(const World& world, const View& view) {
         const auto [frame, height] = pose(robot);
         const float turn = (robot.heading + 128) * kTurn;
         const uint32_t light = robot_light(robot.x, robot.y);
-        put(legs.model, frame, robot.x, robot.y, kRobotZ, turn, light, false, view);
-        put(weapon.model, 0, robot.x, robot.y, height, turn, light, false, view);
+        put(legs.model, frame, robot.x, robot.y, kRobotZ, turn, light, false, camera_, view);
+        put(weapon.model, 0, robot.x, robot.y, height, turn, light, false, camera_, view);
     }
 }
 
 void Mission::draw(float x, float y, float scale) {
+    if (building_) return draw_shop(x, y, scale);
     const View view = game_view(x, y, scale);
     draw_scene(scene_, camera_, view, renderer_);
     draw_mark(view);
@@ -329,12 +369,13 @@ void Mission::draw(float x, float y, float scale) {
         if (base.state == 3)
             for (int k = 0; k < std::min<int>(base.rings, static_cast<int>(rings_.size())); ++k)
                 put(rings_[k], frames_ % kRingFrames, base.x + ring_x_, base.y + ring_y_, -(base.z + ring_z_), 0,
-                    0xFFFFFF, true, view);
+                    0xFFFFFF, true, camera_, view);
         // The heights of the original count downwards.
         const float turn = heading_of(frames_ * diamond_speed_) * kTurn;
-        put(diamonds_[i], frames_, base.x, base.y, -diamond_z_, turn, 0xFFFFFF, true, view);
+        put(diamonds_[i], frames_, base.x, base.y, -diamond_z_, turn, 0xFFFFFF, true, camera_, view);
     }
     draw_selection(x, y, scale);
+    draw_hud(x, y, scale);
     const float left = x + 2 * scale, top = y + 2 * scale, right = x + 637 * scale, bottom = y + 477 * scale;
     constexpr float kFar = 4096;
     renderer_.draw_quad(black_, left - kFar, top - kFar, kFar, 2 * kFar);

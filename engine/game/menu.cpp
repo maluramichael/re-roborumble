@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "assets/picture.h"
+#include "assets/text.h"
 #include "re/vk.h"
 
 namespace rr {
@@ -36,15 +37,6 @@ constexpr Character kCharacters[] = {
 
 std::string text_of(const std::vector<uint8_t>& data) {
     return {data.begin(), data.end()};
-}
-
-// "304=Zuom IV" of lang.ini
-std::string lang_text(const std::string& ini, int number) {
-    const std::string key = "\n" + std::to_string(number) + "=";
-    const size_t at = ini.find(key);
-    if (at == std::string::npos) return {};
-    const size_t from = at + key.size();
-    return ini.substr(from, ini.find_first_of("\r\n", from) - from);
 }
 
 // The colour as the 16 bit screen of the original shows it.

@@ -25,7 +25,7 @@ constexpr int kMarkFade = 120;       // click_mark_blend_speed
 constexpr float kRobotRadius = 100;  // half the side of the box of a robot, in world units
 
 // The keys that change what the mouse and the digits do.
-constexpr int kShift = 0x10, kControl = 0x11;
+constexpr int kShift = 0x10, kControl = 0x11, kSpace = 0x20;
 
 }  // namespace
 
@@ -181,6 +181,7 @@ void Mission::group(const World& world, size_t number, bool keep) {
 void Mission::input(const Event& event, const std::set<int>& held) {
     if (!world_) return;
     World& world = *world_;
+    if (building_) return shop_input(world, event);
     switch (event.type) {
         case Event::Type::kMove:
             // A frame that is pulled out of the window keeps its last place in the picture.
@@ -214,6 +215,7 @@ void Mission::input(const Event& event, const std::set<int>& held) {
             selected_.clear();
             break;
         case Event::Type::kKey:
+            if (event.key == kSpace) return open_shop();
             if (event.key >= '1' && event.key <= '6')
                 group(world, static_cast<size_t>(event.key - '1'), held.count(kShift) != 0);
             break;
@@ -242,28 +244,32 @@ void Mission::draw_mark(const View& view) {
     draw_batch(batch, camera_, view, false, renderer_);
 }
 
+void Mission::fill(int texture, float x, float y, float scale, int x1, int y1, int x2, int y2) {
+    renderer_.draw_quad(texture, x + x1 * scale, y + y1 * scale, (x2 - x1 + 1) * scale, (y2 - y1 + 1) * scale);
+}
+
+void Mission::corners(int texture, float x, float y, float scale, const Box& b, int length) {
+    for (const int row : {b.y1, b.y2}) {
+        fill(texture, x, y, scale, b.x1, row, b.x1 + length, row);
+        fill(texture, x, y, scale, b.x2 - length, row, b.x2, row);
+    }
+    for (const int column : {b.x1, b.x2}) {
+        fill(texture, x, y, scale, column, b.y1, column, b.y1 + length);
+        fill(texture, x, y, scale, column, b.y2 - length, column, b.y2);
+    }
+}
+
 void Mission::draw_selection(float x, float y, float scale) {
     if (!world_) return;
     // Columns x1 to x2 and rows y1 to y2 of the 640x480 picture.
-    const auto fill = [&](int texture, int x1, int y1, int x2, int y2) {
-        renderer_.draw_quad(texture, x + x1 * scale, y + y1 * scale, (x2 - x1 + 1) * scale, (y2 - y1 + 1) * scale);
-    };
+    const auto rect = [&](int texture, int x1, int y1, int x2, int y2) { fill(texture, x, y, scale, x1, y1, x2, y2); };
     const auto outline = [&](int texture, int x1, int y1, int x2, int y2) {
-        fill(texture, x1, y1, x2, y1);
-        fill(texture, x1, y2, x2, y2);
-        fill(texture, x1, y1, x1, y2);
-        fill(texture, x2, y1, x2, y2);
+        rect(texture, x1, y1, x2, y1);
+        rect(texture, x1, y2, x2, y2);
+        rect(texture, x1, y1, x1, y2);
+        rect(texture, x2, y1, x2, y2);
     };
-    const auto corners = [&](int texture, Box b, int length) {
-        for (const int row : {b.y1, b.y2}) {
-            fill(texture, b.x1, row, b.x1 + length, row);
-            fill(texture, b.x2 - length, row, b.x2, row);
-        }
-        for (const int column : {b.x1, b.x2}) {
-            fill(texture, column, b.y1, column, b.y1 + length);
-            fill(texture, column, b.y2 - length, column, b.y2);
-        }
-    };
+    const auto brackets = [&](int texture, Box b, int length) { corners(texture, x, y, scale, b, length); };
     const std::vector<Robot>& robots = world_->robots();
     for (size_t i = 0; i < robots.size(); ++i) {
         const bool chosen = selected_.count(i) != 0;
@@ -272,12 +278,12 @@ void Mission::draw_selection(float x, float y, float scale) {
         if (!b) continue;
         const std::array<int, 2>& colour = colours_.at(robots[i].player);
         const int length = std::max(4, (b->x2 - b->x1) / 8);
-        corners(colour[0], *b, length);
+        brackets(colour[0], *b, length);
         if (!chosen) continue;
         // The life bar, full until there is fighting, and a second pair of brackets.
-        fill(colour[1], b->x1, b->y1 - 6, b->x2, b->y1 - 3);
+        rect(colour[1], b->x1, b->y1 - 6, b->x2, b->y1 - 3);
         outline(black_, b->x1, b->y1 - 6, b->x2, b->y1 - 3);
-        corners(colour[1], {b->x1 + 1, b->y1 + 1, b->x2 - 1, b->y2 - 1}, length - 1);
+        brackets(colour[1], {b->x1 + 1, b->y1 + 1, b->x2 - 1, b->y2 - 1}, length - 1);
     }
     if (dragging_)
         outline(white_, std::min(press_x_, pointer_x_), std::min(press_y_, pointer_y_), std::max(press_x_, pointer_x_),
