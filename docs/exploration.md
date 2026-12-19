@@ -74,7 +74,8 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 | `.lts` | Lichter als Text: Ort, Farbe, Stärke, Reichweite | belegt |
 | `.ini` | Schatten, Umgebungslicht, Nebel | belegt |
 | `.flp` | 2048 Bytes, ein Bit je Zelle eines 128x128-Rasters: gesetzt teilt von rechts oben nach links unten statt von links oben nach rechts unten | belegt (Exe und Vergleich) |
-| `.lgd`, `.shd` | unbekannt (`.shd` 65536 Bytes, nur 2 Stück) | offen |
+| `.lgd` | 560 Bytes, vier Sätze zu 0x8c Bytes: die Hauptbasen (Abschnitt „Missionsansicht“) | Zustand, Ort und Ringzahl belegt, Rest nicht gelesen |
+| `.shd` | 256x256 Bytes, nur die Werte 255 und 80; es gibt zwei, `a-03` und `b-09`, mit gleichem Inhalt. Keine Exe (CD und GOG) nennt die Endung | unbenutzt (belegt an den Exe-Dateien), **vermutet** ein liegengebliebener Stand der Schattenmaske |
 
 Alle 44 Karten samt Modellen und Texturen ihrer Hindernisse liest die Engine (Testfall `map_reads_all_maps`). `maps/a-10/a-09/` ist eine versehentlich mitgelieferte Kopie, keine Karte. Dem Modell des Bodenschalters fehlt die Textur `elemtxt/switch.3df`.
 
@@ -207,7 +208,6 @@ Offen:
 - **Animierte Texturen** (Merkmal `0x4000`, ohne Licht): keine der 45 Karten hat es am Boden oder in der zweiten Lage, die Engine baut das nicht. Unter den Modellen setzt der Lader es für Materialien mit `ANI-`, auf den Karten ist das nur der Rauch von `AIR-SMOK` (`ANI-SMOKE`, `elemtxt/dymek/s*`).
 - **Rauch:** im Vorschaubild des Originals ist an dieser Stelle (`b-br-2`) keiner zu sehen, als Fläche gezeichnet steigt die Abweichung von 0,736 auf 0,813 %. Die Engine lässt die Rauchflächen weg und wirft ihren Schatten. Wie das Original den Rauch in der laufenden Mission zeichnet, ist nicht gelesen; was `disable_smoke=1` in `adjust.ini` abschaltet, ist nicht geprüft.
 - Das Original verwirft abgewandte Flächen. An den Prüfpunkten ändert das keinen Pixel, die Engine tut es nicht.
-- `.shd` (2 Karten) und `.lgd`: unbekannt, nicht benutzt.
 
 
 ## Missionsansicht (aus `rr_soft.exe` GOG 1.08 gelesen und am Bild verglichen)

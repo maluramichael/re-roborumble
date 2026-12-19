@@ -51,6 +51,4 @@ Meilenstein 2 (Red Star 2 bis 16) ist Epic #5312 mit der Zerlegungskarte #5313 (
 
 ## Offen
 
-- `.bf` Bytes 2 bis 8, `.lgd`, `.flp`, `.shd`, `.fnt`: klären, wenn der Schritt sie braucht (spätestens Schritt 5).
-- Spiegelung der y-Achse und Maße einer Zelle: mit dem Orakel (Schritt 5).
 - Takt der Spiellogik: die Fertigung hängt an der Zeit, der Strudel der Basis am Bild (`oracle.md`). Laufen, Schießen und KI: in Schritt 6 und 7 messen.
