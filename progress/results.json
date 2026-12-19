@@ -27,15 +27,19 @@
   "pak_finds_folder",
   "pak_reads_all",
   "pak_reads_and_rejects",
+  "path_goes_round_a_wall",
   "pictures_decode",
   "pictures_decode_all",
   "preview_renders_every_map",
   "preview_sees_the_ground_as_the_original",
   "preview_takes_the_half_texture_when_it_shrinks",
+  "robots_block_each_other",
   "texture_decodes_all",
   "texture_decodes_formats",
   "window_background_offscreen",
-  "world_builds_robots_in_a1"
+  "world_builds_robots_in_a1",
+  "world_walks_as_the_original",
+  "world_walks_robots_in_a1"
  ],
  "progress": {
   "camera 06-a1-start h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [

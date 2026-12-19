@@ -1,0 +1,90 @@
+# The first robot of A1 walks (ROB-5422): build it, send it by a click on the ground and then on the small map.
+# "trace" writes every robot to game.log. The same as start.txt up to the start of the mission.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+
+# The robot in the middle of the build screen orders it.
+key 32
+frames 100
+click 320 130
+frames 60
+key 32
+trace
+frames 600
+move 600 300
+frames 30
+shot 07-built
+
+# A click selects the own robot (nothing is selected after building), one on the ground sends it there.
+click 320 340
+frames 60
+click 100 150
+frames 600
+shot 08-walked
+
+# A click on the small map sends the selected robot far.
+click 582 70
+frames 2400
+shot 09-far
+quit

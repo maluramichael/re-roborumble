@@ -15,6 +15,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -134,7 +135,7 @@ void read_scenario(const char* path) {
             g_steps.push_back({"wait", "", x, 0});
         } else if (c == "shot") {
             g_steps.push_back({c, a, 0, 0});
-        } else if (c == "move" || c == "quit") {
+        } else if (c == "move" || c == "trace" || c == "quit") {
             g_steps.push_back({c, "", x, y});
         } else {
             say("unknown scenario command: %s", cmd);
@@ -163,6 +164,33 @@ void button(const char* what, bool down, UINT message, int vk, WPARAM flag) {
     PostMessageA(g_window, message, down ? flag : 0, mouse_lparam());
 }
 
+// Where the robots of the running mission are, one line per robot and picture in which it changed. The addresses are
+// those of rr_soft.exe 1.08 of GOG; the memory is only read.
+bool g_trace = false;
+
+template <typename T>
+T peek(const char* at) {
+    T value;
+    std::memcpy(static_cast<void*>(&value), at, sizeof value);
+    return value;
+}
+
+void trace_robots() {
+    static std::map<const char*, std::string> last;
+    for (const char* r = peek<const char*>(reinterpret_cast<const char*>(0x00c234d0)); r;
+         r = peek<const char*>(r + 8)) {
+        const char* legs = peek<const char*>(r + 0x20);
+        if (!legs) continue;
+        char line[160];
+        std::snprintf(line, sizeof line, "player %d x %.3f y %.3f heading %d next %d sel %d", peek<int>(r + 0x414),
+                      peek<float>(r + 0x44c), peek<float>(r + 0x450), peek<uint8_t>(r + 0x46c), peek<int>(legs + 0x6c),
+                      peek<uint8_t>(r + 0x39d));
+        if (last[r] == line) continue;
+        last[r] = line;
+        say("robot %p %s", r, line);
+    }
+}
+
 void run_steps(const uint16_t* front) {
     while (g_frame >= g_wait_until && !g_steps.empty()) {
         const Step s = g_steps.front();
@@ -171,6 +199,8 @@ void run_steps(const uint16_t* front) {
             g_wait_until = g_frame + s.a;
         } else if (s.cmd == "shot") {
             write_shot(s.name, front);
+        } else if (s.cmd == "trace") {
+            g_trace = true;
         } else if (s.cmd == "move") {
             g_mouse = {s.a, s.b};
             PostMessageA(g_window, WM_MOUSEMOVE, g_keys[VK_LBUTTON] ? MK_LBUTTON : 0, mouse_lparam());
@@ -214,6 +244,7 @@ void present(const uint16_t* front) {
     last = GetTickCount();
     ++g_frame;
     if (g_frame % 600 == 0) say("frame (game time %lu ms)", game_time());
+    if (g_trace) trace_robots();
     run_steps(front);
 }
 

@@ -238,7 +238,32 @@ Umgesetzt in `engine/game/world.cpp`.
 - **Missionswerte** (Tabelle `0x52f4f0`, je Seite 20 Einträge, A1 `0x4f6270`): jede Mission setzt in Code die Mittel beider Spieler, A1: 1600. Waffen und Beine von A1 laut Baubildschirm: MG, Raketenwerfer, 2-Bein.
 - `.ir`: die neun Zeilen von A1 sind Spieler 1, Waffe 8 (Laser), Beine 8, ohne Extra.
 
-Offen: wo genau ein fertiger Robo erscheint und wie er von der Basis läuft; die Grenze `max_robots`; Mittel und Teile der übrigen Missionen.
+Offen: die Grenze `max_robots`; Mittel und Teile der übrigen Missionen.
+
+## Laufen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
+
+Umgesetzt in `engine/game/grid.cpp`, `path.cpp` und `world.cpp`. Zwei Laufbefehle stimmen mit dem Original Takt für Takt überein (`docs/oracle.md`).
+
+**Zellen.** 200 x 200 Einheiten, je Zelle Flags. Zwei Beine betreten eine Zelle, wenn ihre Maske und die Flags kein Bit gemeinsam haben.
+
+- Rand der Karte: `0x2800011`.
+- Flüssigkeit: die Tiefe ist der höchste Pegel der vier Ecken. Säure setzt `0x100000`, Wasser je Tiefe `0x8000`, `0x10000`, `0x20000`, `0x1000000`. Die Maske von `Legs0` (`0x1938001`) betritt kein Wasser, die von `Legs8` (`0x1920001`) watet bis Tiefe 2.
+- Trockene Höhenstufen sperren nicht.
+- Basis: ein Kreuz aus fünf Zellen.
+- Hindernisse: `elements/<Modell>.m` gibt je Zelle ein Zeichen (`H`, `L`, `X`, `T`, `x`), mit dem Objekt gedreht. Ohne Datei ist die ganze Grundfläche besetzt.
+- Rohrbögen (`0x40`) und tieferer Boden (`0x200000`) sperren einen schrägen Schritt daran vorbei nicht.
+
+**Wegsuche** (`npath.cpp`): Suche von beiden Enden, acht Richtungen, Bewertung Schritte plus Manhattan-Abstand, Halde mit höchstens 2000 Einträgen, danach werden Zickzacks begradigt. Die Reihenfolge der Richtungen und gleicher Einträge entscheidet zwischen gleich langen Wegen.
+
+**Befehl.** Ist die Zielzelle besetzt, gilt die nächste freie im Umkreis (`seek_if_occupied_range`). Die Suche des Spielerbefehls übersieht Robos, und 60 Takte später wird der Weg einmal neu gesucht.
+
+**Schritt.** Je Takt dreht der Robo um höchstens `TurnSpeed` (256 = Vollkreis), läuft erst, wenn die Richtung auf 1 stimmt, und kommt `WalkSpeed` weit, im Wasser halb so weit. Der Zielwinkel wird gerundet, mit 1/pi = 0,31831015504887655. Angekommen ist er, wenn der Abstand zum Quadrat unter 50 ist. Nach sechs Zellen wird neu gesucht.
+
+**Robos im Weg.** Ein Robo besetzt beim Schritt Start, Ecke und Ziel. Hinter einem laufenden wartet er bis zu 200 Takte, sonst sucht er einen Weg um die Robos herum. Steht einer auf dem Ziel, endet der Weg daneben.
+
+**Fertiger Robo.** Er erscheint auf einer der 16 Zellen im Abstand zwei um die Basis, gezogen mit `z = (z * 0x33161 + 0x427) & 0xffff`, `z & 15`. Ist sie besetzt, zieht er im nächsten Takt neu. Er läuft nicht von selbst los.
+
+Offen: die Masken der übrigen Beine, die Gerade, die das Original ohne Weg bis zur ersten besetzten Zelle läuft, und dass es einen stehenden Robo bittet, Platz zu machen.
 
 ## Werkzeuge
 

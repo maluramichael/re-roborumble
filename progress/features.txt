@@ -55,7 +55,7 @@ Build screen | Production times at the base | world_builds_robots_in_a1
 Build screen | Groups (Shift+1 to 6) | -
 
 Battle | Order robots (Enter or double click) | -
-Battle | Path finding on the tile grid | -
+Battle | Path finding on the tile grid | path_goes_round_a_wall,world_walks_robots_in_a1,robots_block_each_other,world_walks_as_the_original
 Battle | Line of sight and targeting | -
 Battle | Damage and destruction | -
 Battle | Explosions | -

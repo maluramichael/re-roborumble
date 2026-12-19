@@ -6,9 +6,11 @@ add_library(rr_engine STATIC
   assets/picture.cpp
   assets/texture.cpp
   game/dialog.cpp
+  game/grid.cpp
   game/light.cpp
   game/menu.cpp
   game/mission.cpp
+  game/path.cpp
   game/preview.cpp
   game/world.cpp
   gfx/d3d9_renderer.cpp

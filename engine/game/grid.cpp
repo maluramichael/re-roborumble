@@ -1,0 +1,176 @@
+#include "game/grid.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <stdexcept>
+#include <string>
+
+#include "assets/text.h"
+
+namespace rr {
+namespace {
+
+constexpr float kCell = 200;
+constexpr uint32_t kBorder = 0x2800011;
+
+// The mask of an obstacle: the first layer of elements/<model>.m, "w,d" and then d rows of w characters.
+struct Mask {
+    int width = 0, depth = 0;
+    std::vector<std::string> rows;
+};
+
+Mask parse_mask(const std::vector<uint8_t>& data, const std::string& file) {
+    const std::vector<std::string> lines = text_lines(data);
+    Mask mask;
+    if (!lines.empty()) {
+        const std::vector<std::string> size = split(lines.front(), ',');
+        if (size.size() == 2) {
+            mask.width = std::atoi(size[0].c_str());
+            mask.depth = std::atoi(size[1].c_str());
+        }
+    }
+    for (size_t i = 1; i < lines.size() && static_cast<int>(mask.rows.size()) < mask.depth; ++i)
+        if (static_cast<int>(lines[i].size()) >= mask.width) mask.rows.push_back(lines[i]);
+    if (mask.width <= 0 || static_cast<int>(mask.rows.size()) != mask.depth) throw std::runtime_error(file + ": bad");
+    return mask;
+}
+
+uint32_t mask_flags(char c) {
+    switch (c) {
+        case 'H':
+            return 0x8800021;
+        case 'L':
+            return 0x10000000;
+        case 'X':
+            return 0x800001;
+        case 'T':
+            return 0x20;
+        case 'x':
+            return 0x800041;
+        default:
+            return 0;
+    }
+}
+
+// The cell (i, j) of the turned obstacle, width and depth of the mask swapped on odd turns.
+char turned(const Mask& m, int turn, int i, int j) {
+    switch (turn) {
+        case 1:
+            return m.rows[m.depth - 1 - i][j];
+        case 2:
+            return m.rows[m.depth - 1 - j][m.width - 1 - i];
+        case 3:
+            return m.rows[i][m.width - 1 - j];
+        default:
+            return m.rows[j][i];
+    }
+}
+
+void mark_ground(Grid& grid, const Battlefield& field) {
+    for (int y = 1; y < grid.height - 1; ++y)
+        for (int x = 1; x < grid.width - 1; ++x) {
+            // The depth of a cell is that of its lowest corner.
+            int depth = 0;
+            for (const int corner : {0, 1, grid.width, grid.width + 1})
+                depth = std::max<int>(depth, field.cells[y * grid.width + x + corner].level);
+            const uint16_t liquid = field.cells[y * grid.width + x].liquid;
+            const std::string name = liquid == kNoTexture ? "" : lower(field.textures.at(liquid));
+            uint32_t& flags = grid.at({x, y});
+            const bool acid = name.rfind("acid", 0) == 0;
+            if (acid) flags |= kAcid;
+            if (name.rfind("water", 0) == 0) {
+                if (depth >= 1) flags |= kWater;
+                if (depth >= 2) flags |= 0x10000;
+                if (depth >= 3) flags |= 0x20000;
+                if (depth >= 4) flags |= 0x1000000;
+            }
+            if (depth != 0 && !acid) flags |= kPit;
+        }
+}
+
+}  // namespace
+
+bool marker(const MeshObject& object) {
+    return lower(object.name).find("box") != std::string::npos;
+}
+
+Footprint footprint(const Model& model, int width, int depth) {
+    const bool stretch = width > 0 && depth > 0;
+    float low_x = 1e9f, low_y = 1e9f, high_x = -1e9f, high_y = -1e9f;
+    for (const MeshObject& object : model.objects) {
+        if (marker(object) == stretch) continue;
+        for (const MeshVertex& v : object.vertices) {
+            if (stretch && std::fabs(v.z) >= 2) continue;
+            low_x = std::min(low_x, v.x);
+            low_y = std::min(low_y, v.y);
+            high_x = std::max(high_x, v.x);
+            high_y = std::max(high_y, v.y);
+        }
+    }
+    Footprint foot;
+    foot.width = width;
+    foot.depth = depth;
+    if (low_x > high_x) return foot;
+    foot.x = low_x;
+    foot.y = low_y;
+    if (!stretch) {
+        foot.width = static_cast<int>((high_x - low_x + 100) / kCell);
+        foot.depth = static_cast<int>((high_y - low_y + 100) / kCell);
+    } else if (high_x > low_x && high_y > low_y) {
+        foot.scale_x = width * kCell / (high_x - low_x);
+        foot.scale_y = depth * kCell / (high_y - low_y);
+        foot.scale_z = std::max(foot.scale_x, foot.scale_y);
+    }
+    return foot;
+}
+
+Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& bases) {
+    Grid grid;
+    grid.width = map.field.width;
+    grid.height = map.field.height;
+    grid.flags.assign(static_cast<size_t>(grid.width) * grid.height, 0);
+    for (int x = 0; x < grid.width; ++x) grid.at({x, 0}) = grid.at({x, grid.height - 1}) = kBorder;
+    for (int y = 0; y < grid.height; ++y) grid.at({0, y}) = grid.at({grid.width - 1, y}) = kBorder;
+    mark_ground(grid, map.field);
+
+    const auto add = [&grid](Tile t, uint32_t flags) {
+        if (grid.inside(t)) grid.at(t) |= flags;
+    };
+    // A base takes a plus of five cells.
+    for (const Base& base : bases) {
+        if (base.state == 0) continue;
+        const Tile t{static_cast<int>(base.x / kCell), static_cast<int>(base.y / kCell)};
+        for (const Tile d : {Tile{0, 0}, Tile{-1, 0}, Tile{1, 0}, Tile{0, -1}, Tile{0, 1}})
+            add({t.x + d.x, t.y + d.y}, kStatic | kTaken);
+    }
+
+    const std::map<std::string, ObstacleClass> classes = load_obstacle_classes(paks);
+    for (const MapObject& object : map.objects) {
+        const auto type = classes.find(lower(object.kind));
+        if (type == classes.end()) continue;
+        const ObstacleClass& c = type->second;
+        const int turn = object.rotation & 3;
+        const std::string file = "elements/" + c.model + ".m";
+        if (paks.contains(file)) {
+            const Mask mask = parse_mask(paks.read(file), file);
+            const int width = turn & 1 ? mask.depth : mask.width, depth = turn & 1 ? mask.width : mask.depth;
+            for (int j = 0; j < depth; ++j)
+                for (int i = 0; i < width; ++i) add({object.x + i, object.y + j}, mask_flags(turned(mask, turn, i, j)));
+            continue;
+        }
+        // Without a mask every cell of the model is taken.
+        // ponytail: the size of the class, or of the BOX markers for a class without one; the original measures the
+        // bounds of the model.
+        Footprint foot{};
+        foot.width = c.width;
+        foot.depth = c.depth;
+        if (c.width == 0 || c.depth == 0) foot = footprint(load_model(paks, "elements/" + c.model + ".msh"), 0, 0);
+        if (turn & 1) std::swap(foot.width, foot.depth);
+        for (int j = 0; j < foot.depth; ++j)
+            for (int i = 0; i < foot.width; ++i) add({object.x + i, object.y + j}, kStatic | kTaken);
+    }
+    return grid;
+}
+
+}  // namespace rr

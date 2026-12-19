@@ -1,0 +1,56 @@
+// The cells robots walk on and the way over them, as rr_soft.exe has them (docs/exploration.md, section "Laufen").
+#pragma once
+#include <cstdint>
+#include <vector>
+
+#include "assets/map.h"
+#include "assets/mesh.h"
+#include "assets/pak.h"
+
+namespace rr {
+
+struct Tile {
+    int x, y;
+    bool operator==(const Tile& o) const { return x == o.x && y == o.y; }
+    bool operator!=(const Tile& o) const { return !(*this == o); }
+};
+
+// Flags of a cell, the values of the original. Legs walk on a cell if their mask and its flags share no bit.
+constexpr uint32_t kTaken = 0x1;         // something stands on it
+constexpr uint32_t kCornerPiece = 0x40;  // a pipe bend: a diagonal step past it does not go round it
+constexpr uint32_t kWater = 0x8000;      // any depth; 0x10000, 0x20000 and 0x1000000 are depth 2, 3 and more
+constexpr uint32_t kAcid = 0x100000;
+constexpr uint32_t kPit = 0x200000;  // lower ground: does not block a diagonal step
+constexpr uint32_t kRobot = 0x400000;
+constexpr uint32_t kStatic = 0x800000;  // stays taken when a robot leaves
+
+struct Grid {
+    int width = 0, height = 0;
+    std::vector<uint32_t> flags;  // row by row
+
+    bool inside(Tile t) const { return t.x >= 0 && t.y >= 0 && t.x < width && t.y < height; }
+    uint32_t& at(Tile t) { return flags[t.y * width + t.x]; }
+    uint32_t at(Tile t) const { return flags[t.y * width + t.x]; }
+    bool free(Tile t, uint32_t mask) const { return (flags[t.y * width + t.x] & mask) == 0; }
+    // Whether a diagonal step may pass the cell at its side.
+    bool passes(Tile t, uint32_t mask) const { return (at(t) & (kPit | kCornerPiece)) != 0 || free(t, mask); }
+};
+
+// How a model is put on its cells: the part of it that stands on the ground is stretched over the cells of its class;
+// a class without a size takes the model as it is and its size from the BOX markers.
+struct Footprint {
+    float x = 0, y = 0, scale_x = 1, scale_y = 1, scale_z = 1;
+    int width = 0, depth = 0;  // in cells
+};
+
+bool marker(const MeshObject& object);
+Footprint footprint(const Model& model, int width, int depth);
+
+// Liquids, pits, obstacles, the border and the bases of a map, without robots.
+Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& bases);
+
+// The way from `from` to `to` for legs that stay off every cell with a bit of `mask`: the goal first, `from` last.
+// Empty if there is none. `to` itself must be free.
+std::vector<Tile> find_path(const Grid& grid, uint32_t mask, Tile from, Tile to);
+
+}  // namespace rr

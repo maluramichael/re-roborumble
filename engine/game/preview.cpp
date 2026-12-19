@@ -11,6 +11,7 @@
 #include "assets/map.h"
 #include "assets/mesh.h"
 #include "assets/texture.h"
+#include "game/grid.h"
 #include "game/light.h"
 
 namespace rr {
@@ -198,13 +199,6 @@ void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int
         out.insert(out.end(), {a, b, c, a, c, d});
 }
 
-// How a model is put on its cells: the part of it that stands on the ground is stretched over the cells of its class;
-// a class without a size takes the model as it is and its size from the BOX markers.
-struct Footprint {
-    float x = 0, y = 0, scale_x = 1, scale_y = 1, scale_z = 1;
-    int width = 0, depth = 0;  // in cells
-};
-
 // The parts of an animated model at the first frame of its .msa: turned about their pivot and put where the frame says.
 void rest(Model& model, const Animation& animation) {
     if (animation.frames.empty()) return;
@@ -230,40 +224,6 @@ uint32_t blend(uint32_t a, uint32_t b, float t) {
         light |= static_cast<uint32_t>(std::lrint(from + t * (to - from))) << shift;
     }
     return light;
-}
-
-bool marker(const MeshObject& object) {
-    return lower(object.name).find("box") != std::string::npos;
-}
-
-Footprint footprint(const Model& model, int width, int depth) {
-    const bool stretch = width > 0 && depth > 0;
-    float low_x = 1e9f, low_y = 1e9f, high_x = -1e9f, high_y = -1e9f;
-    for (const MeshObject& object : model.objects) {
-        if (marker(object) == stretch) continue;
-        for (const MeshVertex& v : object.vertices) {
-            if (stretch && std::fabs(v.z) >= 2) continue;
-            low_x = std::min(low_x, v.x);
-            low_y = std::min(low_y, v.y);
-            high_x = std::max(high_x, v.x);
-            high_y = std::max(high_y, v.y);
-        }
-    }
-    Footprint foot;
-    foot.width = width;
-    foot.depth = depth;
-    if (low_x > high_x) return foot;
-    foot.x = low_x;
-    foot.y = low_y;
-    if (!stretch) {
-        foot.width = static_cast<int>((high_x - low_x + 100) / kCell);
-        foot.depth = static_cast<int>((high_y - low_y + 100) / kCell);
-    } else if (high_x > low_x && high_y > low_y) {
-        foot.scale_x = width * kCell / (high_x - low_x);
-        foot.scale_y = depth * kCell / (high_y - low_y);
-        foot.scale_z = std::max(foot.scale_x, foot.scale_y);
-    }
-    return foot;
 }
 
 // The triangles of one part of an object where it stands, with a mask they also throw their shadow. The light of a

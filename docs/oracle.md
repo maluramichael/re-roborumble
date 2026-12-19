@@ -56,6 +56,7 @@ Eine Anweisung je Zeile, `#` leitet einen Kommentar ein.
 | `key vk` | Taste (Windows-VK-Code, dezimal) |
 | `keydown vk`, `keyup vk` | Taste gedrückt halten und loslassen (mit `frames` dazwischen) |
 | `shot name` | aktuelles Bild als `name.png` |
+| `trace` | ab jetzt jeden Robo in `game.log` schreiben, sobald er sich ändert: Ort, Blickrichtung (0 bis 255), nächster Wegpunkt, ausgewählt |
 | `quit` | Spiel beenden |
 
 Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel ohne neues Bild (etwa bis eine Taste losgelassen wird), zählen je 20000 Abfragen als ein Bild. So hängt kein Szenario an der Geschwindigkeit des Rechners.
@@ -79,6 +80,19 @@ Die virtuelle Uhr ist nicht vollständig gleich: Die Spielzeit zweier Läufe wic
 
 Die frühere Vermutung, die ganze Spiellogik hänge an der Bildrate, stimmt so nicht.
 
-**Offen:** Laufen, Schießen und Gegner-KI sind nicht gemessen. Einzelklick und Enter auf ein Ziel haben den ausgewählten Robo in den Versuchen nicht bewegt, der Befehlsweg ist noch zu klären (Schritt 6).
+**Befehlsweg (belegt an Exe und Orakel):** Ein Linksklick auf den eigenen Robo wählt ihn aus, nach dem Bauen ist keiner ausgewählt. Ein Linksklick auf den Boden oder auf die kleine Karte schickt ihn hin. Rechtsklick hebt die Auswahl auf, Enter dreht nur die Kamera gerade. Den Doppelklick aus dem Handbuch hat niemand gebraucht und niemand geprüft.
 
-**Beobachtet:** Wo der fertige Robo steht, war in zwei Läufen mit `-Rate 60` gleich und mit `-Rate 30` anders. Vermutet: eine Zufallszahl, die an der Uhr hängt.
+**Laufen (belegt, `scenarios/walk.txt`):** der erste Robo von A1 (MG auf 2-Bein) von Zelle (35,2) aus, zwei Befehle nacheinander.
+
+| Befehl | Ziel | Takte Original | Takte Engine | Ende (x, y, Richtung) |
+|---|---|---|---|---|
+| Klick auf den Boden | (38,6) | 270 | 270 | 7694,803 / 1296,402 / 32 |
+| Klick auf die kleine Karte | (20,21) | 1205 | 1205 | 4099,114 / 4296,088 / 64 |
+
+Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle mitgeschriebenen Orte und Richtungen (262 und 1171 Bilder) kommen in derselben Reihenfolge in der Engine vor. Rechnet das Original zwei Takte in einem Bild, fehlt der erste im Protokoll (8 und 34 Mal).
+
+**Fertiger Robo (belegt):** Er steht sofort zwei Zellen neben der Basis, Richtung 0, im gemessenen Lauf auf (35,2). Die Zelle zieht die Zufallszahl der Spiellogik, die auch andere Stellen verbrauchen. Darum war sie bei `-Rate 30` eine andere als bei `-Rate 60`, und die Engine zieht in diesem Lauf eine andere Zelle.
+
+**Absturz (beobachtet, Ursache unbekannt):** Ein Lauf mit einem anderen zweiten Ziel endete beide Male um Bild 7100 mit `0xC0000005`, mit und ohne `trace`. `scenarios/walk.txt` läuft durch.
+
+**Offen:** Schießen und Gegner-KI sind nicht gemessen.

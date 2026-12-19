@@ -17,7 +17,7 @@ app        command line, wiring, main loop, sound
 
 | Folder | Responsibility | Depends on |
 |---|---|---|
-| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, composed at 640x480; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing; `light.cpp`: light and shadows as the original computes them; `world.cpp`: the rules of a mission without graphics (parts, funds, production) | assets, gfx |
+| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, composed at 640x480; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing; `light.cpp`: light and shadows as the original computes them; `world.cpp`: the rules of a mission without graphics (parts, funds, production, walking); `grid.cpp`: the cells of a map and what blocks them; `path.cpp`: the path finder | assets, gfx |
 | `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt`, `map.cpp`: the files of a map and `obstcls.dat`, `mesh.cpp`: `.msh` and `.msa` | |
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
 | `engine/platform` | Win32 window | anvil |
@@ -26,7 +26,7 @@ app        command line, wiring, main loop, sound
 
 `tools/oracle` is not part of the engine: it runs the original with a stand-in `DDRAW.dll` that records its pictures (`docs/oracle.md`, German). Only there is anything hooked.
 
-Movement, fighting and the missions will join `engine/game/world.cpp` and its neighbours.
+Fighting and the missions will join `engine/game/world.cpp` and its neighbours.
 
 ## Data flow
 

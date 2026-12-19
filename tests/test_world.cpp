@@ -1,5 +1,8 @@
 // The rules of a mission: costs, funds and production, without graphics.
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -57,8 +60,9 @@ RE_TEST_DATA(world_builds_robots_in_a1) {
     world.tick();
     check(world.robots().size() == enemies + 1, "the first one is built");
     const rr::Robot built = world.robots().back();
-    check(built.player == 0 && built.weapon == 0 && built.legs == 0 && built.x == 7100 && built.y == 900,
-          "at the own base");
+    // The first draw of the logic's random number: 0x427 & 15 is 7, two cells right and one down of the base.
+    check(built.player == 0 && built.weapon == 0 && built.legs == 0 && built.x == 7500 && built.y == 1100,
+          "two cells from the own base");
     ticks(world, 329);
     check(world.robots().size() == enemies + 1, "not yet");
     world.tick();
@@ -67,4 +71,134 @@ RE_TEST_DATA(world_builds_robots_in_a1) {
     while (world.order(0, 0, 0)) {
     }
     check(world.funds(0) == 150 && world.orders(0).size() == 5, "as far as the funds reach");
+}
+
+namespace {
+
+rr::Tile tile_of(const rr::Robot& r) {
+    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
+}
+
+// Ticks until the robot stands, checking every cell it enters. -1 if it does not stop.
+int walk(rr::World& world, size_t robot, uint32_t blocking) {
+    for (int t = 1; t <= 4000; ++t) {
+        world.tick();
+        const rr::Robot& r = world.robots()[robot];
+        const uint32_t flags = world.grid().at(tile_of(r));  // a pipe bend may be grazed
+        if ((flags & blocking) != 0 && (flags & rr::kCornerPiece) == 0) return -1;
+        if (r.next < 0) return t;
+    }
+    return -1;
+}
+
+}  // namespace
+
+RE_TEST(path_goes_round_a_wall) {
+    // 7 by 7 with a border and a wall from the top down to y = 4 between the two ends.
+    rr::Grid grid{7, 7, std::vector<uint32_t>(49, 0)};
+    for (int i = 0; i < 7; ++i)
+        for (const rr::Tile t : {rr::Tile{i, 0}, rr::Tile{i, 6}, rr::Tile{0, i}, rr::Tile{6, i}}) grid.at(t) = 1;
+    for (int y = 1; y < 5; ++y) grid.at({3, y}) = 1;
+    const std::vector<rr::Tile> way = rr::find_path(grid, 1, {1, 1}, {5, 1});
+    check(!way.empty() && way.front() == rr::Tile{5, 1} && way.back() == rr::Tile{1, 1}, "goal first, start last");
+    bool clean = true, joined = true;
+    for (size_t i = 0; i < way.size(); ++i) {
+        clean &= grid.free(way[i], 1);
+        if (i > 0) joined &= std::abs(way[i].x - way[i - 1].x) <= 1 && std::abs(way[i].y - way[i - 1].y) <= 1;
+    }
+    check(clean && joined, "neighbouring free cells");
+    check(std::any_of(way.begin(), way.end(), [](rr::Tile t) { return t == rr::Tile{3, 5}; }), "under the wall");
+    grid.at({3, 5}) = 1;
+    check(rr::find_path(grid, 1, {1, 1}, {5, 1}).empty(), "no way through a closed wall");
+}
+
+RE_TEST_DATA(world_walks_robots_in_a1) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t robot = world.robots().size();
+    check(world.order(0, 0, 0), "one order");
+    ticks(world, 240);
+    check(world.robots().size() == robot + 1, "built");
+
+    // The pipes and acid around the corner at the top left leave no way in.
+    check(!world.move(robot, {2, 2}), "a closed corner");
+    // Pipes lie between the base and both goals.
+    for (const rr::Tile goal : {rr::Tile{20, 20}, rr::Tile{5, 35}}) {
+        check(world.move(robot, goal), "has a way");
+        const int took = walk(world, robot, rr::kStatic);
+        const rr::Tile at = tile_of(world.robots()[robot]);
+        std::printf("to %d,%d: %d ticks, stands at %d,%d\n", goal.x, goal.y, took, at.x, at.y);
+        check(took > 0 && at == goal, "walks there over free cells");
+    }
+    // A goal on an obstacle gives a cell beside it.
+    check((world.grid().at({5, 23}) & rr::kStatic) != 0, "a pipe");
+    check(world.move(robot, {5, 23}) && walk(world, robot, rr::kStatic) > 0, "walks next to it");
+    const rr::Tile at = tile_of(world.robots()[robot]);
+    check(std::abs(at.x - 5) <= 1 && std::abs(at.y - 23) <= 1, "beside the pipe");
+}
+
+// Two orders measured on the original (tools/oracle/scenarios/walk.txt, docs/oracle.md): the robot the player builds
+// first, sent by a click on the ground and then by one on the small map. All 1433 logged positions and directions were
+// the engine's; kept here are the cells walked over, the ticks and where it ends.
+RE_TEST_DATA(world_walks_as_the_original) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t robot = world.place(0, 0, 0, {35, 2});
+    struct Order {
+        rr::Tile to;
+        int ticks;
+        float x, y;
+        int heading;
+        std::vector<rr::Tile> way;
+    };
+    const Order orders[] = {
+        {{38, 6}, 270, 7694.803f, 1296.402f, 32, {{35, 2}, {36, 2}, {37, 2}, {37, 3}, {37, 4}, {37, 5}, {38, 6}}},
+        {{20, 21}, 1205, 4099.114f, 4296.088f, 64, {{38, 6},  {37, 6},  {37, 7},  {37, 6},  {36, 6},  {35, 6},
+                                                    {34, 6},  {33, 6},  {32, 6},  {31, 6},  {30, 6},  {29, 6},
+                                                    {28, 6},  {28, 7},  {27, 8},  {26, 8},  {26, 9},  {26, 10},
+                                                    {25, 10}, {24, 10}, {24, 11}, {24, 12}, {23, 12}, {22, 13},
+                                                    {22, 14}, {21, 14}, {20, 14}, {20, 15}, {20, 16}, {20, 17},
+                                                    {20, 18}, {20, 19}, {20, 20}, {20, 21}}},
+    };
+    for (const Order& order : orders) {
+        std::vector<rr::Tile> way{tile_of(world.robots()[robot])};
+        check(world.move(robot, order.to), "has a way");
+        int ticks = 0;
+        do {
+            world.tick();
+            ++ticks;
+            const rr::Tile at = tile_of(world.robots()[robot]);
+            if (at != way.back()) way.push_back(at);
+        } while (world.robots()[robot].next >= 0 && ticks < 4000);
+        const rr::Robot& r = world.robots()[robot];
+        std::printf("to %d,%d: %d ticks, at %.3f %.3f\n", order.to.x, order.to.y, ticks, r.x, r.y);
+        check(way == order.way, "the way of the original");
+        check(ticks == order.ticks, "its arrival time");
+        check(std::fabs(r.x - order.x) < 0.01f && std::fabs(r.y - order.y) < 0.01f && r.heading == order.heading,
+              "where and how it stands");
+    }
+}
+
+// A robot that stands is not walked over: the way goes round it, and an order onto it ends beside it.
+RE_TEST_DATA(robots_block_each_other) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t standing = world.place(0, 0, 0, {20, 12});
+    const size_t walking = world.place(0, 0, 0, {17, 12});
+    const rr::Tile taken{20, 12};
+    check(world.move(walking, {23, 12}), "has a way");
+    int ticks = 0;
+    bool through = false;
+    do {
+        world.tick();
+        through |= tile_of(world.robots()[walking]) == taken;
+    } while (world.robots()[walking].next >= 0 && ++ticks < 4000);
+    check(tile_of(world.robots()[walking]) == rr::Tile{23, 12} && !through, "goes round the other");
+    check(world.move(walking, taken), "onto the other one");
+    ticks = 0;
+    do world.tick();
+    while (world.robots()[walking].next >= 0 && ++ticks < 4000);
+    const rr::Tile at = tile_of(world.robots()[walking]);
+    check(at != taken && std::abs(at.x - taken.x) <= 1 && std::abs(at.y - taken.y) <= 1, "beside it");
+    check(tile_of(world.robots()[standing]) == taken, "which stays");
 }
