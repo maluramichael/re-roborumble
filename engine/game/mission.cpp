@@ -279,6 +279,7 @@ void Mission::look(const Camera& camera) {
 
 void Mission::frame(const Controls& controls) {
     ++frames_;
+    if (over()) building_ = pressed_ = dragging_ = false;
     // The camera and the robots move under a frame that is held still.
     if (dragging_ && world_) drag(*world_, pointer_x_, pointer_y_);
     if (building_) ++spin_;
@@ -389,6 +390,7 @@ void Mission::draw(float x, float y, float scale) {
     lamps_.clear();
     draw_selection(x, y, scale);
     draw_hud(x, y, scale);
+    draw_end(x, y, scale);
     const float left = x + 2 * scale, top = y + 2 * scale, right = x + 637 * scale, bottom = y + 477 * scale;
     constexpr float kFar = 4096;
     renderer_.draw_quad(black_, left - kFar, top - kFar, kFar, 2 * kFar);

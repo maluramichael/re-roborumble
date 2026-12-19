@@ -9,12 +9,15 @@ add_library(rr_engine STATIC
   game/command.cpp
   game/dialog.cpp
   game/effects.cpp
+  game/game.cpp
   game/grid.cpp
   game/light.cpp
   game/menu.cpp
   game/mission.cpp
   game/path.cpp
   game/preview.cpp
+  game/report.cpp
+  game/save.cpp
   game/shop.cpp
   game/world.cpp
   gfx/d3d9_renderer.cpp

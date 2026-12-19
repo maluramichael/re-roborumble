@@ -212,12 +212,13 @@ void World::shoot(int robot, int victim) {
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kLaser) return;
     r.reload = heads_[r.weapon].reload;
     r.settle = kSettle;
+    ++fired_[r.player];
     const Robot& v = robots_[victim];
     // The chain gun hits at once, with three times its firepower.
     if (r.weapon == kChainGun) {
         r.fired = 0;
         robots_[victim].struck = true;
-        return hurt(victim, chain_.power * 3);
+        return hurt(victim, chain_.power * 3, static_cast<size_t>(robot));
     }
     // Rockets and bolts fly straight on where the head faces, two of them side by side, past the enemy by a tenth.
     const double angle = ((r.heading + r.turret) & 255) * kHalfTurn / 128;
@@ -256,7 +257,7 @@ void World::fly() {
                 const float far = square(shot.x, shot.y, r.x, r.y);
                 if (far < best) best = far, hit = static_cast<int>(j);
             }
-            if (hit >= 0) hurt(hit, shot.power);
+            if (hit >= 0) hurt(hit, shot.power, shot.from);
             if (hit >= 0 || (shot.walls && shot.age >= kWallAge && wall(at))) shot.left = -1;
         }
         // A rocket bursts where it ends, on a robot or on the ground; a bolt just goes out.
@@ -267,13 +268,15 @@ void World::fly() {
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.left < 0; }), shots_.end());
 }
 
-void World::hurt(int robot, int power) {
+void World::hurt(int robot, int power, size_t by) {
     Robot& r = robots_[robot];
     if (r.dead) return;
     r.hp -= std::max(1, static_cast<int>(std::lrint(damage_ * power / 100.0)));
     if (r.hp >= 0) return;
     unmark(robot);
     r.dead = true;
+    r.died = ticks_;
+    ++robots_.at(by).kills;
     r.stepping = false;
     r.next = -1;
     blasts_.push_back({r.x, r.y, static_cast<size_t>(robot), true});

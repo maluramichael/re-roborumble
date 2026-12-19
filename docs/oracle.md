@@ -62,6 +62,8 @@ Eine Anweisung je Zeile, `#` leitet einen Kommentar ein.
 
 Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel ohne neues Bild (etwa bis eine Taste losgelassen wird), zählen je 20000 Abfragen als ein Bild. So hängt kein Szenario an der Geschwindigkeit des Rechners.
 
+`scenarios/end-won.txt` und `end-lost.txt` gewinnen und verlieren die erste Mission mit den Cheats und halten Meldung, Türen, Speichern und Bericht fest; verglichen wird mit `.local/bin/end-shots/` aus `tests/test_game.cpp`.
+
 `scenarios/build.txt` hält den Baubildschirm fest (mehrere Bilder nach dem Öffnen, Wahl eines Teils, Bestellen, ohne Geld) und die Fertigung in der Missionsansicht. Der Testfall `mission_a1_builds_a_robot` rendert die passenden Zustände nach `.local/bin/mission-shots/build-*.png`.
 
 ## Gleichheit zweier Läufe

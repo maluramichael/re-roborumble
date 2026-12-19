@@ -11,10 +11,11 @@ namespace rr {
 // never activated and sits outside all screens, no message boxes.
 bool background_mode();
 
-// Input in client pixels (kClick and kRelease: the left button); key is a virtual key code. A pointer that leaves the
-// client area moves to -1, -1; kBlur: the window lost the keyboard, held keys are released.
+// Input in client pixels (kClick and kRelease: the left button); key is a virtual key code, with kChar the character
+// typed (code page 1252). A pointer that leaves the client area moves to -1, -1; kBlur: the window lost the keyboard,
+// held keys are released.
 struct Event {
-    enum class Type { kMove, kClick, kRelease, kRightClick, kKey, kKeyUp, kBlur };
+    enum class Type { kMove, kClick, kRelease, kRightClick, kKey, kKeyUp, kBlur, kChar };
     Type type;
     int x, y, key;
 };

@@ -1,0 +1,93 @@
+# As start.txt, then the lose cheat (Shift+L+S), Enter and the doors into the restarted mission.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+
+keydown 16
+frames 10
+keydown 76
+frames 10
+keydown 83
+frames 10
+keyup 83
+keyup 76
+keyup 16
+frames 120
+key 13
+frames 60
+shot e-1
+frames 60
+shot e-2
+frames 60
+shot e-3
+frames 60
+shot e-4
+frames 60
+shot e-5
+frames 60
+shot e-6
+frames 60
+shot e-7
+frames 60
+shot e-8
+quit

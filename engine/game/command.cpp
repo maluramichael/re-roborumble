@@ -9,6 +9,7 @@
 #include "assets/text.h"
 #include "assets/texture.h"
 #include "game/mission.h"
+#include "re/vk.h"
 
 namespace rr {
 namespace {
@@ -188,6 +189,16 @@ void Mission::group(const World& world, size_t number, bool keep) {
 void Mission::input(const Event& event, const std::set<int>& held) {
     if (!world_) return;
     World& world = *world_;
+    if (over()) {
+        if (event.type == Event::Type::kMove) pointer_x_ = event.x, pointer_y_ = event.y;
+        if (event.type == Event::Type::kKey && event.key == re::kVkReturn) ended_ = true;
+        return;
+    }
+    if (event.type == Event::Type::kKey && held.count(kShift) != 0) {
+        const bool win = held.count('W') != 0 && held.count('N') != 0;
+        if (win || (held.count('L') != 0 && held.count('S') != 0))
+            return world.decide(win ? Outcome::kWon : Outcome::kLost);
+    }
     if (building_) return shop_input(world, event);
     switch (event.type) {
         case Event::Type::kMove:

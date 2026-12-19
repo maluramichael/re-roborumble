@@ -34,7 +34,7 @@ Menus | Advisor | -
 Menus | Professor | -
 Menus | Choose the campaign | intro_reads_its_script,briefing_leads_to_the_preview
 Menus | Mission briefing with a preview of the map | preview_sees_the_ground_as_the_original,preview_renders_every_map,briefing_leads_to_the_preview
-Menus | Debriefing | -
+Menus | Debriefing | campaign_wins_reports_saves_and_loads
 Menus | Slot machine negotiation | -
 Menus | In-game menu (Esc) | -
 Menus | Help screen (F1) | -
@@ -42,13 +42,13 @@ Menus | Options | -
 Menus | Credits | -
 
 Economy | Mission budget, refund for destroyed robots | a1_is_won_and_lost
-Economy | Dollar account between missions | -
-Economy | Records for time, base and efficiency | -
+Economy | Dollar account between missions | campaign_wins_reports_saves_and_loads
+Economy | Records for time, base and efficiency | campaign_values_and_saved_games,campaign_wins_reports_saves_and_loads
 Economy | Shop: parts and boosters | -
 Economy | Shop: faster and cheaper production | -
 Economy | Shop: base energy, regeneration and explosions | -
 Economy | Shop: three secret inventions | -
-Economy | Save and load between missions | -
+Economy | Save and load between missions | campaign_values_and_saved_games,campaign_wins_reports_saves_and_loads
 
 Build screen | Assemble a robot from chassis and weapon | mission_a1_builds_a_robot
 Build screen | Boosters on the build screen | -
@@ -66,7 +66,7 @@ Battle | Explosions | mission_a1_draws_a_fight
 Battle | Base with three energy stages | -
 Battle | Alien defense near bases | -
 Battle | Mission goals and defeat conditions | -
-Battle | Cheats to win or lose a mission | -
+Battle | Cheats to win or lose a mission | campaign_wins_reports_saves_and_loads,campaign_defeat_restarts_the_mission
 
 Camera | Rotate, zoom and tilt | camera_moves_like_the_original,camera_controls_from_keys_and_pointer,mission_a1_runs_and_renders
 Camera | Mission view of the map with the flight to the own base | mission_a1_runs_and_renders

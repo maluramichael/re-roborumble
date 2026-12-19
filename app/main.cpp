@@ -11,14 +11,12 @@
 #include <cstdlib>
 #include <map>
 #include <memory>
-#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "assets/pak.h"
-#include "game/menu.h"
-#include "game/mission.h"
+#include "game/game.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "options.h"
@@ -58,13 +56,12 @@ void play(const rr::PakSet& paks, const std::vector<std::string>& sounds) {
     PlaySoundA(reinterpret_cast<LPCSTR>(data.data()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
 }
 
-// The main menu and then the mission, at the largest whole scale that fits.
+// The menu and the missions, at the largest whole scale that fits.
 int run(const rr::Options& options) {
     const std::wstring folder = rr::find_pak_folder(options.data.empty() ? program_folder() : options.data);
     if (folder.empty())
         return fail(3, "Game data not found. Put roborumble.exe into the Robo Rumble folder or pass -data <folder>.");
     const rr::PakSet paks(folder);
-    rr::Menu menu(paks);
 
     rr::Window window(L"Robo Rumble (re-roborumble)", rr::Menu::kWidth, rr::Menu::kHeight);
     std::unique_ptr<rr::Renderer> renderer;
@@ -74,82 +71,38 @@ int run(const rr::Options& options) {
         renderer = rr::make_soft_renderer(window.handle());
     }
     re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
-    const int texture = renderer->add_texture(menu.picture());
+    std::srand(GetTickCount());  // the fact the advisor tells
+    rr::Game game(paks, *renderer, program_folder());
     const bool shot = !options.shot.empty();
-
-    std::unique_ptr<rr::Mission> mission;
-    std::set<int> held;
-    int pointer_x = -1, pointer_y = -1;  // in the 640x480 of the game
-    double due = 0;                      // mission frames not run yet
+    double due = 0;  // frames not run yet
 
     DWORD before = GetTickCount();
-    for (int frame = 1; window.pump() && !menu.quit(); ++frame) {
+    for (int frame = 1; window.pump() && !game.quit(); ++frame) {
         int width = 0, height = 0;
         window.size(width, height);
         const re::Fit view = re::fit(width, height, rr::Menu::kWidth, rr::Menu::kHeight, true, 0, false);
-        for (const rr::Event& event : window.take_events()) {
-            bool repeated = false;  // a key held down: the mission takes it once
-            const int x = static_cast<int>(std::floor(view.to_virtual_x(static_cast<float>(event.x))));
-            const int y = static_cast<int>(std::floor(view.to_virtual_y(static_cast<float>(event.y))));
-            switch (event.type) {
-                case rr::Event::Type::kRelease:
-                case rr::Event::Type::kRightClick:
-                    break;  // the mission takes them below
-                case rr::Event::Type::kMove:
-                    pointer_x = event.x < 0 ? -1 : x;
-                    pointer_y = event.y < 0 ? -1 : y;
-                    if (!mission && event.x >= 0) menu.move(x, y);  // the menu keeps its pointer where it left
-                    break;
-                case rr::Event::Type::kClick:
-                    if (!mission) menu.click(x, y);
-                    break;
-                case rr::Event::Type::kKey:
-                    repeated = !held.insert(event.key).second;
-                    if (!mission) menu.key(event.key);
-                    break;
-                case rr::Event::Type::kKeyUp:
-                    held.erase(event.key);
-                    break;
-                case rr::Event::Type::kBlur:
-                    held.clear();
-                    break;
-            }
-            // The pointer that left the picture stays at -1, -1.
+        for (rr::Event event : window.take_events()) {
+            // Into the 640x480 of the game; a pointer that left the window stays at -1, -1.
             const bool outside = event.type == rr::Event::Type::kMove && event.x < 0;
-            if (mission && !repeated) mission->input({event.type, outside ? -1 : x, outside ? -1 : y, event.key}, held);
+            event.x = outside ? -1 : static_cast<int>(std::floor(view.to_virtual_x(static_cast<float>(event.x))));
+            event.y = outside ? -1 : static_cast<int>(std::floor(view.to_virtual_y(static_cast<float>(event.y))));
+            game.input(event);
         }
         const DWORD now = GetTickCount();
-        const int passed = static_cast<int>(now - before);
+        // A stall does not make the camera jump: at most a quarter of a second is caught up.
+        due =
+            std::min(due + static_cast<int>(now - before) * rr::kFramesPerSecond / 1000.0, rr::kFramesPerSecond / 4.0);
         before = now;
-        if (mission) {
-            // A stall does not make the camera jump: at most a quarter of a second is caught up.
-            due = std::min(due + passed * rr::kFramesPerSecond / 1000.0, rr::kFramesPerSecond / 4.0);
-            while (due >= 1) {
-                mission->frame(rr::controls_of(held, pointer_x, pointer_y));
-                due -= 1;
-            }
-        } else if (!shot) {
-            menu.tick(passed);  // a screenshot shows the first picture
-            if (const int level = menu.take_start()) {
-                mission = std::make_unique<rr::Mission>(paks, menu.side(), level, *renderer);
-                mission->input({rr::Event::Type::kMove, pointer_x, pointer_y, 0}, held);
-                // A mission draws the pointer of the original; one without rules has no commands and shows the
-                // system's.
-                window.show_pointer(!mission->world());
-            }
+        while (due >= 1) {
+            if (!shot) game.frame();  // a screenshot shows the first picture
+            due -= 1;
         }
-        play(paks, menu.take_sounds());
-        if (mission) play(paks, mission->take_sounds());
-        for (const std::string& what : menu.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
+        window.show_pointer(game.system_pointer());
+        play(paks, game.take_sounds());
+        for (const std::string& what : game.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
 
         if (renderer->begin_frame(width, height, 0)) {
-            if (mission) {
-                mission->draw(view.x, view.y, view.scale);
-            } else {
-                if (menu.changed()) renderer->update_texture(texture, menu.picture());
-                renderer->draw_quad(texture, view.x, view.y, rr::Menu::kWidth * view.scale,
-                                    rr::Menu::kHeight * view.scale);
-            }
+            game.draw(view.x, view.y, view.scale);
             rr::Image readback;
             const bool shown = renderer->end_frame(shot ? &readback : nullptr);
             if (shot) {

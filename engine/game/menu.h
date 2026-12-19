@@ -6,6 +6,7 @@
 // to play.
 #pragma once
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "assets/pak.h"
 #include "game/dialog.h"
 #include "game/preview.h"
+#include "game/report.h"
 #include "gfx/image.h"
 
 namespace rr {
@@ -22,14 +24,19 @@ public:
     static constexpr int kWidth = 640, kHeight = 480;
     enum class Screen { kIntro, kChoose, kTalk };
 
-    // Starts with the talk of the president. Throws if a file of the menu is missing.
-    explicit Menu(const PakSet& paks);
+    // Starts with the talk of the president. Saved games lie in save_folder; without one there are none. Throws if a
+    // file of the menu is missing.
+    explicit Menu(const PakSet& paks, std::wstring save_folder = {});
 
     void move(int x, int y);
     void click(int x, int y);
     // Virtual key code. Up/down choose a line, return or space take it or click the talk away, escape asks to quit.
     // The original has no keys in its menu; this is ours.
     void key(int vk);
+    // A character typed (code page 1252): the name of a saved game.
+    void type(char c);
+    // The mission is won: back in the room, the robot asks whether to save, then the advisor reports.
+    void won(const Report& report);
     // Time passes: the name of a button appears after the pointer rested on it.
     void tick(int milliseconds);
 
@@ -47,6 +54,13 @@ public:
     std::vector<std::string> take_unbuilt();
     // The level of the mission to start for side(), once; 0 while none is asked for.
     int take_start() { return std::exchange(start_, 0); }
+    // The level of a saved game just loaded, once; 0 without.
+    int take_loaded() { return std::exchange(loaded_, 0); }
+    int level() const;
+    int money() const { return money_; }
+    // The bubble on screen; while typing a name its one line ends in the cursor.
+    const Talk& talk() const { return talk_; }
+    bool typing() const { return typing_; }
 
 private:
     enum class Kind { kNone, kTalker, kChoices, kSingle };
@@ -63,6 +77,10 @@ private:
     int leader_at(int x, int y) const;
     void talk_to(int character);
     void say(std::string label);
+    void list_games(const std::string& command);
+    void load_game(int slot);
+    void save_game();
+    void show_name();
     void notice(const std::string& what);
     void choose(int line);
     void advance();
@@ -104,9 +122,16 @@ private:
     int hover_ms_ = 0;
     int clock_ms_ = 0;  // for the pulsing frame
     bool dirty_ = true, quit_ = false;
-    std::string money_;
+    int money_ = 0;  // of the campaign account
     std::vector<std::string> sounds_, unbuilt_;
-    int start_ = 0;
+    int start_ = 0, loaded_ = 0;
+    std::wstring save_folder_;
+    std::optional<Report> report_;  // of the mission won last
+    std::string said_;              // the label of the bubble on screen
+    std::string name_;              // of the game being saved
+    int slot_ = 0;
+    bool typing_ = false;
+    bool list_ = false;  // the bubble is a list with a heading
 };
 
 }  // namespace rr

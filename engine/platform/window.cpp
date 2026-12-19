@@ -22,6 +22,11 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
         case WM_KEYUP:
             if (self) self->push({Event::Type::kKeyUp, 0, 0, static_cast<int>(wparam)});
             return 0;
+        case WM_CHAR:
+            // Printable Latin-1 is the same in code page 1252. ponytail: the few signs 1252 has beyond it are dropped.
+            if (self && ((wparam >= 32 && wparam < 127) || (wparam >= 160 && wparam < 256)))
+                self->push({Event::Type::kChar, 0, 0, static_cast<int>(wparam)});
+            return 0;
         case WM_KILLFOCUS:
             if (self) self->push({Event::Type::kBlur, 0, 0, 0});
             return 0;

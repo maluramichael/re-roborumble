@@ -404,6 +404,38 @@ Unterschiede und Vermutetes:
 - Die Geschosse haben keine Höhe über dem Gelände: sie fliegen in der Höhe des Robos, der sie abgefeuert hat.
 - Ton fehlt.
 
+## Missionsende, Bericht und Spielstände (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gesehen)
+
+Umgesetzt in `engine/game/game.cpp` (Ablauf und Türen), `report.cpp`, `save.cpp` und `menu.cpp`. Szenarien `end-won.txt` und `end-lost.txt`.
+
+**Meldung (am Bild belegt).** „MISSION ERFÜLLT“ oder „MISSION FEHLGESCHLAGEN“ (`lang.ini` 501, 500) in `bigfont` mittig über der Ansicht, unten die Tip-Zeile „Mission beenden mit Enter“ (606). Sie bleibt, bis Enter kommt.
+
+**Türen.** `effect/door.tga` in zwei Hälften, darauf „LEVEL n“ (505, Grundlinie 110, aus der Exe). Gemessen: sie schließen beschleunigt in 30 Bildern und öffnen in 15.
+
+**Niederlage (am Bild belegt).** Nach Enter die Türen mit der Nummer derselben Mission, dahinter beginnt sie neu. Kein Bericht, kein Speichern, keine Frage.
+
+**Sieg (am Bild belegt).** Türen mit der nächsten Nummer, dahinter der Raum: Zuom IV fragt, ob gespeichert werden soll. „Ja“ führt zur Liste der Plätze 1 bis 9 und zur Eingabe eines Namens, danach wie „Nein“ zum Bericht des Beraters, zu einer zufälligen Zahl (`advisor_funny_fact_1` bis `8`, `rand() % 8`) und zum Tip `A_<nächste Mission>`, dessen Blase sich selbst zum Ziel hat und damit schließt.
+
+**Abrechnung (aus der Exe, `FUN_004d39a0`).** Die Rekorde stehen je Mission in `hiscores.dat` (Sekunden, Effizienz in Prozent, Stufe der Basis); das Original überschreibt sie nie. Je Wertung gibt es $3 000 000 für besser als der Rekord und $1 000 000 für gleich:
+
+| Wertung | Wert |
+|---|---|
+| Zeit | Sekunden seit Beginn der Mission |
+| Effizienz | (gebaute minus verlorene) mal 100 durch gebaute, 0 ohne Robos; die Startrobos zählen als gebaut |
+| Basisenergie | Stufe 0 bis 3 der eigenen Basis |
+
+Eine weitere Belohnung für die Mission gibt es nicht. Die Zahlen des Tages: Lebensdauer je Robo in Sekunden (Höchstwert als Minuten, Kleinstwert ohne 0 als Sekunden), meiste Abschüsse eines Robos, abgegebene Schüsse je Seite.
+
+**Spielstände.** Das Original schreibt `save.<Platz>` verschlüsselt (32 KB, erstes Byte die Länge des Namens). Die Engine liest und schreibt diese Dateien **nicht**, sondern eigene `rr-save<Platz>.txt` neben dem Programm mit Seite, Kontostand und den Variablen der Gespräche.
+
+Vermutet, angenähert oder offen:
+
+- Die Engine misst die Zeit in Spielbildern (60 je Sekunde) bis zur Entscheidung, das Original mit der Uhr.
+- Die Basis nimmt noch keinen Schaden, die Energie ist immer Stufe 3.
+- Ein Schuss zählt je Auslösen der Waffe; wie das Original bei zwei Raketen zählt, ist **nicht geprüft**.
+- Vor dem eingegebenen Namen zeigt das Original ein „-“, dessen Bedeutung unklar ist; die Engine zeigt keines.
+- Der Ton der Türen (`wav/door.wav`) ist nach dem Namen gewählt.
+
 ## Werkzeuge
 
 ```sh

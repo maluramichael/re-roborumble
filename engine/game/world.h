@@ -57,6 +57,9 @@ struct Robot {
     int order = -1;           // the robot of an attack order
     std::vector<int> seen{};  // the enemies in range and in sight at the last look
 
+    // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
+    int born = 0, died = 0, kills = 0;
+
     // For the picture only.
     int fired = -1;       // ticks since the chain gun fired, as long as its flash shows, else -1
     bool struck = false;  // the chain gun hit it in the last tick
@@ -117,6 +120,13 @@ public:
 
     // Lost with more than two robots of the human destroyed, won with none of the computer left.
     Outcome outcome() const { return outcome_; }
+    // Ends a mission still running, as the cheats of the original do.
+    void decide(Outcome outcome) {
+        if (outcome_ == Outcome::kRunning) outcome_ = outcome;
+    }
+    int ticks() const { return ticks_; }
+    // How often the heads of a player's robots fired.
+    int shots_fired(int player) const { return fired_.at(player); }
     int losses() const { return losses_; }
     const std::vector<Shot>& shots() const { return shots_; }
     const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
@@ -152,7 +162,7 @@ private:
     void fight(int robot);
     void shoot(int robot, int victim);
     void fly();
-    void hurt(int robot, int power);
+    void hurt(int robot, int power, size_t by);
     void alarm();
     void settle();
 
@@ -182,6 +192,8 @@ private:
     std::vector<Blast> blasts_;
     std::vector<Soul> souls_;  // of the human
     int losses_ = 0;
+    int ticks_ = 0;
+    std::array<int, kPlayers> fired_{};
     int thought_ = 0;  // ticks since the computer last thought
     Outcome outcome_ = Outcome::kRunning;
 };

@@ -453,8 +453,8 @@ RE_TEST_DATA(menu_runs_and_renders) {
     click_and_leave(300, 120);
     click_and_leave(200, 250);
     shot(L"mehrspieler-antworten");
-    // Loading: counting the saved games is not built, the script then finds none, as the original does without any.
-    check(menu.take_unbuilt() == std::vector<std::string>{"CHECKGAMES"}, "only loading is unbuilt up to here");
+    // Loading without a saved game says so and leads back.
+    check(menu.take_unbuilt().empty(), "nothing is unbuilt up to here");
     click_and_leave(235, 435);
     shot(L"spion");
     click_and_leave(200, 250);

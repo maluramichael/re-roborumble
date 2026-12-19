@@ -76,6 +76,7 @@ void Mission::load_shop(const PakSet& paks) {
     yellow_ = letters("eusml1");
     red_ = letters("eusml3");
     small_ = letters("plain");
+    big_ = letters("bigfont");
 
     // Pure green marks the holes the models show through.
     Image picture = decode_tga(paks.read("effect/shop.tga"));
@@ -283,13 +284,23 @@ void Mission::draw_shop(float x, float y, float scale) {
     value(503, 364, world.rules().cost(chosen_weapon_, chosen_legs_));
     value(504, 381, world.funds(kHuman));
 
-    if (hint_ != 0) {
-        if (frames_ / kBlinkFrames % 2 == 0) write(red_, x, y, scale, 10, 470, lang_text(lang_, 599));
-        write(yellow_, x, y, scale, 60, 470, lang_text(lang_, hint_));
-    }
+    if (hint_ != 0) draw_tip(x, y, scale, hint_);
     if (pointer_x_ >= 0 && pointer_y_ >= 0)
         renderer_.draw_quad(shop_pointer_, x + ((pointer_x_ & ~1) - 2) * scale, y + (pointer_y_ - 2) * scale,
                             32 * scale, 32 * scale);
+}
+
+void Mission::draw_tip(float x, float y, float scale, int number) {
+    if (frames_ / kBlinkFrames % 2 == 0) write(red_, x, y, scale, 10, 470, lang_text(lang_, 599));
+    write(yellow_, x, y, scale, 60, 470, lang_text(lang_, number));
+}
+
+// "Mission erfüllt" or "fehlgeschlagen" over the view, until Enter.
+void Mission::draw_end(float x, float y, float scale) {
+    if (!world_ || world_->outcome() == Outcome::kRunning) return;
+    const std::string text = lang_text(lang_, world_->outcome() == Outcome::kWon ? 501 : 500);
+    write(big_, x, y, scale, 320 - big_.font->width(text) / 2, 201, text);
+    draw_tip(x, y, scale, 606);
 }
 
 void Mission::draw_hud(float x, float y, float scale) {

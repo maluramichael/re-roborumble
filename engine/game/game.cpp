@@ -1,0 +1,155 @@
+#include "game/game.h"
+
+#include <algorithm>
+#include <cstdio>
+
+#include "assets/picture.h"
+#include "assets/text.h"
+
+namespace rr {
+namespace {
+
+constexpr const char* kDoorSound = "wav/door.wav";
+constexpr int kLevelBaseline = 110;  // of "LEVEL %d" on the door
+
+}  // namespace
+
+Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder)
+    : paks_(paks),
+      renderer_(renderer),
+      menu_(paks, std::move(save_folder)),
+      big_(paks.read("bigfont.pcx"), paks.read("bigfont.fnt")) {
+    menu_texture_ = renderer_.add_texture(menu_.picture());
+    door_texture_ = renderer_.add_texture(menu_.picture());  // same size, painted when the doors are needed
+}
+
+void Game::input(const Event& event) {
+    bool repeated = false;  // a key held down: the mission takes it once
+    switch (event.type) {
+        case Event::Type::kMove:
+            pointer_x_ = event.x;
+            pointer_y_ = event.y;
+            break;
+        case Event::Type::kKey:
+            repeated = !held_.insert(event.key).second;
+            break;
+        case Event::Type::kKeyUp:
+            held_.erase(event.key);
+            break;
+        case Event::Type::kBlur:
+            held_.clear();
+            break;
+        default:
+            break;
+    }
+    if (doors()) return;
+    if (mission_) {
+        if (!repeated) mission_->input(event, held_);
+        if (mission_->ended()) {
+            const bool won = mission_->world()->outcome() == Outcome::kWon;
+            shut_doors(level_ + won, won ? Behind::kDebriefing : Behind::kRestart);
+        }
+        return;
+    }
+    // The menu keeps its pointer where it left.
+    if (event.type == Event::Type::kMove && event.x >= 0) menu_.move(event.x, event.y);
+    if (event.type == Event::Type::kClick) menu_.click(event.x, event.y);
+    if (event.type == Event::Type::kKey) menu_.key(event.key);
+    if (event.type == Event::Type::kChar) menu_.type(static_cast<char>(event.key));
+    if (const int level = menu_.take_loaded()) shut_doors(level, Behind::kOpen);
+}
+
+void Game::start_mission(int level) {
+    mission_ = std::make_unique<Mission>(paks_, menu_.side(), level, renderer_);
+    mission_->input({Event::Type::kMove, pointer_x_, pointer_y_, 0}, held_);
+    level_ = level;
+    report_.reset();
+}
+
+void Game::shut_doors(int level, Behind behind) {
+    Image door = decode_tga(paks_.read("effect/door.tga"));
+    const std::vector<uint8_t> lang = paks_.read("lang.ini");
+    char text[64];
+    std::snprintf(text, sizeof(text), lang_text("\n" + std::string(lang.begin(), lang.end()), 505).c_str(), level);
+    big_.draw(door, 320 - big_.width(text) / 2, kLevelBaseline, text);
+    renderer_.update_texture(door_texture_, door);
+    step_ = 0;
+    closing_ = true;
+    behind_ = behind;
+    sounds_.emplace_back(kDoorSound);
+}
+
+// Measured on the original: they speed up, shut in 30 frames and open in 15.
+int Game::covered() const {
+    if (closing_) return std::min(320, step_ * (3 * step_ - 2) / 8);
+    return 320 - std::min(320, 3 * step_ * (step_ + 1) / 2);
+}
+
+void Game::frame() {
+    if (doors()) {
+        ++step_;
+        if (closing_ && covered() >= 320) {
+            if (behind_ == Behind::kRestart) {
+                start_mission(level_);
+            } else if (behind_ == Behind::kDebriefing) {
+                mission_.reset();
+                menu_.won(*report_);
+            }
+            closing_ = false;
+            step_ = 0;
+            sounds_.emplace_back(kDoorSound);
+        } else if (!closing_ && covered() <= 0) {
+            step_ = -1;
+        }
+        return;
+    }
+    if (mission_) {
+        mission_->frame(controls_of(held_, pointer_x_, pointer_y_));
+        const World* world = mission_->world();
+        if (!report_ && world && world->outcome() == Outcome::kWon)
+            report_ = make_report(*world, parse_records(paks_.read("hiscores.dat"), menu_.side(), level_), level_,
+                                  mission_->seconds());
+        return;
+    }
+    clock_ += 1000;
+    menu_.tick(clock_ / kFramesPerSecond);
+    clock_ %= kFramesPerSecond;
+    if (const int level = menu_.take_start()) start_mission(level);
+}
+
+void Game::draw(float x, float y, float scale) {
+    if (mission_) {
+        mission_->draw(x, y, scale);
+    } else {
+        // While the doors shut on a game just loaded, the room as it was stays behind them.
+        if (!(doors() && closing_ && behind_ == Behind::kOpen) && menu_.changed())
+            renderer_.update_texture(menu_texture_, menu_.picture());
+        renderer_.draw_quad(menu_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
+    }
+    if (doors()) draw_doors(x, y, scale);
+}
+
+// Each half of the picture of the door slides in from its side, cut off at the edge of the picture.
+void Game::draw_doors(float x, float y, float scale) {
+    const int in = covered();
+    if (in <= 0) return;
+    renderer_.clear_depth();
+    const auto strip = [&](int left, float u0, float u1) {
+        const float a = x + left * scale, b = a + in * scale, down = y + 480 * scale;
+        const Vertex quad[] = {{a, y, u0, 0}, {b, y, u1, 0},    {b, down, u1, 1},
+                               {a, y, u0, 0}, {b, down, u1, 1}, {a, down, u0, 1}};
+        renderer_.draw(door_texture_, quad, 6);
+    };
+    strip(0, (320 - in) / 640.0f, 0.5f);
+    strip(640 - in, 0.5f, (320 + in) / 640.0f);
+}
+
+std::vector<std::string> Game::take_sounds() {
+    std::vector<std::string> out = std::exchange(sounds_, {});
+    for (std::string& sound : menu_.take_sounds()) out.push_back(std::move(sound));
+    if (mission_)
+        for (std::string& sound : mission_->take_sounds()) out.push_back(std::move(sound));
+    return out;
+}
+
+}  // namespace rr

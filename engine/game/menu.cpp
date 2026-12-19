@@ -3,20 +3,24 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <stdexcept>
 #include <utility>
 
 #include "assets/picture.h"
 #include "assets/text.h"
+#include "game/save.h"
 #include "re/vk.h"
 
 namespace rr {
 namespace {
 
-constexpr int kRobo = 4;
+constexpr int kRobo = 4, kAdvisor = 1;
+constexpr int kBackspace = 8;
+constexpr size_t kNameLength = 24;
 constexpr int kNameDelayMs = 800;  // talker_desc_timeout in adjust.ini
 // The campaign account at its start, as the original shows it above the leader.
-constexpr const char* kStartMoney = "$2 500 000";
+constexpr int kStartMoney = 2500000;
 constexpr const char* kClickSound = "wav/menu1.wav";
 // Top left of the preview window.
 constexpr int kPreviewX = 271, kPreviewY = 73;
@@ -83,13 +87,13 @@ Image Menu::load(const std::string& name) const {
     return name.compare(name.size() - 4, 4, ".tga") == 0 ? decode_tga(data) : decode_pcx(data);
 }
 
-Menu::Menu(const PakSet& paks)
+Menu::Menu(const PakSet& paks, std::wstring save_folder)
     : paks_(paks),
       text_(paks.read("eusml1.pcx"), paks.read("eusml1.fnt")),
       bright_(paks.read("eusml2.pcx"), paks.read("eusml2.fnt")),
       red_(paks.read("eusml3.pcx"), paks.read("eusml3.fnt")),
       big_(paks.read("bigfont.pcx"), paks.read("bigfont.fnt")),
-      money_(kStartMoney) {
+      save_folder_(std::move(save_folder)) {
     intro_background_ = load("intro/prestalk.tga");
     choice_background_ = load("intro/cyl.tga");
     background_ = load("briefing/bg.tga");
@@ -131,6 +135,9 @@ void Menu::new_campaign() {
     screen_ = Screen::kIntro;
     intro_line_ = 0;
     variables_ = {{"CURRENT_LEVEL", 1}};
+    money_ = kStartMoney;
+    report_.reset();
+    typing_ = list_ = false;
     talk_ = previous_ = Talk();
     view_ = 0;
     selected_ = -1;
@@ -180,10 +187,24 @@ void Menu::show_view(int view) {
 void Menu::say(std::string label) {
     // Actions of the engine that only lead to another label.
     if (label == "R_run_briefing") label = "R_briefing_" + std::to_string(variables_["CURRENT_LEVEL"]);
+    if (label == "advisor_random_funny_fact") label = "advisor_funny_fact_" + std::to_string(std::rand() % 8 + 1);
+    if (label == "advisor_goto_level") label = "A_" + std::to_string(level());
     sounds_.emplace_back(kClickSound);
     dirty_ = true;
     selected_ = -1;
+    if (label.rfind("load_slot_", 0) == 0) return load_game(std::atoi(label.c_str() + 10));
+    if (label.rfind("save_slot_", 0) == 0) {
+        slot_ = std::atoi(label.c_str() + 10);
+        name_.clear();
+        label = "choose_save_name";
+    }
+    int saved = 0;
+    for (int slot = 1; slot <= kSaveSlots; ++slot) saved += read_save(save_folder_, slot).has_value();
+    variables_["NUM_AVAILABLE_GAMES"] = saved;
+    typing_ = list_ = false;
+    said_ = label;
     Talk talk = dialogs_[character_].run(label, variables_);
+    std::string list;
     std::vector<std::string> unbuilt;
     for (const std::string& command : talk.unbuilt) {
         if (command == "OPEN_LEVEL_PREVIEW")
@@ -192,7 +213,9 @@ void Menu::say(std::string label) {
             show_view(view_ + 1);
         else if (command == "CLOSE_LEVEL_PREVIEW")
             view_ = 0;
-        else
+        else if (command == "LISTGAMES" || command == "CHOOSESAVE" || command == "SAVENAME")
+            list = command;
+        else if (command != "CHECKGAMES" && command != "ENABLEEDIT")
             unbuilt.push_back(command);
     }
     talk.unbuilt = std::move(unbuilt);
@@ -203,6 +226,11 @@ void Menu::say(std::string label) {
         new_campaign();
     } else if (talk.missing == "play_level") {
         start_ = variables_["CURRENT_LEVEL"];
+    } else if (talk.missing == "do_save") {
+        save_game();
+    } else if (talk.missing == "advisor_report" && character_ != kAdvisor) {
+        character_ = kAdvisor;
+        say("advisor_report");
     } else if (!talk.missing.empty()) {
         unbuilt_.push_back(talk.missing);
         notice(talk.missing);
@@ -210,8 +238,78 @@ void Menu::say(std::string label) {
         notice(talk.unbuilt.front());
     } else {
         talk_ = std::move(talk);
+        if (report_)
+            for (Choice& choice : talk_.choices)
+                for (std::string& line : choice.lines) line = fill_report(line, *report_, lang_);
+        if (!list.empty()) list_games(list);
         if (talk_.shown && talk_.choices.size() > 1) previous_ = talk_;
     }
+}
+
+// The lists of saved games: the text of the script is the heading, the slots or the name typed are the answers.
+void Menu::list_games(const std::string& command) {
+    if (talk_.choices.empty()) return;
+    list_ = true;
+    talk_.caption = talk_.choices.front().lines;
+    talk_.choices.clear();
+    if (command == "SAVENAME") {
+        typing_ = true;
+        talk_.choices.push_back({"do_save", {}});
+        return show_name();
+    }
+    const bool saving = command == "CHOOSESAVE";
+    for (int slot = 1; slot <= kSaveSlots; ++slot) {
+        const std::optional<SaveGame> save = read_save(save_folder_, slot);
+        if (!save && !saving) continue;
+        talk_.choices.push_back(
+            {(saving ? "save_slot_" : "load_slot_") + std::to_string(slot), {save ? save->name : "..."}});
+    }
+}
+
+void Menu::show_name() {
+    talk_.choices.front().lines = {name_ + "_"};
+    dirty_ = true;
+}
+
+void Menu::type(char c) {
+    if (!typing_ || name_.size() >= kNameLength) return;
+    name_ += c;
+    show_name();
+}
+
+void Menu::save_game() {
+    // The box stays until there is a name.
+    if (name_.empty()) return say("choose_save_name");
+    if (!write_save(save_folder_, slot_, {name_, side_, money_, variables_})) return notice("Speichern fehlgeschlagen");
+    say("save_done");
+}
+
+void Menu::load_game(int slot) {
+    const std::optional<SaveGame> save = read_save(save_folder_, slot);
+    if (!save) return notice("Spielstand nicht lesbar");
+    new_campaign();
+    load_side(save->side);
+    variables_ = save->variables;
+    money_ = save->money;
+    screen_ = Screen::kTalk;
+    loaded_ = level();
+    talk_to(0);
+}
+
+void Menu::won(const Report& report) {
+    report_ = report;
+    money_ += report.bonus();
+    variables_["CURRENT_LEVEL"] = report.level + 1;
+    screen_ = Screen::kTalk;
+    view_ = 0;
+    character_ = kRobo;
+    previous_ = Talk();
+    say("prompt_for_save");
+}
+
+int Menu::level() const {
+    const auto found = variables_.find("CURRENT_LEVEL");
+    return found == variables_.end() ? 1 : found->second;
 }
 
 void Menu::notice(const std::string& what) {
@@ -222,7 +320,7 @@ void Menu::notice(const std::string& what) {
 
 Menu::Kind Menu::kind() const {
     if (!talk_.shown) return Kind::kNone;
-    if (talk_.choices.size() > 1) return Kind::kChoices;
+    if (talk_.choices.size() > 1 || list_) return Kind::kChoices;
     return talk_.you ? Kind::kSingle : Kind::kTalker;
 }
 
@@ -231,7 +329,8 @@ Menu::Box Menu::box() const {
     for (const Choice& choice : talk_.choices)
         for (const std::string& line : choice.lines) {
             ++lines;
-            widest = std::max(widest, text_.width(line));
+            // The values of the report stand in a column that does not widen the bubble.
+            widest = std::max(widest, text_.width(line.substr(0, line.find('\\'))));
         }
     if (kind() == Kind::kTalker) {
         // From the right: the portrait stands below the tip of the tail.
@@ -244,7 +343,7 @@ Menu::Box Menu::box() const {
         const int top = std::max(50, 190 - height);
         return {230, top, 230 + widest + 36, top + height};
     }
-    for (const std::string& line : talk_.caption) widest = std::max(widest, text_.width(line) - 36);
+    for (const std::string& line : talk_.caption) widest = std::max(widest, text_.width(line) - (list_ ? 6 : 36));
     const int height = 25 * lines + 18 + caption_height();
     if (!talk_.you) {  // a talker offering answers, with its tail to the right
         const int top = std::min(339, 401 - height);
@@ -315,6 +414,13 @@ void Menu::choose(int line) {
 void Menu::advance() {
     if (!talk_.shown) return;
     const std::string target = talk_.choices.front().target;
+    // A bubble that leads to itself is the last one: it closes.
+    if (target == said_) {
+        sounds_.emplace_back(kClickSound);
+        talk_ = Talk();
+        dirty_ = true;
+        return;
+    }
     if (!target.empty()) return say(target);
     // A notice: back to the answers it came from.
     sounds_.emplace_back(kClickSound);
@@ -333,6 +439,13 @@ void Menu::key(int vk) {
     if (screen_ == Screen::kChoose) {
         if (vk == re::kVkUp || vk == re::kVkDown) selected_ = vk == re::kVkDown, dirty_ = true;
         if ((vk == re::kVkReturn || vk == re::kVkSpace) && selected_ >= 0) choose_side(selected_);
+        return;
+    }
+    // A name being typed: return saves, escape goes back to the slots.
+    if (typing_) {
+        if (vk == re::kVkReturn) return say("do_save");
+        if (vk == re::kVkEscape) return say("choose_save");
+        if (vk == kBackspace && !name_.empty()) name_.pop_back(), show_name();
         return;
     }
     const int count = kind() == Kind::kChoices ? static_cast<int>(talk_.choices.size()) : 0;
@@ -487,13 +600,13 @@ void Menu::paint_room() {
         outline(picture_, c.x + 2, c.y + 2, c.width - 4, c.height - 4, screen_colour(yellow / 2, yellow / 2, 0));
     }
     if (view_ > 0) blit(picture_, preview_, kPreviewX, kPreviewY);
-    text_.draw(picture_, 269, 13, money_);
+    text_.draw(picture_, 269, 13, money_text(money_));
 
     if (talk_.shown) {
         const Box b = box();
         const bool from_you = talk_.you;
         if (from_you)
-            paint_bubble(b, b.left - 25, b.bottom - 17);
+            paint_bubble(b, b.left - 25, list_ ? std::min(b.bottom - 17, 179) : b.bottom - 17);
         else
             paint_bubble(b, b.right + 24, std::max(349, b.top + 16));
         if (kind() == Kind::kChoices) {
@@ -515,7 +628,12 @@ void Menu::paint_room() {
             int y = b.top + 25;
             for (const Choice& choice : talk_.choices)
                 for (const std::string& line : choice.lines) {
-                    text_.draw(picture_, b.left + 15, y, line);
+                    const size_t value = line.find('\\');
+                    text_.draw(picture_, b.left + 15, y, line.substr(0, value));
+                    if (value != std::string::npos) {
+                        const std::string number = line.substr(value + 1);
+                        bright_.draw(picture_, b.right - 36 - bright_.width(number), y, number);
+                    }
                     y += kPitch;
                 }
         }

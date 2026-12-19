@@ -1,0 +1,62 @@
+// The whole game on screen: the menu, a mission and the doors of the original between them. It takes the events of a
+// player and runs 60 frames a second, so the program and the tests drive it alike.
+#pragma once
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "game/menu.h"
+#include "game/mission.h"
+
+namespace rr {
+
+class Game {
+public:
+    // Saved games lie in save_folder. paks and renderer outlive the game. Throws std::runtime_error.
+    Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder);
+
+    // One event of the mouse or keyboard, x and y in the 640x480 picture; a pointer that left is at -1, -1. While the
+    // doors move only the keys held are noted.
+    void input(const Event& event);
+    // 1/kFramesPerSecond of a second passes.
+    void frame();
+    // The 640x480 picture at (x, y) of the open frame, scale times as large.
+    void draw(float x = 0, float y = 0, float scale = 1);
+
+    Menu& menu() { return menu_; }
+    Mission* mission() { return mission_.get(); }  // null in the menu
+    bool doors() const { return step_ >= 0; }
+    bool quit() const { return menu_.quit(); }
+    // A mission without rules yet has no pointer of its own and shows the system's.
+    bool system_pointer() const { return mission_ && !mission_->world(); }
+    std::vector<std::string> take_sounds();
+    std::vector<std::string> take_unbuilt() { return menu_.take_unbuilt(); }
+
+private:
+    // What lies behind the doors once they are shut.
+    enum class Behind { kRestart, kDebriefing, kOpen };
+    void start_mission(int level);
+    void shut_doors(int level, Behind behind);
+    int covered() const;  // how far each half of the door is in, 0 to 320
+    void draw_doors(float x, float y, float scale);
+
+    const PakSet& paks_;
+    Renderer& renderer_;
+    Menu menu_;
+    Font big_;
+    std::unique_ptr<Mission> mission_;
+    int level_ = 1;                 // of mission_
+    std::optional<Report> report_;  // of mission_, once won
+    std::set<int> held_;
+    int pointer_x_ = -1, pointer_y_ = -1;
+    int menu_texture_ = 0, door_texture_ = 0;
+    int clock_ = 0;  // sixtieths of a millisecond
+    int step_ = -1;  // frames the doors have moved, -1 without doors
+    bool closing_ = false;
+    Behind behind_ = Behind::kOpen;
+    std::vector<std::string> sounds_;
+};
+
+}  // namespace rr

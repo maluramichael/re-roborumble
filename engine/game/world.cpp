@@ -119,6 +119,7 @@ bool World::order(int player, int weapon, int legs) {
 
 void World::tick() {
     constexpr int kFlashTicks = 35;  // adjust.ini: shooting_frames_no
+    ++ticks_;
     blasts_.clear();
     for (Robot& r : robots_) {
         r.struck = false;
@@ -153,6 +154,7 @@ void World::tick() {
 void World::add(const Robot& robot) {
     robots_.push_back(robot);
     robots_.back().hp = robots_.back().max_hp = energy_.at(robot.legs);
+    robots_.back().born = ticks_;
     mark(static_cast<int>(robots_.size()) - 1);
 }
 

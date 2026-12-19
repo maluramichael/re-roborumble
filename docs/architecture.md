@@ -17,7 +17,7 @@ app        command line, wiring, main loop, sound
 
 | Folder | Responsibility | Depends on |
 |---|---|---|
-| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, composed at 640x480; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing; `light.cpp`: light and shadows as the original computes them; `mission.cpp`: the 3D view of a running mission (camera, bases, robots from the models of `robots/`); `world.cpp`: the rules of a mission without graphics (parts, funds, production, walking); `grid.cpp`: the cells of a map and what blocks them; `path.cpp`: the path finder | assets, gfx |
+| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, the debriefing and the saved games, composed at 640x480; `game.cpp`: menu, mission and the doors between them, fed with the events of a player; `report.cpp`: what a won mission reports and pays; `save.cpp`: saved campaigns; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing; `light.cpp`: light and shadows as the original computes them; `mission.cpp`: the 3D view of a running mission (camera, bases, robots from the models of `robots/`); `world.cpp`: the rules of a mission without graphics (parts, funds, production, walking); `grid.cpp`: the cells of a map and what blocks them; `path.cpp`: the path finder | assets, gfx |
 | `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt`, `map.cpp`: the files of a map and `obstcls.dat`, `mesh.cpp`: `.msh` and `.msa` | |
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
 | `engine/platform` | Win32 window | anvil |
@@ -34,14 +34,14 @@ Fighting, the computer of a mission and its end are in `engine/game/combat.cpp`;
 2. `PakSet` indexes all archives once and reads entries on demand.
 3. `Menu` turns mouse and key events into the next label of a talk and paints the result into an `Image` (0xAARRGGBB) in software, as the original does.
 The preview inside it is drawn through the same `Renderer` interface by a second, off screen software renderer that `Menu` owns.
-4. `app` puts that image into a texture; `Renderer` draws it at the largest whole scale and presents the frame.
+4. `Game` puts that image into a texture or draws the running `Mission`; `app` hands it the window events, asks for 60 frames a second and presents what it draws.
 
 The contract between the program and a renderer is `engine/gfx/renderer.h`. Both backends must produce the same pixels: pixel centres at x + 0.5, top-left fill rule, vertices snapped to 1/16 pixel, point sampling, wrapping and perspective-correct texture coordinates, a 24 bit depth buffer that grows towards the eye (the later of two equal surfaces wins), `clear_depth` between layers. A vertex carries a light colour that both backends interpolate and multiply onto the texel the same way (`light.hlsl`). The shared rules are in the header (`snap`, `depth_value`, `kTexelNudge`). Projection and clipping at `kNearDepth` happen in the caller; a backend only rasterizes. `gfx_renderers_match` compares the two on test geometry, `preview_renders_every_map` on all 44 maps.
 
 ## Rules
 
 - XP: toolset `v141_xp`, 32 bit, static runtime. Direct3D 9 is loaded at run time, nothing newer than XP is linked.
-- Only `platform`, the renderer backends and `app` include `windows.h`; `assets` uses it for wide file names.
+- Only `platform`, the renderer backends and `app` include `windows.h`; `assets` and `game/save.cpp` use it for wide file names.
 - Only `assets` knows where bytes come from.
 - Tests and agent runs use the background mode (`ROBORUMBLE_BACKGROUND=1` or `-background`): the window is off screen and never activated, there are no dialogs.
 - Errors go to `roborumble.log` next to the program.
@@ -52,6 +52,7 @@ The contract between the program and a renderer is `engine/gfx/renderer.h`. Both
 |---|---|
 | change a talk or the menu picture | `engine/game/`, `tests/test_menu.cpp`, compare with `tools/oracle/scenarios/menu.txt` and `briefing.txt`, `briefing-b.txt` |
 | change the build screen or the view's funds, messages and production | `engine/game/shop.cpp`, `tests/test_mission.cpp`, compare with `tools/oracle/scenarios/build.txt` |
+| change the end of a mission, the debriefing or saving | `engine/game/game.cpp`, `report.cpp`, `save.cpp`, `tests/test_game.cpp`, compare with `tools/oracle/scenarios/end-won.txt` and `end-lost.txt` |
 | add a command line switch | `app/options.cpp`, `tests/test_app.cpp` |
 | read another file format | `engine/assets/`, a case in `tests/` that reads every such file |
 | draw something new | `engine/gfx/renderer.h`, both backends |

@@ -70,7 +70,9 @@ public:
     // One event of the mouse or keyboard, x and y in the 640x480 picture, with the keys held. The left button selects
     // by click and by frame and sends the selected robots, the right one deselects, 1 to 6 bring a group back, with
     // Shift they keep one. Space opens the build screen: a click takes a weapon or legs, a click on the robot in the
-    // middle or Enter orders it; space, Esc or the right button close it. Does nothing in a mission without rules.
+    // middle or Enter orders it; space, Esc or the right button close it. Shift+W+N wins and Shift+L+S loses, the
+    // cheats of the original. Once won or lost the mission only takes Enter, which ends it. Does nothing in a mission
+    // without rules.
     void input(const Event& event, const std::set<int>& held);
     // Indices into world()->robots().
     const std::set<size_t>& selected() const { return selected_; }
@@ -88,6 +90,10 @@ public:
     void look(const Camera& camera);
     // The build screen is open instead of the map; the game goes on behind it.
     bool building() const { return building_; }
+    // Won or lost and the message put away with Enter.
+    bool ended() const { return ended_; }
+    // How long the game has run.
+    int seconds() const { return frames_ / kFramesPerSecond; }
     // The weapon and legs chosen there, as the numbers of reflux.ini.
     std::pair<int, int> chosen() const { return {chosen_weapon_, chosen_legs_}; }
     // Frames the build screen was open so far: its models turn and walk with them.
@@ -180,6 +186,10 @@ private:
     void advance_hud(const World& world, size_t robots_before);
     void draw_shop(float x, float y, float scale);
     void draw_hud(float x, float y, float scale);
+    // The tip line at the foot of the picture: a number of lang.ini.
+    void draw_tip(float x, float y, float scale, int number);
+    void draw_end(float x, float y, float scale);
+    bool over() const { return world_ && world_->outcome() != Outcome::kRunning; }
     // Rectangle of the 640x480 picture, the last column and row included.
     void fill(int texture, float x, float y, float scale, int x1, int y1, int x2, int y2);
     // The corner brackets about a box, their legs length pixels long.
@@ -212,6 +222,7 @@ private:
     Camera camera_{}, from_{}, to_{};
     float flight_ = 0;  // 0 to 1
     int frames_ = 0;
+    bool ended_ = false;
 
     // The commands of the player.
     std::set<size_t> selected_, before_drag_;
@@ -228,7 +239,7 @@ private:
 
     // The build screen and the production on the view.
     std::string lang_;
-    Letters yellow_, red_, small_;  // eusml1, eusml3, plain
+    Letters yellow_, red_, small_, big_;  // eusml1, eusml3, plain, bigfont
     int shop_picture_ = 0, shop_pointer_ = 0, line_red_ = 0, box_red_ = 0, box_line_ = 0;
     bool building_ = false;
     int chosen_weapon_ = -1, chosen_legs_ = -1;
