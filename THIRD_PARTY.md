@@ -30,3 +30,16 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## FFmpeg
+
+https://ffmpeg.org, version 7.1.1. Copyright (c) 2009 Maxim Poliakovski (`libavcodec/indeo5.c`, `indeo5data.h`,
+`ivi.c`, `ivi.h`), Copyright (c) 2009-2011 Maxim Poliakovski (`ivi_dsp.c`). License: GNU Lesser General Public
+License 2.1 or later (https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html).
+
+`engine/assets/indeo5.cpp` is our own Indeo 5 decoder, written after the description of the bitstream that these
+files give. `engine/assets/indeo5_tables.h` holds constants of the format (run/value maps, quantization tables)
+with the values taken from them. No FFmpeg file is in the repository and nothing of FFmpeg is linked.
+
+The `ffmpeg` program is also the reference of the video tests: `tools/video_ref.py` runs it on your own copy of the
+game, and only its checksums are committed (`tests/video_ref.h`).

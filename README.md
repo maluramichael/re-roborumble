@@ -7,18 +7,20 @@
 An own engine for Robo Rumble (Metropolis Software / TopWare, 1998), written in C++ for Windows XP and later. It reads the data files of your own copy of the game. It contains no code from the original executables and no game data.
 
 <!-- status:start -->
-**Features: 40 of 160 (25 %).** Data 7/8, Platform 4/5, Audio and video 0/6, Menus 5/13, Economy 4/8, Build screen 3/4, Battle 9/12, Camera 4/10, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 2/8, Brainpower weapons 1/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 1/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-19 22:33, details in [docs/progress.md](docs/progress.md).
+**Features: 42 of 161 (26 %).** Data 7/8, Platform 4/5, Audio and video 2/7, Menus 5/13, Economy 4/8, Build screen 3/4, Battle 9/12, Camera 4/10, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 2/8, Brainpower weapons 1/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 1/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-19 23:11, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
 ## Status
 
-The first mission of Red Star can be played to its end. The program starts like the original with the president's talk and the choice of the side (Red Star or Terraflux), then the briefing room: the talks, the main menu with the robot, and the briefing of the first mission with its map preview. Starting the mission shows its map in 3D: the flight to your base with its vortex, then scrolling, turning, zooming and tilting. The robots of the enemy wait until one of them sees you, then all of them attack. You build your own robots on the build screen (`Space`) from the chain gun or rocket launcher and two legs, at the original price and production time, select them with a click or a frame, group them (`Shift` and `1` to `6`) and send them with a click on the ground or attack with a click on an enemy; the right button deselects. Robots aim and fire on their own at enemies in range and sight, with the damage, range and reload times of the original. More than two lost robots lose the mission, destroying all enemies wins it; `Enter` ends it, and `Shift`+`W`+`N` or `Shift`+`L`+`S` win or lose at once, as in the original. A lost mission starts over. A victory brings the report of your advisor, pays the bonuses of the original into your account and lets you save the campaign and load it again; the saved games are the engine's own files (`rr-save1.txt` to `rr-save9.txt` next to the program), those of the original are not read. The second mission has no rules yet and only shows its map. They find their way as in the original. The mini map, the base energy bar and the part descriptions are missing. Multiplayer and the settings are reported as not built yet. It draws with Direct3D 9 or with its own software renderer; on the game data they agree on all but a handful of pixels.
+The first mission of Red Star can be played to its end. Started without films (the default), the program begins with the president's talk; with them it shows the logos and the intro with its subtitles first, as the original does. Then come the choice of the side (Red Star or Terraflux), then the briefing room: the talks, the main menu with the robot, and the briefing of the first mission with its map preview. Starting the mission shows its map in 3D: the flight to your base with its vortex, then scrolling, turning, zooming and tilting. The robots of the enemy wait until one of them sees you, then all of them attack. You build your own robots on the build screen (`Space`) from the chain gun or rocket launcher and two legs, at the original price and production time, select them with a click or a frame, group them (`Shift` and `1` to `6`) and send them with a click on the ground or attack with a click on an enemy; the right button deselects. Robots aim and fire on their own at enemies in range and sight, with the damage, range and reload times of the original. More than two lost robots lose the mission, destroying all enemies wins it; `Enter` ends it, and `Shift`+`W`+`N` or `Shift`+`L`+`S` win or lose at once, as in the original. A lost mission starts over. A victory brings the report of your advisor, pays the bonuses of the original into your account and lets you save the campaign and load it again; the saved games are the engine's own files (`rr-save1.txt` to `rr-save9.txt` next to the program), those of the original are not read. The second mission has no rules yet and only shows its map. They find their way as in the original. The mini map, the base energy bar and the part descriptions are missing. Multiplayer and the settings menu are reported as not built yet. It draws with Direct3D 9 or with its own software renderer; on the game data they agree on all but a handful of pixels.
 
 ## Running it
 
-Put `roborumble.exe` into your Robo Rumble folder and start it. It finds the data of an installed copy, the GOG version and the CD layout. The menu is played with the mouse; the arrow keys and `Enter` work too, `Esc` skips the intro, and in the briefing room it asks to quit.
+Put `roborumble.exe` into your Robo Rumble folder and start it. It finds the data of an installed copy, the GOG version and the CD layout. The menu is played with the mouse; the arrow keys and `Enter` work too, `Esc` skips the president's talk, and in the briefing room it asks to quit.
+
+The logos and intro films are skipped by default. Set `skip_intro = 0` in `roborumble.ini` next to the program to see them; a click, `Esc` or `Space` ends the logos or the intro. The GOG version comes without films.
 
 | Switch | Effect |
 |---|---|
@@ -26,7 +28,8 @@ Put `roborumble.exe` into your Robo Rumble folder and start it. It finds the dat
 | `-renderer d3d9\|gdi\|auto` | default `auto`: Direct3D 9, software if that fails |
 | `-shot <file.png>` | write one frame to a PNG and quit, window hidden |
 | `-quit <frames>` | quit after that many frames, window hidden |
-| `-background` | window off screen, no dialogs |
+| `-background` | window off screen, no dialogs; films run as in the original and `roborumble.ini` is not read |
+| `-skipintro` | no logos and intro films |
 
 ## Building
 

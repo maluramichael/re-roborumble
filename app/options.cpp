@@ -1,6 +1,8 @@
 #include "options.h"
 
+#include <cstdlib>
 #include <cwchar>
+#include <fstream>
 
 namespace rr {
 
@@ -14,6 +16,10 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
         const std::wstring& name = args[i];
         if (name == L"-background") {
             out.background = true;
+            continue;
+        }
+        if (name == L"-skipintro") {
+            out.skip_intro = true;
             continue;
         }
         if (name != L"-data" && name != L"-shot" && name != L"-renderer" && name != L"-quit")
@@ -40,6 +46,24 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
         }
     }
     return {};
+}
+
+bool skip_intro_setting(const std::wstring& path) {
+    bool ends_line = true;
+    {
+        std::ifstream ini(path);
+        for (std::string line; std::getline(ini, line);) {
+            ends_line = !ini.eof();
+            const size_t key = line.find_first_not_of(" \t"), equals = line.find('=');
+            if (key == std::string::npos || equals == std::string::npos || line.compare(key, 10, "skip_intro") != 0)
+                continue;
+            if (line.find_first_not_of(" \t", key + 10) != equals) continue;  // a longer key
+            return std::atoi(line.c_str() + equals + 1) != 0;
+        }
+    }
+    std::ofstream ini(path, std::ios::app);  // a folder that cannot be written keeps the default
+    ini << (ends_line ? "" : "\n") << "skip_intro = 1\n";
+    return true;
 }
 
 }  // namespace rr

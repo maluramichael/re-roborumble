@@ -5,6 +5,7 @@
   "app_clicks_to_quit",
   "app_options",
   "app_reports_missing_data",
+  "app_setting_skip_intro",
   "app_shot_same_in_both_renderers",
   "app_starts_and_quits",
   "autopilot_wins_the_first_mission",
@@ -17,6 +18,8 @@
   "corners_of_obstacles_share_their_light",
   "dialog_reads_and_runs_a_script",
   "dialogs_of_the_game_run",
+  "films_run_in_order_and_skip_by_group",
+  "films_subtitle_lines",
   "gfx_depth",
   "gfx_fill_rule",
   "gfx_png",
@@ -47,6 +50,8 @@
   "robots_block_each_other",
   "texture_decodes_all",
   "texture_decodes_formats",
+  "video_films_as_ffmpeg_decodes_them",
+  "video_rejects_broken_data",
   "weapons_of_a1_do_the_damage_of_the_original",
   "window_background_offscreen",
   "world_builds_robots_in_a1",
@@ -169,6 +174,10 @@
   "textures": [
    702,
    702
+  ],
+  "video_frames": [
+   3845,
+   3845
   ]
  }
 }

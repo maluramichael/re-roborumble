@@ -5,6 +5,7 @@
 
 #include "assets/picture.h"
 #include "assets/text.h"
+#include "re/vk.h"
 
 namespace rr {
 namespace {
@@ -14,13 +15,22 @@ constexpr int kLevelBaseline = 110;  // of "LEVEL %d" on the door
 
 }  // namespace
 
-Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder)
+Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, const std::wstring& films_folder)
     : paks_(paks),
       renderer_(renderer),
       menu_(paks, std::move(save_folder)),
       big_(paks.read("bigfont.pcx"), paks.read("bigfont.fnt")) {
     menu_texture_ = renderer_.add_texture(menu_.picture());
     door_texture_ = renderer_.add_texture(menu_.picture());  // same size, painted when the doors are needed
+    if (films_folder.empty()) return;
+    films_ = std::make_unique<Films>(paks_, films_folder);
+    film_texture_ = renderer_.add_texture(menu_.picture());
+    end_films();
+}
+
+void Game::end_films() {
+    if (auto sound = films_->take_sound()) film_sound_ = std::move(sound);
+    if (films_->done()) films_.reset();
 }
 
 void Game::input(const Event& event) {
@@ -41,6 +51,16 @@ void Game::input(const Event& event) {
             break;
         default:
             break;
+    }
+    if (films_) {
+        const bool key =
+            event.type == Event::Type::kKey && !repeated && (event.key == re::kVkEscape || event.key == re::kVkSpace);
+        if (event.type == Event::Type::kMove && event.x >= 0) menu_.move(event.x, event.y);
+        if (key || event.type == Event::Type::kClick || event.type == Event::Type::kRightClick) {
+            films_->skip();
+            end_films();
+        }
+        return;
     }
     if (doors()) return;
     if (mission_) {
@@ -86,6 +106,11 @@ int Game::covered() const {
 }
 
 void Game::frame() {
+    if (films_) {
+        films_->tick();
+        end_films();
+        return;
+    }
     if (doors()) {
         ++step_;
         if (closing_ && covered() >= 320) {
@@ -118,6 +143,11 @@ void Game::frame() {
 }
 
 void Game::draw(float x, float y, float scale) {
+    if (films_) {
+        if (films_->changed()) renderer_.update_texture(film_texture_, films_->picture());
+        renderer_.draw_quad(film_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
+        return;
+    }
     if (mission_) {
         mission_->draw(x, y, scale);
     } else {

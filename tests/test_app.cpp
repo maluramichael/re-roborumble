@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/pak.h"
 #include "options.h"
 #include "re/test.h"
 #include "support.h"
@@ -38,6 +39,27 @@ RE_TEST(app_options) {
     check(!rr::parse_options({L"-renderer", L"x"}, options).empty(), "unknown renderer");
     check(!rr::parse_options({L"-data"}, options).empty(), "missing value");
     check(!rr::parse_options({L"-nope"}, options).empty(), "unknown switch");
+    check(!options.skip_intro && rr::parse_options({L"-skipintro"}, options).empty() && options.skip_intro,
+          "-skipintro");
+}
+
+RE_TEST(app_setting_skip_intro) {
+    const std::wstring ini = rr::test::temp_folder(L"ini") + L"\\roborumble.ini";
+    DeleteFileW(ini.c_str());
+    const auto text = [&] {
+        const std::vector<uint8_t> data = rr::test::read_file(ini);
+        return std::string(data.begin(), data.end());
+    };
+    check(rr::skip_intro_setting(ini), "on by default");
+    check(text().find("skip_intro = 1") != std::string::npos, "and written down");
+    const std::string off = "skip_intro_more = 1\nother=7\n  skip_intro=0";
+    rr::test::write_file(ini, {off.begin(), off.end()});
+    check(!rr::skip_intro_setting(ini), "0 is off");
+    check(text() == off, "a file that says it stays as it was");
+    const std::string without = "other=7";
+    rr::test::write_file(ini, {without.begin(), without.end()});
+    check(rr::skip_intro_setting(ini) && text().rfind("other=7", 0) == 0, "other lines stay");
+    check(rr::skip_intro_setting(ini), "and what was added is read back");
 }
 
 RE_TEST(app_reports_missing_data) {
@@ -50,8 +72,8 @@ RE_TEST_DATA(app_shot_same_in_both_renderers) {
     for (const std::wstring renderer : {L"d3d9", L"gdi"}) {
         const std::wstring png = folder + L"\\" + renderer + L".png";
         DeleteFileW(png.c_str());
-        const int code = run_game(L"-data \"" + rr::test::widen(game_dir) + L"\" -renderer " + renderer + L" -shot \"" +
-                                  png + L"\"");
+        const int code = run_game(L"-data \"" + rr::test::widen(game_dir) + L"\" -skipintro -renderer " + renderer +
+                                  L" -shot \"" + png + L"\"");
         check(code == 0, "-shot exits with 0, got " + std::to_string(code));
         const std::vector<uint8_t> data = rr::test::read_file(png);
         check(data.size() > 640 * 480, "a 640x480 picture");
@@ -86,9 +108,12 @@ RE_TEST_DATA(app_clicks_to_quit) {
         Sleep(10);
     }
     check(window != nullptr, "its window");
-    // The eight sentences of the president, the Red Star leader, the button of Zuom IV; then greeting, "Spiel
+    // A click each ends the logos and the intro (without films in the game's folder there is nothing to end). Then the
+    // eight sentences of the president, the Red Star leader, the button of Zuom IV; then greeting, "Spiel
     // verlassen", the question, "Ja.", goodbye.
-    std::vector<POINT> clicks(8, {320, 440});
+    const std::wstring film = rr::find_pak_folder(rr::test::widen(game_dir)) + L"/../PAK2/topware.avi";
+    const bool films = GetFileAttributesW(film.c_str()) != INVALID_FILE_ATTRIBUTES;
+    std::vector<POINT> clicks(films ? 10 : 8, {320, 440});
     for (const POINT& at : {POINT{530, 130}, {360, 435}, {200, 250}, {300, 171}, {200, 250}, {300, 145}, {200, 250}})
         clicks.push_back(at);
     for (const POINT& at : clicks)

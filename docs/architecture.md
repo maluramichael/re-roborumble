@@ -1,6 +1,6 @@
 # Architecture
 
-An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. Today the first mission of Red Star plays from the president's talk to the debriefing; the other missions have no rules yet.
+An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. Today the first mission of Red Star plays from the logos to the debriefing; the other missions have no rules yet.
 
 ## Layers
 
@@ -17,8 +17,8 @@ app        command line, wiring, main loop, sound
 
 | Folder | Responsibility | Depends on |
 |---|---|---|
-| `engine/game` | `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, the debriefing and the saved games, composed at 640x480; `game.cpp`: menu, mission and the doors between them, fed with the events of a player; `report.cpp`: what a won mission reports and pays; `save.cpp`: saved campaigns; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing; `light.cpp`: light and shadows as the original computes them; `mission.cpp`: the 3D view of a running mission (camera, bases, robots from the models of `robots/`); `world.cpp`: the rules of a mission without graphics (parts, funds, production, walking); `grid.cpp`: the cells of a map and what blocks them; `path.cpp`: the path finder | assets, gfx |
-| `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt`, `map.cpp`: the files of a map and `obstcls.dat`, `mesh.cpp`: `.msh` and `.msa` | |
+| `engine/game` | `films.cpp`: the logos and the intro before the menu, with their subtitles; `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, the debriefing and the saved games, composed at 640x480; `game.cpp`: menu, mission and the doors between them, fed with the events of a player; `report.cpp`: what a won mission reports and pays; `save.cpp`: saved campaigns; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing; `light.cpp`: light and shadows as the original computes them; `mission.cpp`: the 3D view of a running mission (camera, bases, robots from the models of `robots/`); `world.cpp`: the rules of a mission without graphics (parts, funds, production, walking); `grid.cpp`: the cells of a map and what blocks them; `path.cpp`: the path finder | assets, gfx |
+| `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt`, `map.cpp`: the files of a map and `obstcls.dat`, `mesh.cpp`: `.msh` and `.msa`, `avi.cpp`: the films' container, `indeo5.cpp`: their pictures | |
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
 | `engine/platform` | Win32 window | anvil |
 | `app` | switches (`options.cpp`), main loop (`main.cpp`) | everything above |
@@ -32,9 +32,10 @@ Fighting, the computer of a mission and its end are in `engine/game/combat.cpp`;
 
 1. `find_pak_folder` looks for the archives below the game folder (installed, GOG or CD layout).
 2. `PakSet` indexes all archives once and reads entries on demand.
-3. `Menu` turns mouse and key events into the next label of a talk and paints the result into an `Image` (0xAARRGGBB) in software, as the original does.
+3. `Films` decodes the film on screen into the same kind of `Image`; its sound goes to `app` as a WAV file in memory. `Game` runs it before the menu unless the player skips films (`skip_intro` in `roborumble.ini`, `-skipintro`).
+4. `Menu` turns mouse and key events into the next label of a talk and paints the result into an `Image` (0xAARRGGBB) in software, as the original does.
 The preview inside it is drawn through the same `Renderer` interface by a second, off screen software renderer that `Menu` owns.
-4. `Game` puts that image into a texture or draws the running `Mission`; `app` hands it the window events, asks for 60 frames a second and presents what it draws.
+5. `Game` puts that image into a texture or draws the running `Mission`; `app` hands it the window events, asks for 60 frames a second and presents what it draws.
 
 The contract between the program and a renderer is `engine/gfx/renderer.h`. Both backends must produce the same pixels: pixel centres at x + 0.5, top-left fill rule, vertices snapped to 1/16 pixel, point sampling, wrapping and perspective-correct texture coordinates, a 24 bit depth buffer that grows towards the eye (the later of two equal surfaces wins), `clear_depth` between layers. A vertex carries a light colour that both backends interpolate and multiply onto the texel the same way (`light.hlsl`). The shared rules are in the header (`snap`, `depth_value`, `kTexelNudge`). Projection and clipping at `kNearDepth` happen in the caller; a backend only rasterizes. `gfx_renderers_match` compares the two on test geometry, `preview_renders_every_map` on all 44 maps.
 
@@ -53,6 +54,7 @@ The contract between the program and a renderer is `engine/gfx/renderer.h`. Both
 | change a talk or the menu picture | `engine/game/`, `tests/test_menu.cpp`, compare with `tools/oracle/scenarios/menu.txt` and `briefing.txt`, `briefing-b.txt` |
 | change the build screen or the view's funds, messages and production | `engine/game/shop.cpp`, `tests/test_mission.cpp`, compare with `tools/oracle/scenarios/build.txt` |
 | change the end of a mission, the debriefing or saving | `engine/game/game.cpp`, `report.cpp`, `save.cpp`, `tests/test_game.cpp`, compare with `tools/oracle/scenarios/end-won.txt` and `end-lost.txt` |
+| change the films, their places or subtitles | `engine/game/films.cpp`, `tests/test_films.cpp`; the decoder: `engine/assets/indeo5.cpp`, `tests/test_video.cpp`, `tools/video_ref.py` |
 | add a command line switch | `app/options.cpp`, `tests/test_app.cpp` |
 | read another file format | `engine/assets/`, a case in `tests/` that reads every such file |
 | draw something new | `engine/gfx/renderer.h`, both backends |

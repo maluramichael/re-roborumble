@@ -1,5 +1,7 @@
 add_library(rr_engine STATIC
+  assets/avi.cpp
   assets/font.cpp
+  assets/indeo5.cpp
   assets/map.cpp
   assets/mesh.cpp
   assets/pak.cpp
@@ -9,6 +11,7 @@ add_library(rr_engine STATIC
   game/command.cpp
   game/dialog.cpp
   game/effects.cpp
+  game/films.cpp
   game/game.cpp
   game/grid.cpp
   game/light.cpp

@@ -129,6 +129,30 @@ Alle Maße in Pixeln bei 640x480, umgesetzt in `engine/game/menu.cpp`.
 - Name eines Knopfs nach `talker_desc_timeout` (800 ms) an der Mausposition, Schrift `eusml2`.
 - Klickton `wav/menu1.wav`: **vermutet** aus den Aufrufstellen in der Exe, nicht gehört (das Orakel läuft stumm).
 
+## Filme vor dem Menü (belegt aus der Exe)
+
+Umgesetzt in `engine/game/films.cpp`, gelesen aus `rr_soft.exe` (Start `0x51d9e0`, Intro `0x4e3600`, Wiedergabe `0x4ebfb0`, Überblenden `0x4eb8d8`). Das Orakel kann keine Filme zeigen (sie scheitern dort absichtlich), Bildvergleiche gibt es deshalb nicht.
+
+| Film | Lage (x, y) | Zeilen | Untertitel (Grundlinie) |
+|---|---|---|---|
+| `topware.avi` | 0, 80 | jede | keine |
+| `logo.avi` | 80, 112 | jede | keine |
+| `rr-logo.avi` | 0, 60 | jede zweite | keine |
+| `intro0.avi` | 0, 60 | jede zweite | `intro0.dsc`, 405 |
+| `intro.avi` | 0, 40 | jede zweite | `intro.dsc`, 420 |
+| `intro1.avi` | 0, 60 | jede zweite | `intro1.dsc`, 360 |
+
+- „Jede zweite“: jede Filmzeile landet in jeder zweiten Bildschirmzeile, dazwischen bleibt Schwarz; waagerecht 1:1.
+- Esc oder Leertaste beendet die laufende Gruppe (Logos bzw. Intro). Die Engine nimmt zusätzlich den Mausklick (eigene Zutat).
+- Lief `intro1.avi` bis zum Ende, wartet das Original 4 Sekunden.
+- `intro0.avi` und `intro1.avi` sind ganz schwarz: nur Sprecher und Untertitel.
+- `.dsc`: erste Zeile `no=N`, dann `<Sekunden> -><Text>`, `@` bricht um, leerer Text löscht. Zeilen um x = 320 zentriert, Abstand Schrifthöhe + 5. Wechsel: der alte Text blendet über 4 Filmbilder nach Schwarz aus, dann der neue über 4 ein.
+- Welche Schrift das Original nimmt, ist nicht bestimmt: die Engine nimmt `eusml1` (**vermutet**).
+- Die Farbumrechnung macht im Original die Intel-DLL: die Engine rechnet BT.601 mit Schwarz bei 16 (**vermutet**).
+- Alle neun Filme bestehen nur aus Schlüsselbildern (ein Band je Ebene, eine Kachel). Der eigene Decoder liefert alle 3845 Bilder und den Ton bitgleich mit ffmpeg 7.1.1 (`tests/test_video.cpp`).
+- `outro.avi`, `outro2.avi` und `aliens.avi` gehören in die Kampagne und werden noch nicht gezeigt.
+- Die GOG-Fassung hat keine Filme (kein `PAK2`): dann beginnt das Programm mit dem Präsidenten.
+
 ## Vorspann und Anführerwahl (belegt am Bild des Originals)
 
 Umgesetzt in `engine/game/menu.cpp`.

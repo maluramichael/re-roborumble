@@ -24,8 +24,9 @@ Audio and video | Sound effects | -
 Audio and video | Positional sound in the mission | -
 Audio and video | Music tracks | -
 Audio and video | Voices of the menu characters | -
-Audio and video | Intro and other videos (Indeo 5) | -
-Audio and video | Skip intro setting | -
+Audio and video | Logos and intro films with subtitles (Indeo 5) | video_films_as_ffmpeg_decodes_them,films_run_in_order_and_skip_by_group
+Audio and video | Outro and alien films in the campaign | -
+Audio and video | Skip intro setting | app_setting_skip_intro,app_options,app_clicks_to_quit
 
 Menus | Main menu as a talk with Zuom IV | dialog_reads_and_runs_a_script,dialogs_of_the_game_run,menu_runs_and_renders,app_clicks_to_quit
 Menus | President's representative | briefing_leads_to_the_preview

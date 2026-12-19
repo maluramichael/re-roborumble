@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "game/films.h"
 #include "game/menu.h"
 #include "game/mission.h"
 
@@ -14,8 +15,9 @@ namespace rr {
 
 class Game {
 public:
-    // Saved games lie in save_folder. paks and renderer outlive the game. Throws std::runtime_error.
-    Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder);
+    // Saved games lie in save_folder. With a folder of films they run before the menu, as in the original. paks and
+    // renderer outlive the game. Throws std::runtime_error.
+    Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, const std::wstring& films_folder = {});
 
     // One event of the mouse or keyboard, x and y in the 640x480 picture; a pointer that left is at -1, -1. While the
     // doors move only the keys held are noted.
@@ -26,18 +28,22 @@ public:
     void draw(float x = 0, float y = 0, float scale = 1);
 
     Menu& menu() { return menu_; }
-    Mission* mission() { return mission_.get(); }  // null in the menu
+    const Films* films() const { return films_.get(); }  // null once they are over
+    Mission* mission() { return mission_.get(); }        // null in the menu
     bool doors() const { return step_ >= 0; }
     bool quit() const { return menu_.quit(); }
     // A mission without rules yet has no pointer of its own and shows the system's.
     bool system_pointer() const { return mission_ && !mission_->world(); }
     std::vector<std::string> take_sounds();
     std::vector<std::string> take_unbuilt() { return menu_.take_unbuilt(); }
+    // The sound of the films as a WAV file, when it changes; empty for silence.
+    std::optional<std::vector<uint8_t>> take_film_sound() { return std::exchange(film_sound_, std::nullopt); }
 
 private:
     // What lies behind the doors once they are shut.
     enum class Behind { kRestart, kDebriefing, kOpen };
     void start_mission(int level);
+    void end_films();  // once they are done
     void shut_doors(int level, Behind behind);
     int covered() const;  // how far each half of the door is in, 0 to 320
     void draw_doors(float x, float y, float scale);
@@ -46,12 +52,14 @@ private:
     Renderer& renderer_;
     Menu menu_;
     Font big_;
+    std::unique_ptr<Films> films_;
+    std::optional<std::vector<uint8_t>> film_sound_;
     std::unique_ptr<Mission> mission_;
     int level_ = 1;                 // of mission_
     std::optional<Report> report_;  // of mission_, once won
     std::set<int> held_;
     int pointer_x_ = -1, pointer_y_ = -1;
-    int menu_texture_ = 0, door_texture_ = 0;
+    int menu_texture_ = 0, door_texture_ = 0, film_texture_ = 0;
     int clock_ = 0;  // sixtieths of a millisecond
     int step_ = -1;  // frames the doors have moved, -1 without doors
     bool closing_ = false;

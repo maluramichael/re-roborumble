@@ -1,4 +1,4 @@
-// roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-shot <png>] [-quit <frames>] [-background]
+// roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-shot <png>] [-quit <frames>] [-background] [-skipintro]
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
 // 3 no game data. Errors also go to roborumble.log next to the program.
 #include <windows.h>
@@ -56,7 +56,17 @@ void play(const rr::PakSet& paks, const std::vector<std::string>& sounds) {
     PlaySoundA(reinterpret_cast<LPCSTR>(data.data()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
 }
 
-// The menu and the missions, at the largest whole scale that fits.
+// The sound of a film, in place of whatever plays; an empty one stops it. Silent in background mode.
+void play_film(std::vector<uint8_t> wav) {
+    static std::vector<uint8_t> playing;  // PlaySound reads the memory while it plays
+    if (rr::background_mode()) return;
+    PlaySoundA(nullptr, nullptr, 0);
+    playing = std::move(wav);
+    if (!playing.empty())
+        PlaySoundA(reinterpret_cast<LPCSTR>(playing.data()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+}
+
+// The films, the menu and the missions, at the largest whole scale that fits.
 int run(const rr::Options& options) {
     const std::wstring folder = rr::find_pak_folder(options.data.empty() ? program_folder() : options.data);
     if (folder.empty())
@@ -72,7 +82,10 @@ int run(const rr::Options& options) {
     }
     re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
     std::srand(GetTickCount());  // the fact the advisor tells
-    rr::Game game(paks, *renderer, program_folder());
+    // Unattended runs take the films as the original does and read no settings.
+    const bool skip = options.skip_intro ||
+                      (!rr::background_mode() && rr::skip_intro_setting(program_folder() + L"\\roborumble.ini"));
+    rr::Game game(paks, *renderer, program_folder(), skip ? std::wstring() : folder + L"/../PAK2");
     const bool shot = !options.shot.empty();
     double due = 0;  // frames not run yet
 
@@ -99,6 +112,7 @@ int run(const rr::Options& options) {
         }
         window.show_pointer(game.system_pointer());
         play(paks, game.take_sounds());
+        if (auto wav = game.take_film_sound()) play_film(std::move(*wav));
         for (const std::string& what : game.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
 
         if (renderer->begin_frame(width, height, 0)) {
