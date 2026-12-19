@@ -51,7 +51,7 @@ Economy | Shop: three secret inventions | -
 Economy | Save and load between missions | -
 
 Build screen | Assemble a robot from chassis, weapon and booster | -
-Build screen | Production times at the base | -
+Build screen | Production times at the base | world_builds_robots_in_a1
 Build screen | Groups (Shift+1 to 6) | -
 
 Battle | Order robots (Enter or double click) | -

@@ -10,6 +10,7 @@ add_library(rr_engine STATIC
   game/menu.cpp
   game/mission.cpp
   game/preview.cpp
+  game/world.cpp
   gfx/d3d9_renderer.cpp
   gfx/png.cpp
   gfx/soft_renderer.cpp

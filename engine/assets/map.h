@@ -79,7 +79,15 @@ struct ObstacleClass {
     float light_mult = 1;  // lightMult of obstcls.ini
 };
 
+// A main base of maps/<name>/<name>.lgd: four of them, state 0 is none, state 3 has its vortex.
+constexpr int kBases = 4;
+struct Base {
+    int state, rings;
+    float x, y, z;
+};
+
 // All of these throw std::runtime_error on a file they cannot read.
+std::vector<Base> parse_lgd(const std::vector<uint8_t>& data);
 std::vector<std::string> map_names(const PakSet& paks);
 Battlefield load_battlefield(const PakSet& paks, const std::string& name);
 Map load_map(const PakSet& paks, const std::string& name);

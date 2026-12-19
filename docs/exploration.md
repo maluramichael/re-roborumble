@@ -227,6 +227,19 @@ Offen (Vergleich `06-a1-start` bis `10-a1-tilted`, über 1 % abweichende Pixel):
 - Affine Koordinaten auf einer Texelkante rundet die Grafikkarte anders als die Software: auf Spieldaten dürfen die Renderer in 1 von 50 000 Pixeln abweichen (`tests/support.h`), bei erfundenen Daten in keinem.
 - Geschwindigkeit: bei 640x480 braucht der Software-Renderer auf einem ausgelasteten Rechner 60 bis 90 ms je Bild.
 
+## Bauen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
+
+Umgesetzt in `engine/game/world.cpp`.
+
+- **Kosten** (`0x4b1c9c`): `MetalCost` der Waffe plus `MetalCost` der Beine aus `reflux.ini`, dazu je Extra ein fester Betrag aus der Exe (`0x4b1c64`: Nummer 6 kostet 300, 7 und 8 kosten 150, sonst 50; noch nicht gebaut). Der Baubildschirm zeigt für A1 die Preise 200 und 250, das passt.
+- **Bauzeit** (`0x4b1d50`): eine Gerade durch die Punkte aus `adjust.ini`, ganzzahlig: `prod_time_1 + (Kosten - prod_cost_1) * (prod_time_2 - prod_time_1) / (prod_cost_2 - prod_cost_1)`, in Takten. Der Kauftipp „schnellere Produktion“ nimmt 9/10 davon, die Rechnergegner haben in einzelnen Missionen kürzere Zeiten. `ProductionTimes` aus `level1.ini` geht nicht ein, `global_prod_time` nur im Mehrspieler.
+- **Warteschlange** (`0x4b1e90`, `0x4b2020`): bezahlt wird beim Bestellen, je Spieler zählt nur der erste Auftrag herunter.
+- **Takt** (`0x479561`): das Spiel rechnet `(Zeit seit dem Anker + 31) / 32` Takte und setzt den Anker nach 5 Takten neu. Bei 60 Bildern je Sekunde sind das 5 Takte in 8 Bildern (26,7 ms je Takt). Gemessen: MG auf 2-Bein (240 Takte) ist 384 Bilder nach dem Klick da, der Raketenwerfer auf 2-Bein (330 Takte) 528, beides auf 8 Bilder genau.
+- **Missionswerte** (Tabelle `0x52f4f0`, je Seite 20 Einträge, A1 `0x4f6270`): jede Mission setzt in Code die Mittel beider Spieler, A1: 1600. Waffen und Beine von A1 laut Baubildschirm: MG, Raketenwerfer, 2-Bein.
+- `.ir`: die neun Zeilen von A1 sind Spieler 1, Waffe 8 (Laser), Beine 8, ohne Extra.
+
+Offen: wo genau ein fertiger Robo erscheint und wie er von der Basis läuft; die Grenze `max_robots`; Mittel und Teile der übrigen Missionen.
+
 ## Werkzeuge
 
 ```sh

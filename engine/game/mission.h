@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/map.h"
 #include "assets/pak.h"
 #include "game/preview.h"
 
@@ -31,13 +32,6 @@ CameraRules parse_camera_rules(const std::vector<uint8_t>& adjust_ini);
 
 // One frame of the game on a map of width x height cells.
 void steer(Camera& camera, const Controls& controls, const CameraRules& rules, int width, int height);
-
-// A main base of maps/<name>/<name>.lgd: four of them, state 0 is none, state 3 has its vortex.
-struct Base {
-    int state, rings;
-    float x, y, z;
-};
-std::vector<Base> parse_lgd(const std::vector<uint8_t>& data);
 
 // The frames the game runs per second. The original has no limit of its own and runs with the screen.
 // ponytail: fixed; measure the original on a real screen if the speed of camera and vortex feels wrong.

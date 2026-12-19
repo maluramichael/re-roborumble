@@ -1,6 +1,7 @@
 // Helpers for the text files of the game: lines ending in CR LF, names without regard to case.
 #pragma once
 #include <cstdint>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -28,6 +29,21 @@ inline std::vector<std::string> split(const std::string& line, char separator) {
     std::vector<std::string> fields;
     for (std::string field; std::getline(in, field, separator);) fields.push_back(trimmed(field));
     return fields;
+}
+
+// The "name=value" lines of an .ini by name, the first one counts. With a section only the lines below "[section]".
+// Comments after a value stay on it.
+inline std::map<std::string, std::string> ini_values(const std::vector<uint8_t>& data,
+                                                     const std::string& section = {}) {
+    std::map<std::string, std::string> values;
+    bool inside = section.empty();
+    for (const std::string& line : text_lines(data)) {
+        if (line.front() == '[' && !section.empty()) inside = line.rfind('[' + section + ']', 0) == 0;
+        const size_t equals = line.find('=');
+        if (inside && equals != std::string::npos)
+            values.emplace(trimmed(line.substr(0, equals)), trimmed(line.substr(equals + 1)));
+    }
+    return values;
 }
 
 inline std::string lower(std::string s) {

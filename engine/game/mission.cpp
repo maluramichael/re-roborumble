@@ -16,26 +16,14 @@ namespace {
 
 constexpr float kTurn = 6.2831853f / 256;
 constexpr float kCell = 200;
-constexpr int kBases = 4;
-constexpr size_t kBaseRecord = 0x8c;
 // The pitch the camera keeps without free_camera, and where the flight to the base starts.
 constexpr float kLowestPitch = -35, kHighestPitch = -10, kFlightPitch = -45, kFlightHeading = 128;
 constexpr int kRingFrames = 200;
 
-std::map<std::string, float> ini_values(const std::vector<uint8_t>& data) {
-    std::map<std::string, float> values;
-    for (const std::string& line : text_lines(data)) {
-        const size_t equals = line.find('=');
-        if (equals != std::string::npos)  // the first one counts
-            values.emplace(trimmed(line.substr(0, equals)), std::strtof(line.c_str() + equals + 1, nullptr));
-    }
-    return values;
-}
-
-float value(const std::map<std::string, float>& values, const char* key) {
+float value(const std::map<std::string, std::string>& values, const char* key) {
     const auto found = values.find(key);
     if (found == values.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
-    return found->second;
+    return std::strtof(found->second.c_str(), nullptr);
 }
 
 // A heading of the original is a byte, halves round to even.
@@ -63,7 +51,7 @@ Controls controls_of(const std::set<int>& keys, int x, int y) {
 }
 
 CameraRules parse_camera_rules(const std::vector<uint8_t>& adjust_ini) {
-    const std::map<std::string, float> v = ini_values(adjust_ini);
+    const std::map<std::string, std::string> v = ini_values(adjust_ini);
     return {value(v, "zoom_speed"),        value(v, "rotate_speed"), value(v, "rotate_speed_factor"),
             value(v, "scroll_speed"),      value(v, "view_speed"),   value(v, "view_accuracy"),
             value(v, "max_zoom"),          value(v, "min_zoom"),     value(v, "board_frame"),
@@ -101,18 +89,6 @@ void steer(Camera& camera, const Controls& c, const CameraRules& r, int width, i
     camera.x = keep(round(camera.x), width);
     camera.y = keep(round(camera.y), height);
     camera.z = round(camera.z);
-}
-
-std::vector<Base> parse_lgd(const std::vector<uint8_t>& data) {
-    if (data.size() < kBases * kBaseRecord) throw std::runtime_error(".lgd: too short");
-    std::vector<Base> bases(kBases);
-    for (int i = 0; i < kBases; ++i) {
-        const uint8_t* record = data.data() + i * kBaseRecord;
-        bases[i].state = record[0];
-        std::memcpy(&bases[i].x, record + 0x0c, 3 * sizeof(float));
-        std::memcpy(&bases[i].rings, record + 0x28, sizeof(int32_t));
-    }
-    return bases;
 }
 
 Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& model, const std::string& animation,
@@ -165,7 +141,7 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
 Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : renderer_(renderer) {
     const std::string letter = side == 0 ? "a" : "b";
     const std::string name = letter + (level < 10 ? "-0" : "-") + std::to_string(level);
-    const std::map<std::string, float> v = ini_values(paks.read("adjust.ini"));
+    const std::map<std::string, std::string> v = ini_values(paks.read("adjust.ini"));
     rules_ = parse_camera_rules(paks.read("adjust.ini"));
 
     const Map map = load_map(paks, name);

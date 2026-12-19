@@ -2,6 +2,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <stdexcept>
 
 #include "assets/text.h"
@@ -137,6 +138,19 @@ Map load_map(const PakSet& paks, const std::string& name) {
         map.robots.push_back(r);
     }
     return map;
+}
+
+std::vector<Base> parse_lgd(const std::vector<uint8_t>& data) {
+    constexpr size_t kBaseRecord = 0x8c;
+    if (data.size() < kBases * kBaseRecord) throw std::runtime_error(".lgd: too short");
+    std::vector<Base> bases(kBases);
+    for (int i = 0; i < kBases; ++i) {
+        const uint8_t* record = data.data() + i * kBaseRecord;
+        bases[i].state = record[0];
+        std::memcpy(&bases[i].x, record + 0x0c, 3 * sizeof(float));
+        std::memcpy(&bases[i].rings, record + 0x28, sizeof(int32_t));
+    }
+    return bases;
 }
 
 std::map<std::string, ObstacleClass> load_obstacle_classes(const PakSet& paks) {
