@@ -1,6 +1,6 @@
 // The rules of a mission without graphics: the parts of reflux.ini, the funds of the players, the production at the
-// base and the walking of the robots, as read from rr_soft.exe and measured on the original (docs/exploration.md).
-// No fighting yet.
+// base, the walking and fighting of the robots and the end of the mission, as read from rr_soft.exe and measured on
+// the original (docs/exploration.md).
 #pragma once
 #include <array>
 #include <cstdint>
@@ -44,7 +44,32 @@ struct Robot {
     int waited = 0, steps = 0;  // ticks behind a walking robot, steps since the way was searched
     Tile target{};              // the cell asked for, which may be taken
     int rethink = 0;            // ticks until the way of a player's order is searched once more
+
+    // Fighting (engine/game/combat.cpp).
+    int hp = 0, max_hp = 0;   // destroyed below 0
+    bool dead = false;        // it stays in the list, so that the indices of the robots hold
+    int turret = 0;           // the head against the legs, 256 to a turn
+    int reload = 0;           // ticks until the head fires again
+    int settle = 0;           // and after that until it turns back
+    int look = 0;             // ticks until the head looks around again
+    int search = 0;           // counts up to the next choice of a target
+    int aim = -1;             // the robot the head aims at
+    int order = -1;           // the robot of an attack order
+    std::vector<int> seen{};  // the enemies in range and in sight at the last look
 };
+
+// A shot under way: a rocket or a bolt of the laser.
+struct Shot {
+    int player, power;
+    float x, y, dx, dy;  // dx and dy of one step
+    float left;          // world units it still flies
+    int steps;           // a tick, each tested for a hit
+    int delay;           // ticks until it leaves the head
+    bool walls;          // obstacles stop it
+    int age = 0;
+};
+
+enum class Outcome { kRunning, kWon, kLost };
 
 struct Order {
     int weapon, legs, ticks_left;
@@ -65,6 +90,14 @@ public:
     // The move order of the player: robots()[robot] walks to the cell, or to a free one near it. False if it has no
     // way.
     bool move(size_t robot, Tile to);
+    // The attack order: robots()[robot] goes after the enemy and fires at it. False if one of them is gone or they are
+    // of the same player.
+    bool attack(size_t robot, size_t victim);
+
+    // Lost with more than two robots of the human destroyed, won with none of the computer left.
+    Outcome outcome() const { return outcome_; }
+    int losses() const { return losses_; }
+    const std::vector<Shot>& shots() const { return shots_; }
 
     const ProductionRules& rules() const { return rules_; }
     bool offers_weapon(int weapon) const;
@@ -87,6 +120,17 @@ private:
     int step(int robot, Tile to);
     void turn(Robot& robot, float x, float y, int times) const;
 
+    void load_combat(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini);
+    int draw(int limit);
+    bool wall(Tile t) const;
+    bool in_sight(const Robot& from, const Robot& to) const;
+    void fight(int robot);
+    void shoot(int robot, int victim);
+    void fly();
+    void hurt(int robot, int power);
+    void alarm();
+    void settle();
+
     ProductionRules rules_;
     std::array<int, kPlayers> funds_{};
     std::array<std::deque<Order>, kPlayers> orders_;
@@ -98,6 +142,25 @@ private:
     std::vector<Robot> robots_;
     uint32_t weapons_ = 0, legs_ = 0;  // a bit per part the mission offers
     uint32_t random_ = 0;              // the random number of the game logic
+
+    struct Head {
+        int range = 0, reload = 0, turn = 10;
+    };
+    struct Ammo {
+        int power = 0, speed = 0;
+    };
+    struct Refund {
+        int amount, ticks_left;
+    };
+    std::array<Head, kParts> heads_{};
+    std::array<int, kParts> energy_{};
+    Ammo chain_, rocket_, laser_;
+    int damage_ = 100;  // percent of the firepower that is taken off
+    std::vector<Shot> shots_;
+    std::vector<Refund> refunds_;  // for the human, when the soul of a destroyed robot reaches the base
+    int losses_ = 0;
+    int thought_ = 0;  // ticks since the computer last thought
+    Outcome outcome_ = Outcome::kRunning;
 };
 
 }  // namespace rr

@@ -94,6 +94,7 @@ World::World(const PakSet& paks, int side, int level) {
     const Map map = load_map(paks, "a-01");
     grid_ = load_grid(paks, map, bases);
     occupant_.assign(grid_.flags.size(), -1);
+    load_combat(reflux, paks.read("adjust.ini"));
     for (const StartRobot& r : map.robots)
         add({r[2], r[3], r[4], r[5], (static_cast<float>(r[0]) + 0.5f) * kCell,
              (static_cast<float>(r[1]) + 0.5f) * kCell});
@@ -125,18 +126,25 @@ void World::tick() {
     }
     // The newest robot first, as in the list of the original.
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        if (robots_[i].dead) continue;
         walk(i);
         Robot& r = robots_[i];
         // The timer of an order runs only while the robot is under way.
         if (r.next < 0) r.rethink = 0;
-        if (r.rethink == 0) continue;
-        --r.rethink;
-        if (r.rethink == 0 && !plan(i, r.target, false, false)) stop(i);
+        if (r.rethink > 0) {
+            --r.rethink;
+            if (r.rethink == 0 && !plan(i, r.target, false, false)) stop(i);
+        }
+        fight(i);
     }
+    fly();
+    alarm();
+    settle();
 }
 
 void World::add(const Robot& robot) {
     robots_.push_back(robot);
+    robots_.back().hp = robots_.back().max_hp = energy_.at(robot.legs);
     mark(static_cast<int>(robots_.size()) - 1);
 }
 
@@ -147,8 +155,7 @@ size_t World::place(int player, int weapon, int legs, Tile at) {
 
 // If the cell drawn is taken, the robot waits for the next tick and another draw.
 void World::spawn(int player) {
-    random_ = (random_ * 0x33161 + 0x427) & 0xffff;
-    const Tile d = kSpawns[random_ & 15];
+    const Tile d = kSpawns[draw(16)];
     const Tile at{base_[player].x + d.x, base_[player].y + d.y};
     const Order& order = orders_[player].front();
     if (!grid_.inside(at) || !grid_.free(at, legs_mask(order.legs))) return;
@@ -181,7 +188,8 @@ void World::stop(int robot) {
 }
 
 bool World::move(size_t robot, Tile to) {
-    if (robot >= robots_.size() || !grid_.inside(to)) return false;
+    if (robot >= robots_.size() || robots_[robot].dead || !grid_.inside(to)) return false;
+    robots_[robot].order = -1;
     // The search of the player's order takes no notice of robots; the walk goes round them. A second later the
     // original searches the way once more.
     robots_[robot].rethink = 60;

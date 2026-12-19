@@ -41,7 +41,7 @@ Menus | Help screen (F1) | -
 Menus | Options | -
 Menus | Credits | -
 
-Economy | Mission budget, refund for destroyed robots | -
+Economy | Mission budget, refund for destroyed robots | a1_is_won_and_lost
 Economy | Dollar account between missions | -
 Economy | Records for time, base and efficiency | -
 Economy | Shop: parts and boosters | -
@@ -59,8 +59,8 @@ Battle | Robots in the mission view with walk and turn animation | mission_a1_dr
 Battle | Select robots by click and frame | mission_a1_selects_and_commands
 Battle | Order robots with a click on the ground | mission_a1_selects_and_commands
 Battle | Path finding on the tile grid | path_goes_round_a_wall,world_walks_robots_in_a1,robots_block_each_other,world_walks_as_the_original
-Battle | Line of sight and targeting | -
-Battle | Damage and destruction | -
+Battle | Line of sight and targeting | nothing_fires_through_a_wall,weapons_of_a1_do_the_damage_of_the_original
+Battle | Damage and destruction | weapons_of_a1_do_the_damage_of_the_original,a1_is_won_and_lost
 Battle | Explosions | -
 Battle | Base with three energy stages | -
 Battle | Alien defense near bases | -
@@ -96,8 +96,8 @@ Brainpower chassis | Hovercraft | -
 Brainpower chassis | Antigraviton | -
 Brainpower chassis | Cube | -
 
-Firepower weapons | Chain Gun | -
-Firepower weapons | Rocket Launcher | -
+Firepower weapons | Chain Gun | weapons_of_a1_do_the_damage_of_the_original
+Firepower weapons | Rocket Launcher | weapons_of_a1_do_the_damage_of_the_original
 Firepower weapons | Homing Missile | -
 Firepower weapons | Mine Spreader | -
 Firepower weapons | Oiler | -
@@ -105,7 +105,7 @@ Firepower weapons | Magneton | -
 Firepower weapons | Force Field | -
 Firepower weapons | Nuke | -
 
-Brainpower weapons | Laser | -
+Brainpower weapons | Laser | weapons_of_a1_do_the_damage_of_the_original
 Brainpower weapons | Pulse Gun | -
 Brainpower weapons | Eraser | -
 Brainpower weapons | Buzzer | -
@@ -138,7 +138,7 @@ Terrain | Tunnels | -
 Terrain | Pipes | -
 Terrain | Animated sky and ground | -
 
-Firepower campaign | Mission 1 with its enemy behaviour | -
+Firepower campaign | Mission 1 with its enemy behaviour | a1_enemies_attack_together,a1_is_won_and_lost
 Firepower campaign | Mission 2 with its enemy behaviour | -
 Firepower campaign | Mission 3 with its enemy behaviour | -
 Firepower campaign | Mission 4 with its enemy behaviour | -

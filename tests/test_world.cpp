@@ -60,9 +60,11 @@ RE_TEST_DATA(world_builds_robots_in_a1) {
     world.tick();
     check(world.robots().size() == enemies + 1, "the first one is built");
     const rr::Robot built = world.robots().back();
-    // The first draw of the logic's random number: 0x427 & 15 is 7, two cells right and one down of the base.
-    check(built.player == 0 && built.weapon == 0 && built.legs == 0 && built.x == 7500 && built.y == 1100,
+    // The base of the player is on cell 35,4; which cell around it is drawn by the random number of the logic.
+    const int column = static_cast<int>(built.x) / 200 - 35, row = static_cast<int>(built.y) / 200 - 4;
+    check(built.player == 0 && built.weapon == 0 && built.legs == 0 && std::max(std::abs(column), std::abs(row)) == 2,
           "two cells from the own base");
+    check(built.hp == 500 && built.max_hp == 500, "100 InitialEnergy of the legs, five hit points each");
     ticks(world, 329);
     check(world.robots().size() == enemies + 1, "not yet");
     world.tick();
@@ -123,7 +125,8 @@ RE_TEST_DATA(world_walks_robots_in_a1) {
     // The pipes and acid around the corner at the top left leave no way in.
     check(!world.move(robot, {2, 2}), "a closed corner");
     // Pipes lie between the base and both goals.
-    for (const rr::Tile goal : {rr::Tile{20, 20}, rr::Tile{5, 35}}) {
+    // (The bottom of the map belongs to the computer's robots, which would shoot the walker.)
+    for (const rr::Tile goal : {rr::Tile{20, 20}, rr::Tile{5, 14}}) {
         check(world.move(robot, goal), "has a way");
         const int took = walk(world, robot, rr::kStatic);
         const rr::Tile at = tile_of(world.robots()[robot]);
@@ -201,4 +204,129 @@ RE_TEST_DATA(robots_block_each_other) {
     const rr::Tile at = tile_of(world.robots()[walking]);
     check(at != taken && std::abs(at.x - taken.x) <= 1 && std::abs(at.y - taken.y) <= 1, "beside it");
     check(tile_of(world.robots()[standing]) == taken, "which stays");
+}
+
+namespace {
+
+// A robot of the player and one of the computer three cells apart on open ground, far from the robots of the map.
+struct Duel {
+    rr::World world;
+    size_t mine, other;
+    Duel(const rr::PakSet& paks, int weapon)
+        : world(paks, 0, 1), mine(world.place(0, weapon, 0, {17, 12})), other(world.place(1, 0, 0, {20, 12})) {}
+    // Ticks until the computer's robot loses hit points; how many.
+    int next_hit(int& ticks) {
+        const int before = world.robots()[other].hp;
+        ticks = 0;
+        do world.tick();
+        while (++ticks < 2000 && world.robots()[other].hp == before);
+        return before - world.robots()[other].hp;
+    }
+};
+
+}  // namespace
+
+RE_TEST_DATA(weapons_of_a1_do_the_damage_of_the_original) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    int ticks = 0;
+    // 70 percent of the firepower: chain gun 3 x 4, two rockets of 25 (17.5 rounds to 18), a bolt of 10.
+    Duel chain(paks, 0);
+    check(chain.next_hit(ticks) == 8, "chain gun");
+    check(chain.next_hit(ticks) == 8 && ticks == 36, "again after 36 ticks");
+    Duel rockets(paks, 1);
+    check(rockets.next_hit(ticks) == 36, "both rockets");
+    // They fly, and the other robot walks up meanwhile: the reload shows between two shots.
+    int first = 0, between = 0;
+    size_t before = rockets.world.shots().size();
+    for (int t = 1; between == 0 && t < 2000; ++t) {
+        rockets.world.tick();
+        const size_t now = rockets.world.shots().size();
+        if (now == 2 && before == 0) {
+            if (first == 0)
+                first = t;
+            else
+                between = t - first;
+        }
+        before = now;
+    }
+    check(between == 72, "again after 72 ticks");
+    Duel laser(paks, 8);
+    check(laser.next_hit(ticks) == 7, "the first bolt");
+    check(laser.next_hit(ticks) == 7 && ticks == 13, "the second one 13 ticks later");
+}
+
+RE_TEST_DATA(nothing_fires_through_a_wall) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    // Any obstacle with a free cell on both sides of it.
+    const rr::Grid& grid = world.grid();
+    rr::Tile wall{0, 0};
+    for (int y = 3; y < 20 && wall.x == 0; ++y)
+        for (int x = 2; x < grid.width - 2; ++x)
+            if ((grid.at({x, y}) & rr::kStatic) != 0 && grid.free({x - 1, y}, rr::kTaken) &&
+                grid.free({x + 1, y}, rr::kTaken)) {
+                wall = {x, y};
+                break;
+            }
+    check(wall.x != 0, "an obstacle");
+    const size_t mine = world.place(0, 0, 0, {wall.x - 1, wall.y});
+    const size_t other = world.place(1, 0, 0, {wall.x + 1, wall.y});
+    world.tick();
+    check(world.robots()[mine].aim < 0 && world.robots()[other].aim < 0, "they do not see each other");
+}
+
+// The computer's robots wait; once one of them sees an enemy, all of them go for it.
+RE_TEST_DATA(a1_enemies_attack_together) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const auto ordered = [&] {
+        return std::count_if(world.robots().begin(), world.robots().end(),
+                             [](const rr::Robot& r) { return r.player == 1 && r.order >= 0; });
+    };
+    ticks(world, 300);
+    check(ordered() == 0, "they wait");
+    const rr::Tile near = tile_of(world.robots().front());
+    const size_t scout = world.place(0, 0, 0, {near.x, near.y - 4});
+    ticks(world, 60);  // a look takes up to 39 ticks
+    check(ordered() == 9, "all nine");
+    check(world.robots()[scout].hp < 500 || world.robots()[scout].seen.size() > 0, "it is seen or hit");
+}
+
+// The end of the mission, both ways. Robots are put next to the computer's without paying for them.
+RE_TEST_DATA(a1_is_won_and_lost) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const bool strong : {false, true}) {
+        rr::World world(paks, 0, 1);
+        const std::vector<rr::Robot> enemies = world.robots();
+        std::printf("enemies at");
+        for (const rr::Robot& r : enemies) std::printf(" %d,%d", tile_of(r).x, tile_of(r).y);
+        std::printf("\n");
+        std::vector<size_t> mine;
+        const rr::Tile first = tile_of(enemies.front());
+        for (int ring = 3; ring < 9 && mine.size() < (strong ? 30u : 3u); ++ring)
+            for (int x = first.x - ring; x <= first.x + ring && mine.size() < (strong ? 30u : 3u); ++x) {
+                const rr::Tile at{x, first.y + ring};
+                if (world.grid().inside(at) && world.grid().free(at, rr::kTaken))
+                    mine.push_back(world.place(0, strong ? 1 : 0, 0, at));
+            }
+        const int funds = world.funds(0);
+        int t = 0;
+        while (world.outcome() == rr::Outcome::kRunning && ++t < 20000) {
+            world.tick();
+            // The player goes after the enemy that is left.
+            for (const size_t i : mine)
+                if (strong && t % 100 == 0 && world.robots()[i].order < 0)
+                    for (size_t e = 0; e < enemies.size(); ++e)
+                        if (world.attack(i, e)) break;
+        }
+        std::printf("%s after %d ticks, %d lost\n", world.outcome() == rr::Outcome::kWon ? "won" : "lost", t,
+                    world.losses());
+        if (strong) {
+            check(world.outcome() == rr::Outcome::kWon, "thirty rocket robots win");
+        } else {
+            check(world.outcome() == rr::Outcome::kLost && world.losses() == 3, "the third loss loses");
+            for (int i = 0; i < 400; ++i) world.tick();
+            check(world.funds(0) == funds + 3 * 200, "the funds of destroyed robots come back");
+        }
+    }
 }

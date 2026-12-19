@@ -26,7 +26,7 @@ app        command line, wiring, main loop, sound
 
 `tools/oracle` is not part of the engine: it runs the original with a stand-in `DDRAW.dll` that records its pictures (`docs/oracle.md`, German). Only there is anything hooked.
 
-Fighting and the missions will join `engine/game/world.cpp` and its neighbours.
+Fighting, the computer of a mission and its end are in `engine/game/combat.cpp`; the other missions will join them.
 
 ## Data flow
 

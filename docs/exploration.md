@@ -340,9 +340,40 @@ Umgesetzt in `engine/game/command.cpp`.
 
 Noch nicht gebaut:
 
-- Der Klick auf einen Gegner mit eigener Auswahl befiehlt im Original den Angriff, das kommt mit dem Kampf.
 - Die kleine Karte (Linksklick schickt hin, Rechtsklick springt hin), der Hinweis über dem Robo, die Meldung beim Speichern einer Gruppe („Gruppe 1 gespeichert. …“) und die Hinweiszeile unten.
 - Die Antworttöne der Robos.
+
+## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/combat.cpp`. Alles hier ist aus der Exe gelesen, **nicht** am Orakel nachgemessen.
+
+**Trefferpunkte.** `InitialEnergy` der Beine mal `initial_energy_base` (5), bei zwei Beinen 500. Zerstört ist ein Robo erst **unter** 0.
+
+**Schaden.** `base_damage` (70) Prozent der Feuerkraft, gerundet (halb zur geraden Zahl), mindestens 1. Booster ändern das (Feuerkraft mal 1,3, Schild mal 0,7), die Alien-Verteidigung teilt durch 5.
+
+| Waffe | Treffer | Reichweite | Nachladen | Geschoss |
+|---|---|---|---|---|
+| Chain Gun (0) | dreimal `fp:4`, also 8 | 1199 | 36 Takte | trifft sofort |
+| Raketenwerfer (1) | zwei Raketen zu `fp:25`, je 18 | 1400 | 72 Takte | 70 je Takt, 70 links und rechts versetzt |
+| Laser (8) | zwei Bolzen zu `fp:10`, je 7 | 2000 | 144 Takte | drei Schritte zu 40 je Takt, 200 voraus, 60 seitlich, nach 2 und 15 Takten |
+
+Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
+
+**Sehen.** Alle 20 bis 39 Takte (Spielzufall) prüft jeder Kopf die Gegner in Reichweite. Die Sichtlinie läuft über Viertelzellen; sie bricht an Zellen, die belegt sind und auf denen kein Robo steht, die Zellen der beiden Enden zählen nicht.
+
+**Zielen und Schießen.** Ohne Angriffsbefehl wird alle 30 Takte das nächste sichtbare Ziel gewählt. Der Kopf dreht sich mit seiner `TurnSpeed` (Vorgabe 10) und schießt, wenn er weniger als `targetting_tollerancy` (3) daneben zeigt, geladen ist und das Ziel in Reichweite sieht. 10 Takte nach dem Nachladen dreht er zurück.
+
+**Geschosse.** Sie fliegen geradeaus, wohin der Kopf zeigt, bis 1,1 mal die Entfernung beim Abschuss. Sie treffen den nächsten Robo eines anderen Spielers in 150 Einheiten. Raketen fliegen über Hindernisse, Laserbolzen bleiben ab 4 Takten Alter an ihnen hängen.
+
+**Angriffsbefehl.** Der Robo merkt sich den Gegner. Ein Robo des Computers läuft zu ihm hin, ein eigener nur, solange er nicht auf ihn zielt. Ein Laufbefehl hebt den Angriff auf.
+
+**Gegner in A1.** Alle 3 Takte: Sieht einer der Robos des Computers einen Gegner, bekommen alle ohne Befehl den Angriffsbefehl auf den nächsten davon.
+
+**Ende der Mission.** Verloren in A1 bei mehr als 2 zerstörten eigenen Robos (`Spielwissen` bestätigt). Gewonnen, wenn der Computer keinen Robo mehr hat und keinen baut.
+
+**Robo Funds.** Die Kosten eines zerstörten eigenen Robos kommen zurück, wenn seine Seele die Basis erreicht (`soul_delay` 60 Takte, dann der Flug mit 60 je Takt).
+
+**Vereinfacht oder offen:** Booster, die anderen Waffen, die Drall-Bahn junger Raketen, Schaden an Basen, die Höhe (Geschosse über Gräben) und die zusätzliche Dicke von Hindernissen an ihren Ecken fehlen. Die Dauer des Seelenflugs ist aus dem Ablauf **abgeleitet**. Schüsse und Explosionen sind noch nicht im Bild.
 
 ## Werkzeuge
 

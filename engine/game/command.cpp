@@ -92,6 +92,7 @@ std::optional<Box> Mission::box_of(const Robot& robot) const {
 std::optional<size_t> Mission::robot_at(const World& world, int x, int y) const {
     const std::vector<Robot>& robots = world.robots();
     for (size_t i = robots.size(); i-- > 0;) {
+        if (robots[i].dead) continue;
         const std::optional<Box> box = box_of(robots[i]);
         if (box && box->x1 < x && x < box->x2 && box->y1 < y && y < box->y2) return i;
     }
@@ -100,11 +101,11 @@ std::optional<size_t> Mission::robot_at(const World& world, int x, int y) const 
 
 bool Mission::own_selected(const World& world) const {
     return std::any_of(selected_.begin(), selected_.end(),
-                       [&](size_t i) { return world.robots()[i].player == kHuman; });
+                       [&](size_t i) { return world.robots()[i].player == kHuman && !world.robots()[i].dead; });
 }
 
-// An enemy can be selected too, to look at it; own and enemy robots do not mix unless own ones were there first.
-// ponytail: a click on an enemy with own robots selected orders the attack in the original; with the fighting.
+// An enemy can be selected too, to look at it; own and enemy robots do not mix unless own ones were there first. A
+// click on an enemy with own robots selected also sends them to attack it.
 void Mission::click(World& world, int x, int y, bool ctrl) {
     const std::vector<Robot>& robots = world.robots();
     const auto drop_others = [&] {
@@ -117,10 +118,13 @@ void Mission::click(World& world, int x, int y, bool ctrl) {
             if (!selected_.erase(*hit)) selected_.insert(*hit);
             return;
         }
-        if (robots[*hit].player != kHuman && own_selected(world))
+        if (robots[*hit].player != kHuman && own_selected(world)) {
             drop_others();
-        else
+            for (size_t i = robots.size(); i-- > 0;)
+                if (selected_.count(i)) world.attack(i, *hit);
+        } else {
             selected_.clear();
+        }
         selected_.insert(*hit);
         return;
     }
@@ -148,7 +152,8 @@ void Mission::drag(const World& world, int x, int y) {
     for (size_t i = 0; i < robots.size(); ++i) {
         const std::optional<Box> box = box_of(robots[i]);
         const bool hit = box && left < box->x2 && box->x1 < right && top < box->y2 && box->y1 < bottom;
-        if (robots[i].player == kHuman && (hit || (add_ && before_drag_.count(i)))) selected_.insert(i);
+        if (robots[i].player == kHuman && !robots[i].dead && (hit || (add_ && before_drag_.count(i))))
+            selected_.insert(i);
     }
 }
 
@@ -162,6 +167,7 @@ void Mission::group(const World& world, size_t number, bool keep) {
             if (robots[i].player == kHuman) group.push_back(i);
         return;
     }
+    group.erase(std::remove_if(group.begin(), group.end(), [&](size_t i) { return robots[i].dead; }), group.end());
     if (group.empty()) return;
     selected_ = {group.begin(), group.end()};
     // The mean of the cells, in whole cells.
@@ -273,15 +279,15 @@ void Mission::draw_selection(float x, float y, float scale) {
     const std::vector<Robot>& robots = world_->robots();
     for (size_t i = 0; i < robots.size(); ++i) {
         const bool chosen = selected_.count(i) != 0;
-        if (!chosen && robots[i].player != kHuman) continue;
+        if (robots[i].dead || (!chosen && robots[i].player != kHuman)) continue;
         const std::optional<Box> b = box_of(robots[i]);
         if (!b) continue;
         const std::array<int, 2>& colour = colours_.at(robots[i].player);
         const int length = std::max(4, (b->x2 - b->x1) / 8);
         brackets(colour[0], *b, length);
         if (!chosen) continue;
-        // The life bar, full until there is fighting, and a second pair of brackets.
-        rect(colour[1], b->x1, b->y1 - 6, b->x2, b->y1 - 3);
+        // The life bar, as long as the hit points left, and a second pair of brackets.
+        rect(colour[1], b->x1, b->y1 - 6, b->x1 + (b->x2 - b->x1) * robots[i].hp / robots[i].max_hp, b->y1 - 3);
         outline(black_, b->x1, b->y1 - 6, b->x2, b->y1 - 3);
         brackets(colour[1], {b->x1 + 1, b->y1 + 1, b->x2 - 1, b->y2 - 1}, length - 1);
     }

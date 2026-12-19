@@ -347,13 +347,14 @@ std::pair<int, float> Mission::pose(const Robot& robot) const {
 // The legs, and the weapon on their highest vertex. The original casts no shadow of them.
 void Mission::draw_robots(const World& world, const View& view) {
     for (const Robot& robot : world.robots()) {
+        if (robot.dead) continue;
         Part& legs = legs_.at(robot.legs);
         Part& weapon = weapons_.at(robot.weapon);
         const auto [frame, height] = pose(robot);
         const float turn = (robot.heading + 128) * kTurn;
         const uint32_t light = robot_light(robot.x, robot.y);
         put(legs.model, frame, robot.x, robot.y, kRobotZ, turn, light, false, camera_, view);
-        put(weapon.model, 0, robot.x, robot.y, height, turn, light, false, camera_, view);
+        put(weapon.model, 0, robot.x, robot.y, height, turn + robot.turret * kTurn, light, false, camera_, view);
     }
 }
 

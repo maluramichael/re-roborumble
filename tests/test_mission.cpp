@@ -207,6 +207,32 @@ RE_TEST_DATA(mission_a1_draws_its_robots) {
     pair.shot("robots-enemy");
 }
 
+// A fight as the player sees it: three rocket robots come up to the enemy's, which turn their heads and shoot back.
+RE_TEST_DATA(mission_a1_draws_a_fight) {
+    Pair pair(game_dir);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    std::set<size_t> mine;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        for (int x = 28; x <= 30; ++x) mine.insert(m->world()->place(0, 1, 0, {x, 29}));
+        rr::Camera camera = m->camera();
+        camera.x = 5900, camera.y = 6300;
+        m->look(camera);
+    }
+    // Selected for their life bars: a frame pulled over the picture.
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        m->input({rr::Event::Type::kClick, 2, 2, 0}, {});
+        m->input({rr::Event::Type::kMove, 637, 477, 0}, {});
+        m->input({rr::Event::Type::kRelease, 637, 477, 0}, {});
+    }
+    pair.shot("fight-start");
+    pair.run({}, 480);
+    const std::vector<rr::Robot>& robots = pair.software->world()->robots();
+    check(std::any_of(mine.begin(), mine.end(), [&](size_t i) { return robots[i].hp < robots[i].max_hp; }),
+          "they are hit");
+    pair.shot("fight");
+}
+
 // As tools/oracle/scenarios/select.txt, with the events of mouse and keyboard only: the clicks are the same places of
 // the picture, and the robot ends where the original sends its own.
 RE_TEST_DATA(mission_a1_selects_and_commands) {
