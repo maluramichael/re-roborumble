@@ -163,7 +163,10 @@ void World::tick() {
             if (r.rethink == 0 && !plan(i, r.target, false)) stop(i);
         }
         // adjust.ini: initial_return_timeout 150, try_return_below 30
-        if (r.next < 0 && r.back >= 0 && --r.back < 30) go_back(i);
+        if (r.next < 0 && r.back >= 0) {
+            --r.back;
+            if (r.back < 30) go_back(i);
+        }
         fight(i);
     }
     fly();
@@ -335,8 +338,7 @@ void World::go_back(int robot) {
     const Tile at = tile_of(r), home = r.home;
     const uint32_t mask = legs_mask(r.legs);
     if (std::abs(at.x - home.x) > 1 || std::abs(at.y - home.y) > 1 || !free_but_for_robots(home, mask)) return;
-    if (at.x != home.x && at.y != home.y &&
-        !(grid_.passes({at.x, home.y}, mask) && grid_.passes({home.x, at.y}, mask)))
+    if (at.x != home.x && at.y != home.y && !(grid_.passes({at.x, home.y}, mask) && grid_.passes({home.x, at.y}, mask)))
         return;
     r.route = {home};
     r.next = 0;

@@ -243,7 +243,8 @@ RE_TEST(straight_line_ends_before_the_first_taken_cell) {
     grid.at({4, 3}) = rr::kTaken;
     check(rr::straight_line(grid, {1, 1}, {5, 3}) == std::vector<rr::Tile>{{3, 2}, {2, 2}, {1, 1}}, "up to it");
     const std::vector<rr::Tile> down = rr::straight_line(grid, {2, 4}, {1, 0});
-    check(down.front() == rr::Tile{1, 0} && down.back() == rr::Tile{2, 4} && down.size() == 5, "a steep one, backwards");
+    check(down.front() == rr::Tile{1, 0} && down.back() == rr::Tile{2, 4} && down.size() == 5,
+          "a steep one, backwards");
 }
 
 namespace {
