@@ -96,6 +96,9 @@ public:
     int seconds() const { return frames_ / kFramesPerSecond; }
     // The weapon and legs chosen there, as the numbers of reflux.ini.
     std::pair<int, int> chosen() const { return {chosen_weapon_, chosen_legs_}; }
+    // What the build screen says about the part the pointer has rested on: its name, then "label value" line by line.
+    // Empty while nothing shows.
+    std::vector<std::string> description() const;
     // Frames the build screen was open so far: its models turn and walk with them.
     int spin() const { return spin_; }
     void set_spin(int spin) { spin_ = spin; }
@@ -129,6 +132,7 @@ private:
     struct Letters {
         std::unique_ptr<Font> font;
         std::array<std::optional<std::array<int, 5>>, 256> glyphs;  // texture (-1: none), width, height, top, advance
+        bool solid = false;  // the letters are a white mask: the colour given to write() is the colour seen
     };
     // A sprite of the game: its frames lie in a grid in one texture.
     struct Sprite {
@@ -200,7 +204,13 @@ private:
     // Messages and the line of the production, one tick or frame further.
     void advance_hud(const World& world, size_t robots_before);
     void draw_shop(float x, float y, float scale);
+    // The part of the build screen under a point: a weapon by its number, legs from kParts on, -1 none offered there.
+    int part_under(int x, int y) const;
+    // Name and values of the part the pointer has rested on.
+    void draw_description(float x, float y, float scale);
     void draw_hud(float x, float y, float scale);
+    // The energy of the main bases in the lower right corner.
+    void draw_energy(float x, float y, float scale);
     // The tip line at the foot of the picture: a number of lang.ini.
     void draw_tip(float x, float y, float scale, int number);
     void draw_end(float x, float y, float scale);
@@ -259,6 +269,17 @@ private:
     // The build screen and the production on the view.
     std::string lang_;
     Letters yellow_, red_, small_, big_;  // eusml1, eusml3, plain, bigfont
+    Letters name_;                        // eusml2: the name of a described part
+    // The description of a part: its lines are labels and values, row by row.
+    struct Description {
+        std::string name;
+        std::vector<std::pair<std::string, std::string>> rows;
+    };
+    std::array<Description, 2 * kParts> descriptions_;
+    uint32_t category_colour_ = 0, value_colour_ = 0;
+    int underline_ = 0, grey_ = 0, energy_scale_ = 0;  // textures
+    int popup_frames_ = 0;                             // hint_initial_popup_time
+    int part_ = -1, part_since_ = 0;                   // under the pointer, and the frame it came there
     int shop_picture_ = 0, shop_pointer_ = 0, line_red_ = 0, box_red_ = 0, box_line_ = 0;
     bool building_ = false;
     int chosen_weapon_ = -1, chosen_legs_ = -1;

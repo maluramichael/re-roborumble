@@ -299,7 +299,11 @@ void Mission::frame(const Controls& controls) {
     if (over()) building_ = pressed_ = dragging_ = false;
     // The camera and the robots move under a frame that is held still.
     if (dragging_ && world_) drag(*world_, pointer_x_, pointer_y_);
-    if (building_) ++spin_;
+    if (building_) {
+        ++spin_;
+        const int under = part_under(pointer_x_, pointer_y_);
+        if (under != part_) part_ = under, part_since_ = frames_;
+    }
     // 5 ticks in 8 frames.
     if (world_) {
         const size_t before = world_->robots().size();

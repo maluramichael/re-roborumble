@@ -477,6 +477,13 @@ RE_TEST_DATA(mission_a1_builds_a_robot) {
     if (!pair.d3d9) return check(false, "Direct3D 9 device");
     pair.run({}, 600);
     rr::World& world = *pair.software->world();
+    const rr::Image view = pair.at(pair.software->frames(), "build-energy");
+    const auto pixel = [&](int x, int y) { return view.pixels[y * view.width + x] & 0xFFFFFF; };
+    check(pixel(400, 445) == 0xFF0000 && pixel(398, 440) == 0x848284 && pixel(402, 440) == 0x000000,
+          "the mark of the energy bar");
+    check(pixel(450, 444) == 0x8CD34A && pixel(618, 441) == 0xFF1800 && pixel(473, 444) == 0x848284 &&
+              pixel(620, 444) == 0x000000,
+          "its colours and frame");
     const auto send = [&](rr::Event::Type type, int x, int y, int key = 0) {
         for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->input({type, x, y, key}, {});
     };
@@ -500,6 +507,33 @@ RE_TEST_DATA(mission_a1_builds_a_robot) {
     check(pair.software->chosen() == std::pair{0, 0}, "chain gun on two legs");
     pair.run({}, 208);  // the 200 frames of the scenario and those the oracle holds the key
     pair.shot("build-07-open");
+
+    // A pointer that rests on a part gets its name and values, those the original shows (s08, s10 of build.txt).
+    using Lines = std::vector<std::string>;
+    move(80, 160);
+    pair.run({}, 14);
+    check(pair.software->description().empty(), "not before 14 frames");
+    pair.run({}, 1);
+    check(pair.software->description() ==
+              Lines{"Raketenwerfer", "Feuerkraft 110", "Nachladezeit 4", "Reichweite 7", "Preis 150"},
+          "the rocket launcher");
+    pair.run({}, 15);
+    pair.shot("build-hover-weapon");
+    move(80, 60);
+    pair.run({}, 1);
+    check(pair.software->description().empty(), "another part starts anew");
+    pair.run({}, 14);
+    check(pair.software->description() == Lines{"MG", "Feuerkraft 100", "Nachladezeit 2", "Reichweite 5", "Preis 100"},
+          "the chain gun");
+    move(505, 65);
+    pair.run({}, 30);
+    check(pair.software->description() == Lines{"2-Bein", "Geschwindigkeit 100", "Panzerung 100", "Preis 100"},
+          "the legs");
+    pair.shot("build-hover-legs");
+    move(80, 250);  // a slot the mission leaves empty
+    pair.run({}, 30);
+    check(pair.software->description().empty(), "no part, no description");
+    move(600, 300);
 
     click(80, 160);
     check(pair.software->chosen() == std::pair{1, 0}, "a click takes the rocket launcher");

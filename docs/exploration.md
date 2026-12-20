@@ -311,6 +311,8 @@ Umgesetzt in `engine/game/shop.cpp`.
 
 **Anzeigen.** Zwei rote Klammern um das gewählte Teil, 1 Pixel auseinander (`double_sel_frame`), gebaut für die ersten zwei Plätze jeder Seite. Beim Bestellen steigt eine rote Linie mit 8 Pixeln je Bild durch die Mitte, und „Robo bestellt" (lang 560, ohne Geld 561) schreibt sich Buchstabe für Buchstabe. „Preis" und „Geld" darunter. Unten die Tippzeile: beim ersten Öffnen lang 602, beim zweiten 605, mit blinkendem „TIP" (30 Bilder an, 30 aus). Zeiger `effect/mouse.pcx`.
 
+**Beschreibung eines Teils** (`0x41cc00`, verglichen an `s08` und `s10` aus `scenarios/build.txt`). Ruht der Zeiger 14 Bilder (`hint_initial_popup_time`) auf einem angebotenen Teil, steht daneben der Name (lang 700 + Waffe oder 716 + Beine, Schrift `eusml2`), darunter ein Strich in `shop_underline_color` und die Werte in `plain.pcx` (Farben `shop_categories_color` und `shop_values_color`). Waffen: Feuerkraft (Tabelle `0x52c1d8` der Exe, Werte unter 0 sind die Worte lang 745 bis 749), Nachladezeit (`ReloadTime` / 15, gerundet), Reichweite (`ShootRange` / 200, abgeschnitten), Preis (`MetalCost`). Beine: Geschwindigkeit (Tabelle `0x52c218`), Panzerung (`InitialEnergy`), Preis. Unten endet der Block bei Zeile 440, rechts bei Spalte 620, sonst rückt er nach oben oder links. Einen Kasten zeichnet das Original nicht, die Einträge `shop_long_desc_*` aus `adjust.ini` werden geladen, hier aber nicht benutzt. Text und Strich sind pixelgleich mit dem Original. Extras (lang 732 ff.) fehlen.
+
 **In der Missionsansicht.** Oben rechts das Geld. Ist ein Robo fertig, steht oben links „Robo fertiggestellt: MG + 2-Bein A." in Rot, höchstens fünf Zeilen; die erste verschwindet nach 300 Bildern, danach jede Sekunde eine. Unten links der Robo in Arbeit auf rotem Feld, eine Linie wandert mit dem Fortschritt 50 Pixel nach unten, daneben die Länge der Warteschlange.
 
 **Töne.** `shop-on.wav` beim Öffnen und Wählen, `shop-off.wav` beim Schließen, `release.wav` beim Bestellen, `teksty.wav` je Schritt der Fertigung, `window.wav` und `scanner.wav` beim fertigen Robo.
@@ -319,7 +321,6 @@ Umgesetzt in `engine/game/shop.cpp`.
 
 Noch nicht gebaut:
 
-- Die Beschreibung eines Teils, wenn die Maus darauf ruht.
 - Extras (Booster); A1 bietet keine an.
 
 ## Laufen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
@@ -435,6 +436,14 @@ Umgesetzt in `engine/game/minimap.cpp`, `command.cpp` und `shop.cpp`.
 **Hinweiszeile** unten („TIP“ blinkt im Sekundentakt): ab dem Start 600 (Bauen mit Space), im ersten Baubildschirm 602, im zweiten 605, nach dem ersten Schließen 604 (Rechtsklick auf die Karte), bis die nächste Maustaste fällt.
 
 **Vergleich** (`scenarios/select.txt`, Aufnahmen `08-over` und `18-grouped` gegen `select-08-over` und `select-18-grouped`): Name, Meldung und Hinweis stehen an derselben Stelle. Auf der kleinen Karte weichen 30 von 3721 Pixeln ab, alle an Texelkanten.
+
+## Energieleiste der Basen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
+
+Umgesetzt in `Mission::draw_energy` (`engine/game/shop.cpp`), Vorbild `0x475600`.
+
+Je vorhandener Hauptbasis eine Leiste unten rechts, x 400 bis 619 (`base_status_left`, `base_status_right`), 8 hoch, je Basis 20 über der vorigen Lage: bei einer Basis beginnt sie in Zeile 440. Sie besteht aus `effect/pasek.tga`, grau oben und links, schwarz rechts und unten gerahmt, mit Trennern alle 73 Pixel: drei Energiestufen. Die Marke in der Farbe des Spielers steht um (3 - Stufe) * 73 plus den verlorenen Teil der Stufe (von 73) nach rechts; bei voller Energie steht sie links. Am Bild `06-a1-start` sind Leiste und Marke pixelgleich.
+
+Die Basen nehmen noch keinen Schaden, die Marke der Engine steht fest links. Das Kleeblatt (`draw_koniczynkas`) war am Orakel nicht zu sehen und ist nicht gebaut.
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 

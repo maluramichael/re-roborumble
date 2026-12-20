@@ -52,6 +52,7 @@ Economy | Shop: three secret inventions | -
 Economy | Save and load between missions | campaign_values_and_saved_games,campaign_wins_reports_saves_and_loads
 
 Build screen | Assemble a robot from chassis and weapon | mission_a1_builds_a_robot
+Build screen | Name and values of the part under the pointer | mission_a1_builds_a_robot
 Build screen | Boosters on the build screen | -
 Build screen | Production times at the base | world_builds_robots_in_a1
 Build screen | Groups (Shift+1 to 6) | mission_a1_selects_and_commands
@@ -86,6 +87,7 @@ Camera | Texture filter, mipmaps and shadows switches | -
 Camera | Coloured dynamic lights | -
 Camera | Light and shadows of a map | light_and_shadow_as_the_original,corners_of_obstacles_share_their_light,preview_takes_the_half_texture_when_it_shrinks,preview_renders_every_map
 Camera | Mini map | mission_a1_map_display
+Camera | Energy bars of the main bases | mission_a1_builds_a_robot
 
 Firepower chassis | 2-Legs | -
 Firepower chassis | Heavy 4-Legs | -
