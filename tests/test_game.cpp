@@ -389,14 +389,13 @@ bool win_first_mission(Player& player) {
     return pilot.world().outcome() == rr::Outcome::kWon;
 }
 
-// Mission 2: rocket robots whenever the funds reach. Each shoots at the nearest enemy close by, else it goes for the
-// base of the computer; without that base it hunts what is left.
-void win_second_mission(Player& player) {
+// The later missions: robots of one head on two legs whenever the funds reach. Each shoots at the nearest enemy close
+// within reach, else it goes for the base of the computer; without that base it hunts what is left.
+void overrun(Player& player, float reach) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kRocketLauncher = 1;
-    constexpr float kClose = 1400;
-    for (int round = 0; round < 1500 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+    for (int round = 0; round < 3000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         const int cost = pilot.world().rules().cost(kRocketLauncher, 0);
         if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
             player.press(kSpaceKey);
@@ -410,7 +409,7 @@ void win_second_mission(Player& player) {
             const rr::Robot& r = pilot.world().robots()[i];
             const bool base = pilot.world().base(1).standing;
             int enemy = -1;
-            float best = base ? kClose * kClose : 1e12f;
+            float best = base ? reach * reach : 1e12f;
             for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
                 const rr::Robot& other = pilot.world().robots()[e];
                 if (other.dead || other.player == 0) continue;
@@ -432,6 +431,63 @@ void win_second_mission(Player& player) {
         }
         player.frames(20);
     }
+}
+
+// Saves into the third slot when the advisor asks, after a mission that is won.
+void save_won_mission(Player& player, const char* name) {
+    player.press(kEnterKey);
+    player.doors();
+    player.click(200, 250);
+    player.click(300, 142);  // save
+    player.click(200, 250);
+    player.click(300, 155);
+    for (const char c : std::string(name)) player.send(rr::Event::Type::kChar, 0, 0, c);
+    player.press(kEnterKey);
+}
+
+// A new start of the program: the saved game in the third slot, the briefing and the mission.
+bool load_and_start(Player& player, int level) {
+    for (int i = 0; i < 8; ++i) player.click(320, 440);
+    player.click(530, 130);
+    player.click(360, 435);
+    player.click(200, 250);
+    player.click(300, 120);  // load
+    player.click(300, 165);
+    player.doors();
+    check(player.game.menu().level() == level && player.says("Mission"), "loaded");
+    player.click(300, 142);  // the briefing: her base, the other one, destroy it
+    for (int i = 0; i < 6 && player.game.menu().talk().choices.size() < 2; ++i) player.click(200, 250);
+    player.click(300, 165);  // start
+    player.click(200, 250);
+    player.doors();
+    return player.game.mission() && player.game.mission()->world();
+}
+
+// A new campaign: mission 1 and 2 won by fighting, saved after each.
+bool save_after_the_second_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
+                                   const std::wstring& shots) {
+    {
+        rr::Game game(paks, renderer, folder);
+        Player player{game, renderer, shots};
+        if (!win_first_mission(player)) return false;
+        save_won_mission(player, "ab");
+        check(rr::read_save(folder, 3).has_value(), "the campaign is saved after mission 1");
+    }
+    rr::Game game(paks, renderer, folder);
+    Player player{game, renderer, shots};
+    if (!load_and_start(player, 2)) return false;
+    player.shot(L"m2-start");
+    overrun(player, 1400);
+    const rr::World& world = *game.mission()->world();
+    std::printf("mission 2: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+    check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
+    if (world.outcome() != rr::Outcome::kWon) return false;
+    player.shot(L"m2-won");
+    save_won_mission(player, "cd");
+    const auto saved = rr::read_save(folder, 3);
+    check(player.says("Verlorene Robos") && game.menu().level() == 3, "the debriefing of the advisor");
+    player.shot(L"m2-report");
+    return saved && saved->variables.at("CURRENT_LEVEL") == 3;
 }
 
 }  // namespace
@@ -459,58 +515,30 @@ RE_TEST_DATA(autopilot_wins_the_first_mission) {
 RE_TEST_DATA(autopilot_wins_the_second_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring folder = no_saves(L"rr-autopilot-2");
     const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
     CreateDirectoryW(shots.c_str(), nullptr);
-    {
-        rr::Game game(paks, *renderer, folder);
-        Player player{game, *renderer, shots};
-        if (!win_first_mission(player)) return check(false, "the first mission is won");
-        player.press(kEnterKey);
-        player.doors();
-        player.click(200, 250);
-        player.click(300, 142);  // save
-        player.click(200, 250);
-        player.click(300, 155);  // the third slot
-        for (const char c : std::string("ab")) player.send(rr::Event::Type::kChar, 0, 0, c);
-        player.press(kEnterKey);
-        check(rr::read_save(folder, 3).has_value(), "the campaign is saved after mission 1");
-    }
+    check(save_after_the_second_mission(paks, *renderer, no_saves(L"rr-autopilot-2"), shots), "mission 3 is next");
+}
+
+RE_TEST_DATA(autopilot_wins_the_third_mission) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::wstring folder = no_saves(L"rr-autopilot-3");
+    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
+    CreateDirectoryW(shots.c_str(), nullptr);
+    if (!save_after_the_second_mission(paks, *renderer, folder, shots)) return check(false, "mission 3 is next");
+
     rr::Game game(paks, *renderer, folder);
     Player player{game, *renderer, shots};
-    for (int i = 0; i < 8; ++i) player.click(320, 440);
-    player.click(530, 130);
-    player.click(360, 435);
-    player.click(200, 250);
-    player.click(300, 120);  // load
-    player.click(300, 165);
-    player.doors();
-    check(game.menu().level() == 2 && player.says("Mission"), "loaded: mission 2 is next");
-    player.click(300, 142);  // the briefing: her base, the other one, destroy it
-    check(player.says("Ihre Basis"), "the briefing");
-    for (int i = 0; i < 3; ++i) player.click(200, 250);
-    player.click(300, 165);  // start
-    player.click(200, 250);
-    player.doors();
-    check(game.mission() && game.mission()->world(), "mission 2 runs");
-    if (!game.mission() || !game.mission()->world()) return;
-    player.shot(L"m2-start");
-    win_second_mission(player);
+    if (!load_and_start(player, 3)) return check(false, "mission 3 runs");
+    player.shot(L"m3-start");
+    // Its erasers sit on the defense bonuses and take a fifth: the army leaves them and goes for the base.
+    overrun(player, 700);
     const rr::World& world = *game.mission()->world();
-    std::printf("mission 2: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+    std::printf("mission 3: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
     check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
     if (world.outcome() != rr::Outcome::kWon) return;
-    player.shot(L"m2-won");
-    player.press(kEnterKey);
-    player.doors();
-    player.click(200, 250);
-    player.click(300, 142);  // save
-    player.click(200, 250);
-    player.click(300, 155);
-    for (const char c : std::string("cd")) player.send(rr::Event::Type::kChar, 0, 0, c);
-    player.press(kEnterKey);
-    const auto saved = rr::read_save(folder, 3);
-    check(saved && saved->variables.at("CURRENT_LEVEL") == 3, "saved, mission 3 is next");
-    check(player.says("Verlorene Robos") && game.menu().level() == 3, "the debriefing of the advisor");
-    player.shot(L"m2-report");
+    player.shot(L"m3-won");
+    save_won_mission(player, "ef");
+    check(player.says("Verlorene Robos") && game.menu().level() == 4, "the debriefing of the advisor");
 }
