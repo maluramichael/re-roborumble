@@ -790,6 +790,10 @@ Geschoben wird nur auf eine freie Zelle ohne anderen Robo im Umkreis `robot_radi
 
 **Rechner Mission 6** (`0x4f97d0`, umgesetzt in `ai.cpp`). Die ersten 80 Denkschritte (240 Takte) tut er nichts (`0xd27b50`). Danach, je Denkschritt für einen Robo, den neuesten zuerst: alle gehen zur Basis des Menschen. Steht sie nicht mehr, beziehen die ersten fünf Posten bei (9,25), (17,13), (35,10), (32,14), (32,4), die übrigen greifen den ältesten Robo des Menschen an. Der erste Posten bleibt, die anderen vier jagen danach ebenfalls.
 
+**Ringe des Strudels** (am Orakel gesehen): eine Basis hat so viele Ringe wie Stufen, der rote zuerst. In Mission 6 dreht über der eigenen Basis nur der rote. Die Zeichenschleife in der Exe wurde dafür nicht gelesen.
+
+**Vergleich** (`scenarios/mission5.txt`, Testfall `missions_5_and_6_draw_their_views`, 2026-12-20): abweichende Bildpunkte (ein Kanal mehr als 24 auseinander) in Mission 5 am Start 11,8 % und am Gebläse 7,5 %, in Mission 6 am Start 14,9 % und bei den Gegnern 21,6 %; zum Maß: Mission 4 am Start 12,3 %. Sichtbar sind die Phase des Strudels, die Hinweiszeile und Wasser und Säure, die das Original verodert und die Engine addiert (unter „Flüssigkeiten“). Am Ende von Mission 6 ist der Kampf im Original ein anderer Zeitpunkt (**vermutet**: die Takte laufen nicht gleich). Die Renderer sind in allen vier Bildern gleich.
+
 ## Werkzeuge
 
 ```sh
