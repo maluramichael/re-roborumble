@@ -1,0 +1,181 @@
+// What Red Star 5 and 6 bring: fans, acid and water, the magnetic head, the buzzer and the code of both missions.
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "assets/pak.h"
+#include "game/world.h"
+#include "re/test.h"
+#include "support.h"
+
+using re::test::check;
+
+namespace {
+
+constexpr int kHuman = 0, kComputer = 1, kOther = 2;  // no code of a mission moves the robots of the third player
+constexpr int kMagneton = 5, kBuzzer = 11, kFourLegs = 1, kAmphibian = 5;
+// Where mission A5 has its switch.
+constexpr rr::Tile kSwitch{22, 33};
+
+int lost(const rr::World& world, size_t robot) {
+    return world.robots()[robot].max_hp - world.robots()[robot].hp;
+}
+
+void ticks(rr::World& world, int count) {
+    for (int i = 0; i < count; ++i) world.tick();
+}
+
+rr::Tile tile_of(const rr::Robot& r) {
+    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
+}
+
+}  // namespace
+
+RE_TEST_DATA(the_setup_of_red_star_5_puts_six_buzzers_and_four_fans) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 5);
+    check(world.fans().size() == 4 && world.wind() == 0, "four fans at rest");
+    check(world.robots().size() == 6, "six robots");
+    std::vector<float> at;
+    for (const rr::Robot& r : world.robots()) at.push_back(r.x + 100000 * r.y);
+    ticks(world, 600);
+    for (size_t i = 0; i < world.robots().size(); ++i) {
+        const rr::Robot& r = world.robots()[i];
+        check(r.player == kComputer && r.weapon == kBuzzer && r.legs == 11 && r.has(rr::kWeaponBonus),
+              "a buzzer on spider legs with the weapon bonus");
+        check(r.x + 100000 * r.y == at[i], "it stands where it was put");
+    }
+}
+
+RE_TEST_DATA(the_fans_blow_while_a_robot_stands_on_the_switch) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 5);
+    // One in the north and one in the south of the fan at (13,29).
+    const size_t north = world.place(kHuman, 0, 0, {14, 28}), south = world.place(kHuman, 0, 0, {13, 35});
+    const float up = world.robots()[north].y, down = world.robots()[south].y;
+    ticks(world, 10);
+    check(world.wind() == 0 && world.robots()[north].y == up && world.robots()[south].y == down, "calm");
+
+    const size_t keeper = world.place(kHuman, 0, 0, kSwitch);
+    ticks(world, 20);
+    check(world.wind() == 20 && world.fan_frame() == 20, "one step a tick: " + std::to_string(world.wind()));
+    check(world.robots()[north].y < up - 20, "pushed north");
+    check(world.robots()[south].y > down + 5, "and south of the fan to the south");
+    // The fan at (22,27) pushes the keeper itself off the switch, and the wind dies down.
+    ticks(world, 150);
+    check(tile_of(world.robots()[keeper]).y > kSwitch.y, "the keeper has been blown off the switch");
+    check(world.wind() == 0, "calm again");
+}
+
+RE_TEST_DATA(deep_acid_hurts_and_flat_acid_does_not) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 5);
+    const rr::Tile deep{17, 34}, flat{21, 33};
+    check(!world.grid().free(deep, rr::kAcid) && world.grid().free(flat, rr::kAcid), "only the deep one bars the way");
+    check(world.depth(17 * 200.0f + 100, 34 * 200.0f + 100) > 15 && world.depth(21 * 200.0f, 33 * 200.0f) == 0,
+          "and only it lies low");
+    const size_t in = world.place(kOther, 0, 0, deep), on = world.place(kOther, 0, 0, flat);
+    ticks(world, 10);
+    // acid_damage 10 of adjust.ini, 7 energy a tick.
+    check(lost(world, in) == 70, "ten ticks in the acid: " + std::to_string(lost(world, in)));
+    check(lost(world, on) == 0, "none on the flat");
+}
+
+RE_TEST_DATA(legs_wade_as_deep_as_their_max_water_level) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 5);
+    const rr::Tile two{2, 15}, four{3, 15};
+    check(!world.grid().free(two, 0x10000) && world.grid().free(two, 0x20000), "water two deep");
+    check(!world.grid().free(four, 0x1000000), "and four deep");
+    const size_t walker = world.place(kOther, 0, 0, two), wader = world.place(kOther, 0, kFourLegs, two);
+    const size_t drowned = world.place(kOther, 0, kFourLegs, four);
+    ticks(world, 10);
+    check(lost(world, walker) == 70, "two legs wade one step: " + std::to_string(lost(world, walker)));
+    check(lost(world, wader) == 0, "four legs wade three");
+    check(lost(world, drowned) == 70, "but not four");
+}
+
+RE_TEST_DATA(a_magnet_throws_what_it_hits) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const bool armed : {false, true}) {
+        rr::World world(paks, 0, 1);
+        const rr::Grid& grid = world.grid();
+        // Open ground with something in the way two cells to the east of the victim.
+        rr::Tile at{-1, -1};
+        for (int y = 2; at.x < 0 && y < grid.height - 2; ++y)
+            for (int x = 3; at.x < 0 && x < grid.width - 5; ++x) {
+                bool fits = !grid.free({x + 3, y}, rr::kTaken);
+                for (int i = 0; i < 3; ++i) fits &= grid.free({x + i, y}, rr::legs_mask(0));
+                for (const rr::Robot& r : world.robots())
+                    fits &= std::abs(tile_of(r).x - x) + std::abs(tile_of(r).y - y) >= 12;
+                for (int p = 0; p < 2; ++p)
+                    fits &= std::abs(world.base(p).at.x - x) + std::abs(world.base(p).at.y - y) >= 8;
+                if (fits) at = {x, y};
+            }
+        check(at.x >= 0, "A1 has such a place");
+        if (armed) world.drop_bonus(rr::kWeaponBonus, at);
+        world.place(kHuman, kMagneton, 0, at);
+        const size_t victim = world.place(kOther, 0, 3, {at.x + 1, at.y});
+        const float before = world.robots()[victim].x;
+        for (int t = 0; t < 100 && lost(world, victim) == 0; ++t) world.tick();
+        // magneton_damage 120: 84 energy. A victim on flat ground stands still until then.
+        check(lost(world, victim) == 84, "hit: " + std::to_string(lost(world, victim)));
+        ticks(world, 60);
+        check(world.robots()[victim].x > before + 100, "thrown away from the magnet");
+        if (armed)
+            check(world.robots()[victim].dead, "with the weapon bonus the crash destroys it");
+        else
+            check(lost(world, victim) == 84 + 35, "the crash takes 35 more: " + std::to_string(lost(world, victim)));
+    }
+}
+
+RE_TEST_DATA(a_buzzer_discharges_over_several_ticks_and_through_water) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 5);
+    const rr::Tile dry{1, 28}, wet{1, 27}, far{9, 27};
+    check(world.grid().free(dry, rr::kWater) && !world.grid().free(wet, rr::kWater) &&
+              !world.grid().free(far, rr::kWater),
+          "a shore and a lake");
+    const size_t target = world.place(kOther, 0, kAmphibian, wet);
+    const size_t bystander = world.place(kHuman, 0, kAmphibian, far);
+    world.place(kHuman, kBuzzer, 0, dry);
+    for (int t = 0; t < 60 && lost(world, target) == 0; ++t) world.tick();
+    ticks(world, 20);  // shoot_timeout 20: 21 ticks of it
+    // buzzer_damage 4 (3 energy) and buzzer_water_damage 15 (10 energy) a tick.
+    check(lost(world, target) == 21 * (3 + 10), "the target: " + std::to_string(lost(world, target)));
+    check(lost(world, bystander) == 21 * 10,
+          "whoever stands in the same water: " + std::to_string(lost(world, bystander)));
+}
+
+RE_TEST_DATA(the_weapon_bonus_lengthens_the_buzzer) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const bool armed : {false, true}) {
+        rr::World world(paks, 0, 1);
+        if (armed) world.drop_bonus(rr::kWeaponBonus, {17, 12});
+        world.place(kHuman, kBuzzer, 0, {17, 12});
+        const size_t target = world.place(kOther, 0, 0, {23, 12});  // 1200 away, the buzzer reaches 399
+        ticks(world, 100);
+        check((lost(world, target) > 0) == armed, armed ? "2000 with the bonus" : "out of reach without");
+    }
+}
+
+RE_TEST_DATA(the_computer_of_mission_6_waits_and_then_goes_for_the_base) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 6);
+    const rr::Tile base = world.base(kHuman).at;
+    const auto lying = [&](rr::Tile at) { return (world.grid().at(at) & rr::kBonusMask) >> rr::kBonusShift; };
+    check(lying({9, 3}) == rr::kDefenseBonus && lying({42, 30}) == rr::kWeaponBonus, "its two bonuses");
+    check(world.base(kHuman).stages == 1 && world.base(kComputer).stages == 1, "one stage each");
+    check(world.robots().size() == 10, "ten robots around it");
+    const auto places = [&] {
+        std::vector<float> out;
+        for (const rr::Robot& r : world.robots()) out.push_back(r.x + 100000 * r.y);
+        return out;
+    };
+    const std::vector<float> start = places();
+    const int full = world.base(kHuman).energy;
+    ticks(world, 240);
+    check(places() == start && world.base(kHuman).energy == full, "80 thinks, nothing happens");
+    ticks(world, 600);
+    check(places() != start && world.base(kHuman).energy < full, "then they go for the base");
+}
