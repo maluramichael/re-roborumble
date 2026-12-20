@@ -293,7 +293,11 @@ Umgesetzt in `engine/game/world.cpp`.
 - **Missionswerte** (Tabelle `0x52f4f0`, je Seite 20 Einträge, A1 `0x4f6270`): jede Mission setzt in Code die Mittel beider Spieler, A1: 1600. Waffen und Beine von A1 laut Baubildschirm: MG, Raketenwerfer, 2-Bein.
 - `.ir`: die neun Zeilen von A1 sind Spieler 1, Waffe 8 (Laser), Beine 8, ohne Extra.
 
-Offen: die Grenze `max_robots` (`adjust.ini`: 10) ist nicht gebaut; in A1 ist sie nicht erreichbar, weil die Mittel nur für acht Robos reichen. Offen sind auch Mittel und Teile der übrigen Missionen.
+**Keine Grenze für den Spieler** (ROB-5447). `max_robots=10` aus `adjust.ini` ist tot: die Exe lädt den Wert nach `0xa7d9b8` (Registrierung `0x41d5b8`) und liest ihn nirgends. Der Baubildschirm schickt die Bestellung ungeprüft (`0x419ffc`), die Annahme prüft nur Waffe und Geld (`0x4b1d0c`). Am Orakel belegt (`scenarios/limit.txt`): mit 20000 im Speicher werden 14 bestellte Robos alle gebaut, ohne Meldung. Die Engine hat deshalb keine Grenze.
+
+Nur der Rechnergegner hat eine: in `0x4fd5f0` bestellt er erst, wenn seine Robos plus Warteschlange unter 12 sind (`0x4fd74d`, fest im Code, **nur gelesen**). Ähnliche Vergleiche mit 12 stehen bei `0x508e6e`, `0x50f96c` und `0x511dc3` (**nicht geprüft**). Gehört zum Bau der Rechnergegner.
+
+Offen: Mittel und Teile der übrigen Missionen.
 
 ## Baubildschirm (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
 

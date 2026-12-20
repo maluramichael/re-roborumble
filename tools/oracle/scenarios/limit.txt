@@ -1,0 +1,89 @@
+# Does the original limit the robots of a player (ROB-5447)? A1 as in build.txt, the funds of the player raised to
+# 20000 in memory, then 14 robots ordered, over max_robots=10 of adjust.ini. The queue of the player is at 0xc234b8,
+# his funds at [0xa7dab8]+0xc.
+
+frames 300
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+click 530 130
+frames 300
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+poke a7dab8*c 20000
+key 32
+frames 200
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+shot o01-ordered
+peek c234b8 1
+peek a7dab8*c 1
+key 32
+frames 60
+trace
+frames 6000
+shot o02-built
+peek c234b8 1
+peek a7dab8*c 1
+quit

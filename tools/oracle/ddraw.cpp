@@ -135,8 +135,8 @@ void read_scenario(const char* path) {
             g_steps.push_back({"wait", "", x, 0});
         } else if (c == "shot") {
             g_steps.push_back({c, a, 0, 0});
-        } else if (c == "peek") {
-            g_steps.push_back({c, a, y, 0});  // address in hex, number of 32 bit words
+        } else if (c == "peek" || c == "poke") {
+            g_steps.push_back({c, a, y, 0});  // address in hex, number of 32 bit words or the word to write
         } else if (c == "move" || c == "trace" || c == "tris" || c == "quit") {
             g_steps.push_back({c, "", x, y});
         } else {
@@ -235,18 +235,33 @@ void log_triangles() {
     FlushInstructionCache(GetCurrentProcess(), entry, kStolen);
 }
 
-// Words of the memory of the game as they are now, in hex and as float. "a*b" reads the pointer at a and adds b,
-// so "ac3c00*30*70" is a field of the second object of a list.
-void peek_words(const char* address, int count) {
+// An address of the game: hex, "a*b" reads the pointer at a and adds b, so "ac3c00*30*70" is a field of the second
+// object of a list. Null if a pointer on the way is null.
+const char* resolve(const char* address) {
     char* rest = nullptr;
     const char* at = reinterpret_cast<const char*>(std::strtoul(address, &rest, 16));
     while (*rest == '*') {
         const char* pointer = peek<const char*>(at);
-        if (!pointer) return say("peek %s: null pointer", address);
+        if (!pointer) return nullptr;
         at = pointer + std::strtoul(rest + 1, &rest, 16);
     }
+    return at;
+}
+
+// Words of the memory of the game as they are now, in hex and as float.
+void peek_words(const char* address, int count) {
+    const char* at = resolve(address);
+    if (!at) return say("peek %s: null pointer", address);
     for (int i = 0; i < count; ++i, at += 4)
         say("peek %p %08x %.9g", at, peek<uint32_t>(at), static_cast<double>(peek<float>(at)));
+}
+
+// Writes one word, to give a probe what no mission offers.
+void poke_word(const char* address, int value) {
+    char* at = const_cast<char*>(resolve(address));
+    if (!at) return say("poke %s: null pointer", address);
+    std::memcpy(at, &value, sizeof value);
+    say("poke %p %d", at, value);
 }
 
 void run_steps(const uint16_t* front) {
@@ -261,6 +276,8 @@ void run_steps(const uint16_t* front) {
             log_triangles();
         } else if (s.cmd == "peek") {
             peek_words(s.name.c_str(), s.a);
+        } else if (s.cmd == "poke") {
+            poke_word(s.name.c_str(), s.a);
         } else if (s.cmd == "trace") {
             g_trace = true;
         } else if (s.cmd == "move") {

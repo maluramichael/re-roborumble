@@ -59,6 +59,7 @@ Eine Anweisung je Zeile, `#` leitet einen Kommentar ein.
 | `shot name` | aktuelles Bild als `name.png` |
 | `trace` | ab jetzt jeden Robo in `game.log` schreiben, sobald er sich ändert: Ort, Blickrichtung (0 bis 255), nächster Wegpunkt, ausgewählt, Animationsbild der Beine, Höhe (z, nach unten), Zähler der Würfel-Verwandlung |
 | `peek adresse n` | n Wörter des Spielspeichers ab der Adresse (hex) in `game.log` schreiben, als hex und als Float; `a*b` folgt dem Zeiger bei a und addiert b (`ac3c00*30*70`) |
+| `poke adresse wert` | ein Wort (dezimal) an die Adresse (wie bei `peek`) schreiben, für Proben, die keine Mission hergibt, etwa mehr Geld (`scenarios/limit.txt`) |
 | `tris` | jedes Dreieck des nächsten Bildes mit Ecken und Texturkoordinaten in `game.log` schreiben (hängt sich dazu im Speicher in `rr_soft.exe` 0x4c1060 ein) |
 | `quit` | Spiel beenden |
 
