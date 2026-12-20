@@ -5,6 +5,8 @@
   "a_base_is_shot_through_its_stages",
   "a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes",
   "a_homing_missile_flies_round_a_wall",
+  "a_mine_destroys_a_robot_in_time_or_with_the_next_hit",
+  "a_mine_on_a_base_goes_off_in_time",
   "a_pulse_goes_through_the_robots",
   "a_robot_takes_the_bonus_of_its_cell",
   "a_standing_robot_steps_aside_and_comes_back",
