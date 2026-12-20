@@ -97,9 +97,9 @@ Alle 44 Karten samt Modellen und Texturen ihrer Hindernisse liest die Engine (Te
 So stehen die Modelle auf der Karte (umgesetzt in `engine/game/preview.cpp`; Maßstab und Drehung aus der GOG-Exe gelesen, `0x45b500` und `0x45da20`, und an Probekarten im Orakel geprüft):
 
 - **Maßstab:** Bei Klassen mit Breite und Tiefe wird der Teil des Modells, der auf dem Boden steht (Ecken mit |z| < 2), auf Breite x 200 und Tiefe x 200 gestreckt und in die Ecke der Zelle geschoben; z mit dem größeren der beiden Faktoren. Bei `0,0` bleibt das Modell, wie es ist, die Größe in Zellen kommt aus seinen Teilen mit `box` im Namen. Diese Teile werden nie gezeichnet.
-- **Drehung:** in Vierteln um den Modellursprung (x' = -y, y' = x), dann zurückgeschoben um (Tiefe, 0), (1, Tiefe) oder (0, 1) Zellen. Nach halber und Dreivierteldrehung ist es nur eine Zelle statt der Modellgröße, so macht es das Original.
+- **Drehung:** in Vierteln um den Modellursprung (x' = -y, y' = x), dann zurückgeschoben um (Tiefe, 0), (1, Tiefe) oder (0, 1) Zellen. Nach halber und Dreivierteldrehung ist es nur eine Zelle statt der Modellgröße, so macht es das Original. Auch die belegten Zellen liegen dann links (Drehung 2) bzw. oberhalb (Drehung 3) der Kartenzelle (`0x45e7e0`, Zellen am Orakel mit `peek` gelesen, umgesetzt in `engine/game/grid.cpp`).
 - **Höhe:** nur die letzte Zahl der `.map`-Zeile, nicht der Boden darunter.
-- **Animierte Klassen** (mit Standbild): die Vorschau zeigt das Standbild. Nur bei den Toren kommt das bewegliche Modell im ersten Bild seiner `.msa` dazu (`v' = (v - Drehpunkt) * M + t`). Geschütze sind eingefahren, bei `spot*` ist es der Lichtkegel (**vermutet**, dass er zum Licht gehört). Die Missionsansicht zeichnet den beweglichen Teil aller anderen animierten Klassen dazu (unten, „Bewegung“).
+- **Animierte Klassen** (mit Standbild): die Vorschau zeigt das Standbild. Nur bei den Toren kommt das bewegliche Modell im ersten Bild seiner `.msa` dazu (`v' = (v - Drehpunkt) * M + t`). In der Mission bewegt es sich mit dem Zustand des Tors (unten, „Tore und Bodenschalter“). `lightMult` gilt nur für das bewegliche Modell, das Standbild daneben bekommt 1 (**vermutet**, am Orakel an den Torrahmen von Mission 4 gesehen, in der Exe nicht nachgelesen). Geschütze sind eingefahren, bei `spot*` ist es der Lichtkegel (**vermutet**, dass er zum Licht gehört). Die Missionsansicht zeichnet den beweglichen Teil aller anderen animierten Klassen dazu (unten, „Bewegung“).
 - **Verdeckung:** Der Boden verdeckt nie ein Hindernis, auch wenn es in einer Senke oder darunter steht.
 
 ### Texturen, Bilder, Ton, Video
@@ -257,7 +257,7 @@ Offen:
 
 - **Welle** (`0x468800`): sie läuft mit dem Bildzähler (`0x535b30`, je Bild +1, ab Missionsstart). Phase einer Ecke in 256steln: `(Zeile + 2 * Spalte) * 64 + 2 * Zähler`, ein Umlauf dauert also 128 Bilder. Eis steht still.
 - **Animierte Hindernisse** laufen mit den Spieltakten, nicht mit den Bildern: im Orakel 10 Takte in 16 Bildern, also 5 in 8 wie bei den Robos. Der Startversatz des Originals von rund 5 Takten ist nicht nachgebaut.
-- **Lage** (`0x4a7cb0`, `0x4224f0`): Blickrichtung `Drehung * 64 + angle + 64`, Ort ist die Zellmitte plus `disp_x/y` der Drehung plus `centerX/Y` mitgedreht, `loadScale` skaliert Modell und Verschiebung. Der tiefste Punkt jedes Animationsbilds steht `level` unter der Höhe der `.map`-Zeile. `active=1` hält das erste Bild (außer `19ani`). Die Tore (`gat*`) bleiben im Standbild zu, das Öffnen gehört zu den Spielregeln. Das Material `ANI-SMOKE` wird nicht gezeichnet.
+- **Lage** (`0x4a7cb0`, `0x4224f0`): Blickrichtung `Drehung * 64 + angle + 64`, Ort ist die Zellmitte plus `disp_x/y` der Drehung plus `centerX/Y` mitgedreht, `loadScale` skaliert Modell und Verschiebung. Der tiefste Punkt jedes Animationsbilds steht `level` unter der Höhe der `.map`-Zeile. `active=1` hält das erste Bild (außer `19ani`). Die Tore (`gat*`) stehen still, bis ein Bodenschalter sie öffnet. Das Material `ANI-SMOKE` wird nicht gezeichnet.
 - **Licht** (`0x4a8dd0`): sechs Seiten, Start `0,8 * AnimatedObstacleAmbient` (`animated_obstacle_static_light_mult`). Je Licht in Reichweite `v = 0,8 * 255 * (1 - d2 / Reichweite)`, bei `d2 < 0,09 * Reichweite` 255, mal Stärke und `lightMult`. `ambient=1` gibt das auf alle Seiten, sonst nach der Richtung des Lichts. Je Ecke zählen die drei zugewandten Seiten mit dem Betrag der Normale, in 16 Stufen.
 - **Vergleich** A1, Kamera und Bildzähler wie im Original, ohne Anzeige und Zeiger. Weil A1 kein animiertes Hindernis hat, standen für den ersten Punkt fünf davon in der Kartenkopie des Orakels. Startansicht (Bild 653): abweichende Pixel 15,96 % ohne Bewegung, 12,13 % mit; auf den Pixeln der beweglichen Teile 64,9 % und 15,9 %. Säurebecken (Kamera 2000, 1250, Bild 834): 10,73 % und 10,21 %, 32 Bilder später 8,21 %. Die Änderung über 32 Bilder korreliert mit 0,80. Der Rest liegt in der Flüssigkeit (dort 14 bis 18 %, sonst 2,4 %), **vermutet** vor allem, weil die Engine addiert statt zu verodern.
 - **Nicht nachgebaut:** dynamisches Licht (Geschosse) auf beweglichen Teilen und Schatten beweglicher Teile.
@@ -599,7 +599,7 @@ Am Orakel gesehen: die beiden Wachen stehen nebeneinander in der Mitte, das Geld
 
 **Nur eine Sorte Robos.** Der Bauschirm nimmt in Mission 3 keine Klicks auf Teile mehr an, sobald der erste Robo bestellt ist (Spielerseite, Missionsnummer 2, Merker `0xa7d9bc`; gesetzt beim Bestellen `0x419ffc`, gelöscht beim Laden). Eine eigene Siegregel hat die Mission nicht (`0x47b980`).
 
-**Ende der Mission** (`0x479a20`, `0x47b980`): ein Spieler ist erst draußen, wenn er weder eine Basis noch einen lebenden Robo hat. Ist der Mensch draußen, ist die Mission verloren; sind alle anderen draußen, gewonnen. Mission 1 ist zusätzlich mit dem dritten verlorenen Robo verloren (`Spielwissen` bestätigt). Die Sonderregeln der übrigen Missionen (`0x47b980`) sind **nicht gelesen**.
+**Ende der Mission** (`0x479a20`, `0x47b980`): ein Spieler ist erst draußen, wenn er weder eine Basis noch einen lebenden Robo hat. Ist der Mensch draußen, ist die Mission verloren; sind alle anderen draußen, gewonnen. Mission 1 ist zusätzlich mit dem dritten verlorenen Robo verloren (`Spielwissen` bestätigt). Mission 4 entscheidet im Code ihres Computergegners (unten), die Sonderregeln der übrigen Missionen (`0x47b980`) sind **nicht gelesen**.
 
 **Vereinfacht:** Der Speed-Booster wirkt (zwei Schritte je Takt, siehe „Laufen“; Jet Car geht damit 12 je Takt), wird aber nicht gezeichnet. Ein Wachposten, auf dem ein Robo steht, wird nach dem nächsten Ziehen erneut angelaufen.
 
@@ -667,6 +667,38 @@ Vermutet, angenähert oder offen:
 - Ein Schuss zählt je Auslösen der Waffe; wie das Original bei zwei Raketen zählt, ist **nicht geprüft**.
 - Vor dem eingegebenen Namen zeigt das Original ein „-“, dessen Bedeutung unklar ist; die Engine zeigt keines.
 - Der Ton der Türen (`wav/door.wav`) ist nach dem Namen gewählt.
+
+## Tore und Bodenschalter (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/gates.cpp` (ROB-5459).
+
+- Die Schalter stehen in der `.trg` der Karte, jeder nennt die Zelle seines Hindernisses. Mehrere Schalter können dasselbe Tor öffnen (`0x4eacf0` verknüpft, `0x4ea9a0` drückt).
+- Die Türzelle liegt je nach Drehung des Hindernisses zwei Zellen daneben: (2, 0), (0, 2), (-2, 0), (0, -2). Zu trägt sie die Zellbits `0x8800021` (`H` der Maske).
+- Ein Tor ist offen, solange ein Robo auf einem seiner Schalter steht, und danach noch 100 Takte. Der Weg ist sofort frei oder zu, die Flügel laufen hinterher (`0x4a9550`, `0x4a9340`, Zustände zu, öffnet, offen, schließt; Endbilder `frame1`/`frame2` aus `obstcls.ini`).
+- Ein zufallendes Tor zerquetscht den Robo in der Türzelle (10000 Schaden, zählt für niemanden).
+- **Nicht nachgebaut:** Schalter vom Typ 1, die einrasten. Keine bisher gebaute Mission hat einen.
+
+## Mission 4: Konvoi und Mine Spreader (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Tabellen je Mission: Aufbau `0x52f4f0` (Mission 4: `0x4f8630`, Geld 1600), Computergegner `0x52f420` (`0x4f7800`), Auslöser `0x52f590`. Level in `0xbccc24`, Ausgang in `0xb9a438` (1 gewonnen, 2 verloren).
+
+**Konvoi** (`0x4f7800`, umgesetzt in `engine/game/ai.cpp`). Der Träger des Prototyps ist der Robo mit dem Magneton-Kopf (Beschreibung 105).
+
+- Verloren, wenn der Träger zerstört ist oder die Zeile y = 1 erreicht (Tunnel). Gewonnen, wenn er als einziger des Konvois übrig ist.
+- Sind höchstens zwei Pulse-Gun-Robos (Beschreibung 109) am Leben, gehört der Träger niemandem mehr (`+0x414` = 2) und bleibt stehen.
+- Er ist von Anfang an passiv (`+0x480` = 1): die Zielwahl (`0x440660`, `0x440720`, `0x442350`) liefert dann nichts. Der Suchlauf `0x440b54` hält jeden anderen Spieler für einen Feind, die Eskorte kann also auf den herrenlosen Träger schießen.
+- Der Konvoi fährt in Formation um den Träger von Wegpunkt zu Wegpunkt (Befehl `0x47b780`, Ankunft `0x47b8b0`), die Laser (Beschreibung 108) fahren voraus und legen sich auf die Lauer. Die Phasen stehen in `kStops` und `World::red_star_4`.
+
+**Mine Spreader** (`Head3`, Vtable `0x52cc90`, umgesetzt in `engine/game/combat.cpp`).
+
+- Ziel Robo (`0x447450`): er bekommt eine Zeitmine (`+0x4a4` = `mine_timeout`, 900 Takte). Zerstörte und schon verminte Robos sind kein Ziel (`0x447570`).
+- Der Zähler läuft im Takt des Robos herunter (`0x439f80`), bei 0 folgt Schaden 10000000. Jeder andere Treffer zerstört einen verminten Robo sofort (`0x43faf0`).
+- Ziel Boden (`0x4473e0`, `0x41e23c`): eine Basis in Reichweite bekommt eine Mine. Nach Ablauf (`0x41e140`) nimmt sie den Basisschaden von `mine_base_damage` (250); ein weiterer Treffer auf eine verminte Basis nimmt `base_damage` * 3 / 100.
+- Nachladen: `BaseReloadTime` 60 * 1800 * 2 / 100 = 2160 Takte.
+- Am verminten Robo steht die Restzeit in Sekunden (`0x43e7c0`).
+- **Nicht nachgebaut:** die zwei pulsierenden Sprites der Anzeige (`0x439474`), die Anzeige an einer verminten Basis und die fliegende Mine mit Weapon-Bonus (`0x4f3a90`), weil keine Mission bisher beides hat.
+
+**Vergleich** (`scenarios/mission4.txt`, Testfall `mission_4_draws_its_gates`, 2026-12-20): am Start weichen 12,3 % der Bildpunkte ab (mit hellen Torrahmen 16,6 %), an der zweiten Kameraposition 10,2 %. Der sichtbare Rest liegt vor allem im Strudel der Basis, der in einer anderen Phase steht (**vermutet** als Hauptursache, nicht ausmaskiert gemessen), und in der Hinweiszeile. Die Renderer unterscheiden sich in 1 bis 3 Pixeln.
 
 ## Werkzeuge
 

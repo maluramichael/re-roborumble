@@ -99,7 +99,7 @@ Firepower chassis | Propeller | -
 Firepower chassis | Snail | -
 
 Brainpower chassis | 2-Legs | -
-Brainpower chassis | Spider Legs | -
+Brainpower chassis | Spider Legs | the_escort_of_red_star_4_walks_on_spider_legs
 Brainpower chassis | Teleporter | -
 Brainpower chassis | Jet-Pack | -
 Brainpower chassis | Jet-Car | the_computer_of_mission_2_builds_guards_and_hunters,mission_a2_draws_the_jet_car
@@ -110,7 +110,7 @@ Brainpower chassis | Cube | -
 Firepower weapons | Chain Gun | weapons_of_a1_do_the_damage_of_the_original
 Firepower weapons | Rocket Launcher | weapons_of_a1_do_the_damage_of_the_original
 Firepower weapons | Homing Missile | a_homing_missile_flies_round_a_wall,mission_a2_draws_missiles_and_pulses
-Firepower weapons | Mine Spreader | -
+Firepower weapons | Mine Spreader | a_mine_destroys_a_robot_in_time_or_with_the_next_hit,a_mine_on_a_base_goes_off_in_time,mission_4_draws_a_mine
 Firepower weapons | Oiler | -
 Firepower weapons | Magneton | -
 Firepower weapons | Force Field | -
@@ -143,7 +143,7 @@ Alien bonuses | Intelligence | a_robot_takes_the_bonus_of_its_cell
 Terrain | Water | -
 Terrain | Acid | -
 Terrain | Fans | -
-Terrain | Gates on floor switches | -
+Terrain | Gates on floor switches | a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes,mission_4_draws_its_gates,briefing_keeps_the_doors_of_the_gates
 Terrain | Rail vehicles and trains | -
 Terrain | Tunnels | -
 Terrain | Pipes | -
@@ -152,7 +152,7 @@ Terrain | Animated sky and ground | -
 Firepower campaign | Mission 1 with its enemy behaviour | a1_enemies_attack_together,a1_is_won_and_lost,autopilot_wins_the_first_mission
 Firepower campaign | Mission 2 with its enemy behaviour | the_computer_of_mission_2_builds_guards_and_hunters,the_computer_gets_the_funds_of_its_robots_back,mission_a2_runs_as_the_original,autopilot_wins_the_second_mission
 Firepower campaign | Mission 3 with its enemy behaviour | the_bonuses_of_red_star_3_lie_where_its_code_puts_them,the_computer_of_mission_3_guards_the_defense_bonuses,mission_3_holds_the_player_to_one_kind_of_robot,autopilot_wins_the_third_mission
-Firepower campaign | Mission 4 with its enemy behaviour | -
+Firepower campaign | Mission 4 with its enemy behaviour | the_convoy_of_red_star_4_reaches_the_tunnel,a_turned_obstacle_lies_left_of_or_above_its_cell,autopilot_wins_the_fourth_mission
 Firepower campaign | Mission 5 with its enemy behaviour | -
 Firepower campaign | Mission 6 with its enemy behaviour | -
 Firepower campaign | Mission 7 with its enemy behaviour | -

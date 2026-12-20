@@ -99,6 +99,20 @@ RE_TEST_DATA(the_convoy_of_red_star_4_reaches_the_tunnel) {
     check(cell(carrier).y == 1, "the prototype is in the tunnel");
 }
 
+// Legs11 of reflux.ini, 210 energy: the escort of the computer walks on spider legs.
+RE_TEST_DATA(the_escort_of_red_star_4_walks_on_spider_legs) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 4);
+    size_t spider = world.robots().size();
+    for (size_t i = 0; i < world.robots().size(); ++i)
+        if (world.robots()[i].legs == 11 && world.robots()[i].weapon == 9) spider = i;
+    if (spider == world.robots().size()) return check(false, "a pulse gun on spider legs");
+    check(world.robots()[spider].hp == 210 * 5, "energy " + std::to_string(world.robots()[spider].hp));
+    const float x = world.robots()[spider].x, y = world.robots()[spider].y;
+    for (int t = 0; t < 300; ++t) world.tick();
+    check(world.robots()[spider].x != x || world.robots()[spider].y != y, "it walks with the convoy");
+}
+
 // The mine spreader of the player: a mine on a robot goes off after 900 ticks, or with the first other hit.
 RE_TEST_DATA(a_mine_destroys_a_robot_in_time_or_with_the_next_hit) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));

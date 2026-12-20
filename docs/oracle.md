@@ -71,6 +71,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/mission3.txt` gewinnt die Missionen 1 und 2 per Cheat und hält in Mission 3 den Start, die Weapon-Boni, die Defense-Boni des Rechners und später dessen Wachen darauf fest; verglichen wird mit den Testfällen `mission_3_draws_*`. Der Lauf dauert länger als die Vorgabe von 120 Sekunden: mit `-Seconds 480` starten.
 
+`scenarios/mission4.txt` gewinnt die Missionen 1 bis 3 per Cheat und hält in Mission 4 den Start und eine zweite Kameraposition mit den Toren fest (Testfall `mission_4_draws_its_gates`, `-Seconds 540`).
+
 `scenarios/build.txt` hält den Baubildschirm fest (mehrere Bilder nach dem Öffnen, Wahl eines Teils, Bestellen, ohne Geld) und die Fertigung in der Missionsansicht. Der Testfall `mission_a1_builds_a_robot` rendert die passenden Zustände nach `.local/bin/mission-shots/build-*.png`.
 
 ## Gleichheit zweier Läufe
