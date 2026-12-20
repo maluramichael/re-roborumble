@@ -74,3 +74,26 @@ RE_TEST_DATA(a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes) {
     ticks_until(world, 100, [&] { return gate.state == rr::Gate::kShut; });
     check(gate.state == rr::Gate::kShut && gate.frame == 0, "the doors are shut again");
 }
+
+// Nobody of the player fights: the lasers of the escort lie in wait south of the walls, and the convoy drives from the
+// start to the tunnel.
+RE_TEST_DATA(the_convoy_of_red_star_4_reaches_the_tunnel) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 4);
+    size_t carrier = world.robots().size();
+    for (size_t i = 0; i < world.robots().size(); ++i)
+        if (world.robots()[i].weapon == 5) carrier = i;
+    check(world.robots().size() == 8 && carrier < 8, "eight robots, one of them with the prototype");
+    const auto cell = [&](size_t i) {
+        return rr::Tile{static_cast<int>(world.robots()[i].x) / 200, static_cast<int>(world.robots()[i].y) / 200};
+    };
+    for (int t = 0; t < 4000; ++t) world.tick();
+    int waiting = 0;
+    for (size_t i = 0; i < world.robots().size(); ++i)
+        for (const rr::Tile at : {rr::Tile{2, 34}, rr::Tile{10, 34}, rr::Tile{10, 38}})
+            waiting += world.robots()[i].weapon == 8 && cell(i).x == at.x && cell(i).y == at.y;
+    check(waiting == 3, "three lasers in wait");
+    const int left = ticks_until(world, 30000, [&] { return world.outcome() != rr::Outcome::kRunning; });
+    check(left > 0 && world.outcome() == rr::Outcome::kLost, "lost");
+    check(cell(carrier).y == 1, "the prototype is in the tunnel");
+}

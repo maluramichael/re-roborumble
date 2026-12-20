@@ -231,6 +231,7 @@ void World::fight(int robot) {
         --r.reload;
     else if (r.settle > 0)
         --r.settle;
+    if (r.passive) return;
 
     // Attacking a base it walks up until the base is in range and in sight, and aims at nothing else.
     if (r.siege >= 0 && !bases_[r.siege].standing) r.siege = -1;

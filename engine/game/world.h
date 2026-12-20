@@ -72,6 +72,8 @@ struct Robot {
     bool has(int bonus) const { return (bonuses >> bonus & 1) != 0; }
 
     int patrol = -1;  // of a robot of the computer: how far the mission's code has led it (engine/game/ai.cpp)
+    Tile offset{};    // from the carrier, in the formation of a convoy
+    bool passive = false;  // its head aims at nobody (the carrier of a convoy)
 
     // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
     int born = 0, died = 0, kills = 0;
@@ -256,6 +258,7 @@ private:
     void alarm();
     void red_star_2();
     void red_star_3();
+    void red_star_4();
     void hunt();
     bool post(int robot, Tile from, Tile to, bool send);
     void guard(int robot);

@@ -1,8 +1,10 @@
 // What the computer does in a mission: what it builds and where it sends its robots. Read from rr_soft.exe
 // (docs/exploration.md, "Der Computergegner"): the computer thinks every third tick (0x47baf0), then runs the code of
 // the mission.
-// ponytail: only Red Star 1 to 3; every mission has code of its own.
+// ponytail: only Red Star 1 to 4; every mission has code of its own.
+#include <algorithm>
 #include <array>
+#include <iterator>
 
 #include "game/world.h"
 
@@ -10,8 +12,8 @@ namespace rr {
 namespace {
 
 constexpr int kThinkEvery = 3;  // computer_ai_every
-constexpr int kHuman = 0, kComputer = 1;
-constexpr int kLaser = 8, kPulse = 9, kEraser = 10;
+constexpr int kHuman = 0, kComputer = 1, kNobody = 2;
+constexpr int kMagneton = 5, kLaser = 8, kPulse = 9, kEraser = 10;
 constexpr int kLegs2A = 8, kJetCar = 12, kSpeedBooster = 0;
 
 // Mission 3 (0x4f70c0): the posts of the four erasers, the cells of the defense bonuses.
@@ -29,6 +31,20 @@ constexpr Way kWays[8] = {{2, {{{42, 2}, {42, 41}}}},           {2, {{{38, 5}, {
                           {3, {{{39, 5}, {37, 31}, {25, 32}}}}, {3, {{{36, 8}, {36, 25}, {22, 27}}}},
                           {3, {{{7, 8}, {13, 25}, {21, 28}}}},  {3, {{{2, 2}, {2, 37}, {10, 39}}}},
                           {3, {{{5, 5}, {5, 32}, {20, 32}}}},   {3, {{{5, 5}, {5, 32}, {9, 39}}}}};
+
+// Mission 4 (0x4f7800): where the convoy drives in a phase. Those of the whole convoy keep the formation around the
+// carrier, the others are cells of the map.
+struct Stop {
+    int phase;
+    Tile to;
+    bool formation;
+};
+constexpr Stop kStops[] = {
+    {0, {27, 45}, true},    {2, {27, 47}, true},    {4, {10, 47}, true},    {7, {3, 47}, true},
+    {9, {3, 36}, true},     {11, {10, 36}, true},   {13, {19, 37}, true},   {15, {43, 38}, true},
+    {17, {43, 30}, true},   {20, {27, 20}, true},   {22, {30, 1}, false},   {110, {2, 34}, false},
+    {120, {10, 34}, false}, {130, {10, 38}, false}, {200, {46, 37}, false}, {210, {45, 33}, false},
+    {220, {42, 36}, false}, {410, {16, 29}, false}, {420, {19, 34}, false}, {430, {23, 21}, false}};
 
 Tile cell_of(const Robot& r) {
     return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
@@ -54,6 +70,124 @@ void World::think() {
     if (level_ == 1) alarm();
     if (level_ == 2) red_star_2();
     if (level_ == 3) red_star_3();
+    if (level_ == 4) red_star_4();
+}
+
+// Mission A4: a convoy brings the prototype to the tunnel at the top of the map. Its carrier, the robot with the
+// magnetic head, has to be left alone while the others are destroyed: lost if it falls or drives into the tunnel, won
+// once it is the only one left. With two pulse guns or less it belongs to nobody and stays where it is. The lasers of
+// the escort drive ahead of it to lie in wait.
+// patrol: the phase of the original, -1 before the formation is taken.
+void World::red_star_4() {
+    int carrier = -1, left = 0, guards = 0;
+    for (size_t i = 0; i < robots_.size(); ++i) {
+        const Robot& r = robots_[i];
+        if (r.dead || (r.player != kComputer && r.player != kNobody)) continue;
+        ++left;
+        if (r.weapon == kMagneton) carrier = static_cast<int>(i);
+        guards += r.player == kComputer && r.weapon == kPulse;
+    }
+    if (carrier < 0) return decide(Outcome::kLost);
+    if (left == 1) return decide(Outcome::kWon);
+    if (cell_of(robots_[carrier]).y == 1) return decide(Outcome::kLost);
+    if (guards <= 2) robots_[carrier].player = kNobody;
+    robots_[carrier].passive = true;
+
+    // How many of the computer are in a phase of the convoy (below 23) or in a group of ten of the lasers' own.
+    std::array<int, 23> at{};
+    std::array<int, 51> group{};
+    int ambushing = 0, returning = 0;  // lasers not yet in wait, not yet back
+    for (const Robot& r : robots_) {
+        if (r.dead || r.player != kComputer || r.patrol < 0) continue;
+        if (r.patrol < 23) ++at[r.patrol];
+        if (r.patrol >= 100) ++group[r.patrol / 10];
+        ambushing += r.weapon == kLaser && r.patrol < 300;
+        returning += r.weapon == kLaser && r.patrol < 500;
+    }
+    // The first of the three ways no laser has taken, for one that stands in `phase`.
+    const auto take = [&](int& phase, int first) {
+        for (int way = first; way < first + 30; way += 10)
+            if (group[way / 10] == 0) {
+                phase = way;
+                group[way / 10] = 1;
+                return;
+            }
+    };
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer) continue;
+        if (r.patrol < 0) {
+            r.offset = {cell_of(r).x - cell_of(robots_[carrier]).x, cell_of(r).y - cell_of(robots_[carrier]).y};
+            r.patrol = 0;
+            continue;
+        }
+        int& phase = r.patrol;
+        const auto stop = std::find_if(std::begin(kStops), std::end(kStops),
+                                       [&](const Stop& s) { return s.phase == phase; });
+        if (stop != std::end(kStops)) {
+            const Tile to = stop->formation ? Tile{stop->to.x + r.offset.x, stop->to.y + r.offset.y} : stop->to;
+            if (r.next < 0) move(i, to);
+            if (cell_of(r) == to) ++phase;
+            continue;
+        }
+        switch (phase) {
+            case 1:
+            case 3:
+            case 8:
+            case 10:
+            case 12:
+            case 16:
+            case 21:
+                if (at[phase - 1] == 0) ++phase;
+                break;
+            case 5:
+                if (at[4] == 0) phase = r.weapon == kLaser ? 100 : 6;
+                break;
+            case 6:
+                if (group[10] + group[11] + group[12] + group[13] == 0) phase = 7;
+                break;
+            case 14:
+                if (ambushing == 0) phase = 15;
+                break;
+            case 18:
+                if (at[17] != 0 || group[41] + group[42] + group[43] != 0) break;
+                for (Robot& other : robots_)
+                    if (!other.dead && other.player == kComputer && other.weapon == kLaser) other.patrol = 400;
+                phase = 19;
+                at[17] = 1;  // one of them in a think
+                break;
+            case 19:
+                if (returning == 0) phase = 20;
+                break;
+            case 100:
+                take(phase, 110);
+                break;
+            case 111:
+            case 121:
+            case 131:
+                phase = 140;
+                break;
+            case 140:
+                if (at[14] != 0) phase = 141;
+                break;
+            case 141:
+                take(phase, 200);
+                break;
+            case 201:
+            case 211:
+            case 221:
+                phase = 300;
+                break;
+            case 400:
+                take(phase, 410);
+                break;
+            case 411:
+            case 421:
+            case 431:
+                phase = 500;
+                break;
+        }
+    }
 }
 
 // Mission A1: the robots of the computer wait until one of them sees an enemy, then all of them go for it.
