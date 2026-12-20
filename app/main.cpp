@@ -7,6 +7,7 @@
 #include <shellapi.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <map>
@@ -101,6 +102,7 @@ int run(const rr::Options& options) {
             event.y = outside ? -1 : static_cast<int>(std::floor(view.to_virtual_y(static_cast<float>(event.y))));
             game.input(event);
         }
+        const auto started = std::chrono::steady_clock::now();
         const DWORD now = GetTickCount();
         // A stall does not make the camera jump: at most a quarter of a second is caught up.
         due =
@@ -126,7 +128,9 @@ int run(const rr::Options& options) {
         }
         if (frame == options.quit_after) break;
         if (shot && frame > 100) return fail(1, "no frame to capture");
-        MsgWaitForMultipleObjects(0, nullptr, FALSE, 10, QS_ALLINPUT);
+        // A picture that already took long is followed by the next one at once: the wait may last up to 16 ms.
+        const bool late = std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(10);
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, late ? 0 : 10, QS_ALLINPUT);
     }
     return 0;
 }

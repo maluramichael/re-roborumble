@@ -47,6 +47,10 @@ rr::Image scene(rr::Renderer& renderer, int texture, int width, int height) {
     const rr::Vertex lit[] = {{2, 45, 0, 0, 500, 0xBDBDBD}, {96, 41, 9, 0, 200, 0x0E1C3F}, {50, 79, 4, 5, 90, 0xFF8001},
                               {60, 1, 0, 0, 0, 0x407F33},   {99, 3, 2, 0, 0, 0x407F33},    {80, 30, 1, 2, 0, 0x407F33}};
     renderer.draw(texture, lit, 6);
+    // Glow: two triangles that share a side, one call in Direct3D 9, then one over both, which has to see them.
+    const rr::Vertex glow[] = {{10, 10, 0, 0}, {60, 12, 3, 0}, {12, 60, 0, 3}, {60, 12, 3, 0}, {62, 64, 3, 3},
+                               {12, 60, 0, 3}, {20, 20, 1, 0}, {70, 30, 3, 1}, {30, 70, 1, 3}};
+    renderer.draw_glow(texture, glow, 9);
     renderer.end_frame(&out);
     return out;
 }

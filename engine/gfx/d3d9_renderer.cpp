@@ -50,6 +50,23 @@ struct D3dVertex {
 constexpr DWORD kFormat =
     D3DFVF_XYZRHW | D3DFVF_TEX3 | D3DFVF_TEXCOORDSIZE4(0) | D3DFVF_TEXCOORDSIZE3(1) | D3DFVF_TEXCOORDSIZE3(2);
 
+// Whether two triangles share no pixel: all of one lies beyond a side of the other, or on it (the fill rule gives a
+// pixel on a shared side to one of them).
+bool apart(const D3dVertex* a, const D3dVertex* b) {
+    const auto beyond = [](const D3dVertex* one, const D3dVertex* other) {
+        for (int i = 0; i < 3; ++i) {
+            const D3dVertex &p = one[i], &q = one[(i + 1) % 3], &third = one[(i + 2) % 3];
+            const auto side = [&](const D3dVertex& v) {
+                return double(q.x - p.x) * (v.y - p.y) - double(q.y - p.y) * (v.x - p.x);
+            };
+            const double in = side(third);
+            if (side(other[0]) * in <= 0 && side(other[1]) * in <= 0 && side(other[2]) * in <= 0) return true;
+        }
+        return false;
+    };
+    return beyond(a, b) || beyond(b, a);
+}
+
 struct Library {
     HMODULE module = LoadLibraryW(L"d3d9.dll");
     Library() = default;
@@ -182,8 +199,8 @@ public:
         device_->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
     }
 
-    // Direct3D 9 cannot combine bits while blending: the shader reads a copy of the frame. One triangle at a time, so
-    // that each sees the ones before it as in the software renderer.
+    // Direct3D 9 cannot combine bits while blending: the shader reads a copy of the frame. A copy and a call for each
+    // run of triangles that share no pixel, so that each sees the ones before it as in the software renderer.
     void draw_glow(int texture, const Vertex* vertices, int count) override {
         if (count < 3) return;
         const LONG width = static_cast<LONG>(params_.BackBufferWidth);
@@ -200,17 +217,28 @@ public:
         device_->SetTexture(2, bits_.get());
         device_->SetPixelShader(glow_.get());
         device_->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-        for (int i = 0; i + 2 < count; i += 3) {
-            const D3dVertex *a = &batch_[i], *b = a + 1, *c = a + 2;
-            const RECT box{std::max<LONG>(static_cast<LONG>(std::floor(std::min({a->x, b->x, c->x}))), 0),
-                           std::max<LONG>(static_cast<LONG>(std::floor(std::min({a->y, b->y, c->y}))), 0),
-                           std::min<LONG>(static_cast<LONG>(std::ceil(std::max({a->x, b->x, c->x}))) + 1, width),
-                           std::min<LONG>(static_cast<LONG>(std::ceil(std::max({a->y, b->y, c->y}))) + 1, height)};
+        const int corners = count - count % 3;
+        for (int first = 0, end = 0; first < corners; first = end) {
+            const auto alone = [&](int next) {
+                for (int i = first; i < next; i += 3)
+                    if (!apart(&batch_[i], &batch_[next])) return false;
+                return true;
+            };
+            for (end = first + 3; end < corners && alone(end);) end += 3;
+            float left = batch_[first].x, top = batch_[first].y, right = left, bottom = top;
+            for (int i = first + 1; i < end; ++i) {
+                left = std::min(left, batch_[i].x), right = std::max(right, batch_[i].x);
+                top = std::min(top, batch_[i].y), bottom = std::max(bottom, batch_[i].y);
+            }
+            const RECT box{std::max<LONG>(static_cast<LONG>(std::floor(left)), 0),
+                           std::max<LONG>(static_cast<LONG>(std::floor(top)), 0),
+                           std::min<LONG>(static_cast<LONG>(std::ceil(right)) + 1, width),
+                           std::min<LONG>(static_cast<LONG>(std::ceil(bottom)) + 1, height)};
             if (box.left >= box.right || box.top >= box.bottom) continue;
             device_->SetTexture(1, nullptr);
             device_->StretchRect(back.get(), &box, copy.get(), &box, D3DTEXF_NONE);
             device_->SetTexture(1, below_.get());
-            device_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 1, a, sizeof(D3dVertex));
+            device_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, (end - first) / 3, &batch_[first], sizeof(D3dVertex));
         }
         device_->SetTexture(1, nullptr);
         device_->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);

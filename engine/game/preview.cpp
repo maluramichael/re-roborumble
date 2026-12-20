@@ -481,7 +481,7 @@ void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int 
     const auto slope = [](const Vertex& a, const Vertex& b) { return b.y == a.y ? 0.0f : (b.x - a.x) / (b.y - a.y); };
     const float longer = slope(top, low);
     const bool long_left = mid.x > top.x + longer * (mid.y - top.y);
-    const long long du = std::llrint(u.right), dv = std::llrint(v.right);
+    const double du = std::rint(u.right), dv = std::rint(v.right);
 
     long row = std::lrintf(top.y + 0.5f);
     for (int half = 0; half < 2; ++half) {
@@ -494,30 +494,36 @@ void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int 
         const float x = left.x + (row - left.y) * left_slope;
         long long xl = std::llrint(x * 65536.0), xr = std::llrint((right.x + (row - right.y) * right_slope) * 65536.0);
         const long long xl_step = std::llrint(left_slope * 65536.0), xr_step = std::llrint(right_slope * 65536.0);
-        long long u_at = std::llrint(u.at(x, row)), v_at = std::llrint(v.at(x, row));
-        const long long u_step = std::llrint(u.at(left_slope, 1) - u.start),
-                        v_step = std::llrint(v.at(left_slope, 1) - v.start);
+        // Whole numbers, kept as doubles: in a 32 bit build turning a 64 bit one into a double is a call.
+        double u_at = std::rint(u.at(x, row)), v_at = std::rint(v.at(x, row));
+        const double u_step = std::rint(u.at(left_slope, 1) - u.start),
+                     v_step = std::rint(v.at(left_slope, 1) - v.start);
         for (; row <= last; ++row, xl += xl_step, xr += xr_step, u_at += u_step, v_at += v_step) {
             const long first = static_cast<long>(xl >> 16) + 1, end = static_cast<long>(xr >> 16);
             if (end < first) continue;
             // The quad of the columns from a to b: column c covers [c, c + 1) and is sampled in its middle.
             const auto quad = [&](long a, long b, float pair) {
-                const auto corner = [&](long edge, long y) {
+                // The upper corner on one side; the lower one differs in y alone.
+                const auto corner = [&](long edge) {
                     const double column = edge - 0.5, steps = column - first;
                     uint32_t colour = 0;
                     for (int c = 0; c < 3; ++c) {
                         const double value = std::clamp(light[c].at(column, row), 0.0, 255.0);
-                        colour |= static_cast<uint32_t>(std::lround(value)) << (16 - 8 * c);
+                        int whole = static_cast<int>(value);  // std::lround is a call
+                        whole += value - whole >= 0.5;
+                        colour |= static_cast<uint32_t>(whole) << (16 - 8 * c);
                     }
                     return Vertex{static_cast<float>(edge),
-                                  static_cast<float>(y),
+                                  static_cast<float>(row),
                                   static_cast<float>((u_at + steps * du) / wide),
                                   static_cast<float>((v_at + steps * dv) / high),
                                   static_cast<float>(1e6 / std::max(near.at(column, row), 1e-3)),
                                   colour,
                                   pair};
                 };
-                const Vertex p = corner(a, row), q = corner(b, row), r = corner(b, row + 1), s = corner(a, row + 1);
+                const Vertex p = corner(a), q = corner(b);
+                Vertex r = q, s = p;
+                r.y = s.y = static_cast<float>(row + 1);
                 out.insert(out.end(), {p, q, r, p, r, s});
             };
             long from_column = first;
@@ -565,9 +571,22 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
                                                          {-focal, 0, view.x + wide - middle_x, 0},
                                                          {0, focal * view.tall, middle_y - view.y, 0},
                                                          {0, -focal * view.tall, view.y + high - middle_y, 0}}};
+        // Most triangles of a map lie wholly outside one side, most of the others inside all of them.
+        unsigned outside_one = ~0u, outside_any = 0;
+        for (const Seen& s : in) {
+            unsigned code = 0;
+            for (unsigned k = 0; k < sides.size(); ++k) {
+                const std::array<float, 4>& side = sides[k];
+                if (!(side[0] * s.right + side[1] * s.down + side[2] * s.depth + side[3] >= 0)) code |= 1u << k;
+            }
+            outside_one &= code;
+            outside_any |= code;
+        }
+        if (outside_one) continue;
         int count = 3;
         std::copy(in, in + 3, out);
         for (const auto& side : sides) {
+            if (!outside_any) break;
             const auto inside = [&side](const Seen& s) {
                 return side[0] * s.right + side[1] * s.down + side[2] * s.depth + side[3];
             };

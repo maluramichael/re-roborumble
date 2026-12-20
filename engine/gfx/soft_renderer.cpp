@@ -29,9 +29,43 @@ int64_t bias(const Point& a, const Point& b) {
     return (b.y == a.y && b.x > a.x) || b.y < a.y ? 0 : -1;
 }
 
+// The column or row of the texel at t. Without std::floor, which is a call in a 32 bit build.
 int wrap(double t, int size) {
-    const int i = static_cast<int>(std::floor(static_cast<float>(t) * static_cast<double>(size) + kTexelNudge)) % size;
+    const double at = static_cast<float>(t) * static_cast<double>(size) + kTexelNudge;
+    int i = static_cast<int>(at);
+    i -= at < i;
+    if ((size & (size - 1)) == 0) return i & (size - 1);
+    i %= size;
     return i < 0 ? i + size : i;
+}
+
+// Narrows the columns [from, to), counted from the left of the box, to those where an edge function is not below zero.
+// w is its value at column 0, step what it grows by from one column to the next.
+void narrow(int& from, int& to, int64_t w, int64_t step) {
+    if (step > 0) {
+        // The first column not before the edge. Divided as doubles: a 64 bit division is a call in a 32 bit build,
+        // and both numbers are far too small for the rounding to cross a whole number.
+        if (w >= 0) return;
+        const double at = static_cast<double>(-w) / static_cast<double>(step);
+        if (at >= to) {
+            from = to;
+        } else if (at > from) {
+            from = static_cast<int>(at);
+            from += from < at;
+        }
+    } else if (w < 0) {
+        to = from;
+    } else if (step < 0) {
+        const double last = static_cast<double>(w) / static_cast<double>(-step);
+        if (last < to) to = static_cast<int>(last) + 1;
+    }
+}
+
+// A coordinate on the grid of snap(), in its steps.
+int64_t fixed(float v) {
+    const float at = v * kSub + 0.5f;
+    const int i = static_cast<int>(at);
+    return i - (at < i);
 }
 
 class SoftRenderer final : public Renderer {
@@ -94,8 +128,8 @@ private:
         for (int i = 0; i < 3; ++i) {
             const double z = in[i].depth > 0 ? 0.5 * kNearDepth / in[i].depth : 0.75;  // depth_value, in double
             const uint32_t light = in[i].light;
-            p[i] = {std::llround(snap(in[i].x) * kSub),
-                    std::llround(snap(in[i].y) * kSub),
+            p[i] = {fixed(in[i].x),
+                    fixed(in[i].y),
                     in[i].u,
                     in[i].v,
                     z,
@@ -119,40 +153,60 @@ private:
         const int top = clip(std::min({p[0].y, p[1].y, p[2].y}) + kSub / 2 - 1, frame_.height);
         const int bottom = clip(std::max({p[0].y, p[1].y, p[2].y}) + kSub / 2, frame_.height);
         const int64_t b0 = bias(p[1], p[2]), b1 = bias(p[2], p[0]), b2 = bias(p[0], p[1]);
-        const bool lit = !glow && (in[0].light & in[1].light & in[2].light & 0xFFFFFF) != 0xFFFFFF;
-        // ponytail: every edge for every pixel of the bounding box; step incrementally when maps get slow.
+        const uint32_t all = in[0].light & in[1].light & in[2].light & 0xFFFFFF;
+        const bool lit = !glow && all != 0xFFFFFF;
+        const bool flat = ((in[0].light | in[1].light | in[2].light) & 0xFFFFFF) == all;
+        // What the edge functions grow by from one column to the next.
+        const int64_t s0 = (p[1].y - p[2].y) * kSub, s1 = (p[2].y - p[0].y) * kSub, s2 = (p[0].y - p[1].y) * kSub;
+        const double whole = static_cast<double>(area);
+        const int64_t cx = static_cast<int64_t>(left) * kSub + kSub / 2;
+        // Locals, so that writing a pixel does not make the compiler read them again.
+        const uint32_t* const texels = image.pixels.data();
+        const int wide = image.width, high = image.height;
+        const bool adding = adding_;
+        const double pair = in[0].pair;
         for (int y = top; y < bottom; ++y) {
             const int64_t cy = static_cast<int64_t>(y) * kSub + kSub / 2;
-            for (int x = left; x < right; ++x) {
-                const int64_t cx = static_cast<int64_t>(x) * kSub + kSub / 2;
-                const int64_t w0 = edge(p[1], p[2], cx, cy);
-                const int64_t w1 = edge(p[2], p[0], cx, cy);
-                const int64_t w2 = edge(p[0], p[1], cx, cy);
-                if (w0 + b0 < 0 || w1 + b1 < 0 || w2 + b2 < 0) continue;
-                const size_t at = static_cast<size_t>(y) * frame_.width + x;
-                const double depth = (w0 * p[0].z + w1 * p[1].z + w2 * p[2].z) / area;
-                const float z = static_cast<float>(std::floor(depth * 0xFFFFFF + 0.5));
-                if (z < depth_[at]) continue;
+            const int64_t e0 = edge(p[1], p[2], cx, cy), e1 = edge(p[2], p[0], cx, cy), e2 = edge(p[0], p[1], cx, cy);
+            int from = 0, to = right - left;
+            narrow(from, to, e0 + b0, s0);
+            narrow(from, to, e1 + b1, s1);
+            narrow(from, to, e2 + b2, s2);
+            if (from >= to) continue;
+            // Whole numbers far below 2^53: stepping them as doubles is exact.
+            double w0 = static_cast<double>(e0 + s0 * from), w1 = static_cast<double>(e1 + s1 * from),
+                   w2 = static_cast<double>(e2 + s2 * from);
+            const double d0 = static_cast<double>(s0), d1 = static_cast<double>(s1), d2 = static_cast<double>(s2);
+            uint32_t* const row = frame_.pixels.data() + static_cast<size_t>(y) * frame_.width;
+            float* const depths = depth_.data() + static_cast<size_t>(y) * frame_.width;
+            for (int x = left + from; x < left + to; ++x, w0 += d0, w1 += d1, w2 += d2) {
+                const double depth = (w0 * p[0].z + w1 * p[1].z + w2 * p[2].z) / whole;
+                // Never below zero, so cutting it rounds down.
+                const double step = depth * 0xFFFFFF + 0.5;
+                const float z = static_cast<float>(static_cast<int>(step));
+                if (z < depths[x]) continue;
                 // Affine, without perspective correction, as the software renderer of the original maps.
-                const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / area;
-                const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / area - (x % 2 ? 0 : in[0].pair);
-                uint32_t texel =
-                    image.pixels[static_cast<size_t>(wrap(v, image.height)) * image.width + wrap(u, image.width)];
+                const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / whole;
+                const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / whole - (x % 2 ? 0 : pair);
+                uint32_t texel = texels[static_cast<size_t>(wrap(v, high)) * wide + wrap(u, wide)];
                 // Alpha 0 is a hole (the pointer).
                 if (!glow && texel >> 24 == 0) continue;
-                if (!glow && !adding_) depth_[at] = z;
+                if (!glow && !adding) depths[x] = z;
                 if (lit) {
                     // As the pixel shader of Direct3D: texel times light over 255, rounded.
                     const auto mix = [&](int shift, double Point::* channel) {
-                        const double light = (w0 * p[0].*channel + w1 * p[1].*channel + w2 * p[2].*channel) / area;
-                        const double value = (texel >> shift & 255) * light / 255.0;
-                        return static_cast<uint32_t>(value + 0.5 + kLightNudge) << shift;
+                        // The same light in all corners needs no blending, and comes out the same.
+                        const double light =
+                            flat ? p[0].*channel
+                                 : (w0 * p[0].*channel + w1 * p[1].*channel + w2 * p[2].*channel) / whole;
+                        const double value = static_cast<int>(texel >> shift & 255) * light / 255.0;
+                        // Cut through int: to an unsigned number is a call in a 32 bit build.
+                        const double up = value + 0.5 + kLightNudge;
+                        return static_cast<uint32_t>(static_cast<int>(up)) << shift;
                     };
                     texel = (texel & 0xFF000000u) | mix(16, &Point::r) | mix(8, &Point::g) | mix(0, &Point::b);
                 }
-                frame_.pixels[at] = glow      ? rgb565(frame_.pixels[at] | texel)
-                                    : adding_ ? add(frame_.pixels[at], texel)
-                                              : texel;
+                row[x] = glow ? rgb565(row[x] | texel) : adding ? add(row[x], texel) : texel;
             }
         }
     }
