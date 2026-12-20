@@ -117,6 +117,7 @@ struct Robot {
     Tile offset{};         // from the carrier, in the formation of a convoy
     bool passive = false;  // its head aims at nobody (the carrier of a convoy)
     bool cloaked = false;  // camouflage booster, until its first shot
+    bool unpaid = false;   // placed by the map or the mission: its soul brings nothing back
 
     // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
     int born = 0, died = 0, kills = 0;
@@ -153,6 +154,10 @@ struct Shot {
     int side = 0;
     // A beam of the laser with the weapon bonus: it stays at (x, y) and burns there.
     bool beam = false;
+    // A grenade of the oiler: how far below the level ground it is, what it falls in a tick and, once it lies, the
+    // ticks until it spills.
+    float z = 0, vz = 0;
+    int rest = -1;
 };
 
 // Where a projectile of the eraser is after flying `flown` world units.
@@ -207,6 +212,15 @@ struct Gate {
     bool open = false;  // the door cell is free
     State state = kShut;
     int frame = 0, frames = 1, open_frame = 0, shut_frame = 0;  // of the animation of the doors
+};
+
+// Oil on the 3 x 3 cells around a point. That of the weapon bonus is the strong one.
+struct Puddle {
+    float x, y;
+    int player;
+    bool strong;
+    int left;  // ticks until it is gone
+    int age = 0;
 };
 
 // A robot the magnetic head has thrown, on its way.
@@ -265,6 +279,7 @@ public:
     const std::vector<Shot>& shots() const { return shots_; }
     const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
     const std::vector<Soul>& souls() const { return souls_; }
+    const std::vector<Puddle>& puddles() const { return puddles_; }
     // The ticks the head of a weapon needs between two shots.
     int reload_time(int weapon, int booster = -1) const;
 
@@ -343,7 +358,16 @@ private:
     void fling();
     void zap(const Shot& shot);
     void discharge(Tile start, size_t by);
+    void lob(int robot, float x, float y);
+    void roll(Shot& shot);
+    bool oiled(const Robot& robot, bool strong) const;
     void red_star_6();
+    void red_star_7();
+    void red_star_8();
+    bool march(int robot, Tile to);
+    int treasury(int player) const;
+    float range_of(const Robot& robot) const;
+    void look(Robot& robot);
     void load_gates(const PakSet& paks, const Map& map);
     void move_gates();
 
@@ -353,7 +377,9 @@ private:
     std::array<std::deque<Order>, kPlayers> orders_;
     std::array<MainBase, kPlayers> bases_{};
     Order next_{};   // what the computer builds next, weapon 0 for nothing
-    int waits_ = 0;  // thinks the computer of mission A6 still lets pass
+    int waits_ = 0;  // thinks the computer of mission A6 or A8 still lets pass
+    bool all_out_ = false;                        // mission A7: no robot holds the ground before the gate
+    std::array<int, 8> squads_{0, 1, 2, 3, 4, 5, 6, 7};  // mission A8: the order its squads attack in
     int level_;
     std::vector<Wave> waves_;
     int recharge_speed_ = 0, recharge_timeout_ = 0;  // of a base left alone
@@ -392,6 +418,8 @@ private:
     std::vector<Tile> fans_;
     int wind_ = 0, fan_frame_ = 0, wind_max_ = 1;
     float wind_north_ = 0, wind_south_ = 0, robot_radius_ = 0;
+    std::vector<Puddle> puddles_;
+    int oil_ticks_ = 0, oil_range_ = 0, oil_fuse_ = 0;
     std::vector<Throw> throws_;
     int throw_damage_ = 0, crash_damage_ = 0, magnet_base_ = 0;
     float throw_speed_ = 0, throw_slows_ = 0, throw_radius_ = 0;

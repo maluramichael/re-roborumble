@@ -182,6 +182,8 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
         add({r[2], r[3], r[4], r[5], (static_cast<float>(r[0]) + 0.5f) * kCell,
              (static_cast<float>(r[1]) + 0.5f) * kCell});
     set_the_stage();
+    // Only what a base builds has a price (0x4b1e90).
+    for (Robot& r : robots_) r.unpaid = true;
     // 0x4f9d20: the computer of mission A6 lets its first 80 thinks pass.
     if (level == 6) waits_ = 80;
 }
@@ -244,6 +246,9 @@ void World::tick() {
         if (queue.front().ticks_left > 0) --queue.front().ticks_left;
         if (queue.front().ticks_left == 0) spawn(player);
     }
+    for (Puddle& p : puddles_) --p.left, ++p.age;
+    puddles_.erase(std::remove_if(puddles_.begin(), puddles_.end(), [](const Puddle& p) { return p.left <= 0; }),
+                   puddles_.end());
     blow_fans();
     // The newest robot first, as in the list of the original.
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i)
@@ -272,6 +277,12 @@ void World::update(int robot) {
         self.hp = std::min(self.hp + 20, self.max_hp);
     pick_up(robot);
     if (soaks(self)) return hurt(robot, acid_damage_, static_cast<size_t>(-1));
+    // 0x439f80: strong oil holds a robot altogether, its head spins and it takes a little damage.
+    if (oiled(self, true)) {
+        self.turret = draw(256);
+        if ((ticks_ & 31) == 0) hurt(robot, 5, static_cast<size_t>(-1));
+        return;
+    }
     walk(robot);
     Robot& r = robots_[robot];
     // The timer of an order runs only while the robot is under way.
@@ -319,7 +330,9 @@ void World::spawn(int player) {
     const Tile at{bases_[player].at.x + d.x, bases_[player].at.y + d.y};
     const Order& order = orders_[player].front();
     if (!grid_.inside(at) || !grid_.free(at, legs_mask(order.legs))) return;
-    place(player, order.weapon, order.legs, at, order.booster);
+    const size_t built = place(player, order.weapon, order.legs, at, order.booster);
+    // Mission A7 (0x47bdb0): what the third base builds joins the computer before the gate.
+    if (level_ == 7 && player == 2) robots_[built].player = 1;
     orders_[player].pop_front();
 }
 
@@ -532,7 +545,8 @@ int World::step(int robot, Tile to) {
     turn(r, x, y, times);
     if (times == 0 || angle_between(r.heading, angle(x - r.x, y - r.y)) < 2) {
         const bool wet = (grid_.at(tile_of(r)) & kWater) != 0;
-        const float speed = walk_speed_[r.legs] * (wet ? 0.5f : 1);
+        // In oil of others it creeps (0x449820).
+        const float speed = walk_speed_[r.legs] * (oiled(r, false) ? 0.01f : wet ? 0.5f : 1);
         const float along = static_cast<float>(std::cos(r.heading * kHalfTurn / 128));
         const float across = static_cast<float>(std::sin(r.heading * kHalfTurn / 128));
         for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {

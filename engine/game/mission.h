@@ -163,6 +163,7 @@ private:
     std::vector<Lamp> lamps() const;
     void light_up(std::vector<Scene::Point>& points) const;
     void draw_effects(const View& view);
+    void draw_puddles(const View& view);
     Animated load_animated(const PakSet& paks, const std::string& model, const std::string& animation, float scale,
                            int level) const;
     Part load_part(const PakSet& paks, const std::vector<uint8_t>& reflux, const std::string& section) const;
@@ -172,6 +173,8 @@ private:
     // One frame of the model, turned about its origin and put at (x, y, z).
     void put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
              const Camera& camera, const View& view, bool shaded = false, std::vector<Scene::Batch>* skin = nullptr);
+    // The light of the ground at a point, scaled and raised.
+    uint32_t light_at(float x, float y, float mult, float add) const;
     uint32_t robot_light(float x, float y) const;
     void draw_robots(const World& world, const View& view);
     float height_at(float x, float y) const;
@@ -241,7 +244,7 @@ private:
     int ticks_due_ = 0;                   // eighths of a tick
 
     // The fighting in the picture.
-    Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_;
+    Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
     std::vector<Spot> bursts_, puffs_, booms_;
     std::array<int, kPlayers> shown_stages_{3, 3, 3, 3};

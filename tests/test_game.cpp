@@ -301,8 +301,8 @@ struct Autopilot {
         return std::nullopt;
     }
     // A click on the base of the computer, or beside it, where no robot is in the way.
-    void click_base() {
-        const rr::Tile base = world().base(1).at;
+    void click_base(int owner = 1) {
+        const rr::Tile base = world().base(owner).at;
         scroll_to(base.x * 200.0f + 100, base.y * 200.0f + 100);
         for (const rr::Tile d : {rr::Tile{0, 0}, rr::Tile{0, 1}, rr::Tile{-1, 0}, rr::Tile{1, 0}, rr::Tile{0, -1}}) {
             const std::array<float, 3> at =
@@ -412,8 +412,9 @@ bool win_first_mission(Player& player) {
 }
 
 // The later missions: robots of one head on two legs whenever the funds reach. Each shoots at the nearest enemy close
-// within reach, else it goes for the base of the computer; without that base it hunts what is left.
-void overrun(Player& player, float reach) {
+// within reach, else it goes for the base of the computer; without that base it hunts what is left. With a guard it
+// only takes on what comes that close to its own base.
+void overrun(Player& player, float reach, float guard = 0) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kRocketLauncher = 1;
@@ -435,6 +436,9 @@ void overrun(Player& player, float reach) {
             for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
                 const rr::Robot& other = pilot.world().robots()[e];
                 if (other.dead || other.player == 0) continue;
+                const float home_x = other.x - pilot.world().base(0).at.x * 200.0f,
+                            home_y = other.y - pilot.world().base(0).at.y * 200.0f;
+                if (guard > 0 && home_x * home_x + home_y * home_y > guard * guard) continue;
                 const float apart = (other.x - r.x) * (other.x - r.x) + (other.y - r.y) * (other.y - r.y);
                 if (apart < best) best = apart, enemy = static_cast<int>(e);
             }
@@ -523,6 +527,79 @@ void ambush(Player& player) {
         for (const auto& [enemy, robots] : wanted) {
             pilot.select(robots);
             if (pilot.mission().selected().empty() || pilot.world().robots()[enemy].dead) continue;
+            pilot.scroll_to(pilot.world().robots()[enemy]);
+            if (const auto at = pilot.point_on(enemy)) player.click(at->first, at->second);
+        }
+        player.frames(20);
+    }
+}
+
+// Mission 7: rocket launchers take the third base, which builds for the computer, and then what has come out through
+// the gate. The computer's base lies behind that gate, which is open while a robot stands on the switch far south-west:
+// one goes there, the others go through.
+void storm(Player& player) {
+    Autopilot pilot{player};
+    for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
+    constexpr int kRocketLauncher = 1;
+    constexpr rr::Tile kSwitch{11, 40};
+    const auto tile = [](const rr::Robot& r) {
+        return rr::Tile{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
+    };
+    const auto walled_in = [&](const rr::Robot& r) { return tile(r).x >= 28 && tile(r).y >= 33; };
+    const auto to_switch = [&](const rr::Robot& r) {
+        return std::abs(tile(r).x - kSwitch.x) + std::abs(tile(r).y - kSwitch.y);
+    };
+    for (int round = 0; round < 8000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+        const int cost = pilot.world().rules().cost(kRocketLauncher, 0);
+        if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
+            player.press(kSpaceKey);
+            player.click(80, 160);  // the rocket launcher
+            while (pilot.world().funds(0) >= cost && pilot.world().base(0).standing) player.press(kEnterKey);
+            player.press(kSpaceKey);
+        }
+        const int foe = pilot.world().base(2).standing ? 2 : 1;
+        bool stray = false;  // an enemy is still on this side of the gate
+        for (const rr::Robot& r : pilot.world().robots()) stray |= !r.dead && r.player != 0 && tile(r).y < 30;
+        int keeper = -1;
+        if (foe == 1 && !stray) {
+            for (const size_t i : pilot.own()) {
+                const rr::Robot& r = pilot.world().robots()[i];
+                if (!walled_in(r) && (keeper < 0 || to_switch(r) < to_switch(pilot.world().robots()[keeper])))
+                    keeper = static_cast<int>(i);
+            }
+            if (keeper >= 0) {
+                const rr::Robot& k = pilot.world().robots()[keeper];
+                if ((k.siege >= 0 || k.next < 0) && to_switch(k) > 0) {
+                    pilot.select({static_cast<size_t>(keeper)});
+                    pilot.click_cell(kSwitch);
+                }
+            }
+        }
+        const bool shut = keeper >= 0 && !pilot.world().gates()[0].open;
+        std::map<int, std::vector<size_t>> wanted;  // by the enemy to attack, -1 for the base
+        for (const size_t i : pilot.own()) {
+            if (static_cast<int>(i) == keeper) continue;
+            const rr::Robot& r = pilot.world().robots()[i];
+            const bool base = pilot.world().base(foe).standing;
+            int enemy = -1;
+            float best = base && !(stray && foe == 1) ? 200.0f * 200.0f : 1e12f;
+            for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+                const rr::Robot& other = pilot.world().robots()[e];
+                if (other.dead || other.player == 0) continue;
+                const float apart = (other.x - r.x) * (other.x - r.x) + (other.y - r.y) * (other.y - r.y);
+                if (apart < best) best = apart, enemy = static_cast<int>(e);
+            }
+            if (enemy >= 0 ? r.order != enemy : base && !(shut && !walled_in(r)) && r.siege != foe)
+                wanted[enemy].push_back(i);
+        }
+        for (const auto& [enemy, robots] : wanted) {
+            pilot.select(robots);
+            if (pilot.mission().selected().empty()) continue;
+            if (enemy < 0) {
+                if (pilot.world().base(foe).standing) pilot.click_base(foe);
+                continue;
+            }
+            if (pilot.world().robots()[enemy].dead) continue;
             pilot.scroll_to(pilot.world().robots()[enemy]);
             if (const auto at = pilot.point_on(enemy)) player.click(at->first, at->second);
         }
@@ -740,6 +817,25 @@ bool save_after_the_fifth_mission(const rr::PakSet& paks, rr::Renderer& renderer
     return game.menu().level() == 6;
 }
 
+// ... and mission 6, saved: mission 7 is next.
+bool save_after_the_sixth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
+                                  const std::wstring& shots) {
+    if (!save_after_the_fifth_mission(paks, renderer, folder, shots)) return false;
+    rr::Game game(paks, renderer, folder);
+    Player player{game, renderer, shots};
+    if (!load_and_start(player, 6)) return false;
+    player.shot(L"m6-start");
+    outlive_the_base(player);
+    const rr::World& world = *game.mission()->world();
+    std::printf("mission 6: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+    check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
+    if (world.outcome() != rr::Outcome::kWon) return false;
+    player.shot(L"m6-won");
+    save_won_mission(player, "kl");
+    check(game.menu().level() == 7, "mission 7 is next");
+    return game.menu().level() == 7;
+}
+
 }  // namespace
 
 // From the start of the program to the debriefing of the first mission, won by fighting: no cheat, no state set.
@@ -789,19 +885,48 @@ RE_TEST_DATA(autopilot_wins_the_fourth_mission) {
 RE_TEST_DATA(autopilot_wins_the_sixth_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring folder = no_saves(L"rr-autopilot-6");
     const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
     CreateDirectoryW(shots.c_str(), nullptr);
-    if (!save_after_the_fifth_mission(paks, *renderer, folder, shots)) return check(false, "mission 6 is next");
+    check(save_after_the_sixth_mission(paks, *renderer, no_saves(L"rr-autopilot-6"), shots), "mission 7 is next");
+}
 
+RE_TEST_DATA(autopilot_wins_the_seventh_and_eighth_missions) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::wstring folder = no_saves(L"rr-autopilot-7");
+    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
+    CreateDirectoryW(shots.c_str(), nullptr);
+    if (!save_after_the_sixth_mission(paks, *renderer, folder, shots)) return check(false, "mission 7 is next");
+    {
+        rr::Game game(paks, *renderer, folder);
+        Player player{game, *renderer, shots};
+        if (!load_and_start(player, 7)) return check(false, "mission 7 runs");
+        player.shot(L"m7-start");
+        storm(player);
+        const rr::World& world = *game.mission()->world();
+        std::printf("mission 7: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+        check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
+        if (world.outcome() != rr::Outcome::kWon) return;
+        player.shot(L"m7-won");
+        save_won_mission(player, "mn");
+        check(game.menu().level() == 8, "mission 8 is next");
+    }
     rr::Game game(paks, *renderer, folder);
     Player player{game, *renderer, shots};
-    if (!load_and_start(player, 6)) return check(false, "mission 6 runs");
-    player.shot(L"m6-start");
-    outlive_the_base(player);
+    if (!load_and_start(player, 8)) return check(false, "mission 8 runs");
+    player.shot(L"m8-start");
+    // The squads come to the base: its rocket launchers meet them there.
+    overrun(player, 700, 2000);
     const rr::World& world = *game.mission()->world();
-    std::printf("mission 6: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+    std::printf("mission 8: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
     check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
+    if (world.outcome() != rr::Outcome::kWon) return;
+    player.shot(L"m8-won");
+    player.press(kEnterKey);
+    player.doors();
+    player.click(200, 250);
+    player.click(300, 168);  // no saving
+    check(game.menu().level() == 9, "mission 9 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_fifth_mission) {

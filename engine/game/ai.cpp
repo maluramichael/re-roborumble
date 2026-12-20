@@ -1,7 +1,7 @@
 // What the computer does in a mission: what it builds and where it sends its robots. Read from rr_soft.exe
 // (docs/exploration.md, "Der Computergegner"): the computer thinks every third tick (0x47baf0), then runs the code of
 // the mission.
-// ponytail: only Red Star 1 to 6; every mission has code of its own. That of 5 does nothing but what its setup does
+// ponytail: only Red Star 1 to 8; every mission has code of its own. That of 5 does nothing but what its setup does
 // once (hazards.cpp).
 #include <algorithm>
 #include <array>
@@ -70,12 +70,129 @@ void World::think() {
     if (++thought_ < kThinkEvery) return;
     thought_ = 0;
     // What the mission's code chose the last time goes into the production once the funds reach.
-    if (next_.weapon != 0 && enqueue(kComputer, next_.weapon, next_.legs, next_.booster)) next_ = {};
+    // In mission A7 it is the third base that builds.
+    const int builder = level_ == 7 ? kNobody : kComputer;
+    if (next_.weapon != 0 && enqueue(builder, next_.weapon, next_.legs, next_.booster)) next_ = {};
     if (level_ == 1) alarm();
     if (level_ == 2) red_star_2();
     if (level_ == 3) red_star_3();
     if (level_ == 4) red_star_4();
     if (level_ == 6) red_star_6();
+    if (level_ == 7) red_star_7();
+    if (level_ == 8) red_star_8();
+}
+
+// Goes for an enemy it sees, else walks to the cell; true once it is there.
+bool World::march(int robot, Tile to) {
+    Robot& r = robots_[robot];
+    const int enemy = nearest_seen(robots_, r);
+    if (enemy >= 0) {
+        if (r.order < 0) attack(robot, enemy);
+        return false;
+    }
+    if (r.order >= 0) r.order = -1, stop(robot);
+    if (r.next < 0) move(robot, to);
+    return cell_of(r) == to;
+}
+
+// Mission A7 (0x4f9dc0). The computer starts with eight strong robots before its base; the gate in front of them opens
+// only while a robot stands on its switch. The third base far up builds lasers for it: four guard that base, two fetch
+// the speed bonuses there and one of them goes on to hold the switch. Then those before the gate go out and on to the
+// base of the human. Once the ground before the gate is left, all of them attack.
+// patrol: -1 new, 10 to 14 fetching a bonus, 20 to the switch, 21 on it, 40 waiting for a post at the third base, 41 to
+// 48 on the way to one and there, 100 waiting for the gate, 101 through it, 200 attacking, 300 where it is.
+void World::red_star_7() {
+    constexpr Tile kBonuses[2] = {{33, 5}, {32, 9}}, kSwitch{11, 40}, kDoor{28, 40};
+    constexpr Tile kPostsOfThird[4] = {{-2, -2}, {-4, -4}, {-4, 4}, {-2, 2}};  // from its base
+    next_ = {kLaser, kLegs2A, 0, kSpeedBooster};
+    int guards = 0, grabbers = 0;
+    std::array<bool, 4> manned{};
+    bool held = false;  // one of them is still on the ground before the gate
+    for (const Robot& r : robots_) {
+        if (r.dead || r.player != kComputer) continue;
+        guards += r.patrol >= 40 && r.patrol <= 49;
+        grabbers += r.patrol >= 10 && r.patrol <= 19;
+        if (r.patrol >= 41 && r.patrol <= 48) manned[(r.patrol - 41) / 2] = true;
+        const Tile at = cell_of(r);
+        held |= at.x >= 29 && at.x <= 42 && at.y >= 38 && at.y <= 40;
+    }
+    all_out_ |= !held;
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer) continue;
+        if (r.patrol < 200 && all_out_) r.patrol = 200;
+        const Tile at = cell_of(r);
+        if (r.patrol < 0) {
+            if (at.y >= 21)
+                r.patrol = 100;
+            else if (guards < 4)
+                r.patrol = 40, ++guards;
+            else if (grabbers < 2)
+                r.patrol = 10, ++grabbers;
+            else
+                r.patrol = 300;
+        } else if (r.patrol == 10 || r.patrol == 12) {
+            const Tile bonus = kBonuses[(r.patrol - 10) / 2];
+            if (r.has(kWeaponBonus) || (grid_.at(bonus) & kBonusMask) == 0)
+                r.patrol += 2;
+            else if (march(i, bonus))
+                ++r.patrol;
+        } else if (r.patrol == 11 || r.patrol == 13 || r.patrol == 14) {
+            r.patrol = 20;
+        } else if (r.patrol == 20) {
+            if (march(i, kSwitch)) r.patrol = 21;
+        } else if (r.patrol == 40) {
+            for (int k = 0; k < 4; ++k)
+                if (!manned[k]) {
+                    r.patrol = 41 + 2 * k;
+                    manned[k] = true;
+                    break;
+                }
+        } else if (r.patrol >= 41 && r.patrol <= 47 && r.patrol % 2 != 0) {
+            const Tile off = kPostsOfThird[(r.patrol - 41) / 2];
+            const Tile to{bases_[kNobody].at.x + off.x, bases_[kNobody].at.y + off.y};
+            if (r.next < 0) move(i, to);
+            if (cell_of(r) == to) ++r.patrol;
+        } else if (r.patrol == 100) {
+            if (r.next < 0 && (grid_.at(kDoor) & kTaken) == 0) {
+                const int x = 12 + draw(16), y = 39 + draw(3);
+                move(i, {x, y});
+            }
+            if (at.x >= 12 && at.x <= 27 && at.y >= 39 && at.y <= 41) r.patrol = 101;
+        } else if (r.patrol == 101) {
+            r.patrol = 200;
+        } else if (r.patrol == 200 && r.order < 0) {
+            const int enemy = nearest_seen(robots_, r);
+            if (enemy >= 0)
+                attack(i, enemy);
+            else if (bases_[kHuman].standing && r.siege < 0)
+                move(i, bases_[kHuman].at);
+        }
+    }
+}
+
+// Mission A8 (0x4fa8a0), after a wait of 80 thinks: the squads go for the base of the human one after the other, one
+// robot a think. The next squad follows once less than two of the one before are left. Lost with the base.
+// patrol: the squad.
+void World::red_star_8() {
+    if (waits_ > 0) {
+        --waits_;
+        return;
+    }
+    if (!bases_[kHuman].standing) return decide(Outcome::kLost);
+    std::array<int, 8> left{};
+    for (const Robot& r : robots_)
+        if (!r.dead && r.player == kComputer && r.patrol >= 0) ++left[r.patrol];
+    for (const int squad : squads_) {
+        if (left[squad] == 0) continue;
+        for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+            const Robot& r = robots_[i];
+            if (r.dead || r.player != kComputer || r.patrol != squad || r.siege >= 0) continue;
+            move(i, bases_[kHuman].at);
+            break;
+        }
+        if (left[squad] > 1) return;
+    }
 }
 
 // Mission A4: a convoy brings the prototype to the tunnel at the top of the map. Its carrier, the robot with the

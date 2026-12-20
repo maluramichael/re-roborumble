@@ -256,6 +256,39 @@ RE_TEST_DATA(missions_5_and_6_draw_their_views) {
     }
 }
 
+// As tools/oracle/scenarios/mission7.txt: the start of missions 7 and 8 and one later view of each.
+RE_TEST_DATA(missions_7_and_8_draw_their_views) {
+    for (const auto& [level, x, y, name] : {std::tuple{7, 565, 57, "m7-gate"}, std::tuple{8, 570, 49, "m8-squad"}}) {
+        Pair pair(game_dir, level);
+        if (!pair.d3d9) return check(false, "Direct3D 9 device");
+        pair.run({}, 600);
+        pair.shot("m" + std::to_string(level) + "-start");
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+            m->input({rr::Event::Type::kRightClick, x, y, 0}, {});
+        pair.run({}, 130);
+        pair.shot(name);
+    }
+}
+
+// The oil of two oilers on open ground, the second with the weapon bonus of mission 8.
+RE_TEST_DATA(mission_8_draws_oil) {
+    Pair pair(game_dir, 8);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        m->world()->place(0, 4, 4, {17, 22});
+        m->world()->place(2, 0, 0, {17, 25});
+        m->world()->place(0, 4, 4, {19, 25});  // on the bonus
+        m->world()->place(2, 0, 0, {22, 25});
+    }
+    const rr::World& world = *pair.software->world();
+    for (int i = 0; i < 2000 && world.puddles().size() < 2; ++i) pair.run({}, 1);
+    if (world.puddles().size() < 2) return check(false, "both spill their oil");
+    pair.run({}, 60);
+    look_at(pair, 19 * 200.0f, 25 * 200.0f);
+    pair.shot("m8-oil");
+}
+
 // A mined robot carries the seconds it has left.
 RE_TEST_DATA(mission_4_draws_a_mine) {
     Pair pair(game_dir, 4);

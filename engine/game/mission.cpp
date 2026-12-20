@@ -277,6 +277,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         // What the computers of missions 2 and 3 build (ai.cpp). The original draws no booster on a robot.
         if (level == 2) weapons.insert({8, 9}), legs.insert({8, 12});
         if (level == 3) weapons.insert({8, 9, 10}), legs.insert(8);
+        if (level == 7) weapons.insert(8), legs.insert(8);
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
@@ -370,7 +371,9 @@ void Mission::put(Animated& model, int frame, float x, float y, float z, float t
 
 // The light of the ground below the robot, dimmed and lifted as adjust.ini says: one colour for the whole robot. What
 // shoots and explodes adds its light by the side of a face (effects.cpp).
-uint32_t Mission::robot_light(float x, float y) const {
+uint32_t Mission::robot_light(float x, float y) const { return light_at(x, y, light_mult_, ambient_); }
+
+uint32_t Mission::light_at(float x, float y, float mult, float add) const {
     const float cx = std::min(std::max(x / kCell, 0.0f), width_ - 0.001f);
     const float cy = std::min(std::max(y / kCell, 0.0f), height_ - 0.001f);
     const int column = static_cast<int>(cx), row = static_cast<int>(cy);
@@ -382,7 +385,7 @@ uint32_t Mission::robot_light(float x, float y) const {
         const auto channel = [shift](uint32_t colour) { return static_cast<float>(colour >> shift & 255); };
         const float top = channel(upper[0]) * (1 - fx) + channel(upper[1]) * fx;
         const float bottom = channel(lower[0]) * (1 - fx) + channel(lower[1]) * fx;
-        const float lit = (top * (1 - fy) + bottom * fy) * light_mult_ + ambient_;
+        const float lit = (top * (1 - fy) + bottom * fy) * mult + add;
         light |= static_cast<uint32_t>(std::min(lit, 255.0f)) << shift;
     }
     return light;
@@ -463,6 +466,7 @@ void Mission::draw(float x, float y, float scale) {
     draw_scene(scene_, camera_, view, renderer_, flashes());
     draw_mark(view);
     lamps_ = lamps();
+    draw_puddles(view);
     if (world_) draw_robots(*world_, view);
     for (int i = 0; i < kBases; ++i) {
         const Base& base = bases_[i];

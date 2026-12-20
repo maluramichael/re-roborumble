@@ -1,7 +1,7 @@
 // The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage and how the mission
 // ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
-// ponytail: only nine heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 5 magnet,
-// 8 laser, 9 pulse gun, 10 eraser, 11 buzzer); the other parts come with the missions that need them.
+// ponytail: only ten heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 4 oiler,
+// 5 magnet, 8 laser, 9 pulse gun, 10 eraser, 11 buzzer); the other parts come with the missions that need them.
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -17,8 +17,8 @@ namespace {
 
 constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
-constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kMines = 3, kMagnet = 5, kLaser = 8, kPulse = 9, kEraser = 10,
-              kBuzzer = 11;
+constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kMines = 3, kOiler = 4, kMagnet = 5, kLaser = 8, kPulse = 9,
+              kEraser = 10, kBuzzer = 11;
 constexpr int kMineBaseHit = 3;         // what a shot at a base with a mine takes off it (0x41e23c)
 constexpr int kMineBlast = 10000000;    // of the mine on a robot (0x439f80)
 constexpr int kFan = 40, kFanStep = 5;  // the pulses with the weapon bonus, in 256th of a turn
@@ -236,22 +236,44 @@ bool World::attack(size_t robot, size_t victim) {
 bool World::targets(const Robot& from, const Robot& enemy) const {
     if (enemy.cloaked) return false;  // 0x4453f0
     if (from.weapon == kMines) return enemy.mine == 0;
+    if (from.weapon == kOiler) return !oiled(enemy, false);  // 0x4467a0
     if (from.weapon != kEraser || from.has(kWeaponBonus) || enemy.next >= 0) return true;
     const Tile at = cell(from.x, from.y), to = cell(enemy.x, enemy.y);
     return std::abs(at.x - to.x) <= 1 && std::abs(at.y - to.y) <= 1;
+}
+
+float World::range_of(const Robot& r) const {
+    // The range booster is worth two cells (0x444bd0). The buzzer with the weapon bonus has a range of its own, which
+    // the original stretches for the defense booster where one would look for the attack booster (0x446cc0).
+    const bool long_buzz = r.weapon == kBuzzer && r.has(kWeaponBonus);
+    return static_cast<float>(
+        long_buzz ? zap_range_ + (r.booster == kRangeBooster || r.booster == kDefenseBooster ? 400 : 0)
+                  : heads_[r.weapon].range + (r.boosted(kRangeBooster) ? 400 : 0));
+}
+
+// It looks around every 20 to 39 ticks.
+void World::look(Robot& r) {
+    if (r.look > 0) {
+        --r.look;
+        return;
+    }
+    const float range = range_of(r) * range_of(r);
+    r.seen.clear();
+    for (size_t i = 0; i < robots_.size(); ++i) {
+        const Robot& other = robots_[i];
+        // The eraser lists what it would aim at without a look at the walls.
+        if (!other.dead && other.player != r.player && square(r, other) < range &&
+            (r.weapon == kEraser || in_sight(r, other.x, other.y)))
+            r.seen.push_back(static_cast<int>(i));
+    }
+    r.look = 20 + draw(20);
 }
 
 // The head of one robot for one tick.
 void World::fight(int robot) {
     Robot& r = robots_[robot];
     const Head& head = heads_[r.weapon];
-    // The range booster is worth two cells (0x444bd0). The buzzer with the weapon bonus has a range of its own, which
-    // the original stretches for the defense booster where one would look for the attack booster (0x446cc0).
-    const bool long_buzz = r.weapon == kBuzzer && r.has(kWeaponBonus);
-    const float reach = static_cast<float>(
-        long_buzz ? zap_range_ + (r.booster == kRangeBooster || r.booster == kDefenseBooster ? 400 : 0)
-                  : head.range + (r.boosted(kRangeBooster) ? 400 : 0));
-    const float range = reach * reach;
+    const float range = range_of(r) * range_of(r);
     if (r.reload > 0)
         --r.reload;
     else if (r.settle > 0)
@@ -261,6 +283,8 @@ void World::fight(int robot) {
     // Attacking a base it walks up until the base is in range and in sight, and aims at nothing else.
     if (r.siege >= 0 && !bases_[r.siege].standing) r.siege = -1;
     if (r.siege >= 0) {
+        // The code of mission A7 calls a robot off the base for one it sees, so it keeps looking there.
+        if (level_ == 7 && r.player != kHuman) look(r);
         const Tile at = bases_[r.siege].at;
         const float x = at.x * kCell + 100, y = at.y * kCell + 100;
         r.aim = -1;
@@ -278,20 +302,7 @@ void World::fight(int robot) {
         return;
     }
 
-    // It looks around every 20 to 39 ticks.
-    if (r.look > 0) {
-        --r.look;
-    } else {
-        r.seen.clear();
-        for (size_t i = 0; i < robots_.size(); ++i) {
-            const Robot& other = robots_[i];
-            // The eraser lists what it would aim at without a look at the walls.
-            if (!other.dead && other.player != r.player && square(r, other) < range &&
-                (r.weapon == kEraser || in_sight(r, other.x, other.y)))
-                r.seen.push_back(static_cast<int>(i));
-        }
-        r.look = 20 + draw(20);
-    }
+    look(r);
     int nearest = -1;
     bool ordered = false;
     float best = range;
@@ -390,8 +401,10 @@ bool World::launch_homing(int robot, float to_x, float to_y, int victim) {
 void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
-        r.weapon != kMagnet && r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser && r.weapon != kBuzzer)
+        r.weapon != kOiler && r.weapon != kMagnet && r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser &&
+        r.weapon != kBuzzer)
         return;
+    if (oiled(r, false)) return;  // in oil of others no head fires (0x444690)
     const bool armed = r.has(kWeaponBonus);
     if (r.weapon == kHoming) {
         bool fired = false;
@@ -418,6 +431,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     r.settle = kSettle;
     ++fired_[r.player];
     if (r.weapon == kHoming || r.weapon == kMines) return;
+    if (r.weapon == kOiler) return lob(robot, to_x, to_y);
     const size_t self = static_cast<size_t>(robot);
     // The magnetic head hits at once and throws what is left of the robot away from it (0x446a20); a base only takes
     // magnetic_damage (0x446980).
@@ -557,6 +571,10 @@ void World::fly() {
             }
             return hit;
         };
+        if (shot.weapon == kOiler) {
+            roll(shot);
+            continue;
+        }
         if (shot.weapon == kBuzzer) {
             zap(shot);
             --shot.left;
@@ -650,11 +668,18 @@ void World::hurt(int robot, int power, size_t by) {
     }
     if (r.player == kHuman) ++losses_;
     // Every player with a base gets the funds of its robots back (0x4f4380).
-    if (!bases_[r.player].standing) return;
-    const Tile base = bases_[r.player].at;
+    if (!bases_[treasury(r.player)].standing) return;
+    const Tile base = bases_[treasury(r.player)].at;
     const float x = base.x * kCell, y = base.y * kCell;
     const int ticks = kSoulDelay + kSoulGrow + static_cast<int>(std::sqrt(square(r.x, r.y, x, y))) / kSoulSpeed;
-    souls_.push_back({static_cast<size_t>(robot), x, y, cost(r.weapon, r.legs, r.booster), ticks});
+    const int refund = r.unpaid ? 0 : cost(r.weapon, r.legs, r.booster);
+    souls_.push_back({static_cast<size_t>(robot), x, y, refund, ticks});
+}
+
+// The player whose base the soul of a robot flies to and who gets its funds: in mission A7 those of the computer go
+// to the third base (0x47bcf0).
+int World::treasury(int player) const {
+    return level_ == 7 && player == 1 ? 2 : player;
 }
 
 // rr_soft.exe 0x41e23c: the base of another player within main_base_radius loses base_damage percent of the power. A
@@ -775,7 +800,7 @@ void World::tick_bases() {
 // The funds that come back and the end of the mission.
 void World::settle() {
     for (Soul& soul : souls_)
-        if (++soul.age >= soul.ticks) funds_[robots_[soul.robot].player] += soul.refund;
+        if (++soul.age >= soul.ticks) funds_[treasury(robots_[soul.robot].player)] += soul.refund;
     souls_.erase(std::remove_if(souls_.begin(), souls_.end(), [](const Soul& s) { return s.age >= s.ticks; }),
                  souls_.end());
     if (outcome_ != Outcome::kRunning) return;

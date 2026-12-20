@@ -681,7 +681,7 @@ Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
 
 **Boni im Bild** (`0x471d60`). Speed: das Netz `effect/aliensp`, 1,2fach, dreht sich um 4 von 256 je Bild. Weapon: `effect/boost_4`, dreht sich um 1 je Bild. Defense: drei Quadrate mit `effect/shield` (`0x4395b0`), Halbseite 80 bis 120, sie schwingen zwischen Boden und 100 darüber, die Phase läuft um 2 je Bild, versetzt um 48. Intelligence: kein Bild.
 
-**Boni am Robo** (`0x43e7c0`). Mit Defense schwingen dieselben drei Quadrate zwischen Boden und höchstem Punkt des Robos (`0x43f6a4`; den Punkt schreibt `0x433cd0` beim Zeichnen). Mit Weapon liegt ein pulsierendes Leuchten `effect/robot` über ihm (`0x43f594`): 70 über dem Robo, um 15 % zum Auge verschoben, Größe 160 ± 15, Periode 32 Bilder (`robot_glow_*` in `adjust.ini`). Am Orakel gesehen: Ringe an den Wachen, die Farbe und Lage stimmen überein. Das Leuchten ist am Orakel **nicht geprüft**.
+**Boni am Robo** (`0x43e7c0`). Mit Defense schwingen dieselben drei Quadrate zwischen Boden und höchstem Punkt des Robos (`0x43f6a4`; den Punkt schreibt `0x433cd0` beim Zeichnen). Mit Weapon liegt ein pulsierendes Leuchten `effect/robot` über ihm (`0x43f594`): 70 über dem Robo, um 15 % zum Auge verschoben, Größe 160 ± 15, Periode 32 Bilder (`robot_glow_*` in `adjust.ini`). Ein Bild von `0x460820` reicht nach jeder Seite Größe * 1000 / 640, hier also 250. Am Orakel an Mission 7 nachgemessen (ROB-5465).
 
 **Eraser** (`Head10`: `ShootRange` 1399, `ReloadTime` 150, Munition `fp:27`; Schuss `0x4a2fa0`, Flug `0x4a21a0`).
 
@@ -793,6 +793,38 @@ Geschoben wird nur auf eine freie Zelle ohne anderen Robo im Umkreis `robot_radi
 **Ringe des Strudels** (am Orakel gesehen): eine Basis hat so viele Ringe wie Stufen, der rote zuerst. In Mission 6 dreht über der eigenen Basis nur der rote. Die Zeichenschleife in der Exe wurde dafür nicht gelesen.
 
 **Vergleich** (`scenarios/mission5.txt`, Testfall `missions_5_and_6_draw_their_views`, 2026-12-20): abweichende Bildpunkte (ein Kanal mehr als 24 auseinander) in Mission 5 am Start 11,8 % und am Gebläse 7,5 %, in Mission 6 am Start 14,9 % und bei den Gegnern 21,6 %; zum Maß: Mission 4 am Start 12,3 %. Sichtbar sind die Phase des Strudels, die Hinweiszeile und Wasser und Säure, die das Original verodert und die Engine addiert (unter „Flüssigkeiten“). Am Ende von Mission 6 ist der Kampf im Original ein anderer Zeitpunkt (**vermutet**: die Takte laufen nicht gleich). Die Renderer sind in allen vier Bildern gleich.
+
+## Missionen 7 und 8: Vier Reifen, Ölwerfer, Tor, dritte Basis und Tunnel (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/hazards.cpp`, `combat.cpp`, `ai.cpp` und `effects.cpp`, geprüft in `tests/test_mission78.cpp`. Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
+
+**Vier Reifen** (`Legs4`): `WalkSpeed` 5 wie zwei Beine, `Armor` 53, `MetalCost` 100 (`reflux.ini`). Die sechste Zahl in `a-07.ir` (7) ist der Angriffs-Booster.
+
+**Ölwerfer** (`Head4`, Vtable `0x52c9f0`): `ShootRange` 799, `ReloadTime` 900, `MetalCost` 150.
+
+- Er zielt nicht auf einen Gegner, der schon in fremdem Öl steht (`0x4467a0`).
+- Die Granate (`0x4949d4`, Flug `0x494c30`): Flugzeit 0,05 je Einheit Weg, mindestens 15 Takte, Tempo 20, davon 0,8 am Boden entlang, Fall 3. Sie prallt mit einem Viertel ab, bleibt liegen und platzt nach `oil_grenade_timeout` (10) Takten. Wer an ihr vorbeikommt (100) und einem anderen Spieler gehört, nimmt 50, mit Waffenbonus 250. In Wasser, Säure und Gruben ist sie weg (**angenommen**, welche Zellflags das sind).
+- Die Pfütze (`0x494114`): 3x3 Zellen (`oil_range` 1), `oil_timeout` 750 Takte.
+- In fremdem Öl (`0x43f8d0`, eigenes Öl auf derselben Stelle hebt die Wirkung auf) schießt kein Kopf (`0x444690`), und die Beine laufen mit 0,01 des Tempos (`0x449820`).
+- Das Öl des Waffenbonus hält ganz fest (`0x439f80`): der Kopf dreht sich, alle 32 Takte 5 Schaden.
+- Gezeichnet (`0x4945c0`) als 16-Eck am Boden, Halbmesser min(Alter, 20, Rest) * 14 mit zitterndem Rand, deckend (Zeichenmodus 1) und grau beleuchtet: Bodenlicht je Ecke mal `oil_light_mult` (2).
+- Nicht nachgebaut: das Feld `+150` der Pfütze (`0xba3ea4`, Bedeutung unbekannt). Die Granate ist ein flaches Bild statt des Netzes (`0x494b10`).
+
+**Aufbau Mission 7** (`0x4fa790`): Geld 1600 gegen 2000, eine dritte Basis, Tempo-Boni bei (25,5), (24,9), (33,5), (32,9). Die Robos des Rechners vor dem Tor (x 30 bis 69, y 37 bis 80) haben Waffen- und Verteidigungsbonus.
+
+- Die dritte Basis gehört keinem eigenen Gegner: was sie baut, gehört danach dem Rechner vor dem Tor (`0x47bdb0`, gerufen in `0x478720`).
+- Seelen und Geld des Rechners gehen an die dritte Basis (`0x47bcf0`, `0x47bd20`).
+- Einen Preis, den eine Seele zurückbringt, hat nur, was eine Basis gebaut hat (`0x4b1e90`): Robos der Missionsdatei bringen 0.
+
+**Rechner Mission 7** (`0x4f9dc0`, Stationen in `World::red_star_7`). Er baut Laser mit Zwei Beinen und Tempo-Booster. Vier halten Posten an der dritten Basis, zwei holen dort die Boni, einer davon geht danach auf den Schalter (11,40), solange hält das Tor (28,40) offen. Die vor dem Tor ziehen hindurch und zur Basis des Menschen. Ist der Grund vor dem Tor (x 29 bis 42, y 38 bis 40) leer, greifen alle an.
+
+**Aufbau Mission 8** (`0x4faa80`): acht Gruppen des Rechners rund um die Karte auf den freien Zellen ihrer Blöcke, abwechselnd Buzzer und Eraser, höchstens ein Puls-Kopf je Gruppe, Beine 8, 11 oder 12. Waffenboni bei (20,14) und (19,25). Das Original würfelt hier mit `rand` der C-Bibliothek, die Engine mit dem Zufall des Spiels, die Aufstellung der Teile ist also nicht dieselbe.
+
+**Rechner Mission 8** (`0x4fa8a0`): nach 80 Denkschritten ziehen die Gruppen in gewürfelter Reihenfolge zur Basis des Menschen, je Denkschritt ein Robo. Die nächste folgt, wenn von der vorigen weniger als zwei leben. Ohne eigene Basis ist die Mission verloren.
+
+**Tunnel** (`elements/tunel*.m`): `x` sperrt, `T` ist begehbar. Das Dach zählt nur für Beine, die springen, die bietet keine der beiden Missionen.
+
+**Vergleich** (`scenarios/mission7.txt`, Testfall `missions_7_and_8_draw_their_views`, 2026-12-20): abweichende Bildpunkte in Mission 7 am Start 14,6 % und am Tor 13,6 %, in Mission 8 am Start 9,6 % und bei der Gruppe 12,7 %; zum Maß: Missionen 5 und 6 7,5 bis 21,6 %. Sichtbar sind die Phase des Strudels, die Hinweiszeile und Wasser und Säure. Die Ansicht mit einer Gruppe in Mission 8 ist nur nach Augenmaß verglichen (andere Würfel). Die Renderer sind in allen Bildern gleich. Was fehlt: das farbige Licht, das die Scheinwerfer im Original auf den Boden werfen (bei der Gruppe in Mission 8 gut zu sehen). Ihren Lichtkegel (`spot*`, der bewegliche Teil) zeichnete die Missionsansicht bisher als schwarzen Körper, er wird jetzt gar nicht gezeichnet.
 
 ## Werkzeuge
 

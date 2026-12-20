@@ -510,7 +510,8 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         // The moving part of the animated classes.
         const ObstacleClass& c = type->second;
         const std::string animation = "elements/" + c.model + ".msa";
-        if (c.still.empty() || still_gate || !paks.contains(animation)) continue;
+        // ponytail: that of the spotlights is their beam, which is light and not an obstacle: not drawn at all.
+        if (c.still.empty() || still_gate || lower(c.model).rfind("spot", 0) == 0 || !paks.contains(animation)) continue;
         std::shared_ptr<const Moving>& what = moving[type->first];
         if (!what)
             what = std::make_shared<Moving>(

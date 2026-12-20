@@ -32,6 +32,11 @@ constexpr int kShardTicks = 48;
 constexpr int kPulse = 9;    // the weapon that shoots the pulsar
 constexpr int kEraser = 10;  // three projectiles that light orange and leave no smoke
 constexpr int kBuzzer = 11;  // a discharge from the head to the spot it was aimed at
+constexpr int kOiler = 4;    // its grenade and the puddles
+// A puddle: sixteen points around its middle, that far out per tick while it spreads (oil_scale, oil_max_frame), each
+// wandering by oil_grow_scale.
+constexpr int kRim = 16, kSpreadTicks = 20;
+constexpr float kSpread = 14, kWander = 0.05f;
 // buzzer_level over the weapon's ends (both ways), buzzer_width, buzzer_texture_len, buzzer_level_amplitude.
 constexpr float kZapHeight = 60, kZapHalf = 50, kZapTexture = 0.0016f, kZapJitter = 45;
 constexpr int kZapPieces = 5;
@@ -79,6 +84,8 @@ void Mission::load_effects(const PakSet& paks) {
     bolt_ = whole("txt/laser1");
     pulsar_ = whole("effect/pulsar");
     zap_ = whole("effect/buzzer");
+    oil_ = whole("effect/oil");
+    glue_ = whole("effect/glue");
     rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
     // The bonuses on the ground; adjust.ini: spd_bst_load_scale, booster_load_scale.
     shield_ = whole("effect/shield");
@@ -114,7 +121,8 @@ void Mission::advance_effects() {
 
     const std::vector<Robot>& robots = world.robots();
     for (const Shot& shot : world.shots()) {
-        if (shot.walls || shot.delay > 0 || shot.weapon == kEraser || shot.weapon == kBuzzer) continue;
+        if (shot.walls || shot.delay > 0 || shot.weapon == kEraser || shot.weapon == kBuzzer || shot.weapon == kOiler)
+            continue;
         puffs_.push_back(
             {shot.x + random(8), shot.y + random(8), pose(robots[shot.from]).second + kRocketLevel + random(8), 0});
     }
@@ -185,7 +193,7 @@ std::vector<Flash> Mission::flashes() const {
     if (!world_) return out;
     for (const Shot& shot : world_->shots()) {
         // ponytail: the buzzer lights no ground, the original's buzzer_light_* is not read yet.
-        if (shot.delay > 0 || shot.weapon == kBuzzer) continue;
+        if (shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler) continue;
         // A rocket flashes yellow, one in four red. ponytail: by its shooter, the original draws it at random.
         const bool blue = shot.walls && shot.weapon != kPulse;  // pulsar_flash_color is yellow
         const uint32_t rocket = shot.weapon == kEraser ? 0xFF8000u : shot.from % 4 == 3 ? 0xFF0000u : 0xFFFF00u;
@@ -199,7 +207,7 @@ std::vector<Mission::Lamp> Mission::lamps() const {
     std::vector<Lamp> out;
     if (!world_) return out;
     for (const Shot& shot : world_->shots())
-        if (!shot.walls && shot.delay == 0 && shot.weapon != kBuzzer)
+        if (!shot.walls && shot.delay == 0 && shot.weapon != kBuzzer && shot.weapon != kOiler)
             out.push_back({shot.x, shot.y, pose(world_->robots()[shot.from]).second + kRocketLevel, 255, 180, 0,
                            kRocketRange2, kRocketInner2});
     for (const Spot& boom : booms_) {
@@ -235,6 +243,40 @@ void Mission::light_up(std::vector<Scene::Point>& points) const {
                 p.light = light;
             }
         }
+    }
+}
+
+// rr_soft.exe 0x4945c0: a fan on the ground that spreads in its first ticks and draws back in its last. Opaque, each
+// corner lit grey, twice as bright as the ground (adjust.ini oil_light_mult 2).
+void Mission::draw_puddles(const View& view) {
+    if (!world_) return;
+    for (const Puddle& p : world_->puddles()) {
+        Sprite& sprite = p.strong ? glue_ : oil_;
+        const float size = std::min({p.age, p.left, kSpreadTicks}) * kSpread;
+        const uint32_t seed = static_cast<uint32_t>(p.x) * 73856093u ^ static_cast<uint32_t>(p.y) * 19349663u;
+        const auto corner = [&](int k) {
+            // The middle for k < 0.
+            float far = 0, turn = 0;
+            if (k >= 0) {
+                float stretch = 1;
+                for (int t = 0; t < std::min(p.age, kSpreadTicks); ++t)
+                    stretch += kWander * std::cos((noise(seed + static_cast<uint32_t>(t * kRim + k)) & 255) * kTurn);
+                far = size * stretch;
+                turn = static_cast<float>(k % kRim) / kRim * 6.2831853f;
+            }
+            const float x = p.x + far * std::cos(turn), y = p.y + far * std::sin(turn);
+            const float u = k < 0 ? 0.5f : 0.5f + 0.5f * std::cos(turn), v = k < 0 ? 0.5f : 0.5f + 0.5f * std::sin(turn);
+            const uint32_t light = light_at(x, y, 2, 0);
+            const float grey = 0.59f * (light >> 16 & 255) + 0.3f * (light >> 8 & 255) + 0.11f * (light & 255);
+            return Scene::Point{x, y, height_at(x, y) + 1, u, v, static_cast<uint32_t>(grey) * 0x010101u};
+        };
+        const Scene::Point middle = corner(-1);
+        for (int k = 0; k < kRim; ++k)
+            sprite.batch.points.insert(sprite.batch.points.end(), {middle, corner(k), corner(k + 1)});
+    }
+    for (Sprite* sprite : {&oil_, &glue_}) {
+        draw_batch(sprite->batch, camera_, view, false, renderer_);
+        sprite->batch.points.clear();
     }
 }
 
@@ -312,14 +354,15 @@ void Mission::draw_effects(const View& view) {
         if (r.dead) continue;
         if (r.has(kDefenseBonus)) rings(r.x, r.y, pose(r).second + weapons_.at(r.weapon).model.top[0]);
         // The weapon bonus: a pulsing glow above the robot, drawn a part of the way to the eye (0x43f594; adjust.ini
-        // robot_glow_pos 0.15, _level -70, _scale 160, _amplitude 15).
+        // robot_glow_pos 0.15, _level -70, _scale 160, _amplitude 15). A sprite of 0x460820 reaches 1000 / 640 of its
+        // scale to each side.
         if (r.has(kWeaponBonus)) {
             const float out = -camera_.z, part = 0.15f;
             const std::array<float, 3> eye{camera_.x + out * st * sh, camera_.y + out * st * ch, out * ct};
             board(aura_, 0,
                   {r.x + (eye[0] - r.x) * part, r.y + (eye[1] - r.y) * part,
                    (stand(r.x, r.y) + 70) * (1 - part) + eye[2] * part},
-                  80 + 7.5f * std::sin((frames_ * 8 & 255) * kTurn), 0xFFFFFF);
+                  (160 + 15 * std::sin((frames_ * 8 & 255) * kTurn)) * 1000 / 640, 0xFFFFFF);
         }
         if (r.struck)
             board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count,
@@ -345,6 +388,12 @@ void Mission::draw_effects(const View& view) {
 
     for (const Shot& shot : world_->shots()) {
         if (shot.delay > 0) continue;
+        if (shot.weapon == kOiler) {
+            // ponytail: a ball of the oil's texture, the original's model for it is not read.
+            const float height = height_at(shot.x, shot.y) + world_->depth(shot.x, shot.y) - shot.z;
+            board(oil_, 0, {shot.x, shot.y, height}, 25, 0xFFFFFF);
+            continue;
+        }
         // rr_soft.exe 0x4a0250: a flickering ribbon in pieces, new with every picture.
         if (shot.weapon == kBuzzer) {
             const Robot& r = robots[shot.from];
@@ -464,7 +513,8 @@ void Mission::draw_effects(const View& view) {
         ghost(weapons_.at(r.weapon).model, 0, height, turn + r.turret * kTurn);
     }
 
-    for (Sprite* sprite : {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &smoke_, &glow_, &fire_, &shield_, &aura_}) {
+    for (Sprite* sprite :
+         {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &smoke_, &glow_, &fire_, &shield_, &aura_, &oil_}) {
         draw_batch(sprite->batch, camera_, view, false, renderer_);
         sprite->batch.points.clear();
     }

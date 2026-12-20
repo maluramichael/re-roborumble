@@ -94,7 +94,7 @@ Firepower chassis | 2-Legs | -
 Firepower chassis | Heavy 4-Legs | legs_wade_as_deep_as_their_max_water_level,autopilot_wins_the_fifth_mission
 Firepower chassis | Kangaroo | -
 Firepower chassis | Caterpillar | the_caterpillar_walks_slowly_and_takes_more
-Firepower chassis | 4-Tires | -
+Firepower chassis | 4-Tires | four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar
 Firepower chassis | Amphibian | -
 Firepower chassis | Propeller | -
 Firepower chassis | Snail | -
@@ -112,7 +112,7 @@ Firepower weapons | Chain Gun | weapons_of_a1_do_the_damage_of_the_original
 Firepower weapons | Rocket Launcher | weapons_of_a1_do_the_damage_of_the_original
 Firepower weapons | Homing Missile | a_homing_missile_flies_round_a_wall,mission_a2_draws_missiles_and_pulses
 Firepower weapons | Mine Spreader | a_mine_destroys_a_robot_in_time_or_with_the_next_hit,a_mine_on_a_base_goes_off_in_time,mission_4_draws_a_mine
-Firepower weapons | Oiler | -
+Firepower weapons | Oiler | oil_lands_on_the_enemy_and_stops_its_fire_and_its_walk,own_oil_takes_the_effect_away,the_oil_of_the_weapon_bonus_holds_and_burns,mission_8_draws_oil
 Firepower weapons | Magneton | a_magnet_throws_what_it_hits
 Firepower weapons | Force Field | -
 Firepower weapons | Nuke | -
@@ -146,7 +146,7 @@ Terrain | Acid | deep_acid_hurts_and_flat_acid_does_not
 Terrain | Fans | the_fans_blow_while_a_robot_stands_on_the_switch,autopilot_wins_the_fifth_mission
 Terrain | Gates on floor switches | a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes,mission_4_draws_its_gates,briefing_keeps_the_doors_of_the_gates
 Terrain | Rail vehicles and trains | -
-Terrain | Tunnels | -
+Terrain | Tunnels | a_tunnel_of_red_star_8_is_walked_through_between_its_walls
 Terrain | Pipes | -
 Terrain | Animated sky and ground | -
 
@@ -156,8 +156,8 @@ Firepower campaign | Mission 3 with its enemy behaviour | the_bonuses_of_red_sta
 Firepower campaign | Mission 4 with its enemy behaviour | the_convoy_of_red_star_4_reaches_the_tunnel,a_turned_obstacle_lies_left_of_or_above_its_cell,autopilot_wins_the_fourth_mission
 Firepower campaign | Mission 5 with its enemy behaviour | the_setup_of_red_star_5_puts_six_buzzers_and_four_fans,obstacles_take_the_cells_their_drawn_parts_cover,autopilot_wins_the_fifth_mission
 Firepower campaign | Mission 6 with its enemy behaviour | the_computer_of_mission_6_waits_and_then_goes_for_the_base,autopilot_wins_the_sixth_mission
-Firepower campaign | Mission 7 with its enemy behaviour | -
-Firepower campaign | Mission 8 with its enemy behaviour | -
+Firepower campaign | Mission 7 with its enemy behaviour | red_star_7_starts_with_the_bonuses_and_the_third_base,the_third_base_builds_for_the_computer_and_gets_its_souls,the_computer_of_red_star_7_holds_the_gate_open_and_goes_out,autopilot_wins_the_seventh_and_eighth_missions
+Firepower campaign | Mission 8 with its enemy behaviour | red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base,autopilot_wins_the_seventh_and_eighth_missions
 Firepower campaign | Mission 9 with its enemy behaviour | -
 Firepower campaign | Mission 10 with its enemy behaviour | -
 Firepower campaign | Mission 11 with its enemy behaviour | -

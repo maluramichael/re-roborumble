@@ -1,0 +1,316 @@
+# Missions 7 and 8 from a new campaign: A1 to A6 won with the cheat (Shift+W+N), no saving. The start of each
+# and one later view, by a right click on the map display. Needs -Seconds 900.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 10
+shot a-doors1
+frames 10
+shot a-doors2
+frames 10
+shot a-doors3
+frames 300
+shot b-prompt
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I want to start the mission".
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m2-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+shot m2-report
+
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m3-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m4-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m5-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m6-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m7-start
+# The eight robots of the computer before its gate.
+rclick 565 57
+frames 130
+shot m7-gate
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m8-start
+# A squad in its corner of the map.
+rclick 570 49
+frames 130
+shot m8-squad
+quit

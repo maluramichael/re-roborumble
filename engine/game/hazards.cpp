@@ -18,6 +18,11 @@ constexpr float kAcidDepth = 5;     // further below the level ground than this 
 constexpr Tile kFanSwitch{22, 33};  // of mission A5 (0x4f86a0)
 constexpr Tile kFans[4] = {{5, 29}, {13, 29}, {22, 27}, {36, 27}};  // its "19ani" (0x4f8910)
 constexpr int kKill = 10000000;                                     // of a throw with the weapon bonus
+// The grenade of the oiler (0x4949d4, 0x494c30): its first flight takes kLobTicks a unit, at least kLobShortest ticks,
+// at kLobSpeed a tick and kLobShare of that along the ground.
+constexpr float kLobTicks = 0.05f, kLobShortest = 15, kLobSpeed = 20, kLobShare = 0.8f, kFall = 3;
+constexpr float kBounce = 0.25f, kLies = 10, kPassed = 100;
+constexpr int kOilHit = 50, kStrongOilHit = 250;  // of a grenade on a robot it passes
 constexpr float kThrowUnder = 0.001f;                               // a throw slower than this is over
 
 Tile cell(float x, float y) {
@@ -34,6 +39,9 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
         return static_cast<float>(std::atof(found->second.c_str()));
     };
     acid_damage_ = static_cast<int>(value("acid_damage"));
+    oil_ticks_ = static_cast<int>(value("oil_timeout"));
+    oil_range_ = static_cast<int>(value("oil_range"));
+    oil_fuse_ = static_cast<int>(value("oil_grenade_timeout"));
     wind_max_ = static_cast<int>(value("blower_max_speed"));
     wind_north_ = value("blower_y");
     wind_south_ = value("blower_y2");
@@ -196,6 +204,80 @@ void World::discharge(Tile start, size_t by) {
 }
 
 // What the code of missions A5 and A6 puts on their maps.
+// rr_soft.exe 0x4949d4: it is thrown over everything, at the height the robots stand.
+void World::lob(int robot, float to_x, float to_y) {
+    const Robot& r = robots_[robot];
+    const float z = depth(r.x, r.y) - kRobotZ;
+    const float dx = to_x - r.x, dy = to_y - r.y, dz = depth(to_x, to_y) - kRobotZ - z;
+    const float far = std::max(1.0f, std::sqrt(dx * dx + dy * dy + dz * dz));
+    float ticks = kLobTicks * far, speed = kLobSpeed;
+    if (ticks < kLobShortest) ticks = kLobShortest, speed = far / kLobShortest;
+    Shot shot{};
+    shot.player = r.player;
+    shot.power = r.has(kWeaponBonus) ? kStrongOilHit : kOilHit;
+    shot.x = r.x, shot.y = r.y;
+    shot.dx = kLobShare * speed * dx / far, shot.dy = kLobShare * speed * dy / far;
+    shot.from = static_cast<size_t>(robot);
+    shot.weapon = r.weapon;
+    shot.z = z;
+    shot.vz = (z - kFall * ticks * ticks / 2) / ticks;
+    shots_.push_back(std::move(shot));
+}
+
+// rr_soft.exe 0x494c30: a tick of a grenade. It hurts what it flies by, is lost in water, acid and pits, hops and lies
+// still for a moment before it spills (0x494114).
+void World::roll(Shot& shot) {
+    if (shot.rest >= 0) {
+        if (++shot.rest < oil_fuse_) return;
+        puddles_.push_back({shot.x, shot.y, shot.player, shot.power == kStrongOilHit, oil_ticks_});
+        shot.left = -1;
+        return;
+    }
+    shot.x += shot.dx;
+    shot.y += shot.dy;
+    shot.z += shot.vz;
+    shot.vz += kFall;
+    const Tile at = cell(shot.x, shot.y);
+    if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) {
+        shot.left = -1;
+        return;
+    }
+    int passed = -1;
+    for (size_t i = 0; i < robots_.size(); ++i) {
+        const Robot& r = robots_[i];
+        const float dx = r.x - shot.x, dy = r.y - shot.y;
+        if (!r.dead && r.player != shot.player && dx * dx + dy * dy < kPassed * kPassed) passed = static_cast<int>(i);
+    }
+    if (passed >= 0 && passed != shot.through) hurt(passed, shot.power, shot.from);
+    shot.through = passed;
+    if (shot.z <= 0) return;
+    if ((grid_.at(at) & (kWater | kAcid | kPit)) != 0) {
+        shot.left = -1;
+        return;
+    }
+    const float ground = depth(shot.x, shot.y);
+    if (ground < shot.z) {
+        shot.vz = -std::fabs(shot.vz) * kBounce;
+        shot.dx *= kBounce, shot.dy *= kBounce;
+        shot.z = ground;
+    }
+    if (std::fabs(shot.z - ground) < kLies && std::fabs(shot.vz) < kFall) shot.rest = 0;
+}
+
+// rr_soft.exe 0x43f8d0: whether a robot stands in oil of others, of the one kind or the other. Its own oil on the same
+// cell takes the effect away.
+bool World::oiled(const Robot& robot, bool strong) const {
+    const Tile at = cell(robot.x, robot.y);
+    bool in = false;
+    for (const Puddle& p : puddles_) {
+        const Tile middle = cell(p.x, p.y);
+        if (std::abs(at.x - middle.x) > oil_range_ || std::abs(at.y - middle.y) > oil_range_) continue;
+        if (p.player == robot.player) return false;
+        in |= p.strong == strong;
+    }
+    return in;
+}
+
 void World::set_the_stage() {
     if (level_ == 5) {
         fans_.assign(std::begin(kFans), std::end(kFans));
@@ -208,6 +290,44 @@ void World::set_the_stage() {
     if (level_ == 6) {  // 0x4f9d20
         drop_bonus(kDefenseBonus, {9, 3});
         drop_bonus(kWeaponBonus, {42, 30});
+    }
+    if (level_ == 7) {  // 0x4fa790
+        for (const Tile at : {Tile{25, 5}, Tile{24, 9}, Tile{33, 5}, Tile{32, 9}}) drop_bonus(kSpeedBonus, at);
+        // The robots of the computer before the gate have the weapon and the defense bonus.
+        for (Robot& r : robots_) {
+            const Tile at = cell(r.x, r.y);
+            if (at.x >= 30 && at.x < 70 && at.y >= 37 && at.y <= 80)
+                r.bonuses |= 1 << kWeaponBonus | 1 << kDefenseBonus;
+        }
+    }
+    if (level_ == 8) {  // 0x4faa80: eight squads of the computer around the map, on the cells that are free
+        struct Block {
+            int left, right, top, bottom;
+        };
+        constexpr Block kSquads[8] = {{1, 2, 5, 8},     {37, 38, 5, 9}, {31, 34, 1, 2}, {36, 37, 30, 33},
+                                      {29, 32, 37, 38}, {6, 9, 37, 38}, {1, 2, 31, 34}, {6, 9, 1, 2}};
+        constexpr int kLegsOfSquads[3] = {8, 11, 12};
+        for (int squad = 0; squad < 8; ++squad) {
+            const Block& block = kSquads[squad];
+            // Buzzers and erasers in turn, and at most one pulse gun, the last of thirteen to draw from.
+            // ponytail: drawn with the game's random number, the original takes the one of the C library.
+            int choices = 13;
+            for (int y = block.top; y <= block.bottom; ++y)
+                for (int x = block.left; x <= block.right; ++x) {
+                    const int pick = draw(choices), legs = kLegsOfSquads[draw(3)];
+                    const int weapon = pick == 12 ? 9 : pick % 2 != 0 ? 10 : 11;
+                    if (pick == 12) --choices;
+                    if ((grid_.at({x, y}) & kTaken) != 0) continue;
+                    robots_[place(1, weapon, legs, {x, y})].patrol = squad;
+                }
+        }
+        drop_bonus(kWeaponBonus, {20, 14});
+        drop_bonus(kWeaponBonus, {19, 25});
+        waits_ = 80;
+        for (int i = 0; i < 8; ++i) {
+            const int a = draw(8), b = draw(8);
+            std::swap(squads_[a], squads_[b]);
+        }
     }
 }
 
