@@ -122,8 +122,8 @@ void World::red_star_4() {
             continue;
         }
         int& phase = r.patrol;
-        const auto stop = std::find_if(std::begin(kStops), std::end(kStops),
-                                       [&](const Stop& s) { return s.phase == phase; });
+        const auto stop =
+            std::find_if(std::begin(kStops), std::end(kStops), [&](const Stop& s) { return s.phase == phase; });
         if (stop != std::end(kStops)) {
             const Tile to = stop->formation ? Tile{stop->to.x + r.offset.x, stop->to.y + r.offset.y} : stop->to;
             if (r.next < 0) move(i, to);
