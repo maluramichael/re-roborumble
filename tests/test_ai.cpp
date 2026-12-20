@@ -27,7 +27,8 @@ bool way_round(const rr::Grid& grid, rr::Tile wall) {
                 for (int dy = -1; dy <= 1; ++dy) {
                     const rr::Tile n{t.x + dx, t.y + dy};
                     if (n == rr::Tile{wall.x + 1, wall.y}) return true;
-                    if (grid.inside(n) && grid.free(n, rr::kTaken) && std::find(next.begin(), next.end(), n) == next.end())
+                    if (grid.inside(n) && grid.free(n, rr::kTaken) &&
+                        std::find(next.begin(), next.end(), n) == next.end())
                         next.push_back(n);
                 }
         front = next;

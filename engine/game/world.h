@@ -148,11 +148,11 @@ struct Wave {
 // A gate that floor switches open. It starts shut.
 struct Gate {
     enum State { kClosing, kShut, kOpening, kOpen };  // of the doors, numbered as in rr_soft.exe
-    Tile at{};                                         // of its obstacle on the map
-    Tile door{};                                       // the cell it shuts
+    Tile at{};                                        // of its obstacle on the map
+    Tile door{};                                      // the cell it shuts
     std::vector<Tile> switches{};
-    int on = 0;       // robots on its switches at the last tick
-    int hold = 0;     // ticks it stays open without one
+    int on = 0;         // robots on its switches at the last tick
+    int hold = 0;       // ticks it stays open without one
     bool open = false;  // the door cell is free
     State state = kShut;
     int frame = 0, frames = 1, open_frame = 0, shut_frame = 0;  // of the animation of the doors
