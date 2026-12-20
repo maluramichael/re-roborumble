@@ -1,4 +1,5 @@
-// What Red Star 7 and 8 bring: the oiler, four tires, the gate and the third base of mission 7, the squads of mission 8.
+// What Red Star 7 and 8 bring: the oiler, four tires, the gate and the third base of mission 7, the squads of
+// mission 8.
 #include <cmath>
 #include <string>
 #include <vector>
@@ -63,8 +64,7 @@ RE_TEST_DATA(oil_lands_on_the_enemy_and_stops_its_fire_and_its_walk) {
     Spill s(paks, false);
     const rr::Puddle puddle = s.world.puddles().front();
     check(puddle.player == kHuman && !puddle.strong && puddle.left == 750, "30 seconds of oil of the human");
-    check(std::abs(static_cast<int>(puddle.x) / 200 - (s.at.x + 3)) <= 1 &&
-              static_cast<int>(puddle.y) / 200 == s.at.y,
+    check(std::abs(static_cast<int>(puddle.x) / 200 - (s.at.x + 3)) <= 1 && static_cast<int>(puddle.y) / 200 == s.at.y,
           "at the enemy");
     const int fired = s.world.shots_fired(kOther), hp = s.enemy().hp;
     const float x = s.enemy().x;

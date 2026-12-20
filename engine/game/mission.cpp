@@ -371,7 +371,9 @@ void Mission::put(Animated& model, int frame, float x, float y, float z, float t
 
 // The light of the ground below the robot, dimmed and lifted as adjust.ini says: one colour for the whole robot. What
 // shoots and explodes adds its light by the side of a face (effects.cpp).
-uint32_t Mission::robot_light(float x, float y) const { return light_at(x, y, light_mult_, ambient_); }
+uint32_t Mission::robot_light(float x, float y) const {
+    return light_at(x, y, light_mult_, ambient_);
+}
 
 uint32_t Mission::light_at(float x, float y, float mult, float add) const {
     const float cx = std::min(std::max(x / kCell, 0.0f), width_ - 0.001f);

@@ -376,9 +376,9 @@ private:
     std::array<int, kPlayers> funds_{};
     std::array<std::deque<Order>, kPlayers> orders_;
     std::array<MainBase, kPlayers> bases_{};
-    Order next_{};   // what the computer builds next, weapon 0 for nothing
-    int waits_ = 0;  // thinks the computer of mission A6 or A8 still lets pass
-    bool all_out_ = false;                        // mission A7: no robot holds the ground before the gate
+    Order next_{};                                       // what the computer builds next, weapon 0 for nothing
+    int waits_ = 0;                                      // thinks the computer of mission A6 or A8 still lets pass
+    bool all_out_ = false;                               // mission A7: no robot holds the ground before the gate
     std::array<int, 8> squads_{0, 1, 2, 3, 4, 5, 6, 7};  // mission A8: the order its squads attack in
     int level_;
     std::vector<Wave> waves_;

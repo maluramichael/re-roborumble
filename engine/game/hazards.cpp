@@ -23,7 +23,7 @@ constexpr int kKill = 10000000;                                     // of a thro
 constexpr float kLobTicks = 0.05f, kLobShortest = 15, kLobSpeed = 20, kLobShare = 0.8f, kFall = 3;
 constexpr float kBounce = 0.25f, kLies = 10, kPassed = 100;
 constexpr int kOilHit = 50, kStrongOilHit = 250;  // of a grenade on a robot it passes
-constexpr float kThrowUnder = 0.001f;                               // a throw slower than this is over
+constexpr float kThrowUnder = 0.001f;             // a throw slower than this is over
 
 Tile cell(float x, float y) {
     return {static_cast<int>(x) / 200, static_cast<int>(y) / 200};

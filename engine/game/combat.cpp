@@ -246,9 +246,9 @@ float World::range_of(const Robot& r) const {
     // The range booster is worth two cells (0x444bd0). The buzzer with the weapon bonus has a range of its own, which
     // the original stretches for the defense booster where one would look for the attack booster (0x446cc0).
     const bool long_buzz = r.weapon == kBuzzer && r.has(kWeaponBonus);
-    return static_cast<float>(
-        long_buzz ? zap_range_ + (r.booster == kRangeBooster || r.booster == kDefenseBooster ? 400 : 0)
-                  : heads_[r.weapon].range + (r.boosted(kRangeBooster) ? 400 : 0));
+    return static_cast<float>(long_buzz
+                                  ? zap_range_ + (r.booster == kRangeBooster || r.booster == kDefenseBooster ? 400 : 0)
+                                  : heads_[r.weapon].range + (r.boosted(kRangeBooster) ? 400 : 0));
 }
 
 // It looks around every 20 to 39 ticks.

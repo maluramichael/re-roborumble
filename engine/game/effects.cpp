@@ -265,7 +265,8 @@ void Mission::draw_puddles(const View& view) {
                 turn = static_cast<float>(k % kRim) / kRim * 6.2831853f;
             }
             const float x = p.x + far * std::cos(turn), y = p.y + far * std::sin(turn);
-            const float u = k < 0 ? 0.5f : 0.5f + 0.5f * std::cos(turn), v = k < 0 ? 0.5f : 0.5f + 0.5f * std::sin(turn);
+            const float u = k < 0 ? 0.5f : 0.5f + 0.5f * std::cos(turn),
+                        v = k < 0 ? 0.5f : 0.5f + 0.5f * std::sin(turn);
             const uint32_t light = light_at(x, y, 2, 0);
             const float grey = 0.59f * (light >> 16 & 255) + 0.3f * (light >> 8 & 255) + 0.11f * (light & 255);
             return Scene::Point{x, y, height_at(x, y) + 1, u, v, static_cast<uint32_t>(grey) * 0x010101u};
