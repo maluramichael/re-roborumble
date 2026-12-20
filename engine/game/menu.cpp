@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <stdexcept>
 #include <utility>
 
@@ -19,6 +20,22 @@ constexpr int kRobo = 4, kRepresentative = 0, kAdvisor = 1, kSpy = 2, kProfessor
 constexpr int kMissions = 16;
 // The nine boosters in the order of lang.ini (732..740) and their prices of the professor (0x4cb054).
 constexpr int kBoosterPrices[] = {1000000, 1000000, 1000000, 1000000, 1000000, 1000000, 15000000, 10000000, 10000000};
+// The base upgrades (770..777, 0x4cb0f4) and the secret inventions (0x4cb0b4).
+constexpr int kUpgradePrices[] = {3500000, 5000000, 4000000, 7000000, 2000000, 4000000, 5500000, 3000000};
+constexpr int kInventionPrices[] = {9000000, 9000000, 4000000};
+
+// The lines of a text of lang.ini, split at '@'; one at the end gives no empty line.
+std::vector<std::string> at_lines(const std::string& text) {
+    std::vector<std::string> lines(1);
+    for (const char c : text)
+        if (c == '@')
+            lines.emplace_back();
+        else
+            lines.back() += c;
+    if (lines.size() > 1 && lines.back().empty()) lines.pop_back();
+    return lines;
+}
+
 constexpr int kCamouflage = 6, kMaxWeapon = 7, kMaxDefense = 8;
 constexpr int kCamouflageLevel = 15;  // the professor sells it from this mission on
 // What the two maximum boosters are made of: fire power, range, fire rate; speed, turning, shield.
@@ -29,6 +46,7 @@ constexpr int kNameDelayMs = 800;  // talker_desc_timeout in adjust.ini
 // The campaign account at its start, as the original shows it above the leader.
 constexpr int kStartMoney = 2500000;
 constexpr const char* kClickSound = "wav/menu1.wav";
+constexpr const char* kBannerSound = "wav/window.wav";
 // Top left of the preview window.
 constexpr int kPreviewX = 271, kPreviewY = 73;
 // The portraits of the two leaders on the picture of the choice: left, top, right, bottom. Our guess at where the
@@ -145,7 +163,9 @@ void Menu::new_campaign() {
     money_ = kStartMoney;
     spy_price_ = -1;
     report_.reset();
-    typing_ = list_ = false;
+    typing_ = list_ = haggled_ = false;
+    bandit_.reset();
+    banner_.clear();
     talk_ = previous_ = Talk();
     view_ = 0;
     selected_ = -1;
@@ -209,17 +229,44 @@ void Menu::say(std::string label) {
     if (label == "R_run_briefing") label = "R_briefing_" + std::to_string(variables_["CURRENT_LEVEL"]);
     if (label == "advisor_random_funny_fact") label = "advisor_funny_fact_" + std::to_string(std::rand() % 8 + 1);
     if (label == "advisor_goto_level") label = "A_" + std::to_string(level());
-    if (label.rfind("buy_booster_", 0) == 0) {
-        booster_ = std::clamp(std::atoi(label.c_str() + 12), 0, static_cast<int>(std::size(kBoosterPrices)) - 1);
-        variables_["BOUGHT_ITEM"] = 0;
+    const auto wanted = [&label](const char* prefix, Ware& ware, int& item, Ware of) {
+        const size_t length = std::strlen(prefix);
+        if (label.compare(0, length, prefix) != 0) return false;
+        ware = of;
+        item = std::atoi(label.c_str() + length);
+        return true;
+    };
+    Ware ware{};
+    int item = 0;
+    if (wanted("buy_booster_", ware, item, Ware::kBooster) || wanted("buy_base_upgrade_", ware, item, Ware::kUpgrade) ||
+        wanted("buy_secret_", ware, item, Ware::kInvention)) {
+        offer(ware, item);
         label = "P_price";
     } else if (label == "P_price_accepted") {
-        if (money_ < kBoosterPrices[booster_]) {
+        if (money_ < price_) {
             label = "P_no_money";
         } else {
-            money_ -= kBoosterPrices[booster_];
-            variables_["BOOSTERS"] |= 1 << booster_;
-            label = "P_price_accepted_booster";
+            money_ -= price_;
+            const char* owned = ware_ == Ware::kBooster   ? "BOOSTERS"
+                                : ware_ == Ware::kUpgrade ? "UPGRADES"
+                                                          : "INVENTIONS";
+            variables_[owned] |= 1 << item_;
+            // The receipt (0x4cb3f0). After haggling over a booster or an upgrade it comes instead of the professor's
+            // words; a secret he presents first and it follows at P_acquired_secret, haggled or not.
+            const bool booster = ware_ == Ware::kBooster;
+            receipt_ = lang_text(lang_, booster ? 741 : ware_ == Ware::kUpgrade ? 742 : 743);
+            std::vector<std::string> values{money_text(regular_price()), money_text(price_)};
+            if (booster) values.insert(values.begin(), lang_text(lang_, 732 + item_));
+            for (const std::string& value : values) {
+                const size_t at = receipt_.find("%s");
+                if (at != std::string::npos) receipt_.replace(at, 2, value);
+            }
+            const bool instead = haggled_ && ware_ != Ware::kInvention;
+            haggled_ = false;
+            if (instead) return show_banner();
+            label = ware_ == Ware::kBooster   ? "P_price_accepted_booster"
+                    : ware_ == Ware::kUpgrade ? "P_price_accepted_base"
+                                              : "P_price_accepted_surprise_" + std::to_string(item_ + 1);
         }
     } else if (label == "spy_buy_unit_info") {
         if (spy_price_ < 0) spy_price_ = std::rand() % 5 * 50000 + 400000;
@@ -259,13 +306,20 @@ void Menu::say(std::string label) {
         else if (command == "CLOSE_LEVEL_PREVIEW")
             view_ = 0;
         else if (command == "LISTGAMES" || command == "CHOOSESAVE" || command == "SAVENAME" ||
-                 command == "LISTBOOSTERS")
+                 command == "LISTBOOSTERS" || command == "LISTBASEUPGRADES" || command == "BUYRANDOMINVENTION" ||
+                 command == "RUNBANDIT")
             list = command;
         else if (command != "CHECKGAMES" && command != "ENABLEEDIT")
             unbuilt.push_back(command);
     }
     talk.unbuilt = std::move(unbuilt);
     for (const std::string& command : talk.unbuilt) unbuilt_.push_back(command);
+    // The professor picks the invention himself: the first he has not sold yet (0x4ca8ea).
+    if (list == "BUYRANDOMINVENTION") {
+        for (int i = 0; i < kInventions; ++i)
+            if ((purchases().inventions >> i & 1) == 0) return say("buy_secret_" + std::to_string(i));
+        return say("P_no_secret_inventions");
+    }
     if (talk.missing == "do_quit" || talk.missing == "do_quit_2") {
         quit_ = true;
     } else if (talk.missing == "do_newgame") {
@@ -277,6 +331,8 @@ void Menu::say(std::string label) {
     } else if (talk.missing == "advisor_report" && character_ != kAdvisor) {
         character_ = kAdvisor;
         say("advisor_report");
+    } else if (talk.missing == "P_acquired_secret") {
+        show_banner();
     } else if (talk.missing == "spy_no_money") {
         say("do_spy");  // only Terraflux's spy has words for it
     } else if (!talk.missing.empty()) {
@@ -293,13 +349,17 @@ void Menu::say(std::string label) {
                     if (at != std::string::npos) line.replace(at, token.size(), money_text(price));
                 };
                 name_price("|SPY_PRICE", spy_price_);
-                name_price("|PRICE", kBoosterPrices[booster_]);
+                name_price("|PRICE", price_);
             }
         if (report_)
             for (Choice& choice : talk_.choices)
                 for (std::string& line : choice.lines) line = fill_report(line, *report_, lang_);
         if (list == "LISTBOOSTERS")
             list_boosters();
+        else if (list == "LISTBASEUPGRADES")
+            list_upgrades();
+        else if (list == "RUNBANDIT")
+            bandit_.emplace(paks_, static_cast<uint32_t>(std::rand()));  // over the bubble that says good luck
         else if (!list.empty())
             list_games(list);
         if (talk_.shown && talk_.choices.size() > 1) previous_ = talk_;
@@ -351,9 +411,74 @@ void Menu::list_boosters() {
     talk_.choices.push_back({"P_inventions", {lang_text(lang_, 805)}});
 }
 
+// The upgrades come in pairs: the second is offered once the first is bought (0x4c8ed0).
+void Menu::list_upgrades() {
+    list_ = true;
+    talk_.shown = true;
+    talk_.choices.clear();
+    const unsigned owned = purchases().upgrades;
+    for (int i = 0; i < kUpgrades; ++i)
+        if (i % 2 == 0 || (owned >> (i - 1) & 1) != 0)
+            talk_.choices.push_back(
+                {"buy_base_upgrade_" + std::to_string(i), at_lines(lang_text(lang_, 770 + i)), (owned >> i & 1) != 0});
+    talk_.choices.push_back({"P_inventions", {lang_text(lang_, 805)}});
+}
+
+int Menu::regular_price() const {
+    return ware_ == Ware::kBooster   ? kBoosterPrices[item_]
+           : ware_ == Ware::kUpgrade ? kUpgradePrices[item_]
+                                     : kInventionPrices[item_];
+}
+
+void Menu::offer(Ware ware, int item) {
+    const int count = ware == Ware::kBooster   ? static_cast<int>(std::size(kBoosterPrices))
+                      : ware == Ware::kUpgrade ? kUpgrades
+                                               : kInventions;
+    ware_ = ware;
+    item_ = std::clamp(item, 0, count - 1);
+    price_ = regular_price();
+    haggled_ = false;
+    variables_["BOUGHT_ITEM"] = 0;
+}
+
+// rr_soft.exe 0x4d374e: what the professor makes of the machine.
+void Menu::haggled(int result) {
+    std::string label = "P_negotiations_lost";
+    if (result != BanditScore::kRefused) {
+        const int price = result == BanditScore::kFree ? 0 : price_ + price_ / 100 * result;
+        haggled_ = price <= money_;
+        label = !haggled_        ? "P_negotiations_nomoney"
+                : price == 0     ? "P_negotiations_free"
+                : price > price_ ? "P_negotiations_more"
+                : price < price_ ? "P_negotiations_less"
+                                 : "P_negotiations_nochange";
+        price_ = price;
+    }
+    say(label);
+}
+
+void Menu::show_banner() {
+    banner_ = receipt_;
+    sounds_.emplace_back(kBannerSound);
+    talk_ = Talk();
+    dirty_ = true;
+}
+
+void Menu::dismiss_banner() {
+    banner_.clear();
+    say("P_inventions");
+}
+
+Purchases Menu::purchases() const {
+    const auto bits = [this](const char* name) {
+        const auto found = variables_.find(name);
+        return found == variables_.end() ? 0u : static_cast<unsigned>(found->second);
+    };
+    return {bits("BOOSTERS"), bits("UPGRADES"), bits("INVENTIONS")};
+}
+
 unsigned Menu::boosters() const {
-    const auto found = variables_.find("BOOSTERS");
-    return found == variables_.end() ? 0u : static_cast<unsigned>(found->second);
+    return purchases().boosters;
 }
 
 void Menu::show_name() {
@@ -390,7 +515,11 @@ void Menu::won(const Report& report) {
     report_ = report;
     money_ += report.bonus();
     // Every mission starts with a clean slate of talk variables, only what was bought stays.
-    variables_ = {{"CURRENT_LEVEL", report.level + 1}, {"BOOSTERS", static_cast<int>(boosters())}};
+    const Purchases bought = purchases();
+    variables_ = {{"CURRENT_LEVEL", report.level + 1},
+                  {"BOOSTERS", static_cast<int>(bought.boosters)},
+                  {"UPGRADES", static_cast<int>(bought.upgrades)},
+                  {"INVENTIONS", static_cast<int>(bought.inventions)}};
     screen_ = Screen::kTalk;
     view_ = 0;
     character_ = kRobo;
@@ -435,13 +564,15 @@ Menu::Box Menu::box() const {
         return {230, top, 230 + widest + 36, top + height};
     }
     for (const std::string& line : talk_.caption) widest = std::max(widest, text_.width(line) - (list_ ? 6 : 36));
-    const int height = 25 * lines + 18 + caption_height();
+    // An answer takes 25 rows of the picture, every further line of it 20, though they are drawn kPitch apart.
+    const int height = 20 * lines + 5 * static_cast<int>(talk_.choices.size()) + 18 + caption_height();
     if (!talk_.you) {  // a talker offering answers, with its tail to the right
         const int top = std::min(339, 401 - height);
         return {std::max(5, 421 - widest - 51), top, 421, top + height};
     }
     const int top = std::max(50, 190 - height);
-    return {230, top, 230 + widest + 51, top + height};
+    const int right = std::min(631, 230 + widest + 51);  // a wide one moves left to stay on the screen
+    return {right - widest - 51, top, right, top + height};
 }
 
 // The question above the answers, if the script has one.
@@ -463,7 +594,7 @@ int Menu::line_at(int y) const {
     if (kind() != Kind::kChoices) return -1;
     int from = box().top + 13 + caption_height();
     for (size_t i = 0; i < talk_.choices.size(); ++i) {
-        const int to = from + 25 * static_cast<int>(talk_.choices[i].lines.size());
+        const int to = from + 20 * static_cast<int>(talk_.choices[i].lines.size()) + 5;
         if (y >= from && y < to) return disabled(static_cast<int>(i)) ? -1 : static_cast<int>(i);
         from = to;
     }
@@ -481,6 +612,8 @@ void Menu::move(int x, int y) {
 
 void Menu::click(int x, int y) {
     move(x, y);
+    if (bandit_) return bandit_->click(x, y);
+    if (!banner_.empty()) return dismiss_banner();
     if (screen_ == Screen::kIntro) return next_intro_line();
     if (screen_ == Screen::kChoose) {
         const int side = leader_at(x, y);
@@ -521,6 +654,11 @@ void Menu::advance() {
 }
 
 void Menu::key(int vk) {
+    if (bandit_) return bandit_->key(vk);
+    if (!banner_.empty()) {
+        if (vk == re::kVkReturn || vk == re::kVkSpace || vk == re::kVkEscape) dismiss_banner();
+        return;
+    }
     // The talk of the president: return or space go on, escape skips it.
     if (screen_ == Screen::kIntro) {
         if (vk == re::kVkReturn || vk == re::kVkSpace) next_intro_line();
@@ -558,6 +696,16 @@ void Menu::key(int vk) {
 }
 
 void Menu::tick(int milliseconds) {
+    if (bandit_) {
+        bandit_->tick(milliseconds);
+        for (std::string& sound : bandit_->take_sounds()) sounds_.push_back(std::move(sound));
+        dirty_ = true;
+        if (bandit_->closed()) {
+            const int result = bandit_->result();
+            bandit_.reset();
+            haggled(result);
+        }
+    }
     if (screen_ == Screen::kTalk &&
         screen_colour(pulse(clock_ms_ + milliseconds), 0, 0) != screen_colour(pulse(clock_ms_), 0, 0))
         dirty_ = true;
@@ -630,7 +778,36 @@ void Menu::paint() {
         paint_choice();
     else
         paint_room();
+    if (!banner_.empty()) paint_banner();
+    if (bandit_) bandit_->paint(picture_);
     blit(picture_, cursor_, mouse_x_ - 2, mouse_y_ - 2);
+}
+
+// The red box in the middle of the picture, as measured on the original.
+void Menu::paint_banner() {
+    const std::vector<std::string> lines = at_lines(banner_);
+    int widest = 0;
+    for (const std::string& line : lines) widest = std::max(widest, text_.width(line));
+    const int width = 2 * (widest / 2) + 21, height = 20 * static_cast<int>(lines.size()) + 11;
+    const int left = 310 - widest / 2, top = 240 - height / 2;
+    const uint32_t frame = screen_colour(255, 255, 255);
+    for (int y = 0; y < height; ++y) {
+        const float v = static_cast<float>(y) / (height - 1);
+        for (int x = 0; x < width; ++x) {
+            const float u = static_cast<float>(x) / (width - 1);
+            const float grey = 65 * (1 - u) * v;
+            const int red = static_cast<int>((190 - 70 * u) * (1 - v) + grey);
+            put(picture_, left + x, top + y, screen_colour(red, static_cast<int>(grey), static_cast<int>(grey)));
+        }
+        put(picture_, left - 1, top + y, frame);
+        put(picture_, left + width, top + y, frame);
+    }
+    for (int x = 0; x < width; ++x) {
+        put(picture_, left + x, top - 1, frame);
+        put(picture_, left + x, top + height, frame);
+    }
+    for (size_t i = 0; i < lines.size(); ++i)  // its shadow is one pixel less deep than that of the talk
+        bright_.draw(picture_, 320 - widest / 2, top + 20 + 20 * static_cast<int>(i), lines[i], true, false, 2);
 }
 
 // The president speaks to the left of his portrait's right side, the leaders to the right of theirs.
@@ -692,8 +869,10 @@ void Menu::paint_room() {
         outline(picture_, c.x + 2, c.y + 2, c.width - 4, c.height - 4, screen_colour(yellow / 2, yellow / 2, 0));
     }
     if (view_ > 0) blit(picture_, preview_, kPreviewX, kPreviewY);
-    const std::string money = money_text(money_);
-    text_.draw(picture_, (kWidth - text_.width(money)) / 2, 13, money);
+    if (!bandit_) {  // the original leaves the money out while the machine is there
+        const std::string money = money_text(money_);
+        text_.draw(picture_, (kWidth - text_.width(money)) / 2, 13, money);
+    }
 
     if (talk_.shown) {
         const Box b = box();
@@ -713,10 +892,10 @@ void Menu::paint_room() {
                 blit(picture_, bullet_, b.left + 4, y - 16);
                 const Font& font = static_cast<int>(i) == selected_ ? bright_ : text_;
                 const int x = b.left + 25 + (static_cast<int>(i) == selected_);  // one to the right under the mouse
-                for (const std::string& line : talk_.choices[i].lines) {
-                    font.draw(picture_, x, y, line, true, talk_.choices[i].disabled);
-                    y += 25;
-                }
+                const std::vector<std::string>& lines = talk_.choices[i].lines;
+                for (size_t j = 0; j < lines.size(); ++j)
+                    font.draw(picture_, x, y + kPitch * static_cast<int>(j), lines[j], true, talk_.choices[i].disabled);
+                y += 20 * static_cast<int>(lines.size()) + 5;
             }
         } else {
             int y = b.top + 25;

@@ -293,7 +293,7 @@ void Mission::advance_hud(const World& world, size_t robots_before) {
     int done = 0;
     if (!queue.empty()) {
         const int total =
-            world.rules().ticks(world.cost(queue.front().weapon, queue.front().legs, queue.front().booster));
+            world.build_time(kHuman, world.cost(queue.front().weapon, queue.front().legs, queue.front().booster));
         done = (total - queue.front().ticks_left) * kProgress / std::max(1, total);
     }
     if (done > progress_) sounds_.push_back("wav/teksty.wav");
@@ -494,8 +494,7 @@ void Mission::draw_energy(float x, float y, float scale) {
         int mark = kBarLeft;
         if (world_) {
             const MainBase& own = world_->base(i);
-            mark +=
-                (3 - own.stages) * kBarThird + (world_->full_energy() - own.energy) * kBarThird / world_->full_energy();
+            mark += (3 - own.stages) * kBarThird + (own.full - own.energy) * kBarThird / own.full;
         }
         rect(colours_[i][1], mark - 1, top - 4, mark + 1, top + kBarHeight + 4);
         bevel(mark - 2, top - 4, mark + 2, top + kBarHeight + 4);

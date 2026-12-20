@@ -236,8 +236,8 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>&
     return part;
 }
 
-Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, unsigned boosters)
-    : renderer_(renderer), owned_(boosters) {
+Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, const Purchases& bought)
+    : renderer_(renderer), owned_(bought.boosters) {
     const std::string letter = side == 0 ? "a" : "b";
     const std::string name = letter + (level < 10 ? "-0" : "-") + std::to_string(level);
     const std::map<std::string, std::string> v = ini_values(paks.read("adjust.ini"));
@@ -270,7 +270,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, un
 
     // Only Red Star has rules so far; the missions of Terraflux show no robots.
     if (side == 0) {
-        world_.emplace(paks, side, level);
+        world_.emplace(paks, side, level, bought);
         sync_bases();
         light_mult_ = value(v, "robot_static_light_mult");
         ambient_ = value(v, "robot_ambient");

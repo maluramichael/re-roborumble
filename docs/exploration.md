@@ -352,7 +352,7 @@ Umgesetzt in `engine/game/shop.cpp`.
 
 Umgesetzt in `engine/game/menu.cpp` (Gespräche), `engine/game/shop.cpp` (Baubildschirm), `world.cpp` und `combat.cpp` (Wirkung), ROB-5460.
 
-**Gespräche.** Der Spion (`a-spy.dlg`) verkauft je Mission einen Bericht über die Einheiten, für 400000 bis 600000 $ in Schritten von 50000, gewürfelt (`|SPY_PRICE`). Die Exe sperrt ihn in Mission 1 nicht. Der Professor (`a-proffs.dlg`) zeigt je Mission seinen Text `P_<n>`, danach `P_inventions`. `LISTBOOSTERS` (`0x4c818c`) zeigt neun Einträge und den Ausgang; was er noch nicht anbietet, heißt „???“, was nicht kaufbar ist, ist im Schachbrett gerastert. `BOUGHT_ITEM` schreibt die Exe nur mit 0 (`0x4cb150`), die drei eigenen Preistexte des Skripts erscheinen nie. Die Variablen der Gespräche gelten je Mission, nur `CURRENT_LEVEL` und `BOOSTERS` bleiben. Die Zeile unter der Maus steht 1 Pixel weiter rechts.
+**Gespräche.** Der Spion (`a-spy.dlg`) verkauft je Mission einen Bericht über die Einheiten, für 400000 bis 600000 $ in Schritten von 50000, gewürfelt (`|SPY_PRICE`). Die Exe sperrt ihn in Mission 1 nicht. Der Professor (`a-proffs.dlg`) zeigt je Mission seinen Text `P_<n>`, danach `P_inventions`. `LISTBOOSTERS` (`0x4c818c`) zeigt neun Einträge und den Ausgang; was er noch nicht anbietet, heißt „???“, was nicht kaufbar ist, ist im Schachbrett gerastert. `BOUGHT_ITEM` schreibt die Exe nur mit 0 (`0x4cb150`), die drei eigenen Preistexte des Skripts erscheinen nie. Die Variablen der Gespräche gelten je Mission, nur `CURRENT_LEVEL`, `BOOSTERS`, `UPGRADES` und `INVENTIONS` bleiben (die letzten drei sind eigene Namen der Engine für die gekauften Waren). Die Zeile unter der Maus steht 1 Pixel weiter rechts.
 
 **Preise.** Start mit 2,5 Mio. $. Booster 0 bis 5 kosten 1 Mio., Tarnung 15 Mio., die beiden Maximum-Booster 10 Mio. Ein gebauter Robo kostet mit Booster zusätzlich 50 (0 bis 5), 300 (Tarnung) oder 150 (Maximum), Tabelle `0x4b1c64`.
 
@@ -370,7 +370,42 @@ Umgesetzt in `engine/game/menu.cpp` (Gespräche), `engine/game/shop.cpp` (Baubil
 
 Ein Robo trägt höchstens einen Booster, gewählt auf dem Baubildschirm; am Robo wird er nicht gezeichnet. Die Booster-Modelle in der unteren Leiste sind ohne Licht gezeichnet, so hell wie ihre Textur.
 
-**Vereinfacht oder offen:** Basis-Ausbauten, Geheimerfindungen und das Verhandeln am Automaten fehlen (ROB-5463). Der gewürfelte Spionpreis wird nicht mitgespeichert.
+**Vereinfacht oder offen:** Der gewürfelte Spionpreis wird nicht mitgespeichert.
+
+### Basis-Ausbauten und Geheimerfindungen (ROB-5463)
+
+`LISTBASEUPGRADES` (`0x4c8ed0`) listet die Ausbauten paarweise: der erste eines Paars ist immer im Angebot, der zweite erst nach dem ersten; Gekauftes ist gerastert. `BUYRANDOMINVENTION` (`0x4ca8ea`) nimmt die erste Erfindung, die noch fehlt, sonst `P_no_secret_inventions`. Nach der Überraschung steht im Skript `P_acquired_secret`: diesen Knoten gibt es in keiner `.dlg`, die Exe zeigt dort die Quittung (Text 743).
+
+| Nr. | Ausbau | Preis | Wirkung im Kampf (belegt aus der Exe) |
+|---|---|---|---|
+| 0 | schnellere Produktion | 3,5 Mio. | Bauzeit des Spielers mal 9/10 |
+| 1 | billigere Produktion | 5 Mio. | Preis mal 9/10, auch für den Computer |
+| 2 | Basisenergie +10 % | 4 Mio. | **keine**, kein Kampfcode liest den Merker (`0xbccc4d`) |
+| 3 | Regeneration | 7 Mio. | die Basis lädt, wenn `recharger_timeout` Takte kein Treffer kam (`0x41e140`) |
+| 4 | stärkere Explosion | 2 Mio. | Wellen der eigenen Basen mal 13/10 |
+| 5 | größere Explosion | 4 Mio. | sie laufen 1,3-mal so weit |
+| 6 | Explosion heilt | 5,5 Mio. | sie füllen eigene Robos auf |
+| 7 | „nur 99 %“ | 3 Mio. | eine fremde Welle lässt einen Robo mit mehr als 10 Punkten auf 10; der nächste Takt der Welle nimmt sie (`0x49e870`) |
+
+| Nr. | Erfindung | Preis | Wirkung |
+|---|---|---|---|
+| 0 | zuerst auf den Schwächsten | 9 Mio. | **keine** in der Exe, kein Kampfcode liest den Merker (`0xbccc55`) |
+| 1 | 10 s unverwundbar | 9 Mio. | ein neuer Robo nimmt 300 Takte keinen Schaden |
+| 2 | Selbstreparatur | 4 Mio. | nach 1800 Takten ohne Treffer 20 Punkte je Takt |
+
+**Abweichung mit Absicht:** Ausbau 2 und Erfindung 0 wirken in der Engine so, wie der Professor sie verkauft (Basis 1320 statt 1200; Ziel ist der Gegner in Reichweite mit den wenigsten Punkten). Nicht nachgeprüft ist, ob eine andere Fassung als GOG 1.08 die beiden Merker liest. Dieselbe Funktion `0x41e140` lädt auch die Basis des Computers in Mission 13 von Red Star, das ist mit umgesetzt.
+
+### Spielautomat (`bandit.cpp` der Exe, ROB-5463)
+
+`engine/game/bandit.cpp`, nach `0x4f0fe0` (Fenster), `0x4f0cf0` (Takt) und `0x4f15b0` (Bild).
+
+- Drei Walzen lesen denselben Streifen aus 30 Feldern (`0x534d48`), beim Öffnen gemischt. Häufigkeit: -5 % 8, -10 % 4, -15 % 4, +5 % 5, +10 % 2, +15 % 4, Daumen hoch (gratis) 1, Daumen runter (kein Verkauf) 2.
+- Die Logik läuft mit `bandit_logic_speed` = 100 Takten je Sekunde; alle 5 Takte springt jede laufende Walze um `rand()` Felder. Knopf oder Leertaste hält die nächste Walze an. Die Chancen je Druck sind also die Häufigkeiten oben, Geschick spielt keine Rolle.
+- Ergebnis ist die Summe der angehaltenen Walzen; drei gleiche oder je einmal -5, -10, -15 beziehungsweise +5, +10, +15 zählen doppelt. Ein Daumen beendet das Spiel sofort.
+- Neuer Preis = Preis + Preis * Summe / 100. Reicht das Geld nicht, verfällt das Angebot. Nach einem Handel mit Booster oder Ausbau kommt statt der Antwort des Professors die Quittung (741, 742), sie bleibt bis zum Klick.
+- Das Fenster gleitet von oben herein (6 Zeilen je Bild), schließt 3 s nach dem letzten Halt oder mit Leertaste oder Esc; der Kontostand ist solange nicht zu sehen.
+
+Verglichen mit dem Orakel: Automat und Quittung liegen auf den Pixeln des Originals (Abweichung höchstens eine Farbstufe des 16-Bit-Bilds). Dabei berichtigt: in Antwortlisten belegt ein Eintrag 20 Zeilen je Textzeile plus 5, und ein zu breiter Kasten rückt nach links, bis sein Rand bei x = 631 steht.
 
 ## Laufen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
 

@@ -112,8 +112,8 @@ struct Pair {
         : paks(rr::find_pak_folder(rr::test::widen(game))) {
         CreateDirectoryW(folder.c_str(), nullptr);
         if (!d3d9) return;
-        software = std::make_unique<rr::Mission>(paks, 0, level, *soft, boosters);
-        hardware = std::make_unique<rr::Mission>(paks, 0, level, *d3d9, boosters);
+        software = std::make_unique<rr::Mission>(paks, 0, level, *soft, rr::Purchases{boosters});
+        hardware = std::make_unique<rr::Mission>(paks, 0, level, *d3d9, rr::Purchases{boosters});
     }
 
     // The picture at this count of the mission, from both renderers.

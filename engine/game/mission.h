@@ -63,7 +63,7 @@ public:
     // Mission level of a side (0 Red Star, 1 Terraflux). The textures go into the renderer, which also draws.
     // Throws std::runtime_error.
     // boosters: a bit for each one the player owns.
-    Mission(const PakSet& paks, int side, int level, Renderer& renderer, unsigned boosters = 0);
+    Mission(const PakSet& paks, int side, int level, Renderer& renderer, const Purchases& bought = {});
 
     // One frame of the game, with 5 ticks of the world in 8 frames. The controls have no effect while the camera still
     // flies to the base.

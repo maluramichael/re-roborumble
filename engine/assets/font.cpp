@@ -45,9 +45,9 @@ Image Font::glyph(char c, int& top, int& advance) const {
     return out;
 }
 
-void Font::draw(Image& to, int x, int y, const std::string& text, bool shadow, bool stipple) const {
+void Font::draw(Image& to, int x, int y, const std::string& text, bool shadow, bool stipple, int depth) const {
     if (shadow)
-        for (int d = 1; d <= 3; ++d) draw_at(to, x + d, y + d, text, true, stipple);
+        for (int d = 1; d <= depth; ++d) draw_at(to, x + d, y + d, text, true, stipple);
     draw_at(to, x, y, text, false, stipple);
 }
 

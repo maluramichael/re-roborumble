@@ -87,7 +87,7 @@ M: Die Anzeigewerte im Spiel stimmen nicht (Hovercraft real schneller als Amphib
 
 ### Preise [M]
 
-Startgeld 2,5 Mio. $. Start und Boosterpreise sind an der `rr_soft.exe` bestätigt, die übrigen Preise nicht (siehe `exploration.md`).
+Startgeld 2,5 Mio. $. Alle Preise sind an der `rr_soft.exe` bestätigt; welche Waren dort ohne Wirkung sind, steht in `exploration.md`.
 
 | Ware | Preis |
 |---|---|

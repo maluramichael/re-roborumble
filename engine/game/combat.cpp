@@ -3,6 +3,7 @@
 // ponytail: only seven heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 8 laser,
 // 9 pulse gun, 10 eraser); the other parts come with the missions that need them.
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdlib>
 #include <stdexcept>
@@ -114,6 +115,8 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     mine_damage_ = std::atoi(value("mine_base_damage").c_str());
     const auto number_of = [&](const char* key) { return std::atoi(value(key).c_str()); };
     full_energy_ = number_of("initial_base_energy");
+    recharge_speed_ = number_of("recharge_speed");
+    recharge_timeout_ = number_of("recharger_timeout");
     base_radius_ = number_of("main_base_radius");
     blow_power_ = number_of("blow_up_power");
     wave_power_ = number_of("mega_disturber_damage");
@@ -287,12 +290,17 @@ void World::fight(int robot) {
     int nearest = -1;
     bool ordered = false;
     float best = range;
+    // ponytail: no code of rr_soft.exe reads this invention either. With it the weakest enemy in range comes first,
+    // as the professor says, among equals the nearest.
+    const bool weakest = r.player == kHuman && invented(kWeakestFirst);
+    int lowest = INT_MAX;
     for (const int i : r.seen) {
         if (robots_[i].dead || !targets(r, robots_[i])) continue;
         const float far = square(r, robots_[i]);
         if (far >= range) continue;
         ordered |= i == r.order;
-        if (far < best) best = far, nearest = i;
+        const int hp = weakest ? robots_[i].hp : 0;
+        if (nearest < 0 || hp < lowest || (hp == lowest && far < best)) lowest = hp, best = far, nearest = i;
     }
 
     if (r.order < 0) {
@@ -583,6 +591,8 @@ void World::fly() {
 void World::hurt(int robot, int power, size_t by) {
     Robot& r = robots_[robot];
     if (r.dead) return;
+    r.hurt_at = ticks_;
+    if (r.shield > 0) return;
     // The boosters of shooter and target, 1.3 and 0.7 as doubles in the exe: a half goes up there, down here.
     if (by < robots_.size() && robots_[by].boosted(kPowerBooster)) power = (power * 13 + 5) / 10;
     if (r.boosted(kShieldBooster)) power = (power * 7 + 4) / 10;
@@ -624,6 +634,7 @@ bool World::hit_base(float x, float y, int by, int power) {
         const float radius = static_cast<float>(base_radius_);
         if (i == by || !b.standing || square(x, y, b.at.x * kCell + 100, b.at.y * kCell + 100) >= radius * radius)
             continue;
+        b.hit = ticks_;
         b.energy -= damage_ * power / 100;
         if (b.energy < 0) blow(i);
         return true;
@@ -635,7 +646,7 @@ bool World::hit_base(float x, float y, int by, int power) {
 void World::blow(int player) {
     MainBase& b = bases_[player];
     const bool falls = --b.stages < 1;
-    b.energy = falls ? 0 : full_energy_;
+    b.energy = falls ? 0 : b.full;
     if (falls) {
         b.standing = false;
         const Tile t = b.at;
@@ -648,7 +659,7 @@ void World::blow(int player) {
     const int owner = level_ == 15 ? kPlayers : level_ == 7 && player == 2 ? 1 : player;
     const float x = b.at.x * kCell + 100, y = b.at.y * kCell + 100;
     const int waves = falls ? 4 : 3, hitting = falls ? 3 : 0;
-    // ponytail: the rings are not drawn; the upgrades of the campaign that shrink or widen them come with the shop.
+    // ponytail: the rings are not drawn.
     for (int i = 0; i < waves; ++i) waves_.push_back({owner, x, y, 2.0f - 0.2f * i, i == hitting, wave_start_});
 }
 
@@ -668,12 +679,27 @@ void World::surge() {
                 hit_base(x, y, wave.owner, blow_power_))
                 wave.struck |= 1u << i;
         }
-        for (size_t i = 0; i < robots_.size(); ++i)
-            if (!robots_[i].dead && robots_[i].player != wave.owner && reaches(robots_[i].x, robots_[i].y))
-                hurt(static_cast<int>(i), wave_power_, static_cast<size_t>(-1));
+        const bool own = wave.owner == kHuman;
+        for (size_t i = 0; i < robots_.size(); ++i) {
+            Robot& r = robots_[i];
+            if (r.dead || !reaches(r.x, r.y)) continue;
+            if (r.player == wave.owner) {
+                if (own && owns(kHealingBlast)) r.hp = r.max_hp;
+                continue;
+            }
+            // With the upgrade a wave leaves a robot of the player 10 points and takes those at its next tick: the
+            // ring covers a robot for several.
+            if (r.player == kHuman && owns(kSparingBlast) && r.hp > 10)
+                r.hp = 10;
+            else
+                hurt(static_cast<int>(i), own && owns(kStrongerBlast) ? wave_power_ * 130 / 100 : wave_power_,
+                     static_cast<size_t>(-1));
+        }
         waves_[w] = wave;
     }
-    waves_.erase(std::remove_if(waves_.begin(), waves_.end(), [&](const Wave& w) { return w.scale > wave_end_; }),
+    const float wide = owns(kWiderBlast) ? wave_end_ * 1.3f : wave_end_;
+    waves_.erase(std::remove_if(waves_.begin(), waves_.end(),
+                                [&](const Wave& w) { return w.scale > (w.owner == kHuman ? wide : wave_end_); }),
                  waves_.end());
 }
 
@@ -700,11 +726,18 @@ bool World::burn_mine(int robot) {
     return true;
 }
 
-void World::burn_base_mines() {
-    for (MainBase& b : bases_) {
-        if (b.mine == 0) continue;
-        --b.mine;
-        if (b.mine == 0 && b.standing) hit_base(b.at.x * kCell + 100, b.at.y * kCell + 100, -1, mine_damage_);
+// The mines on the bases, and the energy a base gains once no hit has come for a while (0x41e140): the player's with
+// the upgrade, the computer's in mission 13 of Red Star by its code.
+void World::tick_bases() {
+    for (int i = 0; i < kPlayers; ++i) {
+        MainBase& b = bases_[i];
+        if (b.mine > 0) {
+            --b.mine;
+            if (b.mine == 0 && b.standing) hit_base(b.at.x * kCell + 100, b.at.y * kCell + 100, -1, mine_damage_);
+        }
+        const bool grows = i == kHuman ? owns(kRegeneration) : level_ == 13;
+        if (grows && b.standing && b.hit + recharge_timeout_ < ticks_)
+            b.energy = std::min(b.energy + recharge_speed_, b.full);
     }
 }
 

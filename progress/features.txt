@@ -46,9 +46,10 @@ Economy | Mission budget, refund for destroyed robots | a1_is_won_and_lost,red_s
 Economy | Dollar account between missions | campaign_wins_reports_saves_and_loads
 Economy | Records for time, base and efficiency | campaign_values_and_saved_games,campaign_wins_reports_saves_and_loads
 Economy | Shop: boosters | campaign_booster_is_bought_saved_loaded_and_built
-Economy | Shop: faster and cheaper production | -
-Economy | Shop: base energy, regeneration and explosions | -
-Economy | Shop: three secret inventions | -
+Economy | Shop: faster and cheaper production | upgrade_faster_production_takes_nine_tenths_of_the_time,upgrade_cheaper_production_is_a_tenth_off_for_both_sides,shop_upgrade_and_invention_are_bought_by_input_and_survive_the_saved_game
+Economy | Shop: base energy, regeneration and explosions | upgrade_base_energy_gives_the_own_base_a_tenth_more,upgrade_regeneration_heals_a_base_left_alone,upgrade_stronger_explosion_hits_three_tenths_harder,upgrade_wider_explosion_reaches_farther,upgrade_healing_explosion_restores_own_robots,upgrade_sparing_explosion_leaves_ten_points_for_one_tick
+Economy | Shop: three secret inventions | invention_weakest_first_aims_at_the_weakest_enemy,invention_shield_keeps_a_new_robot_unhurt,invention_self_repair_heals_a_robot_left_alone
+Economy | Shop: haggling at the slot machine | slot_machine_counts_alike_and_runs_twice,shop_slot_machine_changes_the_price
 Economy | Save and load between missions | campaign_values_and_saved_games,campaign_wins_reports_saves_and_loads
 
 Build screen | Assemble a robot from chassis and weapon | mission_a1_builds_a_robot

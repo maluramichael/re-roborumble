@@ -131,7 +131,7 @@ ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, c
     return rules;
 }
 
-World::World(const PakSet& paks, int side, int level) : level_(level) {
+World::World(const PakSet& paks, int side, int level, const Purchases& bought) : bought_(bought), level_(level) {
     // What a mission gives is set by code in the original, not by its data.
     // ponytail: Red Star only; Terraflux gets its own table once it is built.
     if (side != 0 || level < 1 || level > 16) throw std::runtime_error("no rules for this mission yet");
@@ -160,10 +160,12 @@ World::World(const PakSet& paks, int side, int level) : level_(level) {
     load_combat(reflux, paks.read("adjust.ini"));
     // The energy and stages of the .lgd are overwritten as the original does (0x410d34): every base starts full.
     for (int i = 0; i < kPlayers && i < static_cast<int>(bases.size()); ++i) {
-        bases_[i] = {{static_cast<int>(bases[i].x / kCell), static_cast<int>(bases[i].y / kCell)},
-                     bases[i].state != 0,
-                     3,
-                     full_energy_};
+        // ponytail: no code of rr_soft.exe reads the base energy upgrade, the professor sells nothing with it. It does
+        // here what he says.
+        const int full = i == kHuman && owns(kBaseEnergy) ? full_energy_ * 11 / 10 : full_energy_;
+        bases_[i] = {
+            {static_cast<int>(bases[i].x / kCell), static_cast<int>(bases[i].y / kCell)}, bases[i].state != 0, 3, full};
+        bases_[i].full = full;
         // The code of the last mission takes the computer's base away (0x5166b0), which lies where the own one does.
         if (level == 16 && i == 1) bases_[i].standing = false;
     }
@@ -200,15 +202,22 @@ bool World::order(int player, int weapon, int legs, int booster) {
 // rr_soft.exe 0x4b1c64. The computer is not held to what the mission offers.
 int World::cost(int weapon, int legs, int booster) const {
     constexpr std::array<int, kBoosters> kExtra{50, 50, 50, 50, 50, 50, 300, 150, 150};
-    // ponytail: not the tenth off with the production upgrade of the shop, which comes with the base upgrades.
-    return rules_.cost(weapon, legs) + (booster < 0 ? 0 : kExtra.at(booster));
+    const int price = rules_.cost(weapon, legs) + (booster < 0 ? 0 : kExtra.at(booster));
+    // 0x4b1c64 asks for no player here.
+    return owns(kCheaperProduction) ? price * 9 / 10 : price;
+}
+
+// rr_soft.exe 0x4b1d5c.
+int World::build_time(int player, int price) const {
+    const int ticks = rules_.ticks(price);
+    return player == kHuman && owns(kFasterProduction) ? ticks * 9 / 10 : ticks;
 }
 
 bool World::enqueue(int player, int weapon, int legs, int booster) {
     const int price = cost(weapon, legs, booster);
     if (!bases_.at(player).standing || price > funds_.at(player)) return false;
     funds_[player] -= price;
-    orders_[player].push_back({weapon, legs, rules_.ticks(price), booster});
+    orders_[player].push_back({weapon, legs, build_time(player, price), booster});
     return true;
 }
 
@@ -235,7 +244,7 @@ void World::tick() {
         for (int n = robots_[i].has(kSpeedBonus) ? 4 : 1; n > 0 && !robots_[i].dead; --n) update(i);
     move_gates();
     fly();
-    burn_base_mines();
+    tick_bases();
     surge();
     think();
     settle();
@@ -248,6 +257,11 @@ void World::drop_bonus(int bonus, Tile at) {
 
 void World::update(int robot) {
     if (burn_mine(robot)) return;
+    Robot& self = robots_[robot];
+    if (self.shield > 0) --self.shield;
+    // 0x439f80: the self repair of the player's robots, 1800 ticks after the last hit.
+    if (self.player == kHuman && invented(kSelfRepair) && ticks_ > self.hurt_at + 1800)
+        self.hp = std::min(self.hp + 20, self.max_hp);
     pick_up(robot);
     walk(robot);
     Robot& r = robots_[robot];
@@ -279,6 +293,8 @@ void World::add(const Robot& robot) {
     robots_.push_back(robot);
     robots_.back().hp = robots_.back().max_hp = energy_.at(robot.legs);
     robots_.back().born = ticks_;
+    // 0x439b6a: what the player gets built is invulnerable at first.
+    if (robot.player == kHuman && invented(kShieldedStart)) robots_.back().shield = 300;
     mark(static_cast<int>(robots_.size()) - 1);
 }
 

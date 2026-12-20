@@ -18,9 +18,10 @@ public:
     // One letter cut out of the picture, empty if there is nothing to see; top is its first row and counts from the
     // baseline, the pen then moves on by advance.
     Image glyph(char c, int& top, int& advance) const;
-    // x is the pen, y the baseline. With shadow the text is first drawn black one, two and three pixels down right.
+    // x is the pen, y the baseline. With shadow the text is first drawn black, `depth` pixels deep down right.
     // stipple draws every other pixel only, the look of an answer that cannot be chosen.
-    void draw(Image& to, int x, int y, const std::string& text, bool shadow = true, bool stipple = false) const;
+    void draw(Image& to, int x, int y, const std::string& text, bool shadow = true, bool stipple = false,
+              int depth = 3) const;
 
 private:
     struct Glyph {

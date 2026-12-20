@@ -49,6 +49,26 @@ enum Booster {
     kBoosters
 };
 
+// The base upgrades and the secret inventions of the shop, numbered as in rr_soft.exe. All count for the human only,
+// except that the cheaper production makes the computer's robots cheaper too.
+enum Upgrade {
+    kFasterProduction,
+    kCheaperProduction,
+    kBaseEnergy,
+    kRegeneration,
+    kStrongerBlast,  // the wave of the own base
+    kWiderBlast,
+    kHealingBlast,
+    kSparingBlast,  // the waves of the other bases
+    kUpgrades
+};
+enum Invention { kWeakestFirst, kShieldedStart, kSelfRepair, kInventions };
+
+// What the professor has sold, a bit per item. It lasts for the campaign.
+struct Purchases {
+    unsigned boosters = 0, upgrades = 0, inventions = 0;
+};
+
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
 
@@ -100,6 +120,9 @@ struct Robot {
 
     // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
     int born = 0, died = 0, kills = 0;
+
+    int shield = 0;   // ticks it takes no damage, of the secret invention
+    int hurt_at = 0;  // the tick of the last hit, for the self repair
 
     // For the picture only.
     int fired = -1;       // ticks since the chain gun fired, as long as its flash shows, else -1
@@ -160,6 +183,8 @@ struct MainBase {
     bool standing = false;  // false too for a player without a base
     int stages = 3, energy = 0;
     int mine = 0;  // ticks until the mine on it goes off, 0 without one
+    int full = 0;  // the energy of a full stage
+    int hit = -1;  // the tick of the last hit
 };
 
 // The ring of pressure that leaves a base which has lost a stage (disturb.cpp of the original).
@@ -192,13 +217,15 @@ struct Order {
 class World {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). Only Red Star, 1 to 16, so far. Throws std::runtime_error.
-    World(const PakSet& paks, int side, int level);
+    World(const PakSet& paks, int side, int level, const Purchases& bought = {});
 
     // Pays for a robot and puts it into the production of the player. False if the mission does not offer a part or
     // the funds do not reach.
     bool order(int player, int weapon, int legs, int booster = -1);
     // What such a robot costs: its parts and the extra of its booster.
     int cost(int weapon, int legs, int booster) const;
+    // The ticks the player's base takes to build a robot of this price.
+    int build_time(int player, int price) const;
     // Weapon and legs the human is held to after the first order of mission 3; -1 while free.
     std::pair<int, int> fixed_choice() const { return choice_; }
     // Lays an alien bonus on a cell: the code of a mission does so, and tests.
@@ -227,7 +254,7 @@ public:
     int losses() const { return losses_; }
     const MainBase& base(int player) const { return bases_.at(player); }
     // The energy of a full stage.
-    int full_energy() const { return full_energy_; }
+    int full_energy(int player = 0) const { return bases_.at(player).full; }
     const std::vector<Shot>& shots() const { return shots_; }
     const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
     const std::vector<Soul>& souls() const { return souls_; }
@@ -246,6 +273,8 @@ public:
     const std::vector<Gate>& gates() const { return gates_; }
 
 private:
+    bool owns(Upgrade upgrade) const { return (bought_.upgrades >> upgrade & 1) != 0; }
+    bool invented(Invention invention) const { return (bought_.inventions >> invention & 1) != 0; }
     void add(const Robot& robot);
     bool enqueue(int player, int weapon, int legs, int booster);
     void spawn(int player);
@@ -281,7 +310,7 @@ private:
     void hurt(int robot, int power, size_t by);
     bool mine_base(float x, float y, int by);
     bool burn_mine(int robot);
-    void burn_base_mines();
+    void tick_bases();
     void think();
     void alarm();
     void red_star_2();
@@ -296,12 +325,14 @@ private:
     void move_gates();
 
     ProductionRules rules_;
+    Purchases bought_;
     std::array<int, kPlayers> funds_{};
     std::array<std::deque<Order>, kPlayers> orders_;
     std::array<MainBase, kPlayers> bases_{};
     Order next_{};  // what the computer builds next, weapon 0 for nothing
     int level_;
     std::vector<Wave> waves_;
+    int recharge_speed_ = 0, recharge_timeout_ = 0;  // of a base left alone
     int full_energy_ = 0, base_radius_ = 0, blow_power_ = 0, wave_power_ = 0, wave_width_ = 0;
     float wave_start_ = 0, wave_end_ = 0, wave_unit_ = 0;  // unit: world units of the ring per scale
     std::array<float, kParts> walk_speed_{};
