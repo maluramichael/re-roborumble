@@ -700,6 +700,46 @@ void ride_the_wind(Player& player) {
     }
 }
 
+// Mission 6: the enemies all stand around the own base, and the wave of the falling base destroys every one of them.
+// One homing launcher on four legs, ordered in time, then takes the computer's base alone.
+void outlive_the_base(Player& player) {
+    Autopilot pilot{player};
+    for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
+    player.press(kSpaceKey);
+    player.click(94, 245);   // the homing missile
+    player.click(490, 150);  // four legs
+    player.press(kEnterKey);
+    player.press(kSpaceKey);
+    for (int round = 0; round < 3000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+        for (const size_t i : pilot.own()) {
+            const rr::Robot& r = pilot.world().robots()[i];
+            if (pilot.world().base(0).standing || r.siege == 1) continue;
+            pilot.select({i});
+            if (!pilot.mission().selected().empty()) pilot.click_base();
+        }
+        player.frames(20);
+    }
+}
+
+// ... and mission 5, saved: mission 6 is next.
+bool save_after_the_fifth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
+                                  const std::wstring& shots) {
+    if (!save_after_the_fourth_mission(paks, renderer, folder, shots)) return false;
+    rr::Game game(paks, renderer, folder);
+    Player player{game, renderer, shots};
+    if (!load_and_start(player, 5)) return false;
+    player.shot(L"m5-start");
+    ride_the_wind(player);
+    const rr::World& world = *game.mission()->world();
+    std::printf("mission 5: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+    check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
+    if (world.outcome() != rr::Outcome::kWon) return false;
+    player.shot(L"m5-won");
+    save_won_mission(player, "ij");
+    check(game.menu().level() == 6, "mission 6 is next");
+    return game.menu().level() == 6;
+}
+
 }  // namespace
 
 // From the start of the program to the debriefing of the first mission, won by fighting: no cheat, no state set.
@@ -746,22 +786,30 @@ RE_TEST_DATA(autopilot_wins_the_fourth_mission) {
     check(save_after_the_fourth_mission(paks, *renderer, no_saves(L"rr-autopilot-4"), shots), "mission 5 is next");
 }
 
-RE_TEST_DATA(autopilot_wins_the_fifth_mission) {
+RE_TEST_DATA(autopilot_wins_the_sixth_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring folder = no_saves(L"rr-autopilot-5");
+    const std::wstring folder = no_saves(L"rr-autopilot-6");
     const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
     CreateDirectoryW(shots.c_str(), nullptr);
-    if (!save_after_the_fourth_mission(paks, *renderer, folder, shots)) return check(false, "mission 5 is next");
+    if (!save_after_the_fifth_mission(paks, *renderer, folder, shots)) return check(false, "mission 6 is next");
 
     rr::Game game(paks, *renderer, folder);
     Player player{game, *renderer, shots};
-    if (!load_and_start(player, 5)) return check(false, "mission 5 runs");
-    player.shot(L"m5-start");
-    ride_the_wind(player);
+    if (!load_and_start(player, 6)) return check(false, "mission 6 runs");
+    player.shot(L"m6-start");
+    outlive_the_base(player);
     const rr::World& world = *game.mission()->world();
-    std::printf("mission 5: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+    std::printf("mission 6: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
     check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
+}
+
+RE_TEST_DATA(autopilot_wins_the_fifth_mission) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
+    CreateDirectoryW(shots.c_str(), nullptr);
+    check(save_after_the_fifth_mission(paks, *renderer, no_saves(L"rr-autopilot-5"), shots), "mission 6 is next");
 }
 
 // A booster is bought by input through the professor's talk, saved, loaded and built into a robot.
