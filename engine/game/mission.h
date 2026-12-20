@@ -115,12 +115,15 @@ private:
         std::vector<float> top;               // per frame the height of the highest vertex of the .msh
         std::vector<Scene::Batch> batches;    // one per material
         std::vector<std::vector<int>> owner;  // per material the object of the mesh each triangle belongs to
+        uint32_t last = 0;                    // the material of the last face of the mesh
     };
     // The weapon or the legs of a robot, from reflux.ini.
     struct Part {
         Animated model;
         float pivot_z = 0;
         int loop_begin = 0, loop_end = 30;  // the frames a walk repeats
+        // The textures of the materials by palette level, for the levels the appear effect uses.
+        std::array<std::vector<Scene::Batch>, 16> glows;
     };
     // A font of the game, its letters put into textures when first written.
     struct Letters {
@@ -162,7 +165,7 @@ private:
     std::pair<int, float> pose(const Robot& robot) const;
     // One frame of the model, turned about its origin and put at (x, y, z).
     void put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
-             const Camera& camera, const View& view, bool shaded = false);
+             const Camera& camera, const View& view, bool shaded = false, std::vector<Scene::Batch>* skin = nullptr);
     uint32_t robot_light(float x, float y) const;
     void draw_robots(const World& world, const View& view);
     float height_at(float x, float y) const;

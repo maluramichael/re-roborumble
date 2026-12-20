@@ -1,0 +1,70 @@
+# A freshly built robot of A1 during its appear effect (ROB-5435): the same as robots.txt up to the start of the
+# mission, then build one and take the pictures 213 ms and later after it is there. "tris" writes the triangles of a
+# picture to game.log.
+
+frames 300
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+click 530 130
+frames 300
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+key 32
+frames 100
+click 320 130
+trace
+frames 60
+key 32
+move 600 300
+frames 308
+frames 6
+shot appear-00
+frames 13
+shot appear-13
+frames 5
+shot appear-18
+frames 11
+shot appear-29
+frames 14
+tris
+frames 1
+shot appear-44
+frames 8
+shot appear-52
+quit

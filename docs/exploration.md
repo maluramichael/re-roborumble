@@ -367,6 +367,19 @@ Umgesetzt in `engine/game/mission.cpp`.
 
 **Animation (belegt, 257 Zeilen des Protokolls).** Gezählt wird in halben Bildern: ein Takt Laufen zählt 2, ein Takt, der die Richtung ändert, 1. Das Bild ist die aufgerundete Hälfte. Nach dem ersten Durchlauf wiederholt sich `ShopLoopBegin` bis `ShopLoopEnd - 1`. Im Stehen bleibt das Bild stehen, der nächste Befehl zählt dort weiter.
 
+**Erscheinen (aus der Exe, am Orakel gemessen).** 768 ms lang nach seiner Erzeugung (Zeitstempel bei Robo+0x250, abgefragt ab `0x43d853`) ist ein Robo nur ein Leuchten: seine Farbe wird wie beim Strudel mit dem Bild verodert (`0x4e5d60`), in 16 Stufen der Palette, ohne den Tiefenpuffer zu beschreiben. Die Stufe kommt aus dem Alpha `a` des Zeichenaufrufs und ist `a >> 5`, ab 128 plus 8, also 0 bis 3 und dann 12 bis 15. Gezählt wird `t` = Millisekunden / 8:
+
+| `t` | Bild |
+|---|---|
+| 0 bis 31 | der Robo mit seinen Texturen, `a = 8t` |
+| 32 bis 63 | der Robo voll, darüber noch einmal alle seine Flächen mit der Textur, die zuletzt gebunden war (die der letzten Fläche der Waffe), `a = 8 (t - 32)` |
+| 64 bis 95 | nur noch diese zweite Lage, `a = 760 - 8t` |
+| ab 96 | der Robo, wie ihn der Boden beleuchtet |
+
+Ein eigenes Modell gibt es dabei nicht. Der Zähler bei Robo+0x3a5 (0 bis 30) gehört zum Würfel-Chassis (Legs_Cube, `robots/cube.msh` mit `cube_ex.msa`) und zählt dessen Verwandlung, die Engine zeigt sie noch nicht. Abgewandte Flächen gibt das Original nicht an den Rasterizer, geprüft mit der Flächennormale gegen eine Blickrichtung je Modell. Bei deckendem Zeichnen fällt das nicht auf, beim Verodern schon, deshalb sortiert die Engine sie für diesen Effekt aus.
+
+**Vergleich Erscheinen** (`scenarios/appear.txt` gegen `appear-1` bis `appear-4` aus `tests/test_mission.cpp`, Ausschnitt 88 x 118 um den Robo): Ort, Umriss, Farben und Verlauf stimmen. Bei 213, 293 und 480 ms weichen die Pixel im Mittel um 21 von 255 ab, ohne Versatz und ohne Farbstich (unter 3 von 255), bei 720 ms um 4, der fertige Robo um 7. Die große Zahl kommt aus der Texelwahl (siehe „Missionsansicht“): beim Verodern mehrerer Lagen ändert jeder andere Texel Bits. Weitere Unterschiede: die Engine zählt in Spieltakten zu 27 ms statt je Bild in Schritten von 8 ms, die schrägen Enden der Waffe sind bei ihr gerade, und die Startrobos aus `.ir` erscheinen ohne den Effekt (die Exe unterscheidet hier nicht, ob man ihn beim Laden je sieht, ist nicht gemessen).
+
 **Vergleich** (`scenarios/robots.txt`, Aufnahmen `07-built`, `10-walked`, `12-enemy` gegen `robots-built`, `robots-walked`, `robots-enemy` aus `tests/test_mission.cpp`): die Robos liegen ohne Versatz auf denen des Originals, beim gelaufenen Robo weichen die unteren Beine im Mittel um 1,9 von 255 ab. Beide Renderer liefern dieselben Bilder.
 
 Unterschiede:
@@ -374,7 +387,6 @@ Unterschiede:
 - Der Hinweis über dem Robo („MG + 2-Bein A“) fehlt. Vom HUD stehen Geld, Meldungen und der Robo in Arbeit (siehe „Baubildschirm“).
 - Die Enden der MG-Läufe sind im Original dunkel, in der Engine nicht. Keines der 31 Animationsbilder der Waffe und keine gespiegelte oder gedrehte Lage erklärt das. Ursache offen.
 - Zwei kleine Teile am Laser der Gegner sind in der Engine orange (so die Texturen `LAMOGPR` und `LASDZIA`), im Original dunkelviolett. Ursache offen.
-- Der Effekt, mit dem ein fertiger Robo erscheint (30 Stufen, eigenes Modell), fehlt.
 - Die Höhe ist fest 10. Ob sie im Wasser dem Boden folgt, ist nicht gemessen.
 - Einzelne Texel weichen ab wie im übrigen Bild (ganzzahlige u und v der Modelle, siehe „Missionsansicht“).
 

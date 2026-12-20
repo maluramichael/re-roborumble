@@ -205,7 +205,23 @@ RE_TEST_DATA(mission_a1_draws_its_robots) {
     check(world.robots().size() == 9, "the robots of the .ir");
     size_t built = 0;
     for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) built = m->world()->place(0, 0, 0, {35, 2});
+    // The appear effect: nothing of the robot at first, then a glow that fades in, is covered by one texture and fades
+    // out, and after 768 ms the robot as the ground lights it. By the frames of the mission from the build on.
+    const rr::Image appear_0 = pair.at(600, "appear-0");
+    std::vector<rr::Image> appear;
+    for (const int frames : {13, 6, 11, 14}) {  // 13, 19, 30 and 44 frames after the build
+        pair.run({}, frames);
+        const std::string name = "appear-" + std::to_string(appear.size() + 1);
+        pair.shot(name);
+        appear.push_back(pair.picture(*pair.software, *pair.soft));
+    }
+    pair.run({}, 6);
     pair.shot("robots-built");
+    const rr::Image finished = pair.picture(*pair.software, *pair.soft);
+    for (size_t i = 0; i < appear.size(); ++i)
+        check(differences(appear[i], finished) > 50 && differences(appear[i], appear_0) > 0,
+              "appear " + std::to_string(i + 1) + " shows the effect");
+    check(differences(appear_0, finished) > 500, "and at first there is no robot");
 
     for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) check(m->world()->move(built, {38, 6}), "a way");
     for (int i = 0; i < 100 && world.robots()[built].stride < 20; ++i) pair.run({}, 1);

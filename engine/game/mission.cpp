@@ -64,6 +64,32 @@ void shade(std::vector<Scene::Point>& points) {
     }
 }
 
+// A glow is drawn at one light level of the palette: level of 15.
+Image darkened(Image image, int level) {
+    for (uint32_t& texel : image.pixels) {
+        uint32_t lit = texel & 0xFF000000u;
+        for (int shift = 0; shift < 24; shift += 8) lit |= (texel >> shift & 255) * level / 15 << shift;
+        texel = lit;
+    }
+    return image;
+}
+
+// The original hands no face that looks away to the rasterizer, judged with one line of sight for the whole model. With
+// depth that shows the same, a glow does not.
+void cull(std::vector<Scene::Point>& points, const std::array<float, 3>& sight) {
+    size_t kept = 0;
+    for (size_t t = 0; t + 2 < points.size(); t += 3) {
+        const Scene::Point &a = points[t], &b = points[t + 1], &c = points[t + 2];
+        const std::array<float, 3> u{b.x - a.x, b.y - a.y, b.z - a.z}, v{c.x - a.x, c.y - a.y, c.z - a.z};
+        const float towards = sight[0] * (u[1] * v[2] - u[2] * v[1]) + sight[1] * (u[2] * v[0] - u[0] * v[2]) +
+                              sight[2] * (u[0] * v[1] - u[1] * v[0]);
+        if (towards >= 0) continue;
+        std::copy_n(points.begin() + t, 3, points.begin() + kept);
+        kept += 3;
+    }
+    points.resize(kept);
+}
+
 }  // namespace
 
 Controls controls_of(const std::set<int>& keys, int x, int y) {
@@ -132,14 +158,8 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
 
     Animated out;
     for (const Material& material : mesh.materials) {
-        // A glow is drawn at one light level of the palette: level of 15.
-        Image image = decode_3df(paks.read("txt/" + material.texture + ".3df"));
-        for (uint32_t& texel : image.pixels) {
-            uint32_t lit = texel & 0xFF000000u;
-            for (int shift = 0; shift < 24; shift += 8) lit |= (texel >> shift & 255) * level / 15 << shift;
-            texel = lit;
-        }
-        out.batches.push_back(make_batch(renderer_, image));
+        const Image image = decode_3df(paks.read("txt/" + material.texture + ".3df"));
+        out.batches.push_back(make_batch(renderer_, darkened(image, level)));
     }
 
     // Where a weapon sits: on the first of the highest vertices of the .msh.
@@ -165,7 +185,7 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
             };
             if (&part == highest) top = moved(part.vertices[summit])[2];
             for (const Face& face : part.faces) {
-                if (out.frames.empty()) out.owner.at(face.material).push_back(object);
+                if (out.frames.empty()) out.owner.at(face.material).push_back(object), out.last = face.material;
                 for (const uint16_t index : face.vertex) {
                     const MeshVertex& v = part.vertices.at(index);
                     const std::array<float, 3> at = moved(v);
@@ -198,6 +218,11 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>&
     Part part;
     // The defaults of the original.
     part.model = load_animated(paks, model, model + ".msa", number("LoadScale", 0.6f), 15);
+    for (const Material& material : load_model(paks, model + ".msh").materials) {
+        const Image image = decode_3df(paks.read("txt/" + material.texture + ".3df"));
+        for (const int level : {1, 2, 3, 12, 13, 14, 15})
+            part.glows[level].push_back(make_batch(renderer_, darkened(image, level)));
+    }
     part.pivot_z = number("PivotZ", 0);
     part.loop_begin = static_cast<int>(number("ShopLoopBegin", 0));
     part.loop_end = static_cast<int>(number("ShopLoopEnd", 30));
@@ -298,11 +323,13 @@ void Mission::frame(const Controls& controls) {
 }
 
 void Mission::put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
-                  const Camera& camera, const View& view, bool shaded) {
+                  const Camera& camera, const View& view, bool shaded, std::vector<Scene::Batch>* skin) {
     const float c = std::cos(turn), s = std::sin(turn);
     const auto& skins = model.frames[frame % model.frames.size()];
-    for (size_t i = 0; i < model.batches.size(); ++i) {
-        Scene::Batch& batch = model.batches[i];
+    std::vector<Scene::Batch>& batches = skin ? *skin : model.batches;
+    const std::array<float, 3> eye = ray_through(camera, view, 0, 0).from;
+    for (size_t i = 0; i < batches.size(); ++i) {
+        Scene::Batch& batch = batches[i];
         batch.points = skins[i];
         for (Scene::Point& p : batch.points) {
             const float px = p.x, py = p.y;
@@ -312,6 +339,7 @@ void Mission::put(Animated& model, int frame, float x, float y, float z, float t
             p.light = light;
         }
         if (shaded) shade(batch.points);
+        if (skin) cull(batch.points, {eye[0] - x, eye[1] - y, eye[2] - z});
         if (!glow) light_up(batch.points);
         draw_batch(batch, camera, view, glow, renderer_);
     }
@@ -354,9 +382,37 @@ void Mission::draw_robots(const World& world, const View& view) {
         Part& weapon = weapons_.at(robot.weapon);
         const auto [frame, height] = pose(robot);
         const float turn = (robot.heading + 128) * kTurn;
+        const float aim = turn + robot.turret * kTurn;
+        // rr_soft.exe 0x43d853: for its first 768 ms a built robot is a glow, ORed into the picture at one of the 16
+        // palette levels. It fades in; then the texture of the last face of its weapon comes over all of it; then that
+        // alone fades out. The original counts steps of 8 ms.
+        // ponytail: counted in game ticks of 27 ms, not in pictures. The robots of the .ir get none.
+        const int age = (world.ticks() - robot.born) * 80 / 3 / 8;
+        if (robot.born > 0 && age < 96) {
+            // The top bits of a colour of this alpha, see shade in the constructor.
+            const auto level = [](int alpha) { return alpha >> 5 | (alpha >> 4 & 8); };
+            const int own = age < 32 ? level(age * 8) : age < 64 ? 15 : 0;
+            const int over = age < 32 ? 0 : level(age < 64 ? (age - 32) * 8 : 760 - age * 8);
+            const auto glow = [&](Animated& model, int picture, float z, float heading,
+                                  std::vector<Scene::Batch>& skin) {
+                put(model, picture, robot.x, robot.y, z, heading, 0, true, camera_, view, false, &skin);
+            };
+            if (own) {
+                glow(legs.model, frame, kRobotZ, turn, legs.glows[own]);
+                glow(weapon.model, 0, height, aim, weapon.glows[own]);
+            }
+            if (over) {
+                const Scene::Batch& last = weapon.glows[over][weapon.model.last];
+                std::vector<Scene::Batch> on_legs(legs.model.batches.size(), last);
+                std::vector<Scene::Batch> on_weapon(weapon.model.batches.size(), last);
+                glow(legs.model, frame, kRobotZ, turn, on_legs);
+                glow(weapon.model, 0, height, aim, on_weapon);
+            }
+            continue;
+        }
         const uint32_t light = robot_light(robot.x, robot.y);
         put(legs.model, frame, robot.x, robot.y, kRobotZ, turn, light, false, camera_, view);
-        put(weapon.model, 0, robot.x, robot.y, height, turn + robot.turret * kTurn, light, false, camera_, view);
+        put(weapon.model, 0, robot.x, robot.y, height, aim, light, false, camera_, view);
     }
 }
 
