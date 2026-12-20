@@ -79,6 +79,7 @@ void Mission::load_effects(const PakSet& paks) {
     rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
     // The bonuses on the ground; adjust.ini: spd_bst_load_scale, booster_load_scale.
     shield_ = whole("effect/shield");
+    aura_ = whole("effect/robot");
     speed_bonus_ = load_animated(paks, "effect/aliensp", "effect/aliensp.msa", 1.2f, 15);
     weapon_bonus_ = load_animated(paks, "effect/boost_4", "effect/boost_4.msa", 1.0f, 15);
 }
@@ -258,6 +259,17 @@ void Mission::draw_effects(const View& view) {
         quad(sprite, frame, at, times(right, half), times(up, half), light);
     };
 
+    // Three squares with an orange ring that rise and fall between the ground and a height (0x4395b0): around the
+    // defense bonus on the map (100) and around the robot that has taken it, up to the top of its weapon (0x43f6a4; the top is
+    // where 0x433cd0 has drawn the highest vertex).
+    const auto rings = [&](float x, float y, float high) {
+        for (int k = 0; k < 3; ++k) {
+            const float swing = std::sin((frames_ * 2 + k * 0x30 & 255) * kTurn);
+            const float half = (1 - std::fabs(swing)) * 40 + 80;
+            quad(shield_, 0, {x, y, (high + kRobotZ) / 2 + (high - kRobotZ) / 2 * swing}, {half, 0, 0}, {0, half, 0}, 0xFFFFFF);
+        }
+    };
+
     // The bonuses lying on the map (rr_soft.exe 0x471d60); the intelligence bonus has no picture.
     const Grid& grid = world_->grid();
     for (size_t i = 0; i < grid.flags.size(); ++i) {
@@ -269,12 +281,7 @@ void Mission::draw_effects(const View& view) {
             put(speed_bonus_, 0, x, y, kRobotZ, (frames_ * 4 & 255) * kTurn, 0x808080, true, camera_, view);
         if (bonus == kWeaponBonus)
             put(weapon_bonus_, 0, x, y, kRobotZ, (frames_ & 255) * kTurn, 0xFFFFFF, true, camera_, view);
-        // Three orange squares that rise and fall between the ground and 100 above it (0x4395b0).
-        for (int k = 0; bonus == kDefenseBonus && k < 3; ++k) {
-            const float swing = std::sin((frames_ * 2 + k * 0x30 & 255) * kTurn);
-            const float half = (1 - std::fabs(swing)) * 40 + 80;
-            quad(shield_, 0, {x, y, 55 + 45 * swing}, {half, 0, 0}, {0, half, 0}, 0xFF8000);
-        }
+        if (bonus == kDefenseBonus) rings(x, y, 100);
     }
 
     const std::vector<Robot>& robots = world_->robots();
@@ -296,6 +303,17 @@ void Mission::draw_effects(const View& view) {
     for (size_t i = 0; i < robots.size(); ++i) {
         const Robot& r = robots[i];
         if (r.dead) continue;
+        if (r.has(kDefenseBonus)) rings(r.x, r.y, pose(r).second + weapons_.at(r.weapon).model.top[0]);
+        // The weapon bonus: a pulsing glow above the robot, drawn a part of the way to the eye (0x43f594; adjust.ini
+        // robot_glow_pos 0.15, _level -70, _scale 160, _amplitude 15).
+        if (r.has(kWeaponBonus)) {
+            const float out = -camera_.z, part = 0.15f;
+            const std::array<float, 3> eye{camera_.x + out * st * sh, camera_.y + out * st * ch, out * ct};
+            board(aura_, 0,
+                  {r.x + (eye[0] - r.x) * part, r.y + (eye[1] - r.y) * part,
+                   (kRobotZ + 70) * (1 - part) + eye[2] * part},
+                  80 + 7.5f * std::sin((frames_ * 8 & 255) * kTurn), 0xFFFFFF);
+        }
         if (r.struck)
             board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count, {r.x, r.y, kRobotZ + kSparkHeight},
                   kSparkHalf, 0xFFFFFF);
@@ -404,7 +422,7 @@ void Mission::draw_effects(const View& view) {
         ghost(weapons_.at(r.weapon).model, 0, height, turn + r.turret * kTurn);
     }
 
-    for (Sprite* sprite : {&muzzle_, &spark_, &bolt_, &pulsar_, &smoke_, &glow_, &fire_}) {
+    for (Sprite* sprite : {&muzzle_, &spark_, &bolt_, &pulsar_, &smoke_, &glow_, &fire_, &shield_, &aura_}) {
         draw_batch(sprite->batch, camera_, view, false, renderer_);
         sprite->batch.points.clear();
     }

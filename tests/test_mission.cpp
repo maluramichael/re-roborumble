@@ -196,6 +196,26 @@ RE_TEST_DATA(mission_a1_runs_and_renders) {
     pair.shot("10-a1-tilted");
 }
 
+// As tools/oracle/scenarios/mission3.txt: the weapon bonuses, the defense bonuses of the computer and, later, its
+// erasers on them. The camera moves by the right clicks on the map display of the scenario.
+RE_TEST_DATA(mission_3_draws_its_bonuses) {
+    Pair pair(game_dir, 3);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    pair.shot("m3-start");
+    const auto right_click = [&](int x, int y) {
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+            m->input({rr::Event::Type::kRightClick, x, y, 0}, {});
+        pair.run({}, 130);
+    };
+    right_click(567, 64);
+    pair.shot("m3-weapon");
+    right_click(586, 94);
+    pair.shot("m3-defense");
+    pair.run({}, 3000);
+    pair.shot("m3-erasers");
+}
+
 // As tools/oracle/scenarios/robots.txt: a robot at the base walks off, and a look at the robots of the enemy.
 RE_TEST_DATA(mission_a1_draws_its_robots) {
     Pair pair(game_dir);
@@ -242,6 +262,26 @@ RE_TEST_DATA(mission_a1_draws_its_robots) {
         m->look(camera);
     }
     pair.shot("robots-enemy");
+}
+
+// No run of the computer takes a weapon bonus, so here it lies on every cell but the posts.
+RE_TEST_DATA(mission_3_draws_a_robot_with_both_bonuses) {
+    Pair pair(game_dir, 3);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        for (int y = 0; y < m->world()->grid().height; ++y)
+            for (int x = 0; x < m->world()->grid().width; ++x) m->world()->drop_bonus(rr::kWeaponBonus, {x, y});
+        for (const rr::Tile post : {rr::Tile{7, 7}, {17, 6}, {20, 6}, {7, 14}})
+            m->world()->drop_bonus(rr::kDefenseBonus, post);
+    }
+    pair.run({}, 4000);
+    const auto& robots = pair.software->world()->robots();
+    const auto boosted = std::find_if(robots.begin(), robots.end(), [](const rr::Robot& r) {
+        return !r.dead && r.has(rr::kWeaponBonus) && r.has(rr::kDefenseBonus);
+    });
+    if (boosted == robots.end()) return check(false, "an eraser carries both bonuses");
+    look_at(pair, boosted->x, boosted->y);
+    pair.shot("m3-boosted");
 }
 
 // A fight as the player sees it: rocket and chain gun robots come up to the enemy's, which turn their heads and shoot
