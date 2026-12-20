@@ -467,8 +467,10 @@ void Mission::draw(float x, float y, float scale) {
     for (int i = 0; i < kBases; ++i) {
         const Base& base = bases_[i];
         if (base.state == 0) continue;
+        // As many rings as the base has stages left, red first; the code of missions 5 and 6 takes some at the start.
+        const int rings = world_ ? world_->base(i).stages : base.rings;
         if (base.state == 3)
-            for (int k = 0; k < std::min<int>(base.rings, static_cast<int>(rings_.size())); ++k)
+            for (int k = 0; k < std::min<int>(rings, static_cast<int>(rings_.size())); ++k)
                 put(rings_[k], frames_ % kRingFrames, base.x + ring_x_, base.y + ring_y_, -(base.z + ring_z_), 0,
                     0xFFFFFF, true, camera_, view);
         // The heights of the original count downwards.

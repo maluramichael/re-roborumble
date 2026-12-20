@@ -7,6 +7,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "assets/pak.h"
@@ -227,6 +228,32 @@ RE_TEST_DATA(mission_4_draws_its_gates) {
         m->input({rr::Event::Type::kRightClick, 546, 53, 0}, {});
     pair.run({}, 130);
     pair.shot("m4-base");
+}
+
+// As tools/oracle/scenarios/mission5.txt: the start of missions 5 and 6 and one later view of each.
+RE_TEST_DATA(missions_5_and_6_draw_their_views) {
+    for (const auto& [level, x, y, name] : {std::tuple{5, 590, 67, "m5-fans"}, std::tuple{6, 598, 55, "m6-enemies"}}) {
+        Pair pair(game_dir, level);
+        if (!pair.d3d9) return check(false, "Direct3D 9 device");
+        pair.run({}, 600);
+        pair.shot("m" + std::to_string(level) + "-start");
+        if (level == 6) {
+            // The own base has one stage left: only the red ring turns, no yellow or green one.
+            const rr::Image seen = Pair::picture(*pair.software, *pair.soft);
+            int red = 0, green = 0;
+            for (int row = 170; row < 210; ++row)
+                for (int col = 260; col < 370; ++col) {
+                    const uint32_t p = seen.pixels[row * 640 + col];
+                    red += p >> 16 & 255, green += p >> 8 & 255;
+                }
+            check(green * 2 < red,
+                  "the vortex is red, green " + std::to_string(green) + " of red " + std::to_string(red));
+        }
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+            m->input({rr::Event::Type::kRightClick, x, y, 0}, {});
+        pair.run({}, 130);
+        pair.shot(name);
+    }
 }
 
 // A mined robot carries the seconds it has left.
