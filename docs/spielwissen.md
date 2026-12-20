@@ -60,9 +60,9 @@ M: Die Anzeigewerte im Spiel stimmen nicht (Hovercraft real schneller als Amphib
 
 | Booster | Wirkung [H, I] |
 |---|---|
-| Speed, Turn Speed | jeweils doppelt |
+| Speed, Turn Speed | doppelt bzw. dreifach (Exe) |
 | Fire Power, Fire Frequency | +30 % |
-| Fire Range | +2 Felder (H) bzw. +30 % (I), Widerspruch offen |
+| Fire Range | +2 Felder (an der Exe bestätigt) |
 | Shield | 30 % weniger Schaden |
 | Camouflage | unsichtbar bis zum ersten Schuss |
 | Maximum Weapon | Power + Range + Frequency in einem |
@@ -87,13 +87,13 @@ M: Die Anzeigewerte im Spiel stimmen nicht (Hovercraft real schneller als Amphib
 
 ### Preise [M]
 
-Startgeld 2,5 Mio. $.
+Startgeld 2,5 Mio. $. Start und Boosterpreise sind an der `rr_soft.exe` bestätigt, die übrigen Preise nicht (siehe `exploration.md`).
 
 | Ware | Preis |
 |---|---|
 | jeder Einzelbooster | 1 Mio. |
 | Maximum Weapon, Maximum Defense | je 10 Mio. |
-| Camouflage (erst nach Mission 14) | 15 Mio. |
+| Camouflage (ab Mission 15) | 15 Mio. |
 | schnellere Produktion, billigere Produktion | 3,5 Mio., 5 Mio. |
 | Basisenergie +10 %, dann Regeneration | 4 Mio., 7 Mio. |
 | stärkere Explosion, Explosion heilt eigene | 2 Mio., 5,5 Mio. |

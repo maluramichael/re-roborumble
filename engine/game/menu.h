@@ -58,6 +58,7 @@ public:
     int take_loaded() { return std::exchange(loaded_, 0); }
     int level() const;
     int money() const { return money_; }
+    unsigned boosters() const;  // bit per booster the professor has sold
     // The bubble on screen; while typing a name its one line ends in the cursor.
     const Talk& talk() const { return talk_; }
     bool typing() const { return typing_; }
@@ -78,6 +79,8 @@ private:
     void talk_to(int character);
     void say(std::string label);
     void list_games(const std::string& command);
+    void list_boosters();
+    bool disabled(int line) const { return talk_.choices[static_cast<size_t>(line)].disabled; }
     void load_game(int slot);
     void save_game();
     void show_name();
@@ -122,7 +125,9 @@ private:
     int hover_ms_ = 0;
     int clock_ms_ = 0;  // for the pulsing frame
     bool dirty_ = true, quit_ = false;
-    int money_ = 0;  // of the campaign account
+    int money_ = 0;       // of the campaign account
+    int booster_ = 0;     // the one the professor names a price for
+    int spy_price_ = -1;  // of the information, -1 while none is named
     std::vector<std::string> sounds_, unbuilt_;
     int start_ = 0, loaded_ = 0;
     std::wstring save_folder_;

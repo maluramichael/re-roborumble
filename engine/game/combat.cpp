@@ -1,7 +1,7 @@
 // The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage and how the mission
 // ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
 // ponytail: only seven heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 8 laser,
-// 9 pulse gun, 10 eraser) and no booster works in a fight; the other parts come with the missions that need them.
+// 9 pulse gun, 10 eraser); the other parts come with the missions that need them.
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -120,7 +120,7 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     wave_width_ = number_of("mega_disturber_kill_range");
     wave_start_ = static_cast<float>(number_of("disturber_start_scale"));
     wave_end_ = static_cast<float>(number_of("mega_disturber_end_scale"));
-    const int reload = std::atoi(value("base_reload_time").c_str());
+    base_reload_ = std::atoi(value("base_reload_time").c_str());
     const double energy = std::atof(value("initial_energy_base").c_str());
     for (int i = 0; i < kParts; ++i) {
         const auto head = ini_values(reflux_ini, "Head" + std::to_string(i));
@@ -130,10 +130,18 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
             return found == values.end() ? otherwise : std::atoi(found->second.c_str());
         };
         const int time = number(head, "ReloadTime", 0);
-        heads_[i] = {number(head, "ShootRange", 0), reload * time * 2 / 100,
-                     reload * number(head, "BoosteredReloadTime", time) * 2 / 100, number(head, "TurnSpeed", 10)};
+        heads_[i] = {number(head, "ShootRange", 0), time, number(head, "BoosteredReloadTime", time),
+                     number(head, "TurnSpeed", 10)};
         energy_[i] = static_cast<int>(std::lround(number(legs, "InitialEnergy", 100) * energy));
     }
+}
+
+// rr_soft.exe 0x444700: twice the time of reflux.ini, seven tenths of that with the fire frequency booster.
+int World::reload_time(int weapon, int booster) const {
+    const Head& head = heads_.at(weapon);
+    const bool quick = booster == kRateBooster || booster == kAttackBooster;
+    const int ticks = head.reload * 2;
+    return base_reload_ * (quick ? (ticks * 7 + 4) / 10 : ticks) / 100;
 }
 
 int World::draw(int limit) {
@@ -157,7 +165,8 @@ bool World::base_cell(Tile t) const {
 // one, at most range / 200 - 2 steps.
 bool World::reaches(const Robot& from, Tile to, const Tile* base) const {
     const Tile start = cell(from.x, from.y);
-    const int limit = heads_[from.weapon].range / 200 - 2;
+    // With the range booster the missile looks three steps further (0x445470).
+    const int limit = heads_[from.weapon].range / 200 - 2 + (from.boosted(kRangeBooster) ? 3 : 0);
     std::vector<int> steps(grid_.flags.size(), -1);
     std::vector<Tile> queue{start};
     steps[start.y * grid_.width + start.x] = 0;
@@ -221,6 +230,7 @@ bool World::attack(size_t robot, size_t victim) {
 // The eraser hits only what walks, or what stands on a cell beside it (rr_soft.exe 0x445d70); with the weapon bonus
 // anything. The mine spreader passes over what has a mine already (0x447570).
 bool World::targets(const Robot& from, const Robot& enemy) const {
+    if (enemy.cloaked) return false;  // 0x4453f0
     if (from.weapon == kMines) return enemy.mine == 0;
     if (from.weapon != kEraser || from.has(kWeaponBonus) || enemy.next >= 0) return true;
     const Tile at = cell(from.x, from.y), to = cell(enemy.x, enemy.y);
@@ -231,7 +241,9 @@ bool World::targets(const Robot& from, const Robot& enemy) const {
 void World::fight(int robot) {
     Robot& r = robots_[robot];
     const Head& head = heads_[r.weapon];
-    const float range = static_cast<float>(head.range) * head.range;
+    // The range booster is worth two cells (0x444bd0).
+    const float reach = static_cast<float>(head.range + (r.boosted(kRangeBooster) ? 400 : 0));
+    const float range = reach * reach;
     if (r.reload > 0)
         --r.reload;
     else if (r.settle > 0)
@@ -248,7 +260,7 @@ void World::fight(int robot) {
             if (r.next >= 0) stop(robot);
             const int facing = (r.heading + r.turret) & 255, want = direction(x - r.x, y - r.y);
             if (apart(facing, want) >= kAimed)
-                r.turret = (turned(facing, want, head.turn) - r.heading) & 255;
+                r.turret = (turned(facing, want, head.turn * (r.boosted(kTurnBooster) ? 3 : 1)) - r.heading) & 255;
             else if (r.reload == 0)
                 shoot(robot, x, y, -1);
         } else if (r.next < 0 && ++r.search > 29) {
@@ -304,7 +316,10 @@ void World::fight(int robot) {
             plan(robot, goal, false);
     }
 
-    const int turns = head.turn;
+    // Camouflaged it opens fire only on the enemy it was sent after (0x439f80).
+    if (r.cloaked && r.aim != r.order) r.aim = -1;
+
+    const int turns = head.turn * (r.boosted(kTurnBooster) ? 3 : 1);
     const int facing = (r.heading + r.turret) & 255;
     if (r.aim >= 0) {
         const Robot& v = robots_[r.aim];
@@ -370,7 +385,8 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         // With the weapon bonus one missile to every enemy it has listed (0x445270).
         if (armed && victim >= 0) {
             for (const int i : r.seen)
-                if (!robots_[i].dead) fired |= launch_homing(robot, robots_[i].x, robots_[i].y, i);
+                if (!robots_[i].dead && !robots_[i].cloaked)
+                    fired |= launch_homing(robot, robots_[i].x, robots_[i].y, i);
         } else {
             fired = launch_homing(robot, to_x, to_y, victim);
         }
@@ -384,7 +400,8 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         else if (!mine_base(to_x, to_y, r.player))
             return;
     }
-    r.reload = armed ? heads_[r.weapon].boosted : heads_[r.weapon].reload;
+    r.reload = armed ? base_reload_ * heads_[r.weapon].boosted * 2 / 100 : reload_time(r.weapon, r.booster);
+    r.cloaked = false;
     r.settle = kSettle;
     ++fired_[r.player];
     if (r.weapon == kHoming || r.weapon == kMines) return;
@@ -566,6 +583,9 @@ void World::fly() {
 void World::hurt(int robot, int power, size_t by) {
     Robot& r = robots_[robot];
     if (r.dead) return;
+    // The boosters of shooter and target, 1.3 and 0.7 as doubles in the exe: a half goes up there, down here.
+    if (by < robots_.size() && robots_[by].boosted(kPowerBooster)) power = (power * 13 + 5) / 10;
+    if (r.boosted(kShieldBooster)) power = (power * 7 + 4) / 10;
     // The factor 0.01 is a float in the exe: a half comes out just below it, so a rocket of 25 takes 17, not 18.
     int damage = std::max(1, static_cast<int>(std::lrint(damage_ * power * static_cast<double>(0.01f))));
     if (r.has(kDefenseBonus)) damage = std::max(1, damage / 5);  // 0x43faf0, 0x43fe20

@@ -108,11 +108,12 @@ struct Pair {
     std::unique_ptr<rr::Mission> software, hardware;
     const std::wstring folder = rr::test::exe_folder() + L"\\mission-shots";
 
-    explicit Pair(const std::string& game, int level = 1) : paks(rr::find_pak_folder(rr::test::widen(game))) {
+    explicit Pair(const std::string& game, int level = 1, unsigned boosters = 0)
+        : paks(rr::find_pak_folder(rr::test::widen(game))) {
         CreateDirectoryW(folder.c_str(), nullptr);
         if (!d3d9) return;
-        software = std::make_unique<rr::Mission>(paks, 0, level, *soft);
-        hardware = std::make_unique<rr::Mission>(paks, 0, level, *d3d9);
+        software = std::make_unique<rr::Mission>(paks, 0, level, *soft, boosters);
+        hardware = std::make_unique<rr::Mission>(paks, 0, level, *d3d9, boosters);
     }
 
     // The picture at this count of the mission, from both renderers.
@@ -672,6 +673,37 @@ RE_TEST_DATA(mission_a1_builds_a_robot) {
     check(world.orders(0).size() == queued, "kein Geld, no order");
     pair.run({}, 12);
     pair.shot("build-no-funds");
+}
+
+// The boosters on the build screen, as the original shows the fire power one, then all a player can own at once.
+RE_TEST_DATA(mission_a1_draws_its_boosters) {
+    Pair pair(game_dir, 1, 1u << rr::kPowerBooster);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    const auto send = [&](Pair& to, rr::Event::Type type, int x, int y, int key = 0) {
+        for (rr::Mission* m : {to.software.get(), to.hardware.get()}) m->input({type, x, y, key}, {});
+    };
+    pair.run({}, 600);
+    send(pair, rr::Event::Type::kMove, 600, 300);
+    send(pair, rr::Event::Type::kKey, 0, 0, 0x20);
+    pair.run({}, 208);
+    pair.shot("booster-open");
+    send(pair, rr::Event::Type::kMove, 203, 427);
+    pair.run({}, 30);
+    pair.shot("booster-hover");
+    send(pair, rr::Event::Type::kClick, 203, 427);
+    send(pair, rr::Event::Type::kRelease, 203, 427);
+    check(pair.software->chosen_booster() == rr::kPowerBooster, "a click takes it");
+    send(pair, rr::Event::Type::kMove, 600, 300);
+    pair.run({}, 30);
+    pair.shot("booster-chosen");
+    send(pair, rr::Event::Type::kClick, 203, 427);
+    send(pair, rr::Event::Type::kRelease, 203, 427);
+    check(pair.software->chosen_booster() == -1, "a second click lets it go");
+
+    Pair all(game_dir, 1, 0xFF);
+    send(all, rr::Event::Type::kKey, 0, 0, 0x20);
+    all.run({}, 30);
+    all.shot("booster-all");
 }
 
 // The acid of the first mission waves with the pictures, once in 128.

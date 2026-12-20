@@ -86,6 +86,9 @@ struct Player {
     void to_the_first_mission() {
         for (int i = 0; i < 8; ++i) click(320, 440);
         click(530, 130);
+        brief_and_start();
+    }
+    void brief_and_start() {
         for (int i = 0; i < 3; ++i) click(200, 250);
         click(300, 169);
         click(200, 300);
@@ -662,4 +665,102 @@ RE_TEST_DATA(autopilot_wins_the_fourth_mission) {
     player.shot(L"m4-won");
     save_won_mission(player, "gh");
     check(player.says("Verlorene Robos") && game.menu().level() == 5, "the debriefing of the advisor");
+}
+
+// A booster is bought by input through the professor's talk, saved, loaded and built into a robot.
+RE_TEST_DATA(campaign_booster_is_bought_saved_loaded_and_built) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::wstring folder = no_saves(L"rr-booster");
+    const std::wstring shots = rr::test::exe_folder() + L"\\shop-shots";
+    CreateDirectoryW(shots.c_str(), nullptr);
+    constexpr unsigned kBought = 1u << rr::kPowerBooster;
+    {
+        rr::Game game(paks, *renderer, folder);
+        Player player{game, *renderer, shots};
+        const auto choices = [&]() -> const std::vector<rr::Choice>& { return game.menu().talk().choices; };
+        for (int i = 0; i < 8; ++i) player.click(320, 440);
+        player.click(530, 130);
+        player.click(297, 437);  // the professor
+        for (int i = 0; i < 5; ++i) player.click(200, 100);
+        check(player.says("Booster"), "what he sells");
+        player.click(320, 125);
+        player.click(200, 100);
+        check(choices().size() == 10 && !choices()[2].disabled, "nine boosters and the way back");
+        check(choices()[6].disabled && choices()[7].disabled && player.says("???"), "three are not known yet");
+        player.shot(L"list");
+        player.click(320, 222);  // "???"
+        check(choices().size() == 10, "takes no click");
+        player.click(320, 122);
+        check(player.says("$1 000 000"), "he names his price");
+        player.shot(L"price");
+        player.click(200, 100);
+        player.click(320, 120);  // agreed
+        check(game.menu().money() == 1500000 && game.menu().boosters() == kBought, "paid and owned");
+        player.shot(L"bought");
+        player.click(200, 100);  // "it is yours"
+        player.click(320, 125);
+        player.click(200, 100);
+        check(choices().size() == 10 && choices()[2].disabled, "not sold twice");
+        player.shot(L"list-owned");
+        player.click(320, 296);  // "let it be"
+        player.click(320, 190);  // and go
+        check(!game.menu().talk().shown, "the professor is done");
+
+        player.click(237, 437);  // the spy
+        player.click(200, 100);
+        player.click(320, 144);  // information
+        check(player.says("000 ist cool"), "he names his price");
+        player.shot(L"spy-price");
+        player.click(200, 100);
+        const int before = game.menu().money();
+        player.click(320, 120);  // agreed
+        const int paid = before - game.menu().money();
+        check(paid >= 400000 && paid <= 600000 && paid % 50000 == 0, "paid " + std::to_string(paid));
+        check(player.says("ersten Mission"), "what he knows of mission 1");
+        player.click(200, 100);
+        check(!game.menu().talk().shown, "and that was it");
+        player.click(237, 437);
+        check(!game.menu().talk().shown, "once a mission");
+
+        player.click(116, 437);  // the representative
+        player.brief_and_start();
+        if (!game.mission() || !game.mission()->world()) return check(false, "the first mission runs");
+        player.cheat('W', 'N');
+        player.frames(5 * rr::kFramesPerSecond);
+        save_won_mission(player, "gh");
+    }
+    const auto saved = rr::read_save(folder, 3);
+    check(saved && saved->variables.at("BOOSTERS") == static_cast<int>(kBought), "the booster is in the saved game");
+
+    rr::Game game(paks, *renderer, folder);
+    Player player{game, *renderer, shots};
+    if (!load_and_start(player, 2)) return check(false, "mission 2 runs");
+    check(game.menu().boosters() == kBought, "still owned");
+    const rr::World& world = *game.mission()->world();
+    player.press(0x20);  // the build screen
+    player.frames(20);
+    check(game.mission()->chosen_booster() == -1, "no booster to begin with");
+    player.send(rr::Event::Type::kMove, 203, 427, 0);
+    player.frames(20);
+    const std::vector<std::string> hover = game.mission()->description();
+    check(!hover.empty() && hover.front() == "Feuerkraftbooster" && hover.back() == "Preis 50.", "its name and price");
+    player.shot(L"build-hover");
+    player.click(203, 427);
+    check(game.mission()->chosen_booster() == rr::kPowerBooster, "chosen");
+    player.shot(L"build-chosen");
+    const int funds = world.funds(0),
+              cost = world.cost(game.mission()->chosen().first, game.mission()->chosen().second, rr::kPowerBooster);
+    player.click(320, 130);
+    check(world.funds(0) == funds - cost && !world.orders(0).empty() &&
+              world.orders(0).back().booster == rr::kPowerBooster,
+          "ordered with it");
+    const size_t robots = world.robots().size();
+    const auto boosted = [&] {
+        for (size_t i = robots; i < world.robots().size(); ++i)
+            if (world.robots()[i].player == 0 && world.robots()[i].booster == rr::kPowerBooster) return true;
+        return false;
+    };
+    for (int i = 0; i < 3000 && !boosted(); ++i) player.frames(1);
+    check(boosted(), "built with it");
 }

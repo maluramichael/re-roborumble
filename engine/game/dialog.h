@@ -15,6 +15,7 @@ namespace rr {
 struct Choice {
     std::string target;
     std::vector<std::string> lines;
+    bool disabled = false;  // shown, stippled, and takes no click
 };
 
 struct Node {

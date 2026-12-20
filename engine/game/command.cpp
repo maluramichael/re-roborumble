@@ -347,7 +347,7 @@ void Mission::draw_selection(float x, float y, float scale) {
         const int width = b->x2 - b->x1, life = width * std::max(0, robots[i].hp) / robots[i].max_hp;
         if (life > 0) rect(colour[1], b->x1 + 1, b->y1 - 5, b->x1 + life, b->y1 - 4);
         outline(black_, b->x1, b->y1 - 6, b->x2, b->y1 - 3);
-        const int full = world_->reload_time(robots[i].weapon);
+        const int full = world_->reload_time(robots[i].weapon, robots[i].booster);
         const int wait = full > 0 ? width * robots[i].reload / full : 0;
         if (wait > 0) rect(yellow_bar_, b->x1, b->y1 - 2, b->x1 + wait - 1, b->y1 - 1);
         brackets(colour[1], {b->x1 + 1, b->y1 + 1, b->x2 - 1, b->y2 - 1}, length - 1);
@@ -361,7 +361,8 @@ void Mission::draw_selection(float x, float y, float scale) {
 void Mission::draw_tooltip(float x, float y, float scale) {
     if (!world_ || !hover_ || frames_ - hover_since_ <= kTooltipFrames) return;
     const Robot& robot = world_->robots()[*hover_];
-    const std::string text = lang_text(lang_, 100 + robot.weapon) + " + " + lang_text(lang_, 200 + robot.legs);
+    std::string text = lang_text(lang_, 100 + robot.weapon) + " + " + lang_text(lang_, 200 + robot.legs);
+    if (robot.booster >= 0) text += " + " + lang_text(lang_, 732 + robot.booster);  // 0x4747f0
     write(yellow_, x, y, scale, std::min(pointer_x_, 640 - yellow_.font->width(text)), pointer_y_, text);
 }
 

@@ -34,14 +34,34 @@ ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, c
 // The alien bonuses, numbered as in rr_soft.exe. A robot keeps the one it has driven over.
 constexpr int kSpeedBonus = 1, kDefenseBonus = 2, kWeaponBonus = 3, kIntelligenceBonus = 4;
 
+// The boosters of the shop, numbered as in rr_soft.exe. The attack booster is 2, 3 and 4 at once, the defense
+// booster 0, 1 and 5.
+enum Booster {
+    kSpeedBooster,
+    kTurnBooster,
+    kPowerBooster,
+    kRangeBooster,
+    kRateBooster,
+    kShieldBooster,
+    kCloakBooster,
+    kAttackBooster,
+    kDefenseBooster,
+    kBoosters
+};
+
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
 
 struct Robot {
     int player, weapon, legs, booster;  // booster -1: none
     float x, y;                         // 200 to a cell
-    int heading = 0;                    // 256 to a turn: 0 along x, 64 along y
-    int stride = 0;                     // of the legs' animation, in half frames: two a step, one a turn
+    bool boosted(int kind) const {
+        if (booster == kAttackBooster) return kind >= kPowerBooster && kind <= kRateBooster;
+        if (booster == kDefenseBooster) return kind == kSpeedBooster || kind == kTurnBooster || kind == kShieldBooster;
+        return booster == kind;
+    }
+    int heading = 0;  // 256 to a turn: 0 along x, 64 along y
+    int stride = 0;   // of the legs' animation, in half frames: two a step, one a turn
 
     // The way it walks: the goal first. `next` is the cell of it walked to, -1 while the robot stands.
     std::vector<Tile> route{};
@@ -76,6 +96,7 @@ struct Robot {
     int patrol = -1;       // of a robot of the computer: how far the mission's code has led it (engine/game/ai.cpp)
     Tile offset{};         // from the carrier, in the formation of a convoy
     bool passive = false;  // its head aims at nobody (the carrier of a convoy)
+    bool cloaked = false;  // camouflage booster, until its first shot
 
     // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
     int born = 0, died = 0, kills = 0;
@@ -165,7 +186,7 @@ struct Gate {
 
 struct Order {
     int weapon, legs, ticks_left;
-    int booster = -1;  // only the computer builds one in so far
+    int booster = -1;
 };
 
 class World {
@@ -175,7 +196,9 @@ public:
 
     // Pays for a robot and puts it into the production of the player. False if the mission does not offer a part or
     // the funds do not reach.
-    bool order(int player, int weapon, int legs);
+    bool order(int player, int weapon, int legs, int booster = -1);
+    // What such a robot costs: its parts and the extra of its booster.
+    int cost(int weapon, int legs, int booster) const;
     // Weapon and legs the human is held to after the first order of mission 3; -1 while free.
     std::pair<int, int> fixed_choice() const { return choice_; }
     // Lays an alien bonus on a cell: the code of a mission does so, and tests.
@@ -183,7 +206,7 @@ public:
     // Only the first order of each player is being built. A built robot appears on a cell around the base.
     void tick();
     // Puts a robot of the player on the middle of a free cell, without an order or funds. Returns its index.
-    size_t place(int player, int weapon, int legs, Tile at);
+    size_t place(int player, int weapon, int legs, Tile at, int booster = -1);
     // The move order of the player: robots()[robot] walks to the cell, or to a free one near it. False if it has no
     // way. On or beside the base of another player it is the order to attack that base.
     bool move(size_t robot, Tile to);
@@ -209,7 +232,7 @@ public:
     const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
     const std::vector<Soul>& souls() const { return souls_; }
     // The ticks the head of a weapon needs between two shots.
-    int reload_time(int weapon) const { return heads_.at(weapon).reload; }
+    int reload_time(int weapon, int booster = -1) const;
 
     const ProductionRules& rules() const { return rules_; }
     bool offers_weapon(int weapon) const;
@@ -224,7 +247,6 @@ public:
 
 private:
     void add(const Robot& robot);
-    int cost(int weapon, int legs, int booster) const;
     bool enqueue(int player, int weapon, int legs, int booster);
     void spawn(int player);
     void mark(int robot);
@@ -293,7 +315,8 @@ private:
     uint32_t random_ = 0;  // the random number of the game logic
 
     struct Head {
-        int range = 0, reload = 0, boosted = 0, turn = 10;  // boosted: the reload with the weapon bonus
+        // Reload times of reflux.ini; boosted is the one with the weapon bonus.
+        int range = 0, reload = 0, boosted = 0, turn = 10;
     };
     struct Ammo {
         int power = 0, speed = 0;
@@ -305,6 +328,7 @@ private:
     float eraser_wide_ = 0, eraser_narrow_ = 0, eraser_scale_ = 1;
     int beam_ticks_ = 0, beam_every_ = 1;   // long_laser_duration, long_laser_hurt_every
     int damage_ = 100;                      // percent of the firepower that is taken off
+    int base_reload_ = 100;                 // base_reload_time, percent
     int mine_ticks_ = 0, mine_damage_ = 0;  // mine_timeout and mine_base_damage
     std::vector<Shot> shots_;
     std::vector<Blast> blasts_;

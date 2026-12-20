@@ -80,7 +80,7 @@ void Game::input(const Event& event) {
 }
 
 void Game::start_mission(int level) {
-    mission_ = std::make_unique<Mission>(paks_, menu_.side(), level, renderer_);
+    mission_ = std::make_unique<Mission>(paks_, menu_.side(), level, renderer_, menu_.boosters());
     mission_->input({Event::Type::kMove, pointer_x_, pointer_y_, 0}, held_);
     level_ = level;
     report_.reset();

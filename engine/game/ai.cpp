@@ -14,7 +14,7 @@ namespace {
 constexpr int kThinkEvery = 3;  // computer_ai_every
 constexpr int kHuman = 0, kComputer = 1, kNobody = 2;
 constexpr int kMagneton = 5, kLaser = 8, kPulse = 9, kEraser = 10;
-constexpr int kLegs2A = 8, kJetCar = 12, kSpeedBooster = 0;
+constexpr int kLegs2A = 8, kJetCar = 12;
 
 // Mission 3 (0x4f70c0): the posts of the four erasers, the cells of the defense bonuses.
 constexpr Tile kPosts[4] = {{7, 7}, {17, 6}, {20, 6}, {7, 14}};

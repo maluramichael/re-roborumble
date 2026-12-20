@@ -3,6 +3,7 @@
   "a1_enemies_attack_together",
   "a1_is_won_and_lost",
   "a_base_is_shot_through_its_stages",
+  "a_camouflaged_robot_is_not_seen_until_it_fires",
   "a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes",
   "a_homing_missile_flies_round_a_wall",
   "a_mine_destroys_a_robot_in_time_or_with_the_next_hit",
@@ -27,6 +28,7 @@
   "briefing_leads_to_the_preview",
   "camera_controls_from_keys_and_pointer",
   "camera_moves_like_the_original",
+  "campaign_booster_is_bought_saved_loaded_and_built",
   "campaign_defeat_restarts_the_mission",
   "campaign_values_and_saved_games",
   "campaign_wins_reports_saves_and_loads",
@@ -34,6 +36,7 @@
   "corners_of_obstacles_share_their_light",
   "dialog_reads_and_runs_a_script",
   "dialogs_of_the_game_run",
+  "every_booster_has_its_price_on_the_build_screen",
   "films_run_in_order_and_skip_by_group",
   "films_subtitle_lines",
   "gfx_depth",
@@ -57,6 +60,7 @@
   "mission_a1_acid_waves",
   "mission_a1_builds_a_robot",
   "mission_a1_draws_a_fight",
+  "mission_a1_draws_its_boosters",
   "mission_a1_draws_its_robots",
   "mission_a1_map_display",
   "mission_a1_runs_and_renders",
@@ -91,7 +95,15 @@
   "the_convoy_of_red_star_4_reaches_the_tunnel",
   "the_defense_bonus_takes_a_fifth_of_the_damage",
   "the_escort_of_red_star_4_walks_on_spider_legs",
+  "the_fire_rate_booster_reloads_in_seven_tenths",
+  "the_maximum_defense_booster_is_speed_turning_and_shield",
+  "the_maximum_weapon_booster_is_power_range_and_fire_rate",
   "the_own_base_is_lost",
+  "the_power_booster_adds_three_tenths_of_damage",
+  "the_range_booster_reaches_two_cells_further",
+  "the_shield_booster_takes_three_tenths_of_the_damage",
+  "the_speed_booster_walks_twice_as_far",
+  "the_turning_booster_turns_three_times_as_fast",
   "the_weapon_bonus_changes_what_a_head_fires",
   "video_films_as_ffmpeg_decodes_them",
   "video_rejects_broken_data",
@@ -139,6 +151,22 @@
    1
   ],
   "camera appear-4 h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera booster-all h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera booster-chosen h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera booster-hover h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera booster-open h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
    1,
    1
   ],

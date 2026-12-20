@@ -62,7 +62,8 @@ class Mission {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). The textures go into the renderer, which also draws.
     // Throws std::runtime_error.
-    Mission(const PakSet& paks, int side, int level, Renderer& renderer);
+    // boosters: a bit for each one the player owns.
+    Mission(const PakSet& paks, int side, int level, Renderer& renderer, unsigned boosters = 0);
 
     // One frame of the game, with 5 ticks of the world in 8 frames. The controls have no effect while the camera still
     // flies to the base.
@@ -96,6 +97,7 @@ public:
     int seconds() const { return frames_ / kFramesPerSecond; }
     // The weapon and legs chosen there, as the numbers of reflux.ini.
     std::pair<int, int> chosen() const { return {chosen_weapon_, chosen_legs_}; }
+    int chosen_booster() const { return chosen_booster_; }  // -1 none
     // What the build screen says about the part the pointer has rested on: its name, then "label value" line by line.
     // Empty while nothing shows.
     std::vector<std::string> description() const;
@@ -204,7 +206,8 @@ private:
     // Messages and the line of the production, one tick or frame further.
     void advance_hud(const World& world, size_t robots_before);
     void draw_shop(float x, float y, float scale);
-    // The part of the build screen under a point: a weapon by its number, legs from kParts on, -1 none offered there.
+    // The part of the build screen under a point: a weapon by its number, legs from kParts on, a booster the player
+    // owns from 2 * kParts on, -1 none offered there.
     int part_under(int x, int y) const;
     // Name and values of the part the pointer has rested on.
     void draw_description(float x, float y, float scale);
@@ -277,7 +280,10 @@ private:
         std::string name;
         std::vector<std::pair<std::string, std::string>> rows;
     };
-    std::array<Description, 2 * kParts> descriptions_;
+    std::array<Description, 2 * kParts + kBoosters> descriptions_;
+    unsigned owned_ = 0;  // boosters of the player, a bit each
+    std::array<Animated, kBoosters> booster_models_;
+    int chosen_booster_ = -1;
     uint32_t category_colour_ = 0, value_colour_ = 0;
     int underline_ = 0, grey_ = 0, energy_scale_ = 0;  // textures
     int popup_frames_ = 0;                             // hint_initial_popup_time

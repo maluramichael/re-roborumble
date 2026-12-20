@@ -346,9 +346,31 @@ Umgesetzt in `engine/game/shop.cpp`.
 
 **Vergleich** (`scenarios/build.txt`, `07-a1-bau` gegen `build-07-open` aus `tests/test_mission.cpp`): 1,4 % der Pixel weichen ab, fast alle in den Modellen (affine Texturen und Licht), ohne Versatz; der Rest des Bildes stimmt.
 
-Noch nicht gebaut:
+**Booster.** Die untere Leiste zeigt die gekauften, A1 bietet ohne Kauf keine an (siehe „Spion, Professor und Booster“).
 
-- Extras (Booster); A1 bietet keine an.
+## Spion, Professor und Booster (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
+
+Umgesetzt in `engine/game/menu.cpp` (Gespräche), `engine/game/shop.cpp` (Baubildschirm), `world.cpp` und `combat.cpp` (Wirkung), ROB-5460.
+
+**Gespräche.** Der Spion (`a-spy.dlg`) verkauft je Mission einen Bericht über die Einheiten, für 400000 bis 600000 $ in Schritten von 50000, gewürfelt (`|SPY_PRICE`). Die Exe sperrt ihn in Mission 1 nicht. Der Professor (`a-proffs.dlg`) zeigt je Mission seinen Text `P_<n>`, danach `P_inventions`. `LISTBOOSTERS` (`0x4c818c`) zeigt neun Einträge und den Ausgang; was er noch nicht anbietet, heißt „???“, was nicht kaufbar ist, ist im Schachbrett gerastert. `BOUGHT_ITEM` schreibt die Exe nur mit 0 (`0x4cb150`), die drei eigenen Preistexte des Skripts erscheinen nie. Die Variablen der Gespräche gelten je Mission, nur `CURRENT_LEVEL` und `BOOSTERS` bleiben. Die Zeile unter der Maus steht 1 Pixel weiter rechts.
+
+**Preise.** Start mit 2,5 Mio. $. Booster 0 bis 5 kosten 1 Mio., Tarnung 15 Mio., die beiden Maximum-Booster 10 Mio. Ein gebauter Robo kostet mit Booster zusätzlich 50 (0 bis 5), 300 (Tarnung) oder 150 (Maximum), Tabelle `0x4b1c64`.
+
+| Nr. | Booster | Wirkung | angeboten |
+|---|---|---|---|
+| 0 | Geschwindigkeit | Bewegung mal 2 | immer |
+| 1 | Drehgeschwindigkeit | Drehen von Beinen und Kopf mal 3 | immer |
+| 2 | Feuerkraft | Schaden mal 1,3 | immer |
+| 3 | Reichweite | 400 Einheiten (2 Zellen) weiter | immer |
+| 4 | Feuerfrequenz | Nachladezeit mal 0,7 | immer |
+| 5 | Schild | Schaden am Robo mal 0,7 | immer |
+| 6 | Tarnung | unsichtbar bis zum ersten Schuss | nach einem Maximum-Booster; kaufbar ab Mission 15 und mit genau einem |
+| 7 | Maximum-Angriff | 2, 3 und 4 zusammen | wer 2, 3 und 4 hat, ohne Tarnung |
+| 8 | Maximum-Verteidigung | 0, 1 und 5 zusammen | wer 0, 1 und 5 hat, ohne Tarnung |
+
+Ein Robo trägt höchstens einen Booster, gewählt auf dem Baubildschirm; am Robo wird er nicht gezeichnet. Die Booster-Modelle in der unteren Leiste sind ohne Licht gezeichnet, so hell wie ihre Textur.
+
+**Vereinfacht oder offen:** Basis-Ausbauten, Geheimerfindungen und das Verhandeln am Automaten fehlen (ROB-5463). Der gewürfelte Spionpreis wird nicht mitgespeichert.
 
 ## Laufen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
 
@@ -456,7 +478,7 @@ Umgesetzt in `engine/game/minimap.cpp`, `command.cpp` und `shop.cpp`.
 
 **Maus** (`0x473ef0`). Zählt, was innerhalb der Karte liegt, nicht der Rand der Textur. Die linke Taste schickt die ausgewählten Robos beim Drücken zur Zelle (mit Klickmarke, ohne Ton), die rechte setzt die Kamera dorthin und lässt die Auswahl stehen. Das Original führt die Kamera auch mit, solange die rechte Taste gehalten wird; die Engine springt nur einmal, ihr fehlt das Ereignis für das Loslassen.
 
-**Name des Robos** (`0x4747f0`). Liegt der Zeiger 750 ms (`pointed_timeout`) über demselben Robo, steht an der Zeigerspitze Waffe und Chassis („MG + 2-Bein A“, `lang.ini` 100 + Waffe und 200 + Chassis), nach links geschoben, wenn er sonst aus dem Bild liefe. Booster hängt das Original mit an, die Engine hat noch keine.
+**Name des Robos** (`0x4747f0`). Liegt der Zeiger 750 ms (`pointed_timeout`) über demselben Robo, steht an der Zeigerspitze Waffe und Chassis („MG + 2-Bein A“, `lang.ini` 100 + Waffe und 200 + Chassis), nach links geschoben, wenn er sonst aus dem Bild liefe. Ein Booster des Robos steht dahinter.
 
 **Meldung beim Speichern.** Umschalt und Ziffer mit ausgewählten eigenen Robos: „Gruppe 1 gespeichert. Drücken Sie 1, um sie aufzurufen.“ (`lang.ini` 19) in der Meldungszeile, mit `window.wav`.
 
@@ -530,9 +552,9 @@ Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 - Sehen (`0x445470` nach `0x419910`): keine Sichtlinie, sondern eine Breitensuche über freie Zellen, acht Nachbarn, bis `ShootRange / 200 - 2` Schritte, also 8. Sie schießt damit um Hindernisse.
 - **Vermutet:** die Reichweite in Luftlinie und die Wahl des nächsten Ziels gelten wie bei den anderen Köpfen.
 
-**Pulsgeschütz** (`Head_PulseGun`, Schuss `0x445f10` nach `0x492570`, Konstruktor `0x492804`, Tempo `0x48a260`; aus der Exe). Ein Puls aus der Mitte des Robos, praktisch ohne Reichweitenende (1e11, `0x492d30`). Er geht durch Robos hindurch und merkt sich den zuletzt getroffenen; an einer Basis und, ab 4 Takten Alter, an Hindernissen endet er. Mit Booster (nicht gebaut) sind es andere Werte.
+**Pulsgeschütz** (`Head_PulseGun`, Schuss `0x445f10` nach `0x492570`, Konstruktor `0x492804`, Tempo `0x48a260`; aus der Exe). Ein Puls aus der Mitte des Robos, praktisch ohne Reichweitenende (1e11, `0x492d30`). Er geht durch Robos hindurch und merkt sich den zuletzt getroffenen; an einer Basis und, ab 4 Takten Alter, an Hindernissen endet er. Booster und Waffen-Bonus ändern die Werte.
 
-**Vereinfacht oder offen:** Booster, die anderen Waffen, die Drall-Bahn junger Raketen, Schaden an Basen, die Höhe (Geschosse über Gräben) und die zusätzliche Dicke von Hindernissen an ihren Ecken fehlen. Die Dauer des Seelenflugs ist aus dem Ablauf **abgeleitet**.
+**Vereinfacht oder offen:** die anderen Waffen, die Drall-Bahn junger Raketen, Schaden an Basen, die Höhe (Geschosse über Gräben) und die zusätzliche Dicke von Hindernissen an ihren Ecken fehlen. Die Dauer des Seelenflugs ist aus dem Ablauf **abgeleitet**.
 
 ## Kämpfen im Bild (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
 
@@ -571,7 +593,7 @@ Umgesetzt in `engine/game/ai.cpp`, `world.cpp` und `combat.cpp` (ROB-5457, ROB-5
 
 **Takt** (`0x47baf0`): alle 3 Takte (`computer_ai_every`). Zuerst geht der Bauauftrag, den die Mission beim letzten Mal gewählt hat, in die Produktion (`0x4b1e90`), sobald das Geld reicht. Dann läuft der Code der Mission.
 
-**Bauen des Rechners.** Geprüft werden nur Geld und Basis (`0x4b1d0c`), nicht die angebotenen Teile. Preis mit Booster (`0x4b1c64`): ohne nichts, Nummer 0 bis 5 kosten 50, Nummer 6 kostet 300, 7 und 8 kosten 150; die Engine kennt bisher nur die 50. Bauzeit wie beim Spieler (`0x4b1d5c`). `computer_prod_time` wird geladen und nie gelesen.
+**Bauen des Rechners.** Geprüft werden nur Geld und Basis (`0x4b1d0c`), nicht die angebotenen Teile. Preis mit Booster (`0x4b1c64`): ohne nichts, Nummer 0 bis 5 kosten 50, Nummer 6 kostet 300, 7 und 8 kosten 150; die Engine rechnet dieselben (`World::cost`). Bauzeit wie beim Spieler (`0x4b1d5c`). `computer_prod_time` wird geladen und nie gelesen.
 
 **Mission 2** (Aufbau `0x4f7030`: 1500 Robo Funds für den Spieler, 2300 für den Rechner; angeboten sind die Waffen 0, 1, 2 und die zwei Beine. Takt `0x4f62f0`):
 
@@ -601,7 +623,7 @@ Am Orakel gesehen: die beiden Wachen stehen nebeneinander in der Mitte, das Geld
 
 **Ende der Mission** (`0x479a20`, `0x47b980`): ein Spieler ist erst draußen, wenn er weder eine Basis noch einen lebenden Robo hat. Ist der Mensch draußen, ist die Mission verloren; sind alle anderen draußen, gewonnen. Mission 1 ist zusätzlich mit dem dritten verlorenen Robo verloren (`Spielwissen` bestätigt). Mission 4 entscheidet im Code ihres Computergegners (unten), die Sonderregeln der übrigen Missionen (`0x47b980`) sind **nicht gelesen**.
 
-**Vereinfacht:** Der Speed-Booster wirkt (zwei Schritte je Takt, siehe „Laufen“; Jet Car geht damit 12 je Takt), wird aber nicht gezeichnet. Ein Wachposten, auf dem ein Robo steht, wird nach dem nächsten Ziehen erneut angelaufen.
+**Vereinfacht:** Der Speed-Booster wirkt (zwei Schritte je Takt, siehe „Laufen“; Jet Car geht damit 12 je Takt), wird wie im Original nicht gezeichnet. Ein Wachposten, auf dem ein Robo steht, wird nach dem nächsten Ziehen erneut angelaufen.
 
 ## Alien-Boni, Eraser und Caterpillar (aus `rr_soft.exe` GOG 1.08 gelesen)
 

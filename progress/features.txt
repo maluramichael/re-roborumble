@@ -30,9 +30,9 @@ Audio and video | Skip intro setting | app_setting_skip_intro,app_options,app_cl
 
 Menus | Main menu as a talk with Zuom IV | dialog_reads_and_runs_a_script,dialogs_of_the_game_run,menu_runs_and_renders,app_clicks_to_quit
 Menus | President's representative | briefing_leads_to_the_preview
-Menus | Spy | -
+Menus | Spy | campaign_booster_is_bought_saved_loaded_and_built
 Menus | Advisor | -
-Menus | Professor | -
+Menus | Professor | campaign_booster_is_bought_saved_loaded_and_built
 Menus | Choose the campaign | intro_reads_its_script,briefing_leads_to_the_preview
 Menus | Mission briefing with a preview of the map | preview_sees_the_ground_as_the_original,preview_renders_every_map,briefing_leads_to_the_preview
 Menus | Debriefing | campaign_wins_reports_saves_and_loads
@@ -45,7 +45,7 @@ Menus | Credits | -
 Economy | Mission budget, refund for destroyed robots | a1_is_won_and_lost,red_star_gives_the_funds_and_parts_of_the_original
 Economy | Dollar account between missions | campaign_wins_reports_saves_and_loads
 Economy | Records for time, base and efficiency | campaign_values_and_saved_games,campaign_wins_reports_saves_and_loads
-Economy | Shop: parts and boosters | -
+Economy | Shop: boosters | campaign_booster_is_bought_saved_loaded_and_built
 Economy | Shop: faster and cheaper production | -
 Economy | Shop: base energy, regeneration and explosions | -
 Economy | Shop: three secret inventions | -
@@ -53,7 +53,7 @@ Economy | Save and load between missions | campaign_values_and_saved_games,campa
 
 Build screen | Assemble a robot from chassis and weapon | mission_a1_builds_a_robot
 Build screen | Name and values of the part under the pointer | mission_a1_builds_a_robot
-Build screen | Boosters on the build screen | -
+Build screen | Boosters on the build screen | mission_a1_draws_its_boosters,every_booster_has_its_price_on_the_build_screen,campaign_booster_is_bought_saved_loaded_and_built
 Build screen | Production times at the base | world_builds_robots_in_a1
 Build screen | Groups (Shift+1 to 6) | mission_a1_selects_and_commands
 
@@ -125,15 +125,15 @@ Brainpower weapons | Disrupter | -
 Brainpower weapons | Whirlwind | -
 Brainpower weapons | Infector | -
 
-Boosters | Speed | -
-Boosters | Turn Speed | -
-Boosters | Fire Power | -
-Boosters | Fire Frequency | -
-Boosters | Fire Range | -
-Boosters | Shield | -
-Boosters | Camouflage | -
-Boosters | Maximum Weapon | -
-Boosters | Maximum Defense | -
+Boosters | Speed | the_speed_booster_walks_twice_as_far
+Boosters | Turn Speed | the_turning_booster_turns_three_times_as_fast
+Boosters | Fire Power | the_power_booster_adds_three_tenths_of_damage
+Boosters | Fire Frequency | the_fire_rate_booster_reloads_in_seven_tenths
+Boosters | Fire Range | the_range_booster_reaches_two_cells_further
+Boosters | Shield | the_shield_booster_takes_three_tenths_of_the_damage
+Boosters | Camouflage | a_camouflaged_robot_is_not_seen_until_it_fires
+Boosters | Maximum Weapon | the_maximum_weapon_booster_is_power_range_and_fire_rate
+Boosters | Maximum Defense | the_maximum_defense_booster_is_speed_turning_and_shield
 
 Alien bonuses | Defense | the_defense_bonus_takes_a_fifth_of_the_damage,mission_3_draws_its_bonuses
 Alien bonuses | Weapon | the_weapon_bonus_changes_what_a_head_fires,mission_3_draws_a_robot_with_both_bonuses

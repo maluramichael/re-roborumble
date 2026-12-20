@@ -236,7 +236,8 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>&
     return part;
 }
 
-Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : renderer_(renderer) {
+Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, unsigned boosters)
+    : renderer_(renderer), owned_(boosters) {
     const std::string letter = side == 0 ? "a" : "b";
     const std::string name = letter + (level < 10 ? "-0" : "-") + std::to_string(level);
     const std::map<std::string, std::string> v = ini_values(paks.read("adjust.ini"));
@@ -277,7 +278,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
         const std::vector<uint8_t> reflux = paks.read("reflux.ini");
         std::set<int> weapons, legs;
         for (const Robot& robot : world_->robots()) weapons.insert(robot.weapon), legs.insert(robot.legs);
-        // What the computers of missions 2 and 3 build (ai.cpp). ponytail: their boosters are not drawn.
+        // What the computers of missions 2 and 3 build (ai.cpp). The original draws no booster on a robot.
         if (level == 2) weapons.insert({8, 9}), legs.insert({8, 12});
         if (level == 3) weapons.insert({8, 9, 10}), legs.insert(8);
         for (int i = 0; i < kParts; ++i) {

@@ -45,13 +45,13 @@ Image Font::glyph(char c, int& top, int& advance) const {
     return out;
 }
 
-void Font::draw(Image& to, int x, int y, const std::string& text, bool shadow) const {
+void Font::draw(Image& to, int x, int y, const std::string& text, bool shadow, bool stipple) const {
     if (shadow)
-        for (int d = 1; d <= 3; ++d) draw_at(to, x + d, y + d, text, true);
-    draw_at(to, x, y, text, false);
+        for (int d = 1; d <= 3; ++d) draw_at(to, x + d, y + d, text, true, stipple);
+    draw_at(to, x, y, text, false, stipple);
 }
 
-void Font::draw_at(Image& to, int x, int y, const std::string& text, bool black) const {
+void Font::draw_at(Image& to, int x, int y, const std::string& text, bool black, bool stipple) const {
     for (const char c : text) {
         const Glyph& g = glyphs_[static_cast<uint8_t>(c)];
         // A space has an empty record at 0,0: its one pixel is see-through.
@@ -61,7 +61,7 @@ void Font::draw_at(Image& to, int x, int y, const std::string& text, bool black)
             for (int column = g.left; column <= g.right; ++column) {
                 const int tx = x + column - g.left;
                 const uint32_t pixel = picture_.pixels[static_cast<size_t>(row) * picture_.width + column];
-                if (tx >= 0 && tx < to.width && pixel >> 24)
+                if (tx >= 0 && tx < to.width && pixel >> 24 && (!stipple || (tx + ty) & 1))
                     to.pixels[static_cast<size_t>(ty) * to.width + tx] = black ? 0xFF000000u : pixel;
             }
         }

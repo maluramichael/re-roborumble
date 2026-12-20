@@ -186,7 +186,7 @@ bool World::offers_legs(int legs) const {
     return legs >= 0 && legs < kParts && (legs_ >> legs & 1) != 0;
 }
 
-bool World::order(int player, int weapon, int legs) {
+bool World::order(int player, int weapon, int legs, int booster) {
     if (!offers_weapon(weapon) || !offers_legs(legs)) return false;
     // Mission 3 allows one kind of robot: the first order fixes it, paid or not.
     if (player == kHuman && level_ == 3) {
@@ -194,13 +194,14 @@ bool World::order(int player, int weapon, int legs) {
         if (choice_.first >= 0 && choice_ != kind) return false;
         choice_ = kind;
     }
-    return enqueue(player, weapon, legs, -1);
+    return enqueue(player, weapon, legs, booster);
 }
 
-// rr_soft.exe 0x4b1c64: the first six boosters cost 50. The computer is not held to what the mission offers.
+// rr_soft.exe 0x4b1c64. The computer is not held to what the mission offers.
 int World::cost(int weapon, int legs, int booster) const {
-    // ponytail: the dearer boosters (6 to 8) come with the missions that need them.
-    return rules_.cost(weapon, legs) + (booster < 0 ? 0 : 50);
+    constexpr std::array<int, kBoosters> kExtra{50, 50, 50, 50, 50, 50, 300, 150, 150};
+    // ponytail: not the tenth off with the production upgrade of the shop, which comes with the base upgrades.
+    return rules_.cost(weapon, legs) + (booster < 0 ? 0 : kExtra.at(booster));
 }
 
 bool World::enqueue(int player, int weapon, int legs, int booster) {
@@ -281,8 +282,9 @@ void World::add(const Robot& robot) {
     mark(static_cast<int>(robots_.size()) - 1);
 }
 
-size_t World::place(int player, int weapon, int legs, Tile at) {
-    add({player, weapon, legs, -1, at.x * kCell + 100, at.y * kCell + 100});
+size_t World::place(int player, int weapon, int legs, Tile at, int booster) {
+    add({player, weapon, legs, booster, at.x * kCell + 100, at.y * kCell + 100});
+    robots_.back().cloaked = booster == kCloakBooster;
     return robots_.size() - 1;
 }
 
@@ -292,7 +294,7 @@ void World::spawn(int player) {
     const Tile at{bases_[player].at.x + d.x, bases_[player].at.y + d.y};
     const Order& order = orders_[player].front();
     if (!grid_.inside(at) || !grid_.free(at, legs_mask(order.legs))) return;
-    robots_[place(player, order.weapon, order.legs, at)].booster = order.booster;
+    place(player, order.weapon, order.legs, at, order.booster);
     orders_[player].pop_front();
 }
 
@@ -469,7 +471,7 @@ int World::step(int robot, Tile to) {
     Robot& r = robots_[robot];
     const uint32_t mask = legs_mask(r.legs);
     const float x = to.x * kCell + 100, y = to.y * kCell + 100;
-    const int turns = turn_speed_[r.legs] * (r.booster == 1 || r.booster == 8 ? 3 : 1);
+    const int turns = turn_speed_[r.legs] * (r.boosted(kTurnBooster) ? 3 : 1);
     const auto near = [&] { return std::fabs(x - r.x) < 30 && std::fabs(y - r.y) < 30; };
     const auto on = [&](Tile t) { return occupant_[t.y * grid_.width + t.x]; };
 
@@ -508,7 +510,7 @@ int World::step(int robot, Tile to) {
         const float speed = walk_speed_[r.legs] * (wet ? 0.5f : 1);
         const float along = static_cast<float>(std::cos(r.heading * kHalfTurn / 128));
         const float across = static_cast<float>(std::sin(r.heading * kHalfTurn / 128));
-        for (int i = r.booster == 0 || r.booster == 8 ? 2 : 1; i > 0; --i) {
+        for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
             r.x += speed * along;
             r.y += speed * across;
         }

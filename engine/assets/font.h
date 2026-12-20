@@ -19,13 +19,14 @@ public:
     // baseline, the pen then moves on by advance.
     Image glyph(char c, int& top, int& advance) const;
     // x is the pen, y the baseline. With shadow the text is first drawn black one, two and three pixels down right.
-    void draw(Image& to, int x, int y, const std::string& text, bool shadow = true) const;
+    // stipple draws every other pixel only, the look of an answer that cannot be chosen.
+    void draw(Image& to, int x, int y, const std::string& text, bool shadow = true, bool stipple = false) const;
 
 private:
     struct Glyph {
         int left, top, right, bottom, advance, baseline;
     };
-    void draw_at(Image& to, int x, int y, const std::string& text, bool black) const;
+    void draw_at(Image& to, int x, int y, const std::string& text, bool black, bool stipple) const;
 
     Image picture_;
     std::vector<Glyph> glyphs_;
