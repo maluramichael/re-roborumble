@@ -451,19 +451,21 @@ Die Basen nehmen noch keinen Schaden, die Marke der Engine steht fest links. Das
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 
-Umgesetzt in `engine/game/combat.cpp`. Alles hier ist aus der Exe gelesen, **nicht** am Orakel nachgemessen.
+Umgesetzt in `engine/game/combat.cpp`. Aus der Exe gelesen. Am Orakel nachgemessen sind nur die Raketen des Spielers (siehe „Raketen am Orakel“), der Rest nicht.
 
 **Trefferpunkte.** `InitialEnergy` der Beine mal `initial_energy_base` (5), bei zwei Beinen 500. Zerstört ist ein Robo erst **unter** 0.
 
-**Schaden.** `base_damage` (70) Prozent der Feuerkraft, gerundet (halb zur geraden Zahl), mindestens 1. Booster ändern das (Feuerkraft mal 1,3, Schild mal 0,7), die Alien-Verteidigung teilt durch 5.
+**Schaden.** `base_damage` (70) Prozent der Feuerkraft, gerundet, mindestens 1 (`0x43faf0`). Der Faktor 0,01 ist in der Exe eine 32-Bit-Zahl (`0xe4c0c0`), eine Hälfte liegt darum knapp darunter und wird abgerundet: aus 17,5 wird 17. Booster ändern das (Feuerkraft mal 1,3, Schild mal 0,7), die Alien-Verteidigung teilt durch 5.
 
 | Waffe | Treffer | Reichweite | Nachladen | Geschoss |
 |---|---|---|---|---|
 | Chain Gun (0) | dreimal `fp:4`, also 8 | 1199 | 36 Takte | trifft sofort |
-| Raketenwerfer (1) | zwei Raketen zu `fp:25`, je 18 | 1400 | 72 Takte | 70 je Takt, 70 links und rechts versetzt |
+| Raketenwerfer (1) | zwei Raketen zu `fp:25`, je 17 | 1400 | 72 Takte | 70 je Takt, 70 links und rechts versetzt |
 | Laser (8) | zwei Bolzen zu `fp:10`, je 7 | 2000 | 144 Takte | drei Schritte zu 40 je Takt, 200 voraus, 60 seitlich, nach 2 und 15 Takten |
 
 Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
+
+**Raketen am Orakel** (ROB-5452, `scenarios/fight.txt` mit `trace`, 148 Raketen): Der Raketenwerfer (`Head_RocketLauncher`, `0x444ed0`) baut die Klasse mit der Tabelle `0x52f660`, ihr Konstruktor zeigt auf den Eintrag `guided_rocket`. Jede Rakete hat `fp` 25 und `hs` 70, fliegt 70 je Takt, ein Treffer nimmt 17 (zwei zugleich 34), zwischen zwei Salven liegen 72 Takte. Die „trailed rocket“ (`fp:60`, `hs:10`) gehört zum Kopf `Head_HeatGuided`. Die Raketen pendeln im Flug um ihre Bahn (gemessen rund 100 nach beiden Seiten, Periode 16 Takte), die Engine lässt sie gerade fliegen.
 
 **Sehen.** Alle 20 bis 39 Takte (Spielzufall) prüft jeder Kopf die Gegner in Reichweite. Die Sichtlinie läuft über Viertelzellen; sie bricht an Zellen, die belegt sind und auf denen kein Robo steht, die Zellen der beiden Enden zählen nicht.
 
@@ -487,7 +489,7 @@ Umgesetzt in `engine/game/effects.cpp`, das Bodenlicht in `preview.cpp`. Die Zah
 
 **Mündungsfeuer (aus der Exe).** 35 Takte lang (`shooting_frames_no`) in jedem zweiten Bild: zwei Mündungen, 103 voraus und je 112 zur Seite, 55 über dem Sitz der Waffe, je zwei gekreuzte Quadrate mit `effect/gunfire/crossf01`, bis 120 groß, am Anfang und Ende kleiner und blasser. Am getroffenen Robo ein Funke (`effect/spark`, 140 hoch).
 
-**Rakete.** Netz `effect/rocket`, 70 dahinter ein Schein (`effect/flara3a`), eine Spur aus Rauchwolken (`effect/SMOKE1/smokea`), 60 über dem Sitz der Waffe. Laserbolzen: ein geneigtes Quadrat von 100 (`txt/laser1`), 37 über dem Sitz.
+**Rakete.** Netz `effect/rocket`, 70 dahinter ein Schein (`effect/flara3a`), eine Spur aus Rauchwolken (`effect/SMOKE1/smokea`), 100 über dem Sitz der Waffe (`guided_rocket_level`; Schein und Blitz nimmt das Original aus den Werten `trailed_rocket_*`). Laserbolzen: ein geneigtes Quadrat von 100 (`txt/laser1`), 37 über dem Sitz.
 
 **Einschlag und Zerstörung.** Eine Rakete platzt, wo sie endet, als Feuerball (`effect/bigjebut`, 14 Bilder zu je 3 Takten). Ein zerstörter Robo gibt 10 Feuerbälle (`explosion_no`) im Umkreis von 200, bis 30 Takte verzögert, und zerfällt in die Objekte der Netze seiner Beine und Waffe, die fliegen, fallen und liegen bleiben (48 Takte).
 
@@ -507,7 +509,6 @@ Unterschiede und Vermutetes:
 - Das Original hat für den Schein und die Farbe des Bodenlichts einer Rakete den Zufall, die Engine die Nummer des Schützen.
 - Die Winkel des Mündungsfeuers wandern im Original in kleinen Schritten, in der Engine springen sie.
 - Die Seele schwillt im Original zusätzlich seitlich (`soul_xamp`, `soul_yamp`).
-- Die Exe baut für den Raketenwerfer des Spielers die Klasse der „trailed rocket“ (`fp:60`, `hs:10`), der Kampf der Engine rechnet mit `guided_rocket` (`fp:25`, `hs:70`). Das ist **nicht geprüft** und hier nicht geändert; das Bild folgt der gelesenen Klasse.
 - Die Geschosse haben keine Höhe über dem Gelände: sie fliegen in der Höhe des Robos, der sie abgefeuert hat.
 - Ton fehlt.
 

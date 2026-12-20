@@ -188,9 +188,25 @@ void trace_robots() {
                       peek<int>(r + 0x414), peek<float>(r + 0x44c), peek<float>(r + 0x450), peek<uint8_t>(r + 0x46c),
                       peek<int>(legs + 0x6c), peek<uint8_t>(r + 0x39d), peek<int>(legs + 0x14), peek<float>(r + 0x454),
                       peek<signed char>(r + 0x3a5));
+        std::snprintf(line + std::strlen(line), sizeof line - std::strlen(line), " hp %d", peek<int>(r + 0x478));
         if (last[r] == line) continue;
         last[r] = line;
         say("robot %p %s", r, line);
+    }
+}
+
+// The rockets in flight, one line per rocket and picture, from the list of all objects of the game. Their ammunition
+// (firepower and speed) is read through the pointer each rocket holds, or for the trailed ones from its own entry.
+void trace_rockets() {
+    for (const char* r = peek<const char*>(reinterpret_cast<const char*>(0x00a7d6e0)); r;
+         r = peek<const char*>(r + 0x14)) {
+        const uint32_t type = peek<uint32_t>(r);
+        const bool guided = type == 0x0052f660, trailed = type == 0x0052f6c0 || type == 0x0052f6f0;
+        if (!guided && !trailed) continue;
+        const char* ammo = guided ? peek<const char*>(r + 0x58) : reinterpret_cast<const char*>(0x00b9abc8);
+        say("rocket %p %s x %.3f y %.3f z %.3f speed %.3f fp %d hs %.3f owner %p", r, guided ? "guided" : "trailed",
+            peek<float>(r + 0x18), peek<float>(r + 0x1c), peek<float>(r + 0x20), peek<float>(r + 0x50), peek<int>(ammo),
+            peek<float>(ammo + 4), peek<const char*>(r + 0x68));
     }
 }
 
@@ -323,7 +339,7 @@ void present(const uint16_t* front) {
     last = GetTickCount();
     ++g_frame;
     if (g_frame % 600 == 0) say("frame (game time %lu ms)", game_time());
-    if (g_trace) trace_robots();
+    if (g_trace) trace_robots(), trace_rockets();
     run_steps(front);
 }
 

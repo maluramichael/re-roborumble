@@ -272,7 +272,8 @@ void World::fly() {
 void World::hurt(int robot, int power, size_t by) {
     Robot& r = robots_[robot];
     if (r.dead) return;
-    r.hp -= std::max(1, static_cast<int>(std::lrint(damage_ * power / 100.0)));
+    // The factor 0.01 is a float in the exe: a half comes out just below it, so a rocket of 25 takes 17, not 18.
+    r.hp -= std::max(1, static_cast<int>(std::lrint(damage_ * power * static_cast<double>(0.01f))));
     if (r.hp >= 0) return;
     unmark(robot);
     r.dead = true;

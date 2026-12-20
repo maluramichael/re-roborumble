@@ -329,12 +329,13 @@ struct Duel {
 RE_TEST_DATA(weapons_of_a1_do_the_damage_of_the_original) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     int ticks = 0;
-    // 70 percent of the firepower: chain gun 3 x 4, two rockets of 25 (17.5 rounds to 18), a bolt of 10.
+    // 70 percent of the firepower: chain gun 3 x 4, two rockets of 25 (17.5 comes out as 17, as measured on the
+    // oracle), a bolt of 10.
     Duel chain(paks, 0);
     check(chain.next_hit(ticks) == 8, "chain gun");
     check(chain.next_hit(ticks) == 8 && ticks == 36, "again after 36 ticks");
     Duel rockets(paks, 1);
-    check(rockets.next_hit(ticks) == 36, "both rockets");
+    check(rockets.next_hit(ticks) == 34, "both rockets");
     // They fly, and the other robot walks up meanwhile: the reload shows between two shots.
     int first = 0, between = 0;
     size_t before = rockets.world.shots().size();

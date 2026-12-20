@@ -17,8 +17,8 @@ namespace {
 constexpr float kTurn = 6.2831853f / 256;
 constexpr float kRobotZ = 10;  // as in mission.cpp
 
-// Heights over the seat of the weapon, where shots leave it (chain_gun_level, trailed_rocket_level, laser_level).
-constexpr float kGunLevel = 55, kRocketLevel = 60, kLaserLevel = 37;
+// Heights over the seat of the weapon, where shots leave it (chain_gun_level, guided_rocket_level, laser_level).
+constexpr float kGunLevel = 55, kRocketLevel = 100, kLaserLevel = 37;
 constexpr float kGunAhead = 103, kGunSide = 112, kGunSize = 120;  // chain_gun_displacement, _width, _size
 constexpr int kFlashTicks = 35;                                   // shooting_frames_no
 constexpr float kSparkHeight = 140, kSparkHalf = 25;              // spark_pos_z, spark_scale
