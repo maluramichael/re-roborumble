@@ -78,6 +78,7 @@
   "mission_a2_draws_the_jet_car",
   "mission_a2_obstacles_move",
   "mission_a2_runs_as_the_original",
+  "missions_5_and_6_draw_their_views",
   "nothing_fires_through_a_wall",
   "obstacles_take_the_cells_their_drawn_parts_cover",
   "pak_finds_folder",
@@ -313,6 +314,22 @@
    1
   ],
   "camera m4-start h 128.000000 p -35.000000 x 1500.000000 y 4700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m5-fans h 128.000000 p -35.000000 x 2650.000000 y 5950.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m5-start h 128.000000 p -35.000000 x 1500.000000 y 7700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m6-enemies h 128.000000 p -35.000000 x 1500.000000 y 8700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m6-start h 128.000000 p -35.000000 x 1100.000000 y 8900.000000 z -1484.333374": [
    1,
    1
   ],
