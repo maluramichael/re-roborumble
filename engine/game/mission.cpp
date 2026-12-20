@@ -159,17 +159,9 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
             const auto name = std::find(moves.objects.begin(), moves.objects.end(), part.name);
             if (name == moves.objects.end()) continue;
             const std::array<float, 12>& m = frame[name - moves.objects.begin()];
-            // Out of the axes of the object, into those of the frame.
             const auto moved = [&](const MeshVertex& v) {
-                const float d[3] = {v.x - part.point[0], v.y - part.point[1], v.z - part.point[2]};
-                float local[3];
-                for (int i = 0; i < 3; ++i)
-                    local[i] =
-                        d[0] * part.matrix[3 * i] + d[1] * part.matrix[3 * i + 1] + d[2] * part.matrix[3 * i + 2];
-                std::array<float, 3> at;
-                for (int i = 0; i < 3; ++i)
-                    at[i] = (local[0] * m[i] + local[1] * m[3 + i] + local[2] * m[6 + i] + m[9 + i]) * scale;
-                return at;
+                const std::array<float, 3> at = frame_vertex(part, m, v);
+                return std::array<float, 3>{at[0] * scale, at[1] * scale, at[2] * scale};
             };
             if (&part == highest) top = moved(part.vertices[summit])[2];
             for (const Face& face : part.faces) {
@@ -371,6 +363,8 @@ void Mission::draw_robots(const World& world, const View& view) {
 void Mission::draw(float x, float y, float scale) {
     if (building_) return draw_shop(x, y, scale);
     const View view = game_view(x, y, scale);
+    // The waves go by the picture, the obstacles by the tick of the game (5 in 8 pictures), as in the original.
+    animate(scene_, frames_, frames_ * 5 / 8);
     draw_scene(scene_, camera_, view, renderer_, flashes());
     draw_mark(view);
     lamps_ = lamps();

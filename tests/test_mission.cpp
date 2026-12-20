@@ -108,11 +108,18 @@ struct Pair {
     std::unique_ptr<rr::Mission> software, hardware;
     const std::wstring folder = rr::test::exe_folder() + L"\\mission-shots";
 
-    explicit Pair(const std::string& game) : paks(rr::find_pak_folder(rr::test::widen(game))) {
+    explicit Pair(const std::string& game, int level = 1) : paks(rr::find_pak_folder(rr::test::widen(game))) {
         CreateDirectoryW(folder.c_str(), nullptr);
         if (!d3d9) return;
-        software = std::make_unique<rr::Mission>(paks, 0, 1, *soft);
-        hardware = std::make_unique<rr::Mission>(paks, 0, 1, *d3d9);
+        software = std::make_unique<rr::Mission>(paks, 0, level, *soft);
+        hardware = std::make_unique<rr::Mission>(paks, 0, level, *d3d9);
+    }
+
+    // The picture at this count of the mission, from both renderers.
+    rr::Image at(int frames, const std::string& what) {
+        for (rr::Mission* m : {software.get(), hardware.get()}) m->set_frames(frames);
+        shot(what);
+        return picture(*software, *soft);
     }
 
     void run(const std::set<int>& keys, int frames) {
@@ -148,6 +155,20 @@ struct Pair {
                            1, 1);
     }
 };
+
+size_t differences(const rr::Image& a, const rr::Image& b) {
+    size_t differ = 0;
+    for (size_t i = 0; i < a.pixels.size() && i < b.pixels.size(); ++i) differ += a.pixels[i] != b.pixels[i];
+    return differ;
+}
+
+void look_at(Pair& pair, float x, float y) {
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        rr::Camera camera = m->camera();
+        camera.x = x, camera.y = y;
+        m->look(camera);
+    }
+}
 
 }  // namespace
 
@@ -452,4 +473,27 @@ RE_TEST_DATA(mission_a1_builds_a_robot) {
     check(world.orders(0).size() == queued, "kein Geld, no order");
     pair.run({}, 12);
     pair.shot("build-no-funds");
+}
+
+// The acid of the first mission waves with the pictures, once in 128.
+RE_TEST_DATA(mission_a1_acid_waves) {
+    Pair pair(game_dir);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    look_at(pair, 2000, 1250);
+    const rr::Image before = pair.at(833, "wave-833");
+    const size_t moved = differences(before, pair.at(865, "wave-865"));
+    check(moved > 20000, "the wave moves: " + std::to_string(moved) + " pixels");
+    check(differences(before, pair.at(833 + 128, "wave-961")) == 0, "and is back after 128 pictures");
+}
+
+// A turret of the second mission (11ani): its moving part runs with the ticks, while the wave is the same again.
+RE_TEST_DATA(mission_a2_obstacles_move) {
+    Pair pair(game_dir, 2);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    look_at(pair, 4700, 5900);
+    const rr::Image before = pair.at(640, "obstacle-640");
+    const size_t moved = differences(before, pair.at(640 + 128, "obstacle-768"));
+    check(moved > 100, "the obstacle moves: " + std::to_string(moved) + " pixels");
 }

@@ -7,9 +7,10 @@ namespace rr {
 namespace {
 
 // adjust.ini of the game; the same in every map.
-constexpr float kGroundMax = 190;    // battle_field_max_light
-constexpr float kSunMinimum = 0.5f;  // obstacle_max_dim
-constexpr int kShadowLevel = 20;     // shadow_level, if a map has none
+constexpr float kGroundMax = 190;     // battle_field_max_light
+constexpr float kSunMinimum = 0.5f;   // obstacle_max_dim
+constexpr int kShadowLevel = 20;      // shadow_level, if a map has none
+constexpr float kMovingLight = 0.8f;  // animated_obstacle_static_light_mult
 
 constexpr int kSide = 256;         // of the shadow mask
 constexpr float kShadowPlane = 4;  // the height the shadows are thrown on
@@ -104,6 +105,49 @@ uint32_t object_light(const std::vector<Light>& lights, const MapSettings& setti
         for (float& c : color) c *= dim;
     }
     return pack(color, 255);
+}
+
+SideLight side_light(const std::vector<Light>& lights, float ambient, const Position& at, float mult, bool all_sides) {
+    SideLight sides;
+    for (auto& side : sides) side.fill(kMovingLight * ambient);
+    for (const Light& l : lights) {
+        const Position way{l.x - at[0], l.y - at[1], -l.z - at[2]};
+        const float d2 = way[0] * way[0] + way[1] * way[1] + way[2] * way[2];
+        if (d2 >= l.range) continue;
+        const float v =
+            std::min(255.0f, (d2 < 0.09f * l.range ? 255 : kMovingLight * 255 * std::max(0.0f, 1 - d2 / l.range)) *
+                                 l.intensity * mult);
+        const std::array<float, 3> colour{l.r * v, l.g * v, l.b * v};
+        if (all_sides) {
+            for (auto& side : sides)
+                for (int c = 0; c < 3; ++c) side[c] += colour[c];
+            continue;
+        }
+        const float d = length(way);
+        if (d <= 0) continue;
+        for (int axis = 0; axis < 3; ++axis) {
+            // The sides of an axis lie in the order +x -x, +y -y, below above.
+            const float part = way[axis] / d;
+            const int side = 2 * axis + ((part > 0) == (axis == 2) ? 1 : 0);
+            for (int c = 0; c < 3; ++c) sides[side][c] += colour[c] * std::abs(part);
+        }
+    }
+    for (auto& side : sides)
+        for (float& c : side) c = std::min(c, 255.0f);
+    return sides;
+}
+
+uint32_t shine_of(const SideLight& light, const Position& normal) {
+    // In the whole numbers of the original (0x4224f0): 16 steps of light per side, a normal of 4 bits per axis.
+    std::array<int, 3> steps{};
+    for (int axis = 0; axis < 3; ++axis) {
+        const auto& side = light[2 * axis + ((normal[axis] > 0) == (axis == 2) ? 1 : 0)];
+        const int part = static_cast<int>(std::lrint(std::abs(normal[axis]) * 15));
+        for (int c = 0; c < 3; ++c) steps[c] += (static_cast<int>(side[c]) >> 4) * part >> 4;
+    }
+    uint32_t packed = 0;
+    for (const int step : steps) packed = packed << 8 | static_cast<uint32_t>(std::min(step, 15) * 17);
+    return packed;
 }
 
 uint32_t Welds::add(const Position& at) {

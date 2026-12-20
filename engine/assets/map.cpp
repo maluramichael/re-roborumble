@@ -166,8 +166,25 @@ std::map<std::string, ObstacleClass> load_obstacle_classes(const PakSet& paks) {
         if (line.size() > 2 && line.front() == '[' && line.back() == ']') {
             const auto found = classes.find(lower(line.substr(1, line.size() - 2)));
             section = found == classes.end() ? nullptr : &found->second;
-        } else if (section && line.rfind("lightMult=", 0) == 0) {
-            section->light_mult = std::strtof(line.c_str() + 10, nullptr);
+        } else if (section) {
+            const std::vector<std::string> f = split(line, '=');
+            if (f.size() != 2) continue;
+            const float value = std::strtof(f[1].c_str(), nullptr);
+            // Some lines end in blanks, so no whole line is compared.
+            const std::string key = lower(f[0]);
+            if (key == "lightmult") section->light_mult = value;
+            if (key == "angle") section->angle = static_cast<int>(value);
+            if (key == "level") section->level = value;
+            if (key == "loadscale") section->scale = value;
+            if (key == "centerx") section->center_x = value;
+            if (key == "centery") section->center_y = value;
+            if (key == "lightlevel") section->light_level = value;
+            if (key == "ambient") section->ambient = value != 0;
+            if (key == "active") section->switched = value != 0;
+            for (int turn = 0; turn < 4; ++turn) {
+                if (key == "disp_x_" + std::to_string(turn)) section->place[turn][0] = value;
+                if (key == "disp_y_" + std::to_string(turn)) section->place[turn][1] = value;
+            }
         }
     }
     return classes;

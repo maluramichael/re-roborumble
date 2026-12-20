@@ -19,6 +19,15 @@ uint32_t ground_light(const std::vector<Light>& lights, float ambient, float x, 
 uint32_t object_light(const std::vector<Light>& lights, const MapSettings& settings, const Position& at,
                       const Position& normal, float mult);
 
+// The light of what moves on an animated obstacle: the colour that reaches it from +x, -x, +y, -y, below and above.
+using SideLight = std::array<std::array<float, 3>, 6>;
+
+// at is where the class wants its light measured; all_sides (ambient of obstcls.ini) gives every side the same.
+SideLight side_light(const std::vector<Light>& lights, float ambient, const Position& at, float mult, bool all_sides);
+
+// A corner with this normal of length 1 in that light, 0x00RRGGBB.
+uint32_t shine_of(const SideLight& light, const Position& normal);
+
 // The corners of all obstacles that are less than 5 units apart on every axis share one place, as in the original
 // (0x402470): the faces of all of them make up one normal there (0x45e120), and they take one light.
 class Welds {

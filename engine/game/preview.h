@@ -4,6 +4,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -58,7 +59,13 @@ struct Scene {
     std::vector<uint32_t> light;
     std::vector<float> heights;  // of the same corners, z growing upwards
     size_t ground = 0;
+    // What moves while a mission runs, for animate(). The batches of the obstacles that move are empty until then.
+    std::shared_ptr<const struct Motion> motion;
 };
+
+// The waves of the liquids as they are in picture `frame` of the mission, and the animated obstacles as they are after
+// `tick` ticks of the game.
+void animate(Scene& scene, int frame, int tick);
 
 // The corner of the ground at column x and row y, in world units: jitter moves it off its place in the grid.
 std::array<float, 2> ground_corner(const Ground& ground, int x, int y);
@@ -68,7 +75,8 @@ void add_ground(Scene& scene, const Ground& ground, Renderer& renderer);
 // A texture with its half sized one, without points yet.
 Scene::Batch make_batch(Renderer& renderer, const Image& image);
 
-// The ground and the obstacles of maps/<name>/. Animated obstacles stand still. Throws std::runtime_error.
+// The ground and the obstacles of maps/<name>/. Liquids and animated obstacles stand until animate() moves them.
+// Throws std::runtime_error.
 Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer);
 
 // Where a picture of width x height lies in the open frame: its top left corner and how many times as large it is.

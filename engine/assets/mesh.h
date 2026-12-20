@@ -42,6 +42,10 @@ struct Animation {
     std::vector<std::vector<std::array<float, 12>>> frames;  // per frame one 3x4 matrix per object
 };
 
+// Where a vertex of a part is in a frame of its .msa (rr_soft.exe 0x4212a0): out of the axes of the part about its
+// pivot, into those of the frame.
+std::array<float, 3> frame_vertex(const MeshObject& part, const std::array<float, 12>& frame, const MeshVertex& vertex);
+
 // All of these throw std::runtime_error. sidecar is the .txt of a text model and ignored for a binary one.
 Model parse_mesh(const std::vector<uint8_t>& data, const std::vector<uint8_t>& sidecar);
 Animation parse_animation(const std::vector<uint8_t>& data);

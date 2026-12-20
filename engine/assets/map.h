@@ -77,6 +77,14 @@ struct ObstacleClass {
     int width, depth;      // in cells
     std::string still;     // elements/<still>.msh while an animated object rests, may be empty
     float light_mult = 1;  // lightMult of obstcls.ini
+    // The rest of obstcls.ini is for the part that moves on an animated class: its turn (256 is a full one), how far
+    // below the floor it stands, its scale, its middle, where it stands for each quarter turn of the object, the height
+    // of its light above the floor as a negative number, whether that light comes from all sides alike, and whether a
+    // switch opens it (a gate).
+    int angle = 0;
+    float level = 0, scale = 1, center_x = 0, center_y = 0, light_level = -100;
+    std::array<std::array<float, 2>, 4> place{};
+    bool ambient = false, switched = false;
 };
 
 // A main base of maps/<name>/<name>.lgd: four of them, state 0 is none, state 3 has its vortex.

@@ -85,14 +85,14 @@ Alle 44 Karten samt Modellen und Texturen ihrer Hindernisse liest die Engine (Te
 
 - `obstcls.dat`: `Klasse,Modell,Breite,Tiefe[,Standbild]`.
 - `elements/<name>.m`: Grundfläche als Raster (`X`, `H`, `.`), zweite Lage nach `-`.
-- `obstcls.ini`: Lage, Maßstab, Licht und Ton je animiertem Objekt. Das ruhende Bild braucht davon nur `lightMult`.
+- `obstcls.ini`: Lage, Maßstab, Licht und Ton je animiertem Objekt. Das ruhende Bild braucht davon nur `lightMult`, den Rest braucht der bewegliche Teil (unten, „Bewegung“).
 
 So stehen die Modelle auf der Karte (umgesetzt in `engine/game/preview.cpp`; Maßstab und Drehung aus der GOG-Exe gelesen, `0x45b500` und `0x45da20`, und an Probekarten im Orakel geprüft):
 
 - **Maßstab:** Bei Klassen mit Breite und Tiefe wird der Teil des Modells, der auf dem Boden steht (Ecken mit |z| < 2), auf Breite x 200 und Tiefe x 200 gestreckt und in die Ecke der Zelle geschoben; z mit dem größeren der beiden Faktoren. Bei `0,0` bleibt das Modell, wie es ist, die Größe in Zellen kommt aus seinen Teilen mit `box` im Namen. Diese Teile werden nie gezeichnet.
 - **Drehung:** in Vierteln um den Modellursprung (x' = -y, y' = x), dann zurückgeschoben um (Tiefe, 0), (1, Tiefe) oder (0, 1) Zellen. Nach halber und Dreivierteldrehung ist es nur eine Zelle statt der Modellgröße, so macht es das Original.
 - **Höhe:** nur die letzte Zahl der `.map`-Zeile, nicht der Boden darunter.
-- **Animierte Klassen** (mit Standbild): die Vorschau zeigt das Standbild. Nur bei den Toren kommt das bewegliche Modell im ersten Bild seiner `.msa` dazu (`v' = (v - Drehpunkt) * M + t`). Geschütze sind eingefahren, bei `spot*` ist es der Lichtkegel (**vermutet**, dass er zum Licht gehört).
+- **Animierte Klassen** (mit Standbild): die Vorschau zeigt das Standbild. Nur bei den Toren kommt das bewegliche Modell im ersten Bild seiner `.msa` dazu (`v' = (v - Drehpunkt) * M + t`). Geschütze sind eingefahren, bei `spot*` ist es der Lichtkegel (**vermutet**, dass er zum Licht gehört). Die Missionsansicht zeichnet den beweglichen Teil aller anderen animierten Klassen dazu (unten, „Bewegung“).
 - **Verdeckung:** Der Boden verdeckt nie ein Hindernis, auch wenn es in einer Senke oder darunter steht.
 
 ### Texturen, Bilder, Ton, Video
@@ -194,7 +194,7 @@ Offen:
 
 - Startroboter, Basis (Strudel) und Effekte sind keine Hindernisse, sie fehlen in der Vorschau noch. In `b-br-1` liegen allein auf der Basis rund 0,40 Prozentpunkte.
 - In `b-br-2` sind die Rohre am oberen Rand der Grube noch etwas heller als im Original. Es ist die Deckfläche des Standbilds `11still` (Zelle 16,8). Seit die Ecken ihre Normale teilen (unten), ist der Abstand kleiner, der Rest ist nicht erklärt.
-- Von den animierten Hindernissen zeichnet das Original immer auch den beweglichen Teil (`0x4a7cb0`), mit eigenem Licht aus sechs Richtungen und um `level` und `disp_x/y` aus `obstcls.ini` versetzt. Die Engine zeichnet ihn nur bei den Toren.
+- Von den animierten Hindernissen zeichnet das Original immer auch den beweglichen Teil (`0x4a7cb0`), mit eigenem Licht aus sechs Richtungen und um `level` und `disp_x/y` aus `obstcls.ini` versetzt. Die Vorschau der Engine zeichnet ihn nur bei den Toren, die Missionsansicht bei allen (unten, „Bewegung“).
 
 ## Licht, Schatten und Texturstufen (aus `rr_soft.exe` GOG 1.08 gelesen)
 
@@ -224,7 +224,7 @@ Umgesetzt in `engine/game/light.cpp` und `engine/game/preview.cpp`. Die Adressen
 
 **Farbe:** Texel * Licht / 256, Ausgabe in RGB565. Die Engine rundet das fertige Vorschaubild auf RGB565.
 
-**Flüssigkeiten** (`0x468800`): eine Zelle mit zweiter Lage, deren vier Ecken nicht alle auf Höhe 0 liegen, bekommt eine Fläche bei Höhe -60 (intern 60), Wasser und Säure mit einer Welle von 10. Sie hat keine Textur: das Original verodert eine Farbe aus einer Tabelle mit dem 16-Bit-Bildpuffer (Wasser 0,16,160, Säure 0,64,0, Eis 128,128,128 aus `adjust.ini`), heller bei mehr Bodenlicht. Direct3D 9 kann nicht verodern, deshalb addieren beide Renderer der Engine die Farbe. Die Engine zeichnet die Fläche vor den Hindernissen (das Original zuletzt) und eine halbe Einheit tiefer, sonst entscheiden die Renderer die Schnittlinie verschieden. Die Welle steht bei Zeit 0.
+**Flüssigkeiten** (`0x468800`): eine Zelle mit zweiter Lage, deren vier Ecken nicht alle auf Höhe 0 liegen, bekommt eine Fläche bei Höhe -60 (intern 60), Wasser und Säure mit einer Welle von 10. Sie hat keine Textur: das Original verodert eine Farbe aus einer Tabelle mit dem 16-Bit-Bildpuffer (Wasser 0,16,160, Säure 0,64,0, Eis 128,128,128 aus `adjust.ini`), heller bei mehr Bodenlicht. Direct3D 9 kann nicht verodern, deshalb addieren beide Renderer der Engine die Farbe. Die Engine zeichnet die Fläche vor den Hindernissen (das Original zuletzt) und eine halbe Einheit tiefer, sonst entscheiden die Renderer die Schnittlinie verschieden. In der Vorschau steht die Welle bei Zeit 0, in der Mission läuft sie (unten, „Bewegung“).
 
 **Beide Renderer gleich:** der Pixelshader `engine/gfx/light.hlsl` rundet selbst, die GPU rundet beim Schreiben sonst anders als die Software. `gfx_renderers_match` und `preview_renders_every_map` prüfen es Pixel für Pixel.
 
@@ -245,6 +245,15 @@ Offen:
 - Beide leuchten: der Texel wird in 16-Bit-Farbe bitweise mit dem Bild verodert, der Tiefenpuffer wird geprüft und nicht geschrieben (`Renderer::draw_glow`, `engine/gfx/glow.hlsl`).
 - Der Software-Rasterer des Originals bildet Texturen affin ab, ohne perspektivische Korrektur. Die Engine tut es seitdem auch, auch in der Vorschau.
 - Die Engine läuft mit festen 60 Bildern je Sekunde, das Original hat keine Grenze.
+
+**Bewegung** (`rr_soft.exe` GOG 1.08, gelesen und im Orakel gemessen, ROB-5421; umgesetzt in `rr::animate`, `engine/game/preview.cpp`):
+
+- **Welle** (`0x468800`): sie läuft mit dem Bildzähler (`0x535b30`, je Bild +1, ab Missionsstart). Phase einer Ecke in 256steln: `(Zeile + 2 * Spalte) * 64 + 2 * Zähler`, ein Umlauf dauert also 128 Bilder. Eis steht still.
+- **Animierte Hindernisse** laufen mit den Spieltakten, nicht mit den Bildern: im Orakel 10 Takte in 16 Bildern, also 5 in 8 wie bei den Robos. Der Startversatz des Originals von rund 5 Takten ist nicht nachgebaut.
+- **Lage** (`0x4a7cb0`, `0x4224f0`): Blickrichtung `Drehung * 64 + angle + 64`, Ort ist die Zellmitte plus `disp_x/y` der Drehung plus `centerX/Y` mitgedreht, `loadScale` skaliert Modell und Verschiebung. Der tiefste Punkt jedes Animationsbilds steht `level` unter der Höhe der `.map`-Zeile. `active=1` hält das erste Bild (außer `19ani`). Die Tore (`gat*`) bleiben im Standbild zu, das Öffnen gehört zu den Spielregeln. Das Material `ANI-SMOKE` wird nicht gezeichnet.
+- **Licht** (`0x4a8dd0`): sechs Seiten, Start `0,8 * AnimatedObstacleAmbient` (`animated_obstacle_static_light_mult`). Je Licht in Reichweite `v = 0,8 * 255 * (1 - d2 / Reichweite)`, bei `d2 < 0,09 * Reichweite` 255, mal Stärke und `lightMult`. `ambient=1` gibt das auf alle Seiten, sonst nach der Richtung des Lichts. Je Ecke zählen die drei zugewandten Seiten mit dem Betrag der Normale, in 16 Stufen.
+- **Vergleich** A1, Kamera und Bildzähler wie im Original, ohne Anzeige und Zeiger. Weil A1 kein animiertes Hindernis hat, standen für den ersten Punkt fünf davon in der Kartenkopie des Orakels. Startansicht (Bild 653): abweichende Pixel 15,96 % ohne Bewegung, 12,13 % mit; auf den Pixeln der beweglichen Teile 64,9 % und 15,9 %. Säurebecken (Kamera 2000, 1250, Bild 834): 10,73 % und 10,21 %, 32 Bilder später 8,21 %. Die Änderung über 32 Bilder korreliert mit 0,80. Der Rest liegt in der Flüssigkeit (dort 14 bis 18 %, sonst 2,4 %), **vermutet** vor allem, weil die Engine addiert statt zu verodern.
+- **Nicht nachgebaut:** dynamisches Licht (Geschosse) auf beweglichen Teilen und Schatten beweglicher Teile.
 
 **Zeilen und Texel** (`rr_soft.exe` GOG 1.08, gelesen und am Bild verglichen, ROB-5405):
 

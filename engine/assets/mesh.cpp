@@ -172,6 +172,18 @@ Animation parse_animation(const std::vector<uint8_t>& data) {
     return animation;
 }
 
+std::array<float, 3> frame_vertex(const MeshObject& part, const std::array<float, 12>& frame,
+                                  const MeshVertex& vertex) {
+    const float d[3] = {vertex.x - part.point[0], vertex.y - part.point[1], vertex.z - part.point[2]};
+    float local[3];
+    for (int i = 0; i < 3; ++i)
+        local[i] = d[0] * part.matrix[3 * i] + d[1] * part.matrix[3 * i + 1] + d[2] * part.matrix[3 * i + 2];
+    std::array<float, 3> at;
+    for (int i = 0; i < 3; ++i)
+        at[i] = local[0] * frame[i] + local[1] * frame[3 + i] + local[2] * frame[6 + i] + frame[9 + i];
+    return at;
+}
+
 Model load_model(const PakSet& paks, const std::string& path) {
     const std::string sidecar = path.substr(0, path.rfind('.')) + ".txt";
     return parse_mesh(paks.read(path), paks.contains(sidecar) ? paks.read(sidecar) : std::vector<uint8_t>());

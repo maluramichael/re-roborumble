@@ -4,7 +4,9 @@
 #include <cctype>
 #include <climits>
 #include <cmath>
+#include <limits>
 #include <map>
+#include <memory>
 #include <sstream>
 #include <stdexcept>
 
@@ -166,10 +168,10 @@ bool flooded(const Ground& ground, int x, int y) {
     return false;
 }
 
-// The surface of a liquid in a cell: flat, a little below the ground of level 0, waving (still here, at time 0; ice
-// does not) and the brighter the more light its corner gets. A corner on level 0 is the shore and gets the least. The
-// original ORs the colour onto the ground in 16 bit; Direct3D 9 cannot, so both backends add it.
-void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int y) {
+// The surface of a liquid in a cell: flat, a little below the ground of level 0, waving (ice does not; a wave runs
+// through in 128 pictures) and the brighter the more light its corner gets. A corner on level 0 is the shore and gets
+// the least. The original ORs the colour onto the ground in 16 bit; Direct3D 9 cannot, so both backends add it.
+void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int y, int frame) {
     const auto level = [&](int cx, int cy) -> int {
         if (ground.levels.empty() || cx >= ground.width || cy >= ground.height) return 0;
         return ground.levels[static_cast<size_t>(cy) * ground.width + cx];
@@ -177,7 +179,7 @@ void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int
     const bool ice = ground.liquid[static_cast<size_t>(y) * ground.width + x] == kIce;
     const auto corner = [&](int dx, int dy) {
         const int cx = x + dx, cy = y + dy;
-        const float wave = ice ? 0.0f : std::sin((cy + 2 * cx) * 64 * kTurn);
+        const float wave = ice ? 0.0f : std::sin((((cy + 2 * cx) * 64 + frame * 2) & 255) * kTurn);
         const uint32_t light =
             ground.light.empty() ? 0xFFFFFF : ground.light[static_cast<size_t>(cy) * (ground.width + 1) + cx];
         const float factor = level(cx, cy) == 0 ? 0.0f : ice ? 1.0f : 0.7f + 0.15f * wave;
@@ -288,7 +290,99 @@ void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, std::vecto
     }
 }
 
+// The part of an animated class that moves.
+struct Moving {
+    Model model;
+    Animation animation;
+};
+
+// One animated obstacle of the map (rr_soft.exe 0x4a7cb0).
+struct Mover {
+    std::shared_ptr<const Moving> what;
+    std::vector<size_t> batches;  // of its materials, none for one that is not drawn
+    float x, y, z, cos, sin, scale;
+    bool resting;  // a gate, closed as long as no switch opens it
+    SideLight light;
+};
+
+constexpr size_t kNotDrawn = static_cast<size_t>(-1);
+
+void add_mover(std::vector<Scene::Batch>& batches, const Mover& mover, int tick) {
+    const Model& model = mover.what->model;
+    const Animation& animation = mover.what->animation;
+    const auto& frame = animation.frames[mover.resting ? 0 : tick % animation.frames.size()];
+    std::vector<std::vector<Position>> parts(model.objects.size());
+    float lowest = std::numeric_limits<float>::max();
+    for (size_t i = 0; i < model.objects.size(); ++i) {
+        const MeshObject& part = model.objects[i];
+        const auto name = std::find(animation.objects.begin(), animation.objects.end(), part.name);
+        if (marker(part) || name == animation.objects.end()) continue;
+        for (const MeshVertex& v : part.vertices) {
+            const Position at = frame_vertex(part, frame[name - animation.objects.begin()], v);
+            parts[i].push_back({at[0] * mover.scale, at[1] * mover.scale, at[2] * mover.scale});
+            lowest = std::min(lowest, parts[i].back()[2]);
+        }
+    }
+    // Into the map: x and y of the model are mirrored as they are turned.
+    const auto turned = [&](const Position& v) {
+        return Position{mover.cos * v[0] + mover.sin * v[1], mover.sin * v[0] - mover.cos * v[1], v[2]};
+    };
+    for (size_t i = 0; i < model.objects.size(); ++i) {
+        const MeshObject& part = model.objects[i];
+        const std::vector<Position>& corners = parts[i];
+        if (corners.empty()) continue;
+        std::vector<Position> normals(corners.size());
+        for (const Face& face : part.faces) {
+            const Position &a = corners.at(face.vertex[0]), &b = corners.at(face.vertex[1]),
+                           &c = corners.at(face.vertex[2]);
+            const Position u{b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v{c[0] - a[0], c[1] - a[1], c[2] - a[2]};
+            const Position n{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
+            const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            if (length <= 1e-5f) continue;
+            for (const uint16_t index : face.vertex)
+                for (int k = 0; k < 3; ++k) normals[index][k] += n[k] / length;
+        }
+        std::vector<Scene::Point> points;
+        points.reserve(corners.size());
+        for (size_t k = 0; k < corners.size(); ++k) {
+            const Position at = turned(corners[k]);
+            Position n = turned(normals[k]);
+            const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+            if (length > 0) n = {n[0] / length, n[1] / length, n[2] / length};
+            points.push_back({mover.x + at[0], mover.y + at[1], mover.z + at[2] - lowest, part.vertices[k].u,
+                              part.vertices[k].v, shine_of(mover.light, n)});
+        }
+        for (const Face& face : part.faces) {
+            if (face.material >= mover.batches.size() || mover.batches[face.material] == kNotDrawn) continue;
+            for (const uint16_t index : face.vertex)
+                batches[mover.batches[face.material]].points.push_back(points[index]);
+        }
+    }
+}
+
 }  // namespace
+
+struct Motion {
+    Ground ground;                       // without its textures
+    std::map<uint32_t, size_t> liquids;  // batch of each colour
+    std::vector<size_t> moving;          // batches of the movers
+    std::vector<Mover> movers;
+};
+
+void animate(Scene& scene, int frame, int tick) {
+    if (!scene.motion) return;
+    const Motion& motion = *scene.motion;
+    for (const auto& liquid : motion.liquids) scene.batches[liquid.second].points.clear();
+    const Ground& ground = motion.ground;
+    for (int y = 0; y < ground.height; ++y)
+        for (int x = 0; x < ground.width; ++x)
+            if (flooded(ground, x, y))
+                add_liquid(
+                    scene.batches[motion.liquids.at(ground.liquid[static_cast<size_t>(y) * ground.width + x])].points,
+                    ground, x, y, frame);
+    for (const size_t batch : motion.moving) scene.batches[batch].points.clear();
+    for (const Mover& mover : motion.movers) add_mover(scene.batches, mover, tick);
+}
 
 std::vector<Camera> parse_seq(const std::string& text) {
     std::istringstream in(text);
@@ -321,7 +415,10 @@ Scene::Batch make_batch(Renderer& renderer, const Image& image) {
     return {texture, {}, second, image.width, image.height};
 }
 
-void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
+namespace {
+
+// Returns the batch of each liquid colour.
+std::map<uint32_t, size_t> ground_batches(Scene& scene, const Ground& ground, Renderer& renderer) {
     const size_t first = scene.batches.size();
     for (const Image& texture : ground.textures)
         scene.batches.push_back(make_batch(renderer, texture.pixels.empty() ? Image{1, 1, {0xFF000000u}} : texture));
@@ -341,9 +438,16 @@ void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
                 scene.batches.push_back(std::move(batch));
             }
             // ponytail: what stands in a liquid is not tinted; the original draws liquids last of all.
-            add_liquid(scene.batches[found->second].points, ground, x, y);
+            add_liquid(scene.batches[found->second].points, ground, x, y, 0);
         }
     scene.ground = scene.batches.size();
+    return liquids;
+}
+
+}  // namespace
+
+void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
+    ground_batches(scene, ground, renderer);
 }
 
 Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer) {
@@ -377,6 +481,10 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     std::map<std::string, Loaded> models;
     Welds welds;
     std::vector<Corner> lit;
+    const auto motion = std::make_shared<Motion>();
+    std::map<std::string, std::shared_ptr<const Moving>> moving;
+    Scene parts;  // the batches of what moves, one per texture like the others
+    Textures moving_textures(parts, paks, renderer);
     for (const MapObject& object : map.objects) {
         const auto type = classes.find(lower(object.kind));
         if (type == classes.end()) continue;
@@ -401,6 +509,40 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         ShadowMask* mask = flooded(ground, object.x, object.y) ? nullptr : &shadow;
         for (const Model& model : loaded.parts)
             add_object(textures, mask, welds, lit, model, loaded.foot, object, loaded.light_mult);
+        // The moving part of the animated classes; the gates are drawn above, closed.
+        const ObstacleClass& c = type->second;
+        const std::string animation = "elements/" + c.model + ".msa";
+        if (c.still.empty() || lower(c.model).rfind("gat", 0) == 0 || !paks.contains(animation)) continue;
+        std::shared_ptr<const Moving>& what = moving[type->first];
+        if (!what)
+            what = std::make_shared<Moving>(
+                Moving{load_model(paks, "elements/" + c.model + ".msh"), parse_animation(paks.read(animation))});
+        if (what->animation.frames.empty()) continue;
+        Mover mover{what};
+        for (const Material& material : what->model.materials) {
+            if (material.name == "ANI-SMOKE") {
+                mover.batches.push_back(kNotDrawn);
+                continue;
+            }
+            const std::vector<Scene::Point>* points = &moving_textures.points("elemtxt/" + material.texture + ".3df");
+            size_t at = 0;
+            while (&parts.batches[at].points != points) ++at;
+            mover.batches.push_back(at);
+        }
+        const int turn = object.rotation & 3;
+        const float heading = ((turn * 64 + c.angle + 64) & 255) * kTurn;
+        mover.cos = std::cos(heading);
+        mover.sin = std::sin(heading);
+        mover.scale = c.scale;
+        mover.resting = c.switched && lower(c.model) != "19ani";
+        const float x = object.x * kCell + kCell / 2 + c.place[turn][0],
+                    y = object.y * kCell + kCell / 2 + c.place[turn][1], floor = -object.flags * kLevel;
+        mover.x = x + c.center_x * mover.cos - c.center_y * mover.sin;
+        mover.y = y + c.center_y * mover.cos + c.center_x * mover.sin;
+        mover.z = floor - c.level;
+        mover.light =
+            side_light(map.lights, map.settings.object_ambient, {x, y, -c.light_level}, c.light_mult, c.ambient);
+        motion->movers.push_back(std::move(mover));
     }
     for (const Corner& c : lit)
         welds.shine(c.place, object_light(map.lights, map.settings, c.at, welds.normal(c.place), c.light_mult),
@@ -418,10 +560,21 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         }
 
     Scene scene;
-    add_ground(scene, ground, renderer);
-    scene.light = std::move(ground.light);
-    scene.heights = std::move(ground.heights);
+    motion->liquids = ground_batches(scene, ground, renderer);
     for (Scene::Batch& batch : objects.batches) scene.batches.push_back(std::move(batch));
+    const size_t first = scene.batches.size();
+    for (Mover& mover : motion->movers)
+        for (size_t& batch : mover.batches)
+            if (batch != kNotDrawn) batch += first;
+    for (Scene::Batch& batch : parts.batches) {
+        motion->moving.push_back(scene.batches.size());
+        scene.batches.push_back(std::move(batch));
+    }
+    scene.light = ground.light;
+    scene.heights = ground.heights;
+    ground.textures.clear();
+    motion->ground = std::move(ground);
+    scene.motion = motion;
     return scene;
 }
 

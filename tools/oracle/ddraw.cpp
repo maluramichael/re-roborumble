@@ -234,9 +234,16 @@ void log_triangles() {
     FlushInstructionCache(GetCurrentProcess(), entry, kStolen);
 }
 
-// Words of the memory of the game as they are now, in hex and as float.
+// Words of the memory of the game as they are now, in hex and as float. "a*b" reads the pointer at a and adds b,
+// so "ac3c00*30*70" is a field of the second object of a list.
 void peek_words(const char* address, int count) {
-    const char* at = reinterpret_cast<const char*>(std::strtoul(address, nullptr, 16));
+    char* rest = nullptr;
+    const char* at = reinterpret_cast<const char*>(std::strtoul(address, &rest, 16));
+    while (*rest == '*') {
+        const char* pointer = peek<const char*>(at);
+        if (!pointer) return say("peek %s: null pointer", address);
+        at = pointer + std::strtoul(rest + 1, &rest, 16);
+    }
     for (int i = 0; i < count; ++i, at += 4)
         say("peek %p %08x %.9g", at, peek<uint32_t>(at), static_cast<double>(peek<float>(at)));
 }
