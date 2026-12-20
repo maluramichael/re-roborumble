@@ -19,10 +19,6 @@ constexpr float kCell = 200;
 // The pitch the camera keeps without free_camera, and where the flight to the base starts.
 constexpr float kLowestPitch = -35, kHighestPitch = -10, kFlightPitch = -45, kFlightHeading = 128;
 constexpr int kRingFrames = 200;
-// How high over the ground the original keeps its robots (their z, traced on the oracle).
-// ponytail: over level ground only; in water they sink with the ground, once a mission needs it.
-constexpr float kRobotZ = 10;
-
 float value(const std::map<std::string, std::string>& values, const char* key) {
     const auto found = values.find(key);
     if (found == values.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
@@ -397,8 +393,13 @@ std::pair<int, float> Mission::pose(const Robot& robot) const {
     const Part& legs = legs_.at(robot.legs);
     const int length = std::max(1, legs.loop_end - legs.loop_begin), step = (robot.stride + 1) / 2;
     const int frame = step < legs.loop_end ? step : legs.loop_begin + (step - legs.loop_begin) % length;
-    return {frame,
-            kRobotZ + legs.model.top[frame % legs.model.top.size()] + weapons_.at(robot.weapon).pivot_z + legs.pivot_z};
+    return {frame, stand(robot.x, robot.y) + legs.model.top[frame % legs.model.top.size()] +
+                       weapons_.at(robot.weapon).pivot_z + legs.pivot_z};
+}
+
+// The original keeps its robots 10 over the ground, down into water and acid (0x4498f0, traced on the oracle).
+float Mission::stand(float x, float y) const {
+    return height_at(x, y) + 10;
 }
 
 // The legs, and the weapon on their highest vertex. The original casts no shadow of them.
@@ -408,6 +409,7 @@ void Mission::draw_robots(const World& world, const View& view) {
         Part& legs = legs_.at(robot.legs);
         Part& weapon = weapons_.at(robot.weapon);
         const auto [frame, height] = pose(robot);
+        const float z = stand(robot.x, robot.y);
         const float turn = (robot.heading + 128) * kTurn;
         const float aim = turn + robot.turret * kTurn;
         // rr_soft.exe 0x43d853: for its first 768 ms a built robot is a glow, ORed into the picture at one of the 16
@@ -425,14 +427,14 @@ void Mission::draw_robots(const World& world, const View& view) {
                 put(model, picture, robot.x, robot.y, z, heading, 0, true, camera_, view, false, &skin);
             };
             if (own) {
-                glow(legs.model, frame, kRobotZ, turn, legs.glows[own]);
+                glow(legs.model, frame, z, turn, legs.glows[own]);
                 glow(weapon.model, 0, height, aim, weapon.glows[own]);
             }
             if (over) {
                 const Scene::Batch& last = weapon.glows[over][weapon.model.last];
                 std::vector<Scene::Batch> on_legs(legs.model.batches.size(), last);
                 std::vector<Scene::Batch> on_weapon(weapon.model.batches.size(), last);
-                glow(legs.model, frame, kRobotZ, turn, on_legs);
+                glow(legs.model, frame, z, turn, on_legs);
                 glow(weapon.model, 0, height, aim, on_weapon);
             }
             continue;
@@ -442,7 +444,7 @@ void Mission::draw_robots(const World& world, const View& view) {
         if (robot.has(kDefenseBonus))
             light = std::min(255u, (light >> 16 & 255) + 128) << 16 | std::min(255u, (light >> 8 & 255) + 64) << 8 |
                     (light & 255);
-        put(legs.model, frame, robot.x, robot.y, kRobotZ, turn, light, false, camera_, view);
+        put(legs.model, frame, robot.x, robot.y, z, turn, light, false, camera_, view);
         put(weapon.model, 0, robot.x, robot.y, height, aim, light, false, camera_, view);
     }
 }
@@ -454,6 +456,9 @@ void Mission::draw(float x, float y, float scale) {
     std::vector<Posed> doors;
     if (world_)
         for (const Gate& gate : world_->gates()) doors.push_back({gate.at.x, gate.at.y, gate.frame});
+    // The fans of mission A5 turn as long as they blow.
+    if (world_)
+        for (const Tile fan : world_->fans()) doors.push_back({fan.x, fan.y, world_->fan_frame()});
     animate(scene_, frames_, frames_ * 5 / 8, doors);
     draw_scene(scene_, camera_, view, renderer_, flashes());
     draw_mark(view);

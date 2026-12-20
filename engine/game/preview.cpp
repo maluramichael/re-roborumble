@@ -313,8 +313,7 @@ void add_mover(std::vector<Scene::Batch>& batches, const Mover& mover, int tick,
     const Animation& animation = mover.what->animation;
     size_t at_frame = mover.resting ? 0 : tick % animation.frames.size();
     for (const Posed& pose : posed)
-        if (mover.resting && pose.x == mover.col && pose.y == mover.row)
-            at_frame = pose.frame % animation.frames.size();
+        if (pose.x == mover.col && pose.y == mover.row) at_frame = pose.frame % animation.frames.size();
     const auto& frame = animation.frames[at_frame];
     std::vector<std::vector<Position>> parts(model.objects.size());
     float lowest = std::numeric_limits<float>::max();

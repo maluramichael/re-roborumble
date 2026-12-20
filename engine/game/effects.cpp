@@ -15,8 +15,6 @@ namespace rr {
 namespace {
 
 constexpr float kTurn = 6.2831853f / 256;
-constexpr float kRobotZ = 10;  // as in mission.cpp
-
 // Heights over the seat of the weapon, where shots leave it (chain_gun_level, guided_rocket_level, laser_level).
 constexpr float kGunLevel = 55, kRocketLevel = 100, kLaserLevel = 37;
 constexpr float kGunAhead = 103, kGunSide = 112, kGunSize = 120;  // chain_gun_displacement, _width, _size
@@ -31,8 +29,12 @@ constexpr int kBurstFrameTicks = 3;
 constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
 constexpr float kBoomRange = 1000;  // explosion_light_range
 constexpr int kShardTicks = 48;
-constexpr int kPulse = 9;                               // the weapon that shoots the pulsar
-constexpr int kEraser = 10;                             // three projectiles that light orange and leave no smoke
+constexpr int kPulse = 9;    // the weapon that shoots the pulsar
+constexpr int kEraser = 10;  // three projectiles that light orange and leave no smoke
+constexpr int kBuzzer = 11;  // a discharge from the head to the spot it was aimed at
+// buzzer_level over the weapon's ends (both ways), buzzer_width, buzzer_texture_len, buzzer_level_amplitude.
+constexpr float kZapHeight = 60, kZapHalf = 50, kZapTexture = 0.0016f, kZapJitter = 45;
+constexpr int kZapPieces = 5;
 constexpr float kPulsarLevel = 30, kPulsarSize = 1.5f;  // pulsar_level, pulsar_max_size (below pulsar_size_mult)
 constexpr float kRocketRange2 = 1500.0f * 1500, kRocketInner2 = 100.0f * 100;  // as the original sets them
 constexpr int kSoulDelay = 60, kSoulGrow = 14;                                 // soul_delay, ticks up to soul_max_scale
@@ -76,6 +78,7 @@ void Mission::load_effects(const PakSet& paks) {
     muzzle_ = whole("effect/gunfire/crossf01");
     bolt_ = whole("txt/laser1");
     pulsar_ = whole("effect/pulsar");
+    zap_ = whole("effect/buzzer");
     rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
     // The bonuses on the ground; adjust.ini: spd_bst_load_scale, booster_load_scale.
     shield_ = whole("effect/shield");
@@ -102,15 +105,16 @@ void Mission::advance_effects() {
         s.x += s.dx, s.y += s.dy, s.z += s.dz;
         s.dz -= 1.5f;
         s.turn += s.spin;
-        if (s.z >= 0) continue;
-        s.z = 0;
+        const float ground = height_at(s.x, s.y);
+        if (s.z >= ground) continue;
+        s.z = ground;
         s.dz *= -0.4f;
         s.dx *= 0.6f, s.dy *= 0.6f, s.spin *= 0.6f;
     }
 
     const std::vector<Robot>& robots = world.robots();
     for (const Shot& shot : world.shots()) {
-        if (shot.walls || shot.delay > 0 || shot.weapon == kEraser) continue;
+        if (shot.walls || shot.delay > 0 || shot.weapon == kEraser || shot.weapon == kBuzzer) continue;
         puffs_.push_back(
             {shot.x + random(8), shot.y + random(8), pose(robots[shot.from]).second + kRocketLevel + random(8), 0});
     }
@@ -121,9 +125,9 @@ void Mission::advance_effects() {
         shown_stages_[i] = b.stages;
         const float x = b.at.x * 200.0f + 100, y = b.at.y * 200.0f + 100;  // 200 to a cell
         for (int n = 0; n < kBursts; ++n)
-            bursts_.push_back({x + random(kBurstSpread), y + random(kBurstSpread), kRobotZ + kBurstHeight,
+            bursts_.push_back({x + random(kBurstSpread), y + random(kBurstSpread), stand(x, y) + kBurstHeight,
                                -static_cast<int>(noise(++seed_) % kBurstDelay)});
-        booms_.push_back({x, y, kRobotZ + 60, 0});
+        booms_.push_back({x, y, stand(x, y) + 60, 0});
         sounds_.push_back("wav/expl_bas.wav");
     }
     for (const Blast& blast : world.blasts()) {
@@ -133,9 +137,10 @@ void Mission::advance_effects() {
             continue;
         }
         for (int i = 0; i < kBursts; ++i)
-            bursts_.push_back({blast.x + random(kBurstSpread), blast.y + random(kBurstSpread), kRobotZ + kBurstHeight,
+            bursts_.push_back({blast.x + random(kBurstSpread), blast.y + random(kBurstSpread),
+                               stand(blast.x, blast.y) + kBurstHeight,
                                -static_cast<int>(noise(++seed_) % kBurstDelay)});
-        booms_.push_back({blast.x, blast.y, kRobotZ + 60, 0});
+        booms_.push_back({blast.x, blast.y, stand(blast.x, blast.y) + 60, 0});
 
         // Legs and weapon fall apart into the objects of their meshes.
         // ponytail: speed and gravity are chosen by eye, and the parts trail no fire as in the original.
@@ -169,7 +174,7 @@ void Mission::advance_effects() {
             }
         };
         const float turn = (robot.heading + 128) * kTurn;
-        shatter(legs_.at(robot.legs).model, frame, kRobotZ, turn);
+        shatter(legs_.at(robot.legs).model, frame, stand(robot.x, robot.y), turn);
         shatter(weapons_.at(robot.weapon).model, 0, height, turn + robot.turret * kTurn);
     }
 }
@@ -179,7 +184,8 @@ std::vector<Flash> Mission::flashes() const {
     std::vector<Flash> out;
     if (!world_) return out;
     for (const Shot& shot : world_->shots()) {
-        if (shot.delay > 0) continue;
+        // ponytail: the buzzer lights no ground, the original's buzzer_light_* is not read yet.
+        if (shot.delay > 0 || shot.weapon == kBuzzer) continue;
         // A rocket flashes yellow, one in four red. ponytail: by its shooter, the original draws it at random.
         const bool blue = shot.walls && shot.weapon != kPulse;  // pulsar_flash_color is yellow
         const uint32_t rocket = shot.weapon == kEraser ? 0xFF8000u : shot.from % 4 == 3 ? 0xFF0000u : 0xFFFF00u;
@@ -193,7 +199,7 @@ std::vector<Mission::Lamp> Mission::lamps() const {
     std::vector<Lamp> out;
     if (!world_) return out;
     for (const Shot& shot : world_->shots())
-        if (!shot.walls && shot.delay == 0)
+        if (!shot.walls && shot.delay == 0 && shot.weapon != kBuzzer)
             out.push_back({shot.x, shot.y, pose(world_->robots()[shot.from]).second + kRocketLevel, 255, 180, 0,
                            kRocketRange2, kRocketInner2});
     for (const Spot& boom : booms_) {
@@ -263,11 +269,11 @@ void Mission::draw_effects(const View& view) {
     // defense bonus on the map (100) and around the robot that has taken it, up to the top of its weapon (0x43f6a4; the
     // top is where 0x433cd0 has drawn the highest vertex).
     const auto rings = [&](float x, float y, float high) {
+        const float low = stand(x, y);
         for (int k = 0; k < 3; ++k) {
             const float swing = std::sin((frames_ * 2 + k * 0x30 & 255) * kTurn);
             const float half = (1 - std::fabs(swing)) * 40 + 80;
-            quad(shield_, 0, {x, y, (high + kRobotZ) / 2 + (high - kRobotZ) / 2 * swing}, {half, 0, 0}, {0, half, 0},
-                 0xFFFFFF);
+            quad(shield_, 0, {x, y, (high + low) / 2 + (high - low) / 2 * swing}, {half, 0, 0}, {0, half, 0}, 0xFFFFFF);
         }
     };
 
@@ -279,10 +285,10 @@ void Mission::draw_effects(const View& view) {
         const int cell = static_cast<int>(i), row = cell / grid.width;
         const float x = static_cast<float>(cell % grid.width * 200 + 100), y = static_cast<float>(row * 200 + 100);
         if (bonus == kSpeedBonus)
-            put(speed_bonus_, 0, x, y, kRobotZ, (frames_ * 4 & 255) * kTurn, 0x808080, true, camera_, view);
+            put(speed_bonus_, 0, x, y, stand(x, y), (frames_ * 4 & 255) * kTurn, 0x808080, true, camera_, view);
         if (bonus == kWeaponBonus)
-            put(weapon_bonus_, 0, x, y, kRobotZ, (frames_ & 255) * kTurn, 0xFFFFFF, true, camera_, view);
-        if (bonus == kDefenseBonus) rings(x, y, 100);
+            put(weapon_bonus_, 0, x, y, stand(x, y), (frames_ & 255) * kTurn, 0xFFFFFF, true, camera_, view);
+        if (bonus == kDefenseBonus) rings(x, y, height_at(x, y) + 100);
     }
 
     const std::vector<Robot>& robots = world_->robots();
@@ -310,14 +316,14 @@ void Mission::draw_effects(const View& view) {
         if (r.has(kWeaponBonus)) {
             const float out = -camera_.z, part = 0.15f;
             const std::array<float, 3> eye{camera_.x + out * st * sh, camera_.y + out * st * ch, out * ct};
-            board(
-                aura_, 0,
-                {r.x + (eye[0] - r.x) * part, r.y + (eye[1] - r.y) * part, (kRobotZ + 70) * (1 - part) + eye[2] * part},
-                80 + 7.5f * std::sin((frames_ * 8 & 255) * kTurn), 0xFFFFFF);
+            board(aura_, 0,
+                  {r.x + (eye[0] - r.x) * part, r.y + (eye[1] - r.y) * part,
+                   (stand(r.x, r.y) + 70) * (1 - part) + eye[2] * part},
+                  80 + 7.5f * std::sin((frames_ * 8 & 255) * kTurn), 0xFFFFFF);
         }
         if (r.struck)
-            board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count, {r.x, r.y, kRobotZ + kSparkHeight},
-                  kSparkHalf, 0xFFFFFF);
+            board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count,
+                  {r.x, r.y, stand(r.x, r.y) + kSparkHeight}, kSparkHalf, 0xFFFFFF);
         // Every other picture, two muzzles with two crossed squares each, growing and fading with the shooting.
         if (r.fired < 0 || (frames_ & 1) == 0) continue;
         const uint32_t flicker = noise(static_cast<uint32_t>(frames_ * 31 + i));
@@ -339,6 +345,41 @@ void Mission::draw_effects(const View& view) {
 
     for (const Shot& shot : world_->shots()) {
         if (shot.delay > 0) continue;
+        // rr_soft.exe 0x4a0250: a flickering ribbon in pieces, new with every picture.
+        if (shot.weapon == kBuzzer) {
+            const Robot& r = robots[shot.from];
+            const std::array<float, 3> from{r.x, r.y, stand(r.x, r.y) + kZapHeight},
+                to{shot.x, shot.y, stand(shot.x, shot.y) + kZapHeight};
+            const float bx = to[0] - from[0], by = to[1] - from[1], far = std::max(1.0f, std::hypot(bx, by));
+            const float ax = -by / far, ay = bx / far;
+            const uint32_t light = grey(192 + static_cast<int>(63 * std::sin((frames_ * 64 & 255) * kTurn)));
+            std::array<float, 3> last = from;
+            for (int k = 1; k <= kZapPieces; ++k) {
+                const float t = static_cast<float>(k) / kZapPieces;
+                std::array<float, 3> at{from[0] + bx * t, from[1] + by * t, from[2] + (to[2] - from[2]) * t};
+                if (k < kZapPieces) {
+                    const uint32_t shake = noise(static_cast<uint32_t>(frames_ * 16 + k));
+                    const float aside = (static_cast<int>(shake & 15) - 8) * 0.00625f * far;
+                    at[0] += ax * aside, at[1] += ay * aside;
+                    at[2] += (static_cast<int>(shake >> 4 & 15) - 8) / 8.0f * kZapJitter;
+                }
+                const float u = far * kZapTexture, shift = (frames_ * 32 & 255) / 256.0f;
+                const float begin = shift + u * (k - 1), end = shift + u * k;
+                const auto corner = [&](const std::array<float, 3>& p, float side, float along) {
+                    return Scene::Point{p[0] + ax * side * kZapHalf,
+                                        p[1] + ay * side * kZapHalf,
+                                        p[2],
+                                        along,
+                                        (1 - side) * 0.5f,
+                                        light};
+                };
+                const Scene::Point a = corner(last, 1, begin), b = corner(at, 1, end), c = corner(at, -1, end),
+                                   d = corner(last, -1, begin);
+                zap_.batch.points.insert(zap_.batch.points.end(), {a, b, c, a, c, d});
+                last = at;
+            }
+            continue;
+        }
         // The two beams of the boosted laser, from beside the head to the spot they burn.
         if (shot.beam) {
             const Robot& r = robots[shot.from];
@@ -367,7 +408,7 @@ void Mission::draw_effects(const View& view) {
             // (rr_soft.exe 0x4928a0).
             const float across = kPulsarSize * 100,
                         along = kPulsarSize * (100 + 40 * std::sin((frames_ * 16 & 255) * kTurn));
-            quad(pulsar_, 0, {shot.x, shot.y, kRobotZ + kPulsarLevel}, {-ay * across, ax * across, 0},
+            quad(pulsar_, 0, {shot.x, shot.y, stand(shot.x, shot.y) + kPulsarLevel}, {-ay * across, ax * across, 0},
                  {ax * along, ay * along, 0}, grey(128 + (frames_ * 8 & 127)));
             continue;
         }
@@ -419,11 +460,11 @@ void Mission::draw_effects(const View& view) {
                 batch.adding = false;
             }
         };
-        ghost(legs_.at(r.legs).model, frame, kRobotZ, turn);
+        ghost(legs_.at(r.legs).model, frame, stand(r.x, r.y), turn);
         ghost(weapons_.at(r.weapon).model, 0, height, turn + r.turret * kTurn);
     }
 
-    for (Sprite* sprite : {&muzzle_, &spark_, &bolt_, &pulsar_, &smoke_, &glow_, &fire_, &shield_, &aura_}) {
+    for (Sprite* sprite : {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &smoke_, &glow_, &fire_, &shield_, &aura_}) {
         draw_batch(sprite->batch, camera_, view, false, renderer_);
         sprite->batch.points.clear();
     }
