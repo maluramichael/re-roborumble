@@ -318,8 +318,8 @@ struct Autopilot {
     bool click_cell(rr::Tile cell) {
         scroll_to(cell.x * 200.0f + 100, cell.y * 200.0f + 100);
         for (const auto [dx, dy] : {std::pair{100, 100}, {50, 50}, {150, 50}, {50, 150}, {150, 150}}) {
-            const std::array<float, 3> at = rr::project(mission().camera(), rr::game_view(0, 0, 1),
-                                                        cell.x * 200.0f + dx, cell.y * 200.0f + dy, 0);
+            const std::array<float, 3> at =
+                rr::project(mission().camera(), rr::game_view(0, 0, 1), cell.x * 200.0f + dx, cell.y * 200.0f + dy, 0);
             const int x = static_cast<int>(at[0]), y = static_cast<int>(at[1]);
             bool covered = at[2] <= 0 || x < 8 || y < 8 || x > 631 || y > 471;
             for (const rr::Robot& r : world().robots()) {
