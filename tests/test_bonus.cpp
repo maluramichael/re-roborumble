@@ -153,8 +153,8 @@ RE_TEST_DATA(an_eraser_shoots_through_a_wall_near_its_target) {
         rr::Tile wall{-1, -1};
         for (int y = 1; wall.x < 0 && y < grid.height - 1; ++y)
             for (int x = 3; wall.x < 0 && x < grid.width - 3; ++x) {
-                bool clear = !grid.free({x, y}, rr::kTaken) && grid.free({x - 1, y}, rr::kTaken) &&
-                             grid.free({x + 1, y}, rr::kTaken);
+                bool clear = !grid.free({x, y}, rr::kTaken) && grid.free({x - 1, y}, rr::legs_mask(0)) &&
+                             grid.free({x + 1, y}, rr::legs_mask(0));
                 for (const rr::Robot& r : world.robots())
                     clear &= std::abs(tile_of(r).x - x) + std::abs(tile_of(r).y - y) >= 12;
                 for (int p = 0; p < 2; ++p)

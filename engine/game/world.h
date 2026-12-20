@@ -209,6 +209,13 @@ struct Gate {
     int frame = 0, frames = 1, open_frame = 0, shut_frame = 0;  // of the animation of the doors
 };
 
+// A robot the magnetic head has thrown, on its way.
+struct Throw {
+    size_t victim, from;
+    float dx, dy, speed;  // the direction and what it does of it in a tick
+    bool kill;            // the thrower has the weapon bonus
+};
+
 struct Order {
     int weapon, legs, ticks_left;
     int booster = -1;
@@ -271,6 +278,12 @@ public:
     // The cells of the map with the robots on them.
     const Grid& grid() const { return grid_; }
     const std::vector<Gate>& gates() const { return gates_; }
+    // The fans of mission A5: where they stand, how hard they blow (0 to blower_max_speed) and the ticks they have run.
+    const std::vector<Tile>& fans() const { return fans_; }
+    int wind() const { return wind_; }
+    int fan_frame() const { return fan_frame_; }
+    // How far the ground under a point lies below the level ground.
+    float depth(float x, float y) const;
 
 private:
     bool owns(Upgrade upgrade) const { return (bought_.upgrades >> upgrade & 1) != 0; }
@@ -321,6 +334,16 @@ private:
     void guard(int robot);
     void patrol(int robot);
     void settle();
+    // engine/game/hazards.cpp
+    void load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini);
+    void set_the_stage();
+    bool soaks(const Robot& robot) const;
+    bool room(float x, float y, size_t robot, float radius) const;
+    void blow_fans();
+    void fling();
+    void zap(const Shot& shot);
+    void discharge(Tile start, size_t by);
+    void red_star_6();
     void load_gates(const PakSet& paks, const Map& map);
     void move_gates();
 
@@ -330,6 +353,7 @@ private:
     std::array<std::deque<Order>, kPlayers> orders_;
     std::array<MainBase, kPlayers> bases_{};
     Order next_{};  // what the computer builds next, weapon 0 for nothing
+    int waits_ = 0;  // thinks the computer of mission A6 still lets pass
     int level_;
     std::vector<Wave> waves_;
     int recharge_speed_ = 0, recharge_timeout_ = 0;  // of a base left alone
@@ -361,6 +385,17 @@ private:
     int damage_ = 100;                      // percent of the firepower that is taken off
     int base_reload_ = 100;                 // base_reload_time, percent
     int mine_ticks_ = 0, mine_damage_ = 0;  // mine_timeout and mine_base_damage
+    // hazards.cpp
+    std::vector<uint8_t> levels_;  // the height steps of the corners of the cells
+    std::array<int, kParts> wade_{};
+    int acid_damage_ = 0;
+    std::vector<Tile> fans_;
+    int wind_ = 0, fan_frame_ = 0, wind_max_ = 1;
+    float wind_north_ = 0, wind_south_ = 0, robot_radius_ = 0;
+    std::vector<Throw> throws_;
+    int throw_damage_ = 0, crash_damage_ = 0, magnet_base_ = 0;
+    float throw_speed_ = 0, throw_slows_ = 0, throw_radius_ = 0;
+    int zap_damage_ = 0, zap_water_ = 0, zap_ticks_ = 0, zap_delay_ = 0, zap_range_ = 0;
     std::vector<Shot> shots_;
     std::vector<Blast> blasts_;
     std::vector<Soul> souls_;

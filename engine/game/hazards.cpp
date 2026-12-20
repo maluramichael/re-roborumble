@@ -1,0 +1,214 @@
+// What hurts or moves a robot besides a shot: acid and water, the fans of mission A5, the throw of the magnetic head
+// and the discharge of the buzzer. Read from rr_soft.exe (docs/exploration.md, "Wasser, Säure und Gebläse").
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <stdexcept>
+#include <string>
+
+#include "assets/text.h"
+#include "game/world.h"
+
+namespace rr {
+namespace {
+
+constexpr float kCell = 200, kLevel = 75;
+constexpr float kRobotZ = 10;                // how high over the ground a robot stands (0x4498f0)
+constexpr float kAcidDepth = 5;              // further below the level ground than this the acid bites (0x439f80)
+constexpr Tile kFanSwitch{22, 33};           // of mission A5 (0x4f86a0)
+constexpr Tile kFans[4] = {{5, 29}, {13, 29}, {22, 27}, {36, 27}};  // its "19ani" (0x4f8910)
+constexpr int kKill = 10000000;              // of a throw with the weapon bonus
+constexpr float kThrowUnder = 0.001f;        // a throw slower than this is over
+
+Tile cell(float x, float y) {
+    return {static_cast<int>(x) / 200, static_cast<int>(y) / 200};
+}
+
+}  // namespace
+
+void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini) {
+    const std::map<std::string, std::string> adjust = ini_values(adjust_ini);
+    const auto value = [&](const char* key) {
+        const auto found = adjust.find(key);
+        if (found == adjust.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
+        return static_cast<float>(std::atof(found->second.c_str()));
+    };
+    acid_damage_ = static_cast<int>(value("acid_damage"));
+    wind_max_ = static_cast<int>(value("blower_max_speed"));
+    wind_north_ = value("blower_y");
+    wind_south_ = value("blower_y2");
+    robot_radius_ = value("robot_radius");
+    throw_damage_ = static_cast<int>(value("magneton_damage"));
+    crash_damage_ = static_cast<int>(value("magneton_jebut_damage"));
+    magnet_base_ = static_cast<int>(value("magnetic_damage"));
+    throw_speed_ = value("small_magnet_hspeed");
+    throw_slows_ = value("small_magnet_hdecel");
+    throw_radius_ = value("illegal_pos_radius");
+    zap_damage_ = static_cast<int>(value("buzzer_damage"));
+    zap_water_ = static_cast<int>(value("buzzer_water_damage"));
+    zap_ticks_ = static_cast<int>(value("buzzer_shoot_timeout"));
+    zap_delay_ = static_cast<int>(value("buzzer_const_frame"));
+    zap_range_ = static_cast<int>(value("boostered_buzzer_range"));
+    for (int i = 0; i < kParts; ++i) {
+        const auto legs = ini_values(reflux_ini, "Legs" + std::to_string(i));
+        const auto found = legs.find("MaxWaterLevel");
+        wade_[i] = found == legs.end() ? 0 : std::atoi(found->second.c_str());  // 0x442e00
+    }
+}
+
+// The same ground the picture is drawn with: the height steps of the corners, 75 each (0x4494f0).
+float World::depth(float x, float y) const {
+    const float cx = std::min(std::max(x / kCell, 0.0f), grid_.width - 1.001f);
+    const float cy = std::min(std::max(y / kCell, 0.0f), grid_.height - 1.001f);
+    const int column = static_cast<int>(cx), row = static_cast<int>(cy);
+    const float fx = cx - column, fy = cy - row;
+    const uint8_t* upper = &levels_[static_cast<size_t>(row) * grid_.width + column];
+    const uint8_t* lower = upper + grid_.width;
+    return kLevel * ((upper[0] * (1 - fx) + upper[1] * fx) * (1 - fy) + (lower[0] * (1 - fx) + lower[1] * fx) * fy);
+}
+
+// rr_soft.exe 0x439f80: acid bites a robot that is down in it, water one whose legs do not wade that deep. Such a robot
+// does nothing else in the tick.
+bool World::soaks(const Robot& robot) const {
+    const uint32_t flags = grid_.at(cell(robot.x, robot.y));
+    const float below = depth(robot.x, robot.y) - kRobotZ;
+    if ((flags & kAcid) != 0 && below > kAcidDepth) return true;
+    if ((flags & kWater) == 0 || below < 0) return false;
+    const int deep = 1 + ((flags & 0x10000) != 0) + ((flags & 0x20000) != 0) + ((flags & 0x1000000) != 0);
+    return deep > wade_[robot.legs];
+}
+
+// rr_soft.exe 0x4f90e0: while a robot stands on the switch the wind grows by one a tick, else it drops by one. A fan
+// pushes what is north of it further north and what is south of it further south, into water and acid as well, but not
+// onto a taken cell or another robot.
+// ponytail: the order among the fans and the robots' own ticks is not read; they blow first here.
+void World::blow_fans() {
+    if (fans_.empty()) return;
+    const bool pressed = std::any_of(robots_.begin(), robots_.end(),
+                                     [](const Robot& r) { return !r.dead && cell(r.x, r.y) == kFanSwitch; });
+    wind_ += pressed ? wind_ < wind_max_ : -(wind_ > 0);
+    if (wind_ == 0) return;
+    ++fan_frame_;
+    for (size_t i = 0; i < robots_.size(); ++i) {
+        for (const Tile fan : fans_) {
+            Robot& r = robots_[i];
+            const Tile at = cell(r.x, r.y);
+            if (r.dead || at.x < fan.x || at.x > fan.x + 1) continue;
+            const bool north = at.y >= fan.y - 20 && at.y < fan.y, south = at.y >= fan.y + 3 && at.y <= fan.y + 11;
+            if (!north && !south) continue;
+            const float y = r.y + (north ? wind_north_ : wind_south_) * wind_ / wind_max_;
+            unmark(static_cast<int>(i));
+            if (room(r.x, y, i, robot_radius_)) {
+                r.y = y;
+                // North of a fan the walk ends too (the call of the legs there, not in the south).
+                if (north) r.stepping = false, r.next = -1;
+            }
+            mark(static_cast<int>(i));
+        }
+    }
+}
+
+// Whether robots()[robot], taken off the grid, can be at (x, y): a free cell and no other robot within the radius.
+bool World::room(float x, float y, size_t robot, float radius) const {
+    const Tile at = cell(x, y);
+    if (x < 0 || y < 0 || !grid_.inside(at) || (grid_.at(at) & kTaken) != 0) return false;
+    return std::none_of(robots_.begin(), robots_.end(), [&](const Robot& o) {
+        return !o.dead && &o != &robots_[robot] && (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < radius * radius;
+    });
+}
+
+// rr_soft.exe 0x497080: a robot the magnetic head has hit flies away from it, slower each tick. What it runs into
+// hurts it once more, with the weapon bonus of the thrower it is destroyed by that.
+// ponytail: the hop and the spin are not drawn; the bounces never end a flight earlier than its speed does.
+void World::fling() {
+    for (size_t i = 0; i < throws_.size(); ++i) {
+        Throw& t = throws_[i];
+        Robot& r = robots_[t.victim];
+        const float x = r.x + t.dx * t.speed, y = r.y + t.dy * t.speed;
+        bool over = r.dead;
+        if (!over) {
+            const bool thrower = !robots_[t.from].dead;
+            if (thrower) unmark(static_cast<int>(t.from));
+            unmark(static_cast<int>(t.victim));
+            bool clear = x >= 0 && y >= 0 && x <= (grid_.width - 1) * kCell && y < (grid_.height - 1) * kCell;
+            for (const Tile o : {Tile{0, 0}, Tile{-1, 0}, Tile{1, 0}, Tile{0, -1}, Tile{0, 1}}) {
+                const Tile at = cell(x + o.x * throw_radius_, y + o.y * throw_radius_);
+                clear = clear && grid_.inside(at) && (grid_.at(at) & kTaken) == 0;
+            }
+            if (clear) r.x = x, r.y = y, r.stepping = false, r.next = -1;
+            mark(static_cast<int>(t.victim));
+            if (thrower) mark(static_cast<int>(t.from));
+            if (!clear) hurt(static_cast<int>(t.victim), t.kill ? kKill : crash_damage_, t.from);
+            t.speed += throw_slows_;
+            over = !clear || t.speed < kThrowUnder;
+        }
+        if (over) throws_.erase(throws_.begin() + i--);
+    }
+}
+
+// rr_soft.exe 0x49fe70: a tick of a discharge. Every enemy on the line from the buzzer to where it aimed is hit, and a
+// base there; one that stands in water passes it on.
+void World::zap(const Shot& shot) {
+    const Robot& from = robots_[shot.from];
+    int x = static_cast<int>(from.x) / 50, y = static_cast<int>(from.y) / 50;
+    const int goal_x = static_cast<int>(shot.x) / 50, goal_y = static_cast<int>(shot.y) / 50;
+    const int dx = std::abs(goal_x - x), dy = std::abs(goal_y - y);
+    const int sx = goal_x < x ? -1 : 1, sy = goal_y < y ? -1 : 1;
+    const int major = std::max(dx, dy), minor = std::min(dx, dy);
+    int error = 2 * minor - major, last = -1;
+    for (int i = 0; i <= major; ++i) {
+        const int there = occupant_[(y / 4) * grid_.width + x / 4];
+        if (there >= 0 && there != last && robots_[there].player != shot.player) {
+            hurt(there, zap_damage_, shot.from);
+            discharge(cell(robots_[there].x, robots_[there].y), shot.from);
+        }
+        last = there;
+        if (error >= 0) {
+            x += sx;
+            y += sy;
+            error += 2 * (minor - major);
+        } else {
+            (dx >= dy ? x : y) += dx >= dy ? sx : sy;
+            error += 2 * minor;
+        }
+    }
+    hit_base(shot.x, shot.y, shot.player, zap_damage_);
+}
+
+// rr_soft.exe 0x49f638: through the connected water, diagonally too, to every robot that stands in it.
+void World::discharge(Tile start, size_t by) {
+    if ((grid_.at(start) & kWater) == 0) return;
+    std::vector<bool> seen(grid_.flags.size());
+    std::vector<Tile> queue{start};
+    seen[start.y * grid_.width + start.x] = true;
+    for (size_t i = 0; i < queue.size(); ++i) {
+        const Tile t = queue[i];
+        const int there = occupant_[t.y * grid_.width + t.x];
+        if (there >= 0 && cell(robots_[there].x, robots_[there].y) == t) hurt(there, zap_water_, by);
+        for (const int dy : {-1, 0, 1})
+            for (const int dx : {-1, 0, 1}) {
+                const Tile n{t.x + dx, t.y + dy};
+                if (!grid_.inside(n) || seen[n.y * grid_.width + n.x] || (grid_.at(n) & kWater) == 0) continue;
+                seen[n.y * grid_.width + n.x] = true;
+                queue.push_back(n);
+            }
+    }
+}
+
+// What the code of missions A5 and A6 puts on their maps.
+void World::set_the_stage() {
+    if (level_ == 5) {
+        fans_.assign(std::begin(kFans), std::end(kFans));
+        // 0x4f8910, 0x4f8740: six spider buzzers with the range booster and the weapon bonus. They never move.
+        for (const Tile at : {Tile{7, 10}, Tile{13, 11}, Tile{18, 11}, Tile{25, 11}, Tile{34, 11}, Tile{42, 11}}) {
+            place(1, 11, 11, at, kRangeBooster);
+            robots_.back().bonuses |= 1 << kWeaponBonus;
+        }
+    }
+    if (level_ == 6) {  // 0x4f9d20
+        drop_bonus(kDefenseBonus, {9, 3});
+        drop_bonus(kWeaponBonus, {42, 30});
+    }
+}
+
+}  // namespace rr

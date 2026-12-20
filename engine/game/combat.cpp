@@ -1,7 +1,7 @@
 // The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage and how the mission
 // ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
-// ponytail: only seven heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 8 laser,
-// 9 pulse gun, 10 eraser); the other parts come with the missions that need them.
+// ponytail: only nine heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 5 magnet,
+// 8 laser, 9 pulse gun, 10 eraser, 11 buzzer); the other parts come with the missions that need them.
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -17,7 +17,8 @@ namespace {
 
 constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
-constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kMines = 3, kLaser = 8, kPulse = 9, kEraser = 10;
+constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kMines = 3, kMagnet = 5, kLaser = 8, kPulse = 9, kEraser = 10,
+              kBuzzer = 11;
 constexpr int kMineBaseHit = 3;         // what a shot at a base with a mine takes off it (0x41e23c)
 constexpr int kMineBlast = 10000000;    // of the mine on a robot (0x439f80)
 constexpr int kFan = 40, kFanStep = 5;  // the pulses with the weapon bonus, in 256th of a turn
@@ -244,8 +245,12 @@ bool World::targets(const Robot& from, const Robot& enemy) const {
 void World::fight(int robot) {
     Robot& r = robots_[robot];
     const Head& head = heads_[r.weapon];
-    // The range booster is worth two cells (0x444bd0).
-    const float reach = static_cast<float>(head.range + (r.boosted(kRangeBooster) ? 400 : 0));
+    // The range booster is worth two cells (0x444bd0). The buzzer with the weapon bonus has a range of its own, which
+    // the original stretches for the defense booster where one would look for the attack booster (0x446cc0).
+    const bool long_buzz = r.weapon == kBuzzer && r.has(kWeaponBonus);
+    const float reach = static_cast<float>(
+        long_buzz ? zap_range_ + (r.booster == kRangeBooster || r.booster == kDefenseBooster ? 400 : 0)
+                  : head.range + (r.boosted(kRangeBooster) ? 400 : 0));
     const float range = reach * reach;
     if (r.reload > 0)
         --r.reload;
@@ -385,7 +390,7 @@ bool World::launch_homing(int robot, float to_x, float to_y, int victim) {
 void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
-        r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser)
+        r.weapon != kMagnet && r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser && r.weapon != kBuzzer)
         return;
     const bool armed = r.has(kWeaponBonus);
     if (r.weapon == kHoming) {
@@ -414,6 +419,27 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     ++fired_[r.player];
     if (r.weapon == kHoming || r.weapon == kMines) return;
     const size_t self = static_cast<size_t>(robot);
+    // The magnetic head hits at once and throws what is left of the robot away from it (0x446a20); a base only takes
+    // magnetic_damage (0x446980).
+    if (r.weapon == kMagnet) {
+        if (victim < 0) {
+            hit_base(to_x, to_y, r.player, magnet_base_);
+            return;
+        }
+        const float x = robots_[victim].x - r.x, y = robots_[victim].y - r.y, far = std::max(std::hypot(x, y), 1.0f);
+        hurt(victim, throw_damage_, self);
+        if (!robots_[victim].dead)
+            throws_.push_back({static_cast<size_t>(victim), self, x / far, y / far, throw_speed_, armed});
+        return;
+    }
+    // The buzzer's discharge starts a moment later and lasts; the head loads only once it is over (0x49fca0, 0x444440).
+    if (r.weapon == kBuzzer) {
+        r.reload += zap_ticks_;
+        Shot shot{r.player, zap_damage_, to_x, to_y, 0, 0, static_cast<float>(zap_ticks_), 0, zap_delay_, false, 0, self,
+                  kBuzzer};
+        shots_.push_back(std::move(shot));
+        return;
+    }
     // The chain gun hits at once: a robot with three times its firepower, a base with its firepower.
     if (r.weapon == kChainGun) {
         r.fired = 0;
@@ -531,6 +557,11 @@ void World::fly() {
             }
             return hit;
         };
+        if (shot.weapon == kBuzzer) {
+            zap(shot);
+            --shot.left;
+            continue;
+        }
         // A beam of the boosted laser stands still and hurts what is there every few ticks (0x490c60).
         if (shot.beam) {
             if (++shot.age % beam_every_ == 0 && !hit_base(shot.x, shot.y, shot.player, shot.power)) {

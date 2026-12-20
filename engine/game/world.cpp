@@ -158,6 +158,9 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     if (level == 3)
         for (const Lying& b : kBonuses3) drop_bonus(b.bonus, b.at);
     load_combat(reflux, paks.read("adjust.ini"));
+    load_hazards(reflux, paks.read("adjust.ini"));
+    levels_.reserve(map.field.cells.size());
+    for (const Cell& cell : map.field.cells) levels_.push_back(cell.level);
     // The energy and stages of the .lgd are overwritten as the original does (0x410d34): every base starts full.
     for (int i = 0; i < kPlayers && i < static_cast<int>(bases.size()); ++i) {
         // ponytail: no code of rr_soft.exe reads the base energy upgrade, the professor sells nothing with it. It does
@@ -178,6 +181,9 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     for (const StartRobot& r : map.robots)
         add({r[2], r[3], r[4], r[5], (static_cast<float>(r[0]) + 0.5f) * kCell,
              (static_cast<float>(r[1]) + 0.5f) * kCell});
+    set_the_stage();
+    // 0x4f9d20: the computer of mission A6 lets its first 80 thinks pass.
+    if (level == 6) waits_ = 80;
 }
 
 bool World::offers_weapon(int weapon) const {
@@ -238,11 +244,13 @@ void World::tick() {
         if (queue.front().ticks_left > 0) --queue.front().ticks_left;
         if (queue.front().ticks_left == 0) spawn(player);
     }
+    blow_fans();
     // The newest robot first, as in the list of the original.
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i)
         // With the speed bonus its whole tick runs four times (0x439f80).
         for (int n = robots_[i].has(kSpeedBonus) ? 4 : 1; n > 0 && !robots_[i].dead; --n) update(i);
     move_gates();
+    fling();
     fly();
     tick_bases();
     surge();
@@ -263,6 +271,7 @@ void World::update(int robot) {
     if (self.player == kHuman && invented(kSelfRepair) && ticks_ > self.hurt_at + 1800)
         self.hp = std::min(self.hp + 20, self.max_hp);
     pick_up(robot);
+    if (soaks(self)) return hurt(robot, acid_damage_, static_cast<size_t>(-1));
     walk(robot);
     Robot& r = robots_[robot];
     // The timer of an order runs only while the robot is under way.

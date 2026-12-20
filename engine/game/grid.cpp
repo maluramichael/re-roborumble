@@ -83,8 +83,10 @@ void mark_ground(Grid& grid, const Battlefield& field) {
             const uint16_t liquid = field.cells[y * grid.width + x].liquid;
             const std::string name = liquid == kNoTexture ? "" : lower(field.textures.at(liquid));
             uint32_t& flags = grid.at({x, y});
+            // A liquid on level ground is only paint: acid stops and hurts nobody there (read from the running original,
+            // mission A3, cell (11,9)).
             const bool acid = name.rfind("acid", 0) == 0;
-            if (acid) flags |= kAcid;
+            if (acid && depth >= 1) flags |= kAcid;
             if (name.rfind("water", 0) == 0) {
                 if (depth >= 1) flags |= kWater;
                 if (depth >= 2) flags |= 0x10000;

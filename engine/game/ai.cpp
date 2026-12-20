@@ -1,7 +1,8 @@
 // What the computer does in a mission: what it builds and where it sends its robots. Read from rr_soft.exe
 // (docs/exploration.md, "Der Computergegner"): the computer thinks every third tick (0x47baf0), then runs the code of
 // the mission.
-// ponytail: only Red Star 1 to 4; every mission has code of its own.
+// ponytail: only Red Star 1 to 6; every mission has code of its own. That of 5 does nothing but what its setup does
+// once (hazards.cpp).
 #include <algorithm>
 #include <array>
 #include <iterator>
@@ -31,6 +32,9 @@ constexpr Way kWays[8] = {{2, {{{42, 2}, {42, 41}}}},           {2, {{{38, 5}, {
                           {3, {{{39, 5}, {37, 31}, {25, 32}}}}, {3, {{{36, 8}, {36, 25}, {22, 27}}}},
                           {3, {{{7, 8}, {13, 25}, {21, 28}}}},  {3, {{{2, 2}, {2, 37}, {10, 39}}}},
                           {3, {{{5, 5}, {5, 32}, {20, 32}}}},   {3, {{{5, 5}, {5, 32}, {9, 39}}}}};
+
+// Mission 6 (0x4f97d0): the posts taken once the base of the human is gone.
+constexpr Tile kLairs[5] = {{9, 25}, {17, 13}, {35, 10}, {32, 14}, {32, 4}};
 
 // Mission 4 (0x4f7800): where the convoy drives in a phase. Those of the whole convoy keep the formation around the
 // carrier, the others are cells of the map.
@@ -71,6 +75,7 @@ void World::think() {
     if (level_ == 2) red_star_2();
     if (level_ == 3) red_star_3();
     if (level_ == 4) red_star_4();
+    if (level_ == 6) red_star_6();
 }
 
 // Mission A4: a convoy brings the prototype to the tunnel at the top of the map. Its carrier, the robot with the
@@ -189,6 +194,57 @@ void World::red_star_4() {
             default:  // 300 and 500: where it stays
                 break;
         }
+    }
+}
+
+// Mission A6 (0x4f97d0), after a wait of 80 thinks: all of them go for the base of the human. Once that is gone, the
+// first five take posts, the sixth and all further ones go for a robot of the human. Each think moves one of them on.
+// patrol: -1 not sent yet, 0 to the base, 1 waiting for a post, else ten times the post, plus 1 once there; 100 hunts.
+void World::red_star_6() {
+    if (waits_ > 0) {
+        --waits_;
+        return;
+    }
+    // The oldest robot of the human.
+    int prey = -1;
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i)
+        if (!robots_[i].dead && robots_[i].player == kHuman) prey = i;
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer) continue;
+        if (r.patrol < 0) {
+            move(i, bases_[kHuman].at);
+            r.patrol = 0;
+            return;
+        }
+        if (r.patrol == 0) {
+            if (bases_[kHuman].standing) continue;
+            r.patrol = 1;
+            return;
+        }
+        if (r.patrol == 1) {
+            const auto posted = std::count_if(robots_.begin(), robots_.end(), [](const Robot& o) {
+                return o.player == kComputer && o.patrol >= 30;
+            });
+            r.patrol = posted < 5 ? 30 + 10 * static_cast<int>(posted) : 100;
+            return;
+        }
+        if (r.patrol == 100) {
+            if (prey >= 0 && r.order < 0) attack(i, prey);
+            continue;
+        }
+        const Tile to = kLairs[r.patrol / 10 - 3];
+        if (r.patrol % 10 == 0) {
+            if (!post(i, to, to, false)) continue;
+            ++r.patrol;
+        } else if (r.patrol == 31) {
+            r.patrol = 32;  // it stays
+        } else if (r.patrol == 32) {
+            continue;
+        } else {
+            r.patrol = 100;
+        }
+        return;
     }
 }
 
