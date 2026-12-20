@@ -260,13 +260,14 @@ void Mission::draw_effects(const View& view) {
     };
 
     // Three squares with an orange ring that rise and fall between the ground and a height (0x4395b0): around the
-    // defense bonus on the map (100) and around the robot that has taken it, up to the top of its weapon (0x43f6a4; the top is
-    // where 0x433cd0 has drawn the highest vertex).
+    // defense bonus on the map (100) and around the robot that has taken it, up to the top of its weapon (0x43f6a4; the
+    // top is where 0x433cd0 has drawn the highest vertex).
     const auto rings = [&](float x, float y, float high) {
         for (int k = 0; k < 3; ++k) {
             const float swing = std::sin((frames_ * 2 + k * 0x30 & 255) * kTurn);
             const float half = (1 - std::fabs(swing)) * 40 + 80;
-            quad(shield_, 0, {x, y, (high + kRobotZ) / 2 + (high - kRobotZ) / 2 * swing}, {half, 0, 0}, {0, half, 0}, 0xFFFFFF);
+            quad(shield_, 0, {x, y, (high + kRobotZ) / 2 + (high - kRobotZ) / 2 * swing}, {half, 0, 0}, {0, half, 0},
+                 0xFFFFFF);
         }
     };
 
@@ -309,10 +310,10 @@ void Mission::draw_effects(const View& view) {
         if (r.has(kWeaponBonus)) {
             const float out = -camera_.z, part = 0.15f;
             const std::array<float, 3> eye{camera_.x + out * st * sh, camera_.y + out * st * ch, out * ct};
-            board(aura_, 0,
-                  {r.x + (eye[0] - r.x) * part, r.y + (eye[1] - r.y) * part,
-                   (kRobotZ + 70) * (1 - part) + eye[2] * part},
-                  80 + 7.5f * std::sin((frames_ * 8 & 255) * kTurn), 0xFFFFFF);
+            board(
+                aura_, 0,
+                {r.x + (eye[0] - r.x) * part, r.y + (eye[1] - r.y) * part, (kRobotZ + 70) * (1 - part) + eye[2] * part},
+                80 + 7.5f * std::sin((frames_ * 8 & 255) * kTurn), 0xFFFFFF);
         }
         if (r.struck)
             board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count, {r.x, r.y, kRobotZ + kSparkHeight},

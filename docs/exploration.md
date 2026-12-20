@@ -486,7 +486,7 @@ Umgesetzt in `engine/game/combat.cpp` und `world.cpp` (ROB-5456). Alles **aus de
 
 **Ende der Mission.** Siehe „Der Computergegner“: eine Basis zu verlieren beendet die Mission noch nicht, solange der Spieler Robos hat.
 
-**Nicht nachgebaut:** die Ringe werden nicht gezeichnet (beim Verlust einer Stufe gibt es Feuer und `wav/expl_bas.wav`, beides nach Augenmaß), die Warnung beim Beschuss der eigenen Basis, die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6. Der Rechnergegner greift bisher nur in Mission 2 Basen an.
+**Nicht nachgebaut:** die Ringe werden nicht gezeichnet (beim Verlust einer Stufe gibt es Feuer und `wav/expl_bas.wav`, beides nach Augenmaß), die Warnung beim Beschuss der eigenen Basis, die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6. Der Rechnergegner greift bisher nur in den Missionen 2 und 3 Basen an.
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 
@@ -503,6 +503,7 @@ Umgesetzt in `engine/game/combat.cpp`. Aus der Exe gelesen. Am Orakel nachgemess
 | Laser (8) | zwei Bolzen zu `fp:10`, je 7 | 2000 | 144 Takte | drei Schritte zu 40 je Takt, 200 voraus, 60 seitlich, nach 2 und 15 Takten |
 | Zielsuchende Rakete (2) | eine Rakete zu `fp:60`, 42 | 2000 | 108 Takte | drei Schritte zu 10 je Takt, siehe unten |
 | Pulsgeschütz (9) | ein Puls zu `fp:60`, 42 je Robo | 1600 | 96 Takte | 50 je Takt, durch Robos hindurch, siehe unten |
+| Eraser (10) | drei Geschosse zu `fp:27` | 1399 | siehe unten | 300 je Schritt, Bogenflug, siehe „Alien-Boni, Eraser und Caterpillar“ |
 
 Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 
@@ -566,7 +567,7 @@ Unterschiede und Vermutetes:
 
 ## Der Computergegner (aus `rr_soft.exe` GOG 1.08 gelesen, Teile am Orakel gesehen)
 
-Umgesetzt in `engine/game/ai.cpp`, `world.cpp` und `combat.cpp` (ROB-5457), nur für die Missionen 1 und 2 der Red Star. Jede Mission hat eigenen Code: Aufbau über die Tabelle `0x52f4f0`, Takt über `0x52f420`.
+Umgesetzt in `engine/game/ai.cpp`, `world.cpp` und `combat.cpp` (ROB-5457, ROB-5458), nur für die Missionen 1 bis 3 der Red Star. Jede Mission hat eigenen Code: Aufbau über die Tabelle `0x52f4f0`, Takt über `0x52f420`.
 
 **Takt** (`0x47baf0`): alle 3 Takte (`computer_ai_every`). Zuerst geht der Bauauftrag, den die Mission beim letzten Mal gewählt hat, in die Produktion (`0x4b1e90`), sobald das Geld reicht. Dann läuft der Code der Mission.
 
@@ -585,9 +586,55 @@ Umgesetzt in `engine/game/ai.cpp`, `world.cpp` und `combat.cpp` (ROB-5457), nur 
 
 Am Orakel gesehen: die beiden Wachen stehen nebeneinander in der Mitte, das Geld eines zerstörten Robos kommt ganz zurück (1150 auf 1500), der Bauschirm bietet die drei Waffen und nur das Zweibein an.
 
+**Mission 3** (Aufbau `0x4f76d0`: 1600 Robo Funds für den Spieler, 3000 für den Rechner, neun Boni auf der Karte; Takt `0x4f70c0`). Steht die Basis des Spielers nicht mehr, greifen alle an, wen sie sehen. Solange sie steht:
+
+| Lage | Bauauftrag |
+|---|---|
+| weniger als 4 Eraser-Robos, gebaute und bestellte (`0x4b2100`) | Eraser (10) auf Zweibein (8), ohne Booster |
+| sonst | Waffe 8 oder 9 auf Zweibein (8), Booster -1 oder 0, beides gewürfelt |
+
+- **Wachen** (Eraser): je einer auf den ersten freien der vier Posten mit Defense-Bonus, in dieser Reihenfolge: (7, 7), (17, 6), (20, 6), (7, 14). Dort nehmen sie den Bonus auf.
+- **Angreifer** (alle anderen): warten, bis mehr als zwei fertig sind, dann gehen sie zusammen auf die Basis des Spielers los.
+- Am Orakel gesehen (`scenarios/mission3.txt`, Zellen mit `peek` gelesen): nach rund 4000 Bildern liegt auf keinem der vier Posten mehr ein Bonus, die Wachen stehen dort mit Ringen.
+
+**Nur eine Sorte Robos.** Der Bauschirm nimmt in Mission 3 keine Klicks auf Teile mehr an, sobald der erste Robo bestellt ist (Spielerseite, Missionsnummer 2, Merker `0xa7d9bc`; gesetzt beim Bestellen `0x419ffc`, gelöscht beim Laden). Eine eigene Siegregel hat die Mission nicht (`0x47b980`).
+
 **Ende der Mission** (`0x479a20`, `0x47b980`): ein Spieler ist erst draußen, wenn er weder eine Basis noch einen lebenden Robo hat. Ist der Mensch draußen, ist die Mission verloren; sind alle anderen draußen, gewonnen. Mission 1 ist zusätzlich mit dem dritten verlorenen Robo verloren (`Spielwissen` bestätigt). Die Sonderregeln der übrigen Missionen (`0x47b980`) sind **nicht gelesen**.
 
 **Vereinfacht:** Der Speed-Booster wirkt (zwei Schritte je Takt, siehe „Laufen“; Jet Car geht damit 12 je Takt), wird aber nicht gezeichnet. Ein Wachposten, auf dem ein Robo steht, wird nach dem nächsten Ziehen erneut angelaufen.
+
+## Alien-Boni, Eraser und Caterpillar (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
+
+**Ablage.** Ein Bonus steht als Zahl in den Zellbits `0x380` (Zellen ab `0x89df8c`): Speed 1, Defense 2, Weapon 3, Intelligence 4. Mission 3 legt Defense auf (7, 7), (20, 6), (17, 6), (7, 14) und Weapon auf (35, 2), (33, 28), (27, 28), (33, 22), (27, 22).
+
+**Aufnehmen** (`0x492160`, gerufen aus `0x439f80` bei `0x43a797`). Ein Robo nimmt den Bonus seiner Zelle und behält ihn; hat er ihn schon, bleibt er liegen. Speed (`+0x488`), Defense (`+0x484`) und Weapon (`+0x48a`) verschwinden aus der Zelle, Intelligence (`+0x48b`) bleibt liegen. Die Zelle liest die Exe aus einem Unterobjekt des Robos (`[+0x20]+0x44/+0x46`); dass es seine Zelle ist, ist **vermutet**.
+
+**Wirkung.**
+
+| Bonus | Wirkung |
+|---|---|
+| Speed | die Bewegung läuft je Takt viermal (`0x439f80`) |
+| Defense | Schaden durch Geschosse (`0x43faf0`) und Druckwellen (`0x43fe20`) geteilt durch 5, mindestens 1 |
+| Weapon | Nachladen mit `BoosteredReloadTime` (Kopf `+0x88`); Raketen zielsuchend: ein Geschoss je sichtbarem Gegner, ohne Sichtlinie (`0x445270`); Laser: zwei Dauerstrahlen, alle 10 Takte Schaden an Basis und nächstem Robo in 150 (`0x4909a0`, `0x490c60`); Puls: ein Fächer aus 17 Pulsen von -40 bis +40 in 256teln (`0x492570`); Eraser darf stehende Robos angreifen (`0x445d70`) |
+| Intelligence | keine; das Feld wird nirgends gelesen |
+
+**Vermutet:** die Lebensdauer des Dauerstrahls ist `long_laser_duration` (30 Takte). Das Wiedererscheinen der Boni (`0x491f70`, `0x4920a0`) läuft nur bei gesetzter Booster-Einstellung `0x93e408`; in der Kampagne ist sie 0.
+
+**Boni im Bild** (`0x471d60`). Speed: das Netz `effect/aliensp`, 1,2fach, dreht sich um 4 von 256 je Bild. Weapon: `effect/boost_4`, dreht sich um 1 je Bild. Defense: drei Quadrate mit `effect/shield` (`0x4395b0`), Halbseite 80 bis 120, sie schwingen zwischen Boden und 100 darüber, die Phase läuft um 2 je Bild, versetzt um 48. Intelligence: kein Bild.
+
+**Boni am Robo** (`0x43e7c0`). Mit Defense schwingen dieselben drei Quadrate zwischen Boden und höchstem Punkt des Robos (`0x43f6a4`; den Punkt schreibt `0x433cd0` beim Zeichnen). Mit Weapon liegt ein pulsierendes Leuchten `effect/robot` über ihm (`0x43f594`): 70 über dem Robo, um 15 % zum Auge verschoben, Größe 160 ± 15, Periode 32 Bilder (`robot_glow_*` in `adjust.ini`). Am Orakel gesehen: Ringe an den Wachen, die Farbe und Lage stimmen überein. Das Leuchten ist am Orakel **nicht geprüft**.
+
+**Eraser** (`Head10`: `ShootRange` 1399, `ReloadTime` 150, Munition `fp:27`; Schuss `0x4a2fa0`, Flug `0x4a21a0`).
+
+- Ziel (`0x445b00`): nur Robos, die laufen oder direkt neben dem Schützen stehen (mit Weapon-Bonus jeder). Die Sichtlinie prüft die letzten 8 Viertelzellen vor dem Ziel nicht (`can_see_ground_skip`, `0x419350`).
+- Drei Geschosse, das mittlere gerade, die äußeren in einem Bogen: seitlich von 500 auf 10 abnehmend mal Sinus, unter 500 Entfernung halb so weit. Tempo `eraser_start_speed` (300), vier Schritte je Takt, unter 500 Entfernung acht halbe.
+- Treffer werden nur an den Schrittpunkten geprüft (nächster Robo in 150). Hat ein Geschoss die Entfernung beim Abschuss überschritten, endet es ohne Prüfung. Daraus folgt, dass ein weiter Schuss vor dem Ziel enden kann; das ist **nicht** am laufenden Original nachgestellt.
+
+**Caterpillar** (`Legs3` in `reflux.ini`): Tempo 3, Drehung 1, 190 Energie, 200 Metall, Wassertiefe 1, Laufmaske `0x1938001`. Laden und Animieren wie die anderen Beine.
+
+**Nicht nachgebaut:** die Klänge beim Aufnehmen (0x30 Speed, 0x2f Defense, 0x31 Weapon), die Nachbilder eines Speed-Robos, das größere Mündungsfeuer der Chain Gun mit Weapon-Bonus (`chaingun_big_*`), und `can_see_ground_skip` für die anderen Waffen.
 
 ## Missionsende, Bericht und Spielstände (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gesehen)
 
