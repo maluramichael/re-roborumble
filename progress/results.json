@@ -13,6 +13,7 @@
   "a_pulse_goes_through_the_robots",
   "a_robot_takes_the_bonus_of_its_cell",
   "a_standing_robot_steps_aside_and_comes_back",
+  "a_tunnel_of_red_star_8_is_walked_through_between_its_walls",
   "a_turned_obstacle_lies_left_of_or_above_its_cell",
   "an_eraser_hits_what_walks_or_stands_beside_it",
   "an_eraser_shoots_through_a_wall_near_its_target",
@@ -26,6 +27,7 @@
   "autopilot_wins_the_first_mission",
   "autopilot_wins_the_fourth_mission",
   "autopilot_wins_the_second_mission",
+  "autopilot_wins_the_seventh_and_eighth_missions",
   "autopilot_wins_the_sixth_mission",
   "autopilot_wins_the_third_mission",
   "briefing_keeps_the_doors_of_the_gates",
@@ -44,6 +46,7 @@
   "every_booster_has_its_price_on_the_build_screen",
   "films_run_in_order_and_skip_by_group",
   "films_subtitle_lines",
+  "four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar",
   "gfx_depth",
   "gfx_fill_rule",
   "gfx_png",
@@ -66,6 +69,7 @@
   "mission_3_holds_the_player_to_one_kind_of_robot",
   "mission_4_draws_a_mine",
   "mission_4_draws_its_gates",
+  "mission_8_draws_oil",
   "mission_a1_acid_waves",
   "mission_a1_builds_a_robot",
   "mission_a1_draws_a_fight",
@@ -79,8 +83,11 @@
   "mission_a2_obstacles_move",
   "mission_a2_runs_as_the_original",
   "missions_5_and_6_draw_their_views",
+  "missions_7_and_8_draw_their_views",
   "nothing_fires_through_a_wall",
   "obstacles_take_the_cells_their_drawn_parts_cover",
+  "oil_lands_on_the_enemy_and_stops_its_fire_and_its_walk",
+  "own_oil_takes_the_effect_away",
   "pak_finds_folder",
   "pak_reads_all",
   "pak_reads_and_rejects",
@@ -91,6 +98,8 @@
   "preview_sees_the_ground_as_the_original",
   "preview_takes_the_half_texture_when_it_shrinks",
   "propeller_legs_cross_the_closed_corner",
+  "red_star_7_starts_with_the_bonuses_and_the_third_base",
+  "red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base",
   "red_star_gives_the_funds_and_parts_of_the_original",
   "red_star_loads_all_missions_and_runs_them",
   "robots_block_each_other",
@@ -108,6 +117,7 @@
   "the_computer_of_mission_2_builds_guards_and_hunters",
   "the_computer_of_mission_3_guards_the_defense_bonuses",
   "the_computer_of_mission_6_waits_and_then_goes_for_the_base",
+  "the_computer_of_red_star_7_holds_the_gate_open_and_goes_out",
   "the_convoy_of_red_star_4_reaches_the_tunnel",
   "the_defense_bonus_takes_a_fifth_of_the_damage",
   "the_escort_of_red_star_4_walks_on_spider_legs",
@@ -115,12 +125,14 @@
   "the_fire_rate_booster_reloads_in_seven_tenths",
   "the_maximum_defense_booster_is_speed_turning_and_shield",
   "the_maximum_weapon_booster_is_power_range_and_fire_rate",
+  "the_oil_of_the_weapon_bonus_holds_and_burns",
   "the_own_base_is_lost",
   "the_power_booster_adds_three_tenths_of_damage",
   "the_range_booster_reaches_two_cells_further",
   "the_setup_of_red_star_5_puts_six_buzzers_and_four_fans",
   "the_shield_booster_takes_three_tenths_of_the_damage",
   "the_speed_booster_walks_twice_as_far",
+  "the_third_base_builds_for_the_computer_and_gets_its_souls",
   "the_turning_booster_turns_three_times_as_fast",
   "the_weapon_bonus_changes_what_a_head_fires",
   "the_weapon_bonus_lengthens_the_buzzer",
@@ -330,6 +342,26 @@
    1
   ],
   "camera m6-start h 128.000000 p -35.000000 x 1100.000000 y 8900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m7-gate h 128.000000 p -35.000000 x 6350.000000 y 8300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m7-start h 128.000000 p -35.000000 x 1900.000000 y 1500.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m8-oil h 128.000000 p -35.000000 x 3800.000000 y 5000.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m8-squad h 128.000000 p -35.000000 x 5900.000000 y 7400.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m8-start h 128.000000 p -35.000000 x 3900.000000 y 3900.000000 z -1484.333374": [
    1,
    1
   ],
