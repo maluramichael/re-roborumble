@@ -37,7 +37,7 @@ Report make_report(const World& world, const Records& record, int level, int sec
     out.seconds = seconds;
     out.destroyed = world.losses();
     for (const Robot& robot : world.robots()) {
-        const int p = robot.player;
+        const int p = robot.player == 0 ? 0 : 1;  // every computer player counts as the enemy
         const int life = ((robot.dead ? robot.died : world.ticks()) - robot.born) * 2 / kTicksPerSecondTimes2;
         out.most[p] = std::max(out.most[p], life);
         // 0 stands for none yet.
@@ -45,10 +45,9 @@ Report make_report(const World& world, const Records& record, int level, int sec
         out.best[p] = std::max(out.best[p], robot.kills);
         if (p == 0) ++out.produced;
     }
-    for (int p = 0; p < kPlayers; ++p) out.shots[p] = world.shots_fired(p);
+    for (int p = 0; p < kPlayers; ++p) out.shots[p == 0 ? 0 : 1] += world.shots_fired(p);
     out.efficiency = out.produced == 0 ? 0 : (out.produced - out.destroyed) * 100 / out.produced;
-    // ponytail: the base takes no damage yet, so it stands at its full stage.
-    out.energy = 3;
+    out.energy = world.base(0).stages;
     out.time_bonus = bonus(record.seconds - seconds);
     out.efficiency_bonus = bonus(out.efficiency - record.efficiency);
     out.energy_bonus = bonus(out.energy - record.energy);

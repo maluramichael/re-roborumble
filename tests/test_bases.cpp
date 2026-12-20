@@ -1,0 +1,158 @@
+// The sixteen missions of Red Star and the main bases: what a mission gives, and a base shot through its stages.
+#include <algorithm>
+#include <cstdio>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "game/mission.h"
+#include "game/report.h"
+#include "re/test.h"
+#include "support.h"
+
+using re::test::check;
+
+namespace {
+
+// Robots of a player on free cells of the rings three to five cells about a cell.
+std::vector<size_t> gather(rr::World& world, int player, int weapon, rr::Tile about, size_t count) {
+    std::vector<size_t> out;
+    for (int ring = 3; ring <= 5; ++ring)
+        for (int y = about.y - ring; y <= about.y + ring && out.size() < count; ++y)
+            for (int x = about.x - ring; x <= about.x + ring && out.size() < count; ++x) {
+                const rr::Tile at{x, y};
+                const bool on_ring = std::max(std::abs(x - about.x), std::abs(y - about.y)) == ring;
+                if (on_ring && world.grid().inside(at) && world.grid().free(at, rr::legs_mask(0) | rr::kTaken))
+                    out.push_back(world.place(player, weapon, 0, at));
+            }
+    return out;
+}
+
+// Ticks until the base has other stages than now; false if that takes too long.
+bool blows(rr::World& world, int player) {
+    const int stages = world.base(player).stages;
+    for (int t = 0; t < 5000 && world.base(player).stages == stages; ++t) world.tick();
+    return world.base(player).stages < stages;
+}
+
+size_t alive(const rr::World& world, const std::vector<size_t>& robots) {
+    return std::count_if(robots.begin(), robots.end(), [&](size_t i) { return !world.robots()[i].dead; });
+}
+
+}  // namespace
+
+RE_TEST_DATA(red_star_loads_all_missions_and_runs_them) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const auto renderer = rr::make_soft_renderer(nullptr);
+    for (int level = 1; level <= 16; ++level) {
+        const std::string name = "mission " + std::to_string(level);
+        try {
+            rr::Mission mission(paks, 0, level, *renderer);
+            rr::World& world = *mission.world();
+            // An own robot next to the first enemy, so that the parts without rules take part in a fight.
+            for (size_t i = 0; i < world.robots().size(); ++i)
+                if (world.robots()[i].player != 0) {
+                    const rr::Robot enemy = world.robots()[i];
+                    gather(world, 0, 0, {static_cast<int>(enemy.x) / 200, static_cast<int>(enemy.y) / 200}, 3);
+                    break;
+                }
+            for (int frame = 0; frame < 900; ++frame) mission.frame({});
+            bool drawn = renderer->begin_frame(640, 480, 0xFF000000u);
+            if (drawn) {
+                mission.draw();
+                rr::Image image;
+                renderer->end_frame(&image);
+            }
+            check(drawn && world.ticks() == 900 * 5 / 8, name + " runs");
+        } catch (const std::exception& error) {
+            check(false, name + ": " + error.what());
+        }
+    }
+}
+
+// The values of docs/spielwissen.md, as rr_soft.exe sets them: the funds of the four players and the parts offered.
+RE_TEST_DATA(red_star_gives_the_funds_and_parts_of_the_original) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const int funds[16][4] = {{1600, 1600},
+                              {1500, 2300},
+                              {1600, 3000},
+                              {1600, 1600},
+                              {2400, 3000},
+                              {550, 3000},
+                              {1600, 1600, 2000},
+                              {1600, 1600},
+                              {5000, 1600},
+                              {2400, 5000, 1600, 1600},
+                              {2400, 1600, 1600, 1600},
+                              {5000, 2000, 2000, 2000},
+                              {3900, 5000, 3000, 3000},
+                              {3000, 15000, 3000, 3000},
+                              {3500, 15000, 3000, 3000},
+                              {5000, 5000}};
+    // Heads and legs by their number: the mission that offers one first. Mission 9 leaves out the 4-Tires (legs 4).
+    const int heads[8] = {1, 1, 2, 4, 8, 5, 10, 13}, legs[8] = {1, 5, 13, 3, 7, 10, 14, 13};
+    for (int level = 1; level <= 16; ++level) {
+        const rr::World world(paks, 0, level);
+        bool same = true;
+        for (int p = 0; p < 4; ++p) same &= world.funds(p) == funds[level - 1][p];
+        for (int part = 0; part < rr::kParts; ++part) {
+            same &= world.offers_weapon(part) == (part < 8 && level >= heads[part]);
+            same &= world.offers_legs(part) == (part < 8 && level >= legs[part] && !(level == 9 && part == 4));
+        }
+        check(same, "funds and parts of mission " + std::to_string(level));
+        check(
+            world.base(0).stages == (level == 6 ? 1 : 3) && world.base(1).stages == (level == 5 || level == 6 ? 1 : 3),
+            "stages of the bases of mission " + std::to_string(level));
+        if (level == 16) check(world.base(0).standing && !world.base(1).standing, "mission 16: no computer base");
+    }
+}
+
+// Red Star 2: rocket robots are ordered onto the computer's base and shoot it through its three stages. Each stage
+// that blows up takes the robots about it that are not the base's own.
+RE_TEST_DATA(a_base_is_shot_through_its_stages) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 2);
+    const rr::Tile base = world.base(1).at, own = world.base(0).at;
+    check(world.base(1).standing && world.base(1).energy == 1200 && world.full_energy() == 1200, "a full base");
+
+    const size_t guard = gather(world, 1, 0, base, 1).at(0);  // the computer's own robot
+    const size_t far = gather(world, 0, 0, own, 1).at(0);     // one of the player, 34 cells away
+    for (int stage = 3; stage >= 1; --stage) {
+        const std::vector<size_t> squad = gather(world, 0, 1, base, 12);
+        check(squad.size() == 12, "twelve robots about the base");
+        for (const size_t i : squad)
+            check(world.move(i, {base.x + 1, base.y}) && world.robots()[i].siege == 1,
+                  "a move order beside the base attacks it");
+        int before = world.base(1).energy;
+        for (int t = 0; t < 2000 && world.base(1).energy == before; ++t) world.tick();
+        const int taken = before - world.base(1).energy;
+        check(taken > 0 && taken % 17 == 0, "a rocket takes 70 percent of its 25");
+        check(blows(world, 1) && world.base(1).stages == stage - 1, "stage " + std::to_string(stage) + " blows up");
+        for (int t = 0; t < 250; ++t) world.tick();
+        check(alive(world, squad) == 0, "the wave takes the attackers");
+        check(!world.robots()[guard].dead && !world.robots()[far].dead, "it spares the owner and what is far away");
+        if (stage > 1)
+            check(world.base(1).standing && world.base(1).energy > 0 && world.outcome() == rr::Outcome::kRunning,
+                  "the base stands");
+    }
+    check(!world.base(1).standing, "the third stage takes the base");
+    check(world.grid().free(base, rr::kStatic), "its cells are free");
+    check(world.outcome() == rr::Outcome::kWon, "and ends the mission");
+    check(rr::make_report(world, {}, 2, 100).energy == 3, "the report has the stage of the own base");
+}
+
+// The other way round: the computer's chain guns on the own base, which has one stage in mission 6.
+RE_TEST_DATA(the_own_base_is_lost) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 6);
+    const std::vector<size_t> enemies = gather(world, 1, 0, world.base(0).at, 16);
+    for (const size_t i : enemies) world.move(i, world.base(0).at);
+    int before = world.base(0).energy;
+    for (int t = 0; t < 2000 && world.base(0).energy == before; ++t) world.tick();
+    check((before - world.base(0).energy) % 2 == 0 && before > world.base(0).energy,
+          "a chain gun takes 70 percent of its 4, rounded down");
+    for (int t = 0; t < 60000 && world.base(0).standing; ++t) world.tick();
+    check(!world.base(0).standing && world.outcome() == rr::Outcome::kLost, "the mission is lost");
+    check(rr::make_report(world, {}, 6, 100).energy == 0, "the report has no stage left");
+    check(!world.order(0, 0, 0), "and nothing is built any more");
+}

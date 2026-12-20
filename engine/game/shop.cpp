@@ -109,7 +109,8 @@ void Mission::load_shop(const PakSet& paks) {
     popup_frames_ = std::atoi(setting("hint_initial_popup_time").c_str());
 
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
-    for (int i = 0; i < kParts; ++i) {
+    // The tables end one part short of kParts; the last one is on no build screen of a campaign.
+    for (int i = 0; i < static_cast<int>(std::size(kFirepower)); ++i) {
         const auto head = ini_values(reflux, "Head" + std::to_string(i));
         const auto legs = ini_values(reflux, "Legs" + std::to_string(i));
         const auto number = [](const std::map<std::string, std::string>& values, const char* key) {
@@ -408,9 +409,8 @@ void Mission::draw_description(float x, float y, float scale) {
 }
 
 // One bar per main base, the first one on top: the thirds are its three levels of energy, the mark stands at the
-// left end while it has all of it (rr_soft.exe 0x475600).
-// ponytail: the bases take no damage yet, so the mark never moves; (3 - level) * kBarThird and the part of the level
-// lost go to the right once they do.
+// left end while it has all of it and goes right by a third a stage and by the part of the stage lost (rr_soft.exe
+// 0x475600).
 void Mission::draw_energy(float x, float y, float scale) {
     const auto rect = [&](int texture, int x1, int y1, int x2, int y2) { fill(texture, x, y, scale, x1, y1, x2, y2); };
     // Grey on top and left, black right and below.
@@ -432,8 +432,14 @@ void Mission::draw_energy(float x, float y, float scale) {
             const int at = kBarLeft + third * kBarThird;
             bevel(at, top, at + 1, top + kBarHeight);
         }
-        rect(colours_[i][1], kBarLeft - 1, top - 4, kBarLeft + 1, top + kBarHeight + 4);
-        bevel(kBarLeft - 2, top - 4, kBarLeft + 2, top + kBarHeight + 4);
+        int mark = kBarLeft;
+        if (world_) {
+            const MainBase& own = world_->base(i);
+            mark +=
+                (3 - own.stages) * kBarThird + (world_->full_energy() - own.energy) * kBarThird / world_->full_energy();
+        }
+        rect(colours_[i][1], mark - 1, top - 4, mark + 1, top + kBarHeight + 4);
+        bevel(mark - 2, top - 4, mark + 2, top + kBarHeight + 4);
         top += kBarStep;
     }
 }

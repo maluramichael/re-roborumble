@@ -229,6 +229,7 @@ private:
     Scene scene_;
     int width_ = 0, height_ = 0;  // of the map, in cells
     std::vector<Base> bases_;
+    void sync_bases();
     std::vector<Animated> rings_, diamonds_;
     std::optional<World> world_;
     std::map<int, Part> weapons_, legs_;  // by their number in reflux.ini
@@ -239,6 +240,7 @@ private:
     Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_;
     Animated rocket_;
     std::vector<Spot> bursts_, puffs_, booms_;
+    std::array<int, kPlayers> shown_stages_{3, 3, 3, 3};
     std::vector<Shard> shards_;
     std::vector<Lamp> lamps_;  // only while the robots are drawn
     uint32_t seed_ = 0;

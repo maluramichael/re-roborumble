@@ -150,6 +150,12 @@ void steer(Camera& camera, const Controls& c, const CameraRules& r, int width, i
     camera.z = round(camera.z);
 }
 
+// A base the world no longer has is gone from the view, the map display and the commands.
+void Mission::sync_bases() {
+    for (int i = 0; i < kPlayers; ++i)
+        if (!world_->base(i).standing) bases_.at(i).state = 0;
+}
+
 Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& model, const std::string& animation,
                                          float scale, int level) const {
     const Model mesh = load_model(paks, model + ".msh");
@@ -240,7 +246,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
     height_ = map.field.height;
     bases_ = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
     scene_ = load_scene(paks, name, renderer);
-    if (side < 0 || side >= kBases || bases_[side].state == 0) throw std::runtime_error(name + ": no own base");
+    if (side < 0 || side >= kBases) throw std::runtime_error(name + ": no such side");
 
     ring_x_ = value(v, "main_base_displacement_x");
     ring_y_ = value(v, "main_base_displacement_y");
@@ -260,9 +266,10 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
             load_animated(paks, "effect/romb/romb-" + std::to_string(i), "effect/romb/romb.msa", diamond_scale, shade));
     black_ = renderer.add_texture({1, 1, {0xFF000000u}});
 
-    // Only Red Star 1 has rules so far; the other missions show no robots.
-    if (side == 0 && level == 1) {
+    // Only Red Star has rules so far; the missions of Terraflux show no robots.
+    if (side == 0) {
         world_.emplace(paks, side, level);
+        sync_bases();
         light_mult_ = value(v, "robot_static_light_mult");
         ambient_ = value(v, "robot_ambient");
         // The textures of all parts the mission can show are loaded now, not in the middle of a frame.
@@ -280,8 +287,15 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
         load_effects(paks);
     }
 
-    // Above the own base, turned as adjust.ini says: not as the first camera of the .seq, which the preview uses.
-    const Base& own = bases_[side];
+    // Above the own base (without one, as in Red Star 12, above the first own robot), turned as adjust.ini says: not as
+    // the first camera of the .seq, which the preview uses.
+    Base own = bases_[side];
+    if (own.state == 0 && world_)
+        for (const Robot& robot : world_->robots())
+            if (robot.player == side) {
+                own.x = robot.x, own.y = robot.y;
+                break;
+            }
     to_ = {rules_.camera_rot_angle, rules_.camera_view_angle, own.x, own.y, rules_.camera_z};
     const int half_width = width_ / 2, half_height = height_ / 2;  // whole cells
     from_ = {kFlightHeading, kFlightPitch, static_cast<float>(half_width) * kCell,
@@ -310,6 +324,7 @@ void Mission::frame(const Controls& controls) {
         for (ticks_due_ += 5; ticks_due_ >= 8; ticks_due_ -= 8) {
             world_->tick();
             advance_effects();
+            sync_bases();
         }
         advance_hud(*world_, before);
         const std::optional<size_t> under =

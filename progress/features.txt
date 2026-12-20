@@ -42,7 +42,7 @@ Menus | Help screen (F1) | -
 Menus | Options | -
 Menus | Credits | -
 
-Economy | Mission budget, refund for destroyed robots | a1_is_won_and_lost
+Economy | Mission budget, refund for destroyed robots | a1_is_won_and_lost,red_star_gives_the_funds_and_parts_of_the_original
 Economy | Dollar account between missions | campaign_wins_reports_saves_and_loads
 Economy | Records for time, base and efficiency | campaign_values_and_saved_games,campaign_wins_reports_saves_and_loads
 Economy | Shop: parts and boosters | -
@@ -70,7 +70,7 @@ Battle | Line of sight and targeting | nothing_fires_through_a_wall,weapons_of_a
 Battle | Damage and destruction | weapons_of_a1_do_the_damage_of_the_original,a1_is_won_and_lost
 Battle | Shots, muzzle flashes, smoke and their light | mission_a1_draws_a_fight
 Battle | Explosions | mission_a1_draws_a_fight
-Battle | Base with three energy stages | -
+Battle | Base with three energy stages | a_base_is_shot_through_its_stages,the_own_base_is_lost
 Battle | Alien defense near bases | -
 Battle | Mission goals and defeat conditions | -
 Battle | Cheats to win or lose a mission | campaign_wins_reports_saves_and_loads,campaign_defeat_restarts_the_mission

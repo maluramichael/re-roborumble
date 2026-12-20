@@ -14,7 +14,7 @@ namespace rr {
 
 // Heads 0 to 16 and legs 0 to 16 of reflux.ini: 0 to 7 are Red Star's, 8 to 15 Terraflux's.
 constexpr int kParts = 17;
-constexpr int kPlayers = 2;  // of a mission of the campaign: 0 the human, 1 the computer
+constexpr int kPlayers = 4;  // of a mission of the campaign: 0 the human, 1 to 3 the computer
 
 // One step of the game logic is a tick. The original runs 5 ticks in 8 pictures at 60 pictures a second.
 struct ProductionRules {
@@ -60,6 +60,7 @@ struct Robot {
     int search = 0;           // counts up to the next choice of a target
     int aim = -1;             // the robot the head aims at
     int order = -1;           // the robot of an attack order
+    int siege = -1;           // the player whose base it attacks
     std::vector<int> seen{};  // the enemies in range and in sight at the last look
 
     // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
@@ -100,13 +101,30 @@ struct Soul {
 
 enum class Outcome { kRunning, kWon, kLost };
 
+// The main base of a player: three stages of energy. A hit that takes more than a stage has left blows the stage up,
+// the third one the base.
+struct MainBase {
+    Tile at{};
+    bool standing = false;  // false too for a player without a base
+    int stages = 3, energy = 0;
+};
+
+// The ring of pressure that leaves a base which has lost a stage (disturb.cpp of the original).
+struct Wave {
+    int owner;  // whose robots and base it spares
+    float x, y, speed;
+    bool bases;  // one wave of a blow hits the other bases
+    float scale;
+    unsigned struck = 0;  // a bit per base it has hit
+};
+
 struct Order {
     int weapon, legs, ticks_left;
 };
 
 class World {
 public:
-    // Mission level of a side (0 Red Star, 1 Terraflux). Only Red Star 1 so far. Throws std::runtime_error.
+    // Mission level of a side (0 Red Star, 1 Terraflux). Only Red Star, 1 to 16, so far. Throws std::runtime_error.
     World(const PakSet& paks, int side, int level);
 
     // Pays for a robot and puts it into the production of the player. False if the mission does not offer a part or
@@ -117,13 +135,14 @@ public:
     // Puts a robot of the player on the middle of a free cell, without an order or funds. Returns its index.
     size_t place(int player, int weapon, int legs, Tile at);
     // The move order of the player: robots()[robot] walks to the cell, or to a free one near it. False if it has no
-    // way.
+    // way. On or beside the base of another player it is the order to attack that base.
     bool move(size_t robot, Tile to);
     // The attack order: robots()[robot] goes after the enemy and fires at it. False if one of them is gone or they are
     // of the same player.
     bool attack(size_t robot, size_t victim);
 
-    // Lost with more than two robots of the human destroyed, won with none of the computer left.
+    // Lost with the base of the human destroyed, won with every other base destroyed. In Red Star 1 lost with more
+    // than two robots of the human destroyed, won with none of the computer left.
     Outcome outcome() const { return outcome_; }
     // Ends a mission still running, as the cheats of the original do.
     void decide(Outcome outcome) {
@@ -133,6 +152,9 @@ public:
     // How often the heads of a player's robots fired.
     int shots_fired(int player) const { return fired_.at(player); }
     int losses() const { return losses_; }
+    const MainBase& base(int player) const { return bases_.at(player); }
+    // The energy of a full stage.
+    int full_energy() const { return full_energy_; }
     const std::vector<Shot>& shots() const { return shots_; }
     const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
     const std::vector<Soul>& souls() const { return souls_; }
@@ -167,9 +189,13 @@ private:
     void load_combat(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini);
     int draw(int limit);
     bool wall(Tile t) const;
-    bool in_sight(const Robot& from, const Robot& to) const;
+    bool in_sight(const Robot& from, float x, float y, const Tile* base = nullptr) const;
+    bool base_cell(Tile t) const;
     void fight(int robot);
-    void shoot(int robot, int victim);
+    void shoot(int robot, float x, float y, int victim);
+    bool hit_base(float x, float y, int by, int power);
+    void blow(int player);
+    void surge();
     void fly();
     void hurt(int robot, int power, size_t by);
     void alarm();
@@ -178,7 +204,12 @@ private:
     ProductionRules rules_;
     std::array<int, kPlayers> funds_{};
     std::array<std::deque<Order>, kPlayers> orders_;
-    std::array<Tile, kPlayers> base_{};
+    std::array<MainBase, kPlayers> bases_{};
+    unsigned had_base_ = 0;  // a bit per player with a base at the start
+    int level_;
+    std::vector<Wave> waves_;
+    int full_energy_ = 0, base_radius_ = 0, blow_power_ = 0, wave_power_ = 0, wave_width_ = 0;
+    float wave_start_ = 0, wave_end_ = 0, wave_unit_ = 0;  // unit: world units of the ring per scale
     std::array<float, kParts> walk_speed_{};
     std::array<int, kParts> turn_speed_{};
     Grid grid_;

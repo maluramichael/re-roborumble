@@ -25,7 +25,7 @@ struct Report {
     int time_bonus = 0, energy = 0, energy_bonus = 0;
     int produced = 0, destroyed = 0, efficiency = 0, efficiency_bonus = 0;
     // Per player: shots fired, the longest and the shortest life of a robot in seconds, the most kills of one robot.
-    std::array<int, kPlayers> shots{}, most{}, least{}, best{};
+    std::array<int, 2> shots{}, most{}, least{}, best{};  // own and enemy
     int bonus() const { return time_bonus + energy_bonus + efficiency_bonus; }
 };
 

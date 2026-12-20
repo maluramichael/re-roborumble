@@ -297,7 +297,30 @@ Umgesetzt in `engine/game/world.cpp`.
 
 Nur der Rechnergegner hat eine: in `0x4fd5f0` bestellt er erst, wenn seine Robos plus Warteschlange unter 12 sind (`0x4fd74d`, fest im Code, **nur gelesen**). Ähnliche Vergleiche mit 12 stehen bei `0x508e6e`, `0x50f96c` und `0x511dc3` (**nicht geprüft**). Gehört zum Bau der Rechnergegner.
 
-Offen: Mittel und Teile der übrigen Missionen.
+**Roter Stern** (ROB-5456, belegt aus der Exe, deckt sich mit `docs/spielwissen.md`). Jede Missionsfunktion kopiert zwei Zeichenketten aus `+` und `-` (Waffen nach `0xb99fbc`, Beine nach `0xb99f9c`, die Stelle ist die Nummer des Teils) und schreibt die Mittel in die Spielerstruktur (+0xc). Umgesetzt als Tabelle `kRedStar` in `engine/game/world.cpp`.
+
+| Mission | Funktion | Waffen | Beine | Mittel Spieler 0 bis 3 |
+|---|---|---|---|---|
+| 1 | `0x4f6270` | `++------` | `+-------` | 1600, 1600 |
+| 2 | `0x4f7030` | `+++-----` | `+-------` | 1500, 2300 |
+| 3 | `0x4f76d0` | `+++-----` | `+--+----` | 1600, 3000 |
+| 4 | `0x4f8630` | `++++----` | `+--+----` | 1600, 1600 |
+| 5 | `0x4f8910` | `++++-+--` | `++-+----` | 2400, 3000 |
+| 6 | `0x4f9d20` | `++++-+--` | `++-+----` | 550, 3000 |
+| 7 | `0x4fa790` | `++++-+--` | `++-++---` | 1600, 1600, 2000 |
+| 8 | `0x4faa80` | `++++++--` | `++-++---` | 1600, 1600 |
+| 9 | `0x4fbc20` | `++++++--` | `++-+----` | 5000, 1600 |
+| 10 | `0x4fc840` | `+++++++-` | `++-+++--` | 2400, 5000, 1600, 1600 |
+| 11 | `0x4fd480` | `+++++++-` | `++-+++--` | 2400, 1600, 1600, 1600 |
+| 12 | `0x4fd560` | `+++++++-` | `++-+++--` | 5000, 2000, 2000, 2000 |
+| 13 | `0x4fef10` | `++++++++` | `++++++-+` | 3900, 5000, 3000, 3000 |
+| 14 | `0x4ffef0` | `++++++++` | `++++++++` | 3000, 15000, 3000, 3000 |
+| 15 | `0x5013a0` | `++++++++` | `++++++++` | 3500, 15000, 3000, 3000 |
+| 16 | `0x5166b0` | `++++++++` | `++++++++` | 5000, 5000 |
+
+Karte, Basen (`.lgd`) und Startroboter (`.ir`) kommen aus `maps/a-NN/`. Mission 12 hat keine Basis, bis zu vier Spieler stehen auf einer Karte (7, 11).
+
+Offen: Terraflux. Von den Missionsfunktionen sind nur Mittel, Teile und die Eingriffe an den Basen umgesetzt, nicht die Rechnergegner, Ziele und Sonderregeln (z. B. die zusätzlichen Roboter in 8, die sich erholende Basis in 14).
 
 ## Baubildschirm (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
 
@@ -447,7 +470,23 @@ Umgesetzt in `Mission::draw_energy` (`engine/game/shop.cpp`), Vorbild `0x475600`
 
 Je vorhandener Hauptbasis eine Leiste unten rechts, x 400 bis 619 (`base_status_left`, `base_status_right`), 8 hoch, je Basis 20 über der vorigen Lage: bei einer Basis beginnt sie in Zeile 440. Sie besteht aus `effect/pasek.tga`, grau oben und links, schwarz rechts und unten gerahmt, mit Trennern alle 73 Pixel: drei Energiestufen. Die Marke in der Farbe des Spielers steht um (3 - Stufe) * 73 plus den verlorenen Teil der Stufe (von 73) nach rechts; bei voller Energie steht sie links. Am Bild `06-a1-start` sind Leiste und Marke pixelgleich.
 
-Die Basen nehmen noch keinen Schaden, die Marke der Engine steht fest links. Das Kleeblatt (`draw_koniczynkas`) war am Orakel nicht zu sehen und ist nicht gebaut.
+Das Kleeblatt (`draw_koniczynkas`) war am Orakel nicht zu sehen und ist nicht gebaut.
+
+## Hauptbasen (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/combat.cpp` und `world.cpp` (ROB-5456). Alles **aus der Exe gelesen**, nichts davon am Orakel nachgemessen.
+
+**Beim Laden** (`0x410d34`) überschreibt das Spiel Energie und Stufen aus der `.lgd`: jede Basis hat `initial_base_energy` (1200) und 3 Stufen. Danach nimmt Mission 5 der Basis des Rechners zwei Stufen, Mission 6 beiden. Mission 16 schaltet die Basis des Rechners ganz ab (sie liegt in der `.lgd` auf derselben Zelle wie die eigene).
+
+**Schaden** (`0x41e23c`, Aufruf über `0x41e230`): jede Basis eines anderen Spielers, deren Mitte in der Ebene näher als `main_base_radius` (220) liegt, verliert `base_damage` (70) Prozent der Feuerkraft, ganzzahlig. Fällt die Energie **unter** 0, geht eine Stufe verloren und die Energie ist wieder voll; mit der dritten ist die Basis zerstört und ihre fünf Zellen sind frei. Die Chain Gun wirkt auf Basen einfach (4 ergibt 2), nicht dreifach wie auf Robos. Raketen und Bolzen prüfen in jedem Flugschritt zuerst die Basen (`0x488e70`), ein Treffer beendet das Geschoss.
+
+**Angriffsbefehl** (`0x478d94`): ein Laufbefehl auf eine Zelle, die höchstens eine Zelle neben der Basis eines anderen Spielers liegt, ruft am Robo "Zelle angreifen" auf (`0x440260`). Er läuft, bis die Mitte der Zelle in Reichweite und in Sicht ist, und schießt dann darauf, bis ein neuer Befehl kommt oder die Basis fort ist.
+
+**Druckwelle** (`disturb.cpp`: `0x49e280`, `0x49e654`, `0x49e870`): eine verlorene Stufe schickt drei Ringe los (Wachstum je Takt 2,0, 1,8, 1,6), die zerstörte Basis vier (dazu 1,4). Der Maßstab beginnt bei `disturber_start_scale` (1) und endet nach `mega_disturber_end_scale` (200). Außenradius ist Maßstab mal 17,15 (größtes x von `effect/disturb.msh`, beim Laden mal 0,1), innen `mega_disturber_kill_range` (120) weniger, verglichen werden die Quadrate. Robos anderer Spieler im Ring bekommen in jedem Takt `mega_disturber_damage` (170) wie einen Treffer. Fremde Basen trifft nur ein Ring (bei einer Stufe der erste, bei der Zerstörung der vierte), einmal mit `blow_up_power` (1100, also 770 Schaden). Der Ring gehört dem Spieler der Basis; in Mission 15 niemandem, in Mission 7 zählt die dritte Basis als Spieler 1 (`0x47bd20`).
+
+**Ende der Mission.** Die Engine verliert mit der eigenen Basis und gewinnt, wenn alle fremden Basen weg sind; in Mission 1 gelten dazu die bisherigen Regeln (drei verlorene Robos, keine Gegner mehr). Die Ziele der übrigen Missionen stehen als Code in der Exe (Tabelle `0x52f420`) und sind **nicht gelesen**.
+
+**Nicht nachgebaut:** die Ringe werden nicht gezeichnet (beim Verlust einer Stufe gibt es Feuer und `wav/expl_bas.wav`, beides nach Augenmaß), die Warnung beim Beschuss der eigenen Basis, die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6, und die Rechnergegner greifen noch keine Basen an.
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 

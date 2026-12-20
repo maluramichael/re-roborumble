@@ -8,6 +8,7 @@
 #include <string>
 
 #include "assets/map.h"
+#include "assets/mesh.h"
 #include "assets/text.h"
 
 namespace rr {
@@ -19,6 +20,37 @@ constexpr double kHalfTurn = 3.14159265358979323846;
 // The cells around a base on which a built robot appears, one of them by the random number of the logic.
 constexpr Tile kSpawns[16] = {{-2, -2}, {-1, -2}, {0, -2}, {1, -2}, {2, -2}, {2, -1}, {2, 0},  {2, 1},
                               {2, 2},   {1, 2},   {0, 2},  {-1, 2}, {-2, 2}, {-2, 1}, {-2, 0}, {-2, -1}};
+
+// What the missions of Red Star give, set by code in rr_soft.exe (table 0x52f4f0, docs/exploration.md): the funds of
+// the players and the heads and legs offered, a '+' by the number of the part.
+struct Setup {
+    const char *weapons, *legs;
+    int funds[kPlayers];
+};
+constexpr Setup kRedStar[16] = {
+    {"++------", "+-------", {1600, 1600}},
+    {"+++-----", "+-------", {1500, 2300}},
+    {"+++-----", "+--+----", {1600, 3000}},
+    {"++++----", "+--+----", {1600, 1600}},
+    {"++++-+--", "++-+----", {2400, 3000}},
+    {"++++-+--", "++-+----", {550, 3000}},
+    {"++++-+--", "++-++---", {1600, 1600, 2000}},
+    {"++++++--", "++-++---", {1600, 1600}},
+    {"++++++--", "++-+----", {5000, 1600}},
+    {"+++++++-", "++-+++--", {2400, 5000, 1600, 1600}},
+    {"+++++++-", "++-+++--", {2400, 1600, 1600, 1600}},
+    {"+++++++-", "++-+++--", {5000, 2000, 2000, 2000}},
+    {"++++++++", "++++++-+", {3900, 5000, 3000, 3000}},
+    {"++++++++", "++++++++", {3000, 15000, 3000, 3000}},
+    {"++++++++", "++++++++", {3500, 15000, 3000, 3000}},
+    {"++++++++", "++++++++", {5000, 5000}},
+};
+
+uint32_t offered(const char* marks) {
+    uint32_t bits = 0;
+    for (int i = 0; marks[i]; ++i) bits |= (marks[i] == '+' ? 1u : 0u) << i;
+    return bits;
+}
 
 Tile tile_of(const Robot& robot) {
     return {static_cast<int>(robot.x) / 200, static_cast<int>(robot.y) / 200};
@@ -89,13 +121,14 @@ ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, c
     return rules;
 }
 
-World::World(const PakSet& paks, int side, int level) {
+World::World(const PakSet& paks, int side, int level) : level_(level) {
     // What a mission gives is set by code in the original, not by its data.
-    // ponytail: Red Star 1 only; a table by side and level once the next mission is built.
-    if (side != 0 || level != 1) throw std::runtime_error("no rules for this mission yet");
-    funds_ = {1600, 1600};
-    weapons_ = 1u << 0 | 1u << 1;  // chain gun, rocket launcher
-    legs_ = 1u << 0;               // two legs
+    // ponytail: Red Star only; Terraflux gets its own table once it is built.
+    if (side != 0 || level < 1 || level > 16) throw std::runtime_error("no rules for this mission yet");
+    const Setup& setup = kRedStar[level - 1];
+    std::copy(std::begin(setup.funds), std::end(setup.funds), funds_.begin());
+    weapons_ = offered(setup.weapons);
+    legs_ = offered(setup.legs);
 
     rules_ = parse_production_rules(paks.read("reflux.ini"), paks.read("adjust.ini"));
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
@@ -106,13 +139,28 @@ World::World(const PakSet& paks, int side, int level) {
         walk_speed_[i] = speed == values.end() ? 3.0f : static_cast<float>(std::atof(speed->second.c_str()));
         turn_speed_[i] = turn == values.end() ? 10 : std::atoi(turn->second.c_str());
     }
-    const std::vector<Base> bases = parse_lgd(paks.read("maps/a-01/a-01.lgd"));
-    for (int i = 0; i < kPlayers; ++i)
-        base_[i] = {static_cast<int>(bases[i].x / kCell), static_cast<int>(bases[i].y / kCell)};
-    const Map map = load_map(paks, "a-01");
+    const std::string name = (level < 10 ? "a-0" : "a-") + std::to_string(level);
+    const std::vector<Base> bases = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
+    const Map map = load_map(paks, name);
     grid_ = load_grid(paks, map, bases);
     occupant_.assign(grid_.flags.size(), -1);
     load_combat(reflux, paks.read("adjust.ini"));
+    // The energy and stages of the .lgd are overwritten as the original does (0x410d34): every base starts full.
+    for (int i = 0; i < kPlayers && i < static_cast<int>(bases.size()); ++i) {
+        bases_[i] = {{static_cast<int>(bases[i].x / kCell), static_cast<int>(bases[i].y / kCell)},
+                     bases[i].state != 0,
+                     3,
+                     full_energy_};
+        // The code of the last mission takes the computer's base away (0x5166b0), which lies where the own one does.
+        if (level == 16 && i == 1) bases_[i].standing = false;
+        had_base_ |= (bases_[i].standing ? 1u : 0u) << i;
+    }
+    // The code of two missions takes two stages: of the computer's base in 5, of both in 6.
+    if (level == 5 || level == 6) bases_[1].stages = 1;
+    if (level == 6) bases_[0].stages = 1;
+    // The ring of the wave is as wide as its model, which the original loads at a tenth.
+    for (const MeshObject& part : load_model(paks, "effect/disturb.msh").objects)
+        for (const MeshVertex& v : part.vertices) wave_unit_ = std::max(wave_unit_, v.x * 0.1f);
     for (const StartRobot& r : map.robots)
         add({r[2], r[3], r[4], r[5], (static_cast<float>(r[0]) + 0.5f) * kCell,
              (static_cast<float>(r[1]) + 0.5f) * kCell});
@@ -127,7 +175,7 @@ bool World::offers_legs(int legs) const {
 }
 
 bool World::order(int player, int weapon, int legs) {
-    if (!offers_weapon(weapon) || !offers_legs(legs)) return false;
+    if (!offers_weapon(weapon) || !offers_legs(legs) || !bases_.at(player).standing) return false;
     const int cost = rules_.cost(weapon, legs);
     if (cost > funds_.at(player)) return false;
     funds_[player] -= cost;
@@ -147,6 +195,7 @@ void World::tick() {
     }
     for (int player = 0; player < kPlayers; ++player) {
         std::deque<Order>& queue = orders_[player];
+        if (!bases_[player].standing) queue.clear();
         if (queue.empty()) continue;
         if (queue.front().ticks_left > 0) --queue.front().ticks_left;
         if (queue.front().ticks_left == 0) spawn(player);
@@ -170,6 +219,7 @@ void World::tick() {
         fight(i);
     }
     fly();
+    surge();
     alarm();
     settle();
 }
@@ -189,7 +239,7 @@ size_t World::place(int player, int weapon, int legs, Tile at) {
 // If the cell drawn is taken, the robot waits for the next tick and another draw.
 void World::spawn(int player) {
     const Tile d = kSpawns[draw(16)];
-    const Tile at{base_[player].x + d.x, base_[player].y + d.y};
+    const Tile at{bases_[player].at.x + d.x, bases_[player].at.y + d.y};
     const Order& order = orders_[player].front();
     if (!grid_.inside(at) || !grid_.free(at, legs_mask(order.legs))) return;
     place(player, order.weapon, order.legs, at);
@@ -223,12 +273,22 @@ void World::stop(int robot) {
 bool World::move(size_t robot, Tile to) {
     if (robot >= robots_.size() || robots_[robot].dead || !grid_.inside(to)) return false;
     robots_[robot].order = -1;
+    robots_[robot].siege = -1;
+    // rr_soft.exe 0x478d94: a move order on or beside the base of another player attacks that base.
+    Tile goal = to;
+    for (int i = 0; i < kPlayers; ++i) {
+        const MainBase& b = bases_[i];
+        if (i == robots_[robot].player || !b.standing || std::abs(to.x - b.at.x) > 1 || std::abs(to.y - b.at.y) > 1)
+            continue;
+        robots_[robot].siege = i;
+        goal = b.at;
+    }
     // The search of the player's order takes no notice of robots; the walk goes round them. A second later the
     // original searches the way once more.
     robots_[robot].rethink = 60;
-    if (plan(static_cast<int>(robot), to, false)) return true;
+    if (plan(static_cast<int>(robot), goal, false)) return true;
     stop(static_cast<int>(robot));
-    return false;
+    return robots_[robot].siege >= 0;  // it may be in range already
 }
 
 // Searches the way to `to`, or to the free cell nearest to it. Only the search for a way round the robot that blocks

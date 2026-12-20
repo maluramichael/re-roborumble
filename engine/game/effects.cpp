@@ -105,6 +105,18 @@ void Mission::advance_effects() {
         puffs_.push_back(
             {shot.x + random(8), shot.y + random(8), pose(robots[shot.from]).second + kRocketLevel + random(8), 0});
     }
+    // A base that loses a stage goes up in fire.
+    for (int i = 0; i < kPlayers; ++i) {
+        const MainBase& b = world.base(i);
+        if (b.stages >= shown_stages_[i]) continue;
+        shown_stages_[i] = b.stages;
+        const float x = b.at.x * 200.0f + 100, y = b.at.y * 200.0f + 100;  // 200 to a cell
+        for (int n = 0; n < kBursts; ++n)
+            bursts_.push_back({x + random(kBurstSpread), y + random(kBurstSpread), kRobotZ + kBurstHeight,
+                               -static_cast<int>(noise(++seed_) % kBurstDelay)});
+        booms_.push_back({x, y, kRobotZ + 60, 0});
+        sounds_.push_back("wav/expl_bas.wav");
+    }
     for (const Blast& blast : world.blasts()) {
         const Robot& robot = robots[blast.robot];
         if (!blast.death) {

@@ -1,5 +1,6 @@
 #include "assets/mesh.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
@@ -88,7 +89,15 @@ std::vector<Material> sidecar_materials(const std::vector<uint8_t>& sidecar) {
     std::vector<Material> materials;
     for (const std::string& line : text_lines(sidecar)) {
         const std::vector<std::string> f = split(line, ',');
-        if (f.size() >= 2) materials.push_back({f[0], f[1]});
+        if (f.size() < 2) continue;
+        std::string texture = f[1];
+        // "txt\cat\Cat" names a sequence of pictures (the caterpillar legs).
+        // ponytail: its first picture stands still, the tracks run once the sequences are built.
+        if (lower(texture).rfind("txt\\", 0) == 0) {
+            texture = texture.substr(4) + "0";
+            std::replace(texture.begin(), texture.end(), '\\', '/');
+        }
+        materials.push_back({f[0], texture});
     }
     return materials;
 }
