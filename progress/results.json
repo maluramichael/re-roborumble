@@ -51,6 +51,7 @@
   "mission_3_draws_a_robot_with_both_bonuses",
   "mission_3_draws_its_bonuses",
   "mission_3_holds_the_player_to_one_kind_of_robot",
+  "mission_4_draws_a_mine",
   "mission_4_draws_its_gates",
   "mission_a1_acid_waves",
   "mission_a1_builds_a_robot",
@@ -248,6 +249,10 @@
    1
   ],
   "camera m4-base h 128.000000 p -35.000000 x 9300.000000 y 9000.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m4-mine h 128.000000 p -35.000000 x 2100.550537 y 7694.079102 z -1484.333374": [
    1,
    1
   ],
