@@ -246,7 +246,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
     width_ = map.field.width;
     height_ = map.field.height;
     bases_ = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
-    scene_ = load_scene(paks, name, renderer);
+    scene_ = load_scene(paks, name, renderer, true);
     if (side < 0 || side >= kBases) throw std::runtime_error(name + ": no such side");
 
     ring_x_ = value(v, "main_base_displacement_x");

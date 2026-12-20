@@ -455,7 +455,7 @@ void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
     ground_batches(scene, ground, renderer);
 }
 
-Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer) {
+Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer, bool gates_move) {
     const Map map = load_map(paks, name);
     Ground ground;
     ground.width = map.field.width;
@@ -481,7 +481,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     struct Loaded {
         std::vector<Model> parts;
         Footprint foot;
-        float light_mult = 1;
+        float light_mult = 1, door_mult = 1;
     };
     std::map<std::string, Loaded> models;
     Welds welds;
@@ -493,31 +493,36 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     for (const MapObject& object : map.objects) {
         const auto type = classes.find(lower(object.kind));
         if (type == classes.end()) continue;
+        // A gate that does not move stands with its doors, as in the briefing.
+        const bool still_gate = !gates_move && lower(type->second.model).rfind("gat", 0) == 0;
         auto found = models.find(type->first);
         if (found == models.end()) {
             const ObstacleClass& c = type->second;
             Loaded loaded;
             if (!c.still.empty()) loaded.parts.push_back(load_model(paks, "elements/" + c.still + ".msh"));
             // The moving part of an animated class is drawn below; what has nothing else stands as it rests.
-            if (c.still.empty()) {
+            if (c.still.empty() || still_gate) {
                 loaded.parts.push_back(load_model(paks, "elements/" + c.model + ".msh"));
                 const std::string animation = "elements/" + c.model + ".msa";
                 if (paks.contains(animation)) rest(loaded.parts.back(), parse_animation(paks.read(animation)));
             }
             loaded.foot = footprint(loaded.parts.front(), c.width, c.depth);
             // lightMult is for the moving part: the still one beside it is as dark as any obstacle (oracle, mission 4).
-            loaded.light_mult = c.still.empty() || !paks.contains("elements/" + c.model + ".msa") ? c.light_mult : 1;
+            const bool beside = !c.still.empty() && paks.contains("elements/" + c.model + ".msa");
+            loaded.light_mult = beside ? 1 : c.light_mult;
+            loaded.door_mult = c.light_mult;
             found = models.emplace(type->first, std::move(loaded)).first;
         }
         const Loaded& loaded = found->second;
         // What stands in a liquid throws no shadow.
         ShadowMask* mask = flooded(ground, object.x, object.y) ? nullptr : &shadow;
-        for (const Model& model : loaded.parts)
-            add_object(textures, mask, welds, lit, model, loaded.foot, object, loaded.light_mult);
+        for (size_t i = 0; i < loaded.parts.size(); ++i)
+            add_object(textures, mask, welds, lit, loaded.parts[i], loaded.foot, object,
+                       i == 0 ? loaded.light_mult : loaded.door_mult);
         // The moving part of the animated classes.
         const ObstacleClass& c = type->second;
         const std::string animation = "elements/" + c.model + ".msa";
-        if (c.still.empty() || !paks.contains(animation)) continue;
+        if (c.still.empty() || still_gate || !paks.contains(animation)) continue;
         std::shared_ptr<const Moving>& what = moving[type->first];
         if (!what)
             what = std::make_shared<Moving>(

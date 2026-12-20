@@ -82,7 +82,7 @@ Scene::Batch make_batch(Renderer& renderer, const Image& image);
 
 // The ground and the obstacles of maps/<name>/. Liquids and animated obstacles stand until animate() moves them.
 // Throws std::runtime_error.
-Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer);
+Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer, bool gates_move = false);
 
 // Where a picture of width x height lies in the open frame: its top left corner and how many times as large it is.
 struct View {

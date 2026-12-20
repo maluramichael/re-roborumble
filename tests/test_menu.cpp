@@ -586,3 +586,16 @@ RE_TEST_DATA(briefing_leads_to_the_preview) {
     picture(L"b-br-2");
     check(other.take_unbuilt().empty(), "nothing unbuilt");
 }
+
+// The briefing draws a scene nothing animates: the doors of the gates of A4 stand in it, the mission moves them.
+RE_TEST_DATA(briefing_keeps_the_doors_of_the_gates) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const std::unique_ptr<rr::Renderer> soft = rr::make_soft_renderer(nullptr);
+    const auto standing = [&](bool gates_move) {
+        const rr::Scene scene = rr::load_scene(paks, "a-04", *soft, gates_move);
+        size_t points = 0;
+        for (const auto& batch : scene.batches) points += batch.points.size();
+        return points;
+    };
+    check(standing(false) > standing(true), "the doors are in the still scene");
+}
