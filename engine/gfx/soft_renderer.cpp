@@ -112,10 +112,12 @@ private:
         const auto clip = [](int64_t v, int limit) {
             return static_cast<int>(std::min<int64_t>(std::max<int64_t>(v / kSub, 0), limit));
         };
-        const int left = clip(std::min({p[0].x, p[1].x, p[2].x}), frame_.width);
-        const int right = clip(std::max({p[0].x, p[1].x, p[2].x}) + kSub, frame_.width);
-        const int top = clip(std::min({p[0].y, p[1].y, p[2].y}), frame_.height);
-        const int bottom = clip(std::max({p[0].y, p[1].y, p[2].y}) + kSub, frame_.height);
+        // The first pixel whose centre is not before the lowest corner, and the one after the last one not behind the
+        // highest.
+        const int left = clip(std::min({p[0].x, p[1].x, p[2].x}) + kSub / 2 - 1, frame_.width);
+        const int right = clip(std::max({p[0].x, p[1].x, p[2].x}) + kSub / 2, frame_.width);
+        const int top = clip(std::min({p[0].y, p[1].y, p[2].y}) + kSub / 2 - 1, frame_.height);
+        const int bottom = clip(std::max({p[0].y, p[1].y, p[2].y}) + kSub / 2, frame_.height);
         const int64_t b0 = bias(p[1], p[2]), b1 = bias(p[2], p[0]), b2 = bias(p[0], p[1]);
         const bool lit = !glow && (in[0].light & in[1].light & in[2].light & 0xFFFFFF) != 0xFFFFFF;
         // ponytail: every edge for every pixel of the bounding box; step incrementally when maps get slow.
@@ -133,7 +135,7 @@ private:
                 if (z < depth_[at]) continue;
                 // Affine, without perspective correction, as the software renderer of the original maps.
                 const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / area;
-                const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / area;
+                const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / area - (x % 2 ? 0 : in[0].pair);
                 uint32_t texel =
                     image.pixels[static_cast<size_t>(wrap(v, image.height)) * image.width + wrap(u, image.width)];
                 // Alpha 0 is a hole (the pointer).

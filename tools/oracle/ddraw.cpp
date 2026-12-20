@@ -135,7 +135,9 @@ void read_scenario(const char* path) {
             g_steps.push_back({"wait", "", x, 0});
         } else if (c == "shot") {
             g_steps.push_back({c, a, 0, 0});
-        } else if (c == "move" || c == "trace" || c == "quit") {
+        } else if (c == "peek") {
+            g_steps.push_back({c, a, y, 0});  // address in hex, number of 32 bit words
+        } else if (c == "move" || c == "trace" || c == "tris" || c == "quit") {
             g_steps.push_back({c, "", x, y});
         } else {
             say("unknown scenario command: %s", cmd);
@@ -191,6 +193,54 @@ void trace_robots() {
     }
 }
 
+// The triangles rr_soft.exe 1.08 of GOG hands to its rasteriser, for one picture: the entry of that function is turned
+// to log_triangle, which calls on. Only the oracle does this, to the running original in memory.
+using Triangle = void(__cdecl*)(const float*, const float*, const float*);
+constexpr uintptr_t kTriangle = 0x004c1060;
+constexpr size_t kStolen = 8;  // four pushes and a load from the stack, none of them relative
+Triangle g_triangle = nullptr;
+unsigned g_triangles_at = 0xFFFFFFFF;  // the picture whose triangles are logged
+
+void __cdecl log_triangle(const float* a, const float* b, const float* c) {
+    if (g_frame == g_triangles_at) {
+        const auto word = [](uintptr_t at) { return peek<uint32_t>(reinterpret_cast<const char*>(at)); };
+        say("tri texture %u flags %x  %.4f %.4f %.3f %.3f  %.4f %.4f %.3f %.3f  %.4f %.4f %.3f %.3f", word(0x00530630),
+            word(0x00c42f68), a[0], a[1], a[9], a[10], b[0], b[1], b[9], b[10], c[0], c[1], c[9], c[10]);
+    }
+    g_triangle(a, b, c);
+}
+
+void jump(uint8_t* at, const void* to) {
+    at[0] = 0xE9;
+    const int32_t offset = static_cast<int32_t>(reinterpret_cast<uintptr_t>(to) - reinterpret_cast<uintptr_t>(at + 5));
+    std::memcpy(at + 1, &offset, sizeof offset);
+}
+
+void log_triangles() {
+    g_triangles_at = g_frame;
+    if (g_triangle) return;
+    auto* entry = reinterpret_cast<uint8_t*>(kTriangle);
+    auto* copy = static_cast<uint8_t*>(VirtualAlloc(nullptr, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    DWORD old = 0;
+    if (!copy || !VirtualProtect(entry, kStolen, PAGE_EXECUTE_READWRITE, &old)) {
+        say("tris: cannot hook the game");
+        return;
+    }
+    std::memcpy(copy, entry, kStolen);
+    jump(copy + kStolen, entry + kStolen);
+    g_triangle = reinterpret_cast<Triangle>(copy);
+    jump(entry, reinterpret_cast<const void*>(&log_triangle));
+    VirtualProtect(entry, kStolen, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), entry, kStolen);
+}
+
+// Words of the memory of the game as they are now, in hex and as float.
+void peek_words(const char* address, int count) {
+    const char* at = reinterpret_cast<const char*>(std::strtoul(address, nullptr, 16));
+    for (int i = 0; i < count; ++i, at += 4)
+        say("peek %p %08x %.9g", at, peek<uint32_t>(at), static_cast<double>(peek<float>(at)));
+}
+
 void run_steps(const uint16_t* front) {
     while (g_frame >= g_wait_until && !g_steps.empty()) {
         const Step s = g_steps.front();
@@ -199,6 +249,10 @@ void run_steps(const uint16_t* front) {
             g_wait_until = g_frame + s.a;
         } else if (s.cmd == "shot") {
             write_shot(s.name, front);
+        } else if (s.cmd == "tris") {
+            log_triangles();
+        } else if (s.cmd == "peek") {
+            peek_words(s.name.c_str(), s.a);
         } else if (s.cmd == "trace") {
             g_trace = true;
         } else if (s.cmd == "move") {

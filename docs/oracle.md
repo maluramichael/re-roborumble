@@ -58,6 +58,8 @@ Eine Anweisung je Zeile, `#` leitet einen Kommentar ein.
 | `ldown`, `lup` | linke Taste gedrückt halten und loslassen (Aufziehrahmen) |
 | `shot name` | aktuelles Bild als `name.png` |
 | `trace` | ab jetzt jeden Robo in `game.log` schreiben, sobald er sich ändert: Ort, Blickrichtung (0 bis 255), nächster Wegpunkt, ausgewählt, Animationsbild der Beine, Höhe (z, nach unten) |
+| `peek adresse n` | n Wörter des Spielspeichers ab der Adresse (hex) in `game.log` schreiben, als hex und als Float |
+| `tris` | jedes Dreieck des nächsten Bildes mit Ecken und Texturkoordinaten in `game.log` schreiben (hängt sich dazu im Speicher in `rr_soft.exe` 0x4c1060 ein) |
 | `quit` | Spiel beenden |
 
 Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel ohne neues Bild (etwa bis eine Taste losgelassen wird), zählen je 20000 Abfragen als ein Bild. So hängt kein Szenario an der Geschwindigkeit des Rechners.

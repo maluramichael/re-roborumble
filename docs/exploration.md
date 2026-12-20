@@ -188,7 +188,7 @@ Vergleich auf der echten A1 und B1 (Prüfpunkte `br-1`, `br-2`, `b-br-1`, `b-br-
 
 „Abweichend“ heißt mehr als 24 in einem Farbkanal. „Beste Verschiebung“: das Engine-Bild wurde um bis zu 3 Pixel verschoben und der örtliche Kontrast korreliert; ohne Verschiebung passt es überall am besten.
 
-Mit Licht, Schatten und Texturstufen (Abschnitt darunter) weichen am ganzen Bild ab (Stand 2026-12-20): `br-1` 0,603 %, `br-2` 0,374 %, `b-br-1` 0,804 %, `b-br-2` 0,643 %. Bei `b-br-2` sind die acht Startroboter der `.ir` ausgenommen.
+Mit Licht, Schatten und Texturstufen (Abschnitt darunter) weichen am ganzen Bild ab (Stand 2026-12-20): `br-1` 0,601 %, `br-2` 0,373 %, `b-br-1` 0,801 %, `b-br-2` 0,632 %. Bei `b-br-2` sind die acht Startroboter der `.ir` ausgenommen.
 
 Offen:
 
@@ -246,12 +246,25 @@ Offen:
 - Der Software-Rasterer des Originals bildet Texturen affin ab, ohne perspektivische Korrektur. Die Engine tut es seitdem auch, auch in der Vorschau.
 - Die Engine läuft mit festen 60 Bildern je Sekunde, das Original hat keine Grenze.
 
-Offen (Vergleich `06-a1-start` bis `10-a1-tilted`, über 1 % abweichende Pixel):
+**Zeilen und Texel** (`rr_soft.exe` GOG 1.08, gelesen und am Bild verglichen, ROB-5405):
 
-- Einzelne Texel im Boden und Zeilen an den Rohren liegen um einen Texel daneben. **Vermutet:** Rundung im Festkomma-Rasterer des Originals (`0x4e58f0` und die Funktion, die seine Zeilen baut, noch nicht gelesen).
-- Die Lage des Bildes (1,625 und 1,0 Pixel) ist gegen die fünf Bilder angepasst, nicht gelesen. Stand 2026-12-19: 3,4 bis 6,1 % abweichende Pixel. Ein zusätzlich angepasster Texelversatz brachte in Versuchen noch etwas, er gilt aber auch für die Vorschau und blieb unverändert.
+- Auf einer heutigen CPU läuft der MMX-Zweig: Zeilenbau `0x4b542c` (aus `0x4c1060`), innere Schleifen `0x4e6b79` (Objekte, Tiefentest je Bildpunkt) und `0x4e6571` (Boden). `0x4e58f0` ist die Schleife ohne MMX.
+- Texturkoordinaten in 16.16, abgetastet an ganzen Bildpunktkoordinaten. Erste Zeile `round(y_oben + 0,5)`, obere Hälfte bis `round(y_mitte - 0,4999999)`, untere bis `round(y_unten - 0,5)` (Rundung zur geraden Zahl). X in 16.16, erste Spalte `(XL >> 16) + 1`, letzte `XR >> 16`. u und v am Zeilenanfang gelten an der genauen linken Kante und landen im ersten ganzen Bildpunkt rechts davon.
+- Der Boden schreibt je zwei Bildpunkte (ungerade Spalte und die gerade rechts davon). Der zweite nimmt das v des ersten, also `v - dv/dx`. Beginnt eine Zeile auf einer geraden Spalte, steht dieser Bildpunkt allein. In der geraden Ansicht ist `dv/dx = 0`, sichtbar wird es erst beim Drehen.
+- Dreiecke werden im Raum am Bildausschnitt 0,5 bis 637,5 mal 0,5 bis 477,5 beschnitten. Die neuen Ecken bekommen perspektivisch richtige u und v, dazwischen wird affin abgebildet.
+- Projektion (im laufenden Spiel ausgelesen, `peek`): Ausschnitt 637x477, Brennweite 637 waagrecht und 596,25 (477 / 0,8) senkrecht, Mitte bei Spalte 319 und Zeile 239.
+- Die halbe Textur wird je beschnittenem Dreieck gewählt.
+
+Die Engine macht daraus in `add_rows()` (`engine/game/preview.cpp`) einen Streifen von einem Bildpunkt Höhe je Zeile, die beide Renderer gleich zeichnen. Den Paar-Versatz trägt `Vertex::pair`. Leuchtende Dreiecke bleiben ganz (Direct3D kopiert für jedes das Bild). Die Vorschau nimmt die Zeilenregeln ohne den Paar-Versatz: mit ihm wichen alle vier Briefing-Bilder stärker ab (**vermutet:** sie zeichnet den Boden mit der anderen Schleife, nicht nachgesehen).
+
+**Vergleich** (Stand 2026-12-20): `06-a1-start` 0,47 %, `07-a1-moved` 0,69 %, `08-a1-turned` 0,85 %, `09-a1-zoomed` 0,79 %, `10-a1-tilted` 0,45 % (davor 2,9 bis 5,9 %). Die Renderer unterscheiden sich in 0 bis 4 Pixeln.
+
+Offen:
+
+- Modelle: das Original übergibt ganzzahlige u und v (die Engine etwa 171,074, das Original 171; 54,92 und 55; 142,635 und 142; v gespiegelt). Die Rundungsregel ist nicht gefunden, weder ab- noch kaufmännisches Runden passt überall.
+- Das Licht wird im MMX-Zweig gerastert (Dithering). Liegt unter der Vergleichsschwelle und fehlt in der Engine.
 - Affine Koordinaten auf einer Texelkante rundet die Grafikkarte anders als die Software: auf Spieldaten dürfen die Renderer in 1 von 50 000 Pixeln abweichen (`tests/support.h`), bei erfundenen Daten in keinem.
-- Geschwindigkeit: bei 640x480 braucht der Software-Renderer auf einem ausgelasteten Rechner 60 bis 90 ms je Bild.
+- Geschwindigkeit: ein Bild der Mission hat wegen der Zeilenstreifen rund 150 000 Ecken. Im Testlauf (mit Zurücklesen) rund 65 ms je Bild in Software (davor 60) und 62 ms mit Direct3D 9 (davor 77). Direct3D rechnet die Ecken dafür auf der Grafikkarte, ohne diese Fähigkeit dauert es rund doppelt so lang.
 
 ## Bauen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
 
@@ -286,7 +299,7 @@ Umgesetzt in `engine/game/shop.cpp`.
 
 **Töne.** `shop-on.wav` beim Öffnen und Wählen, `shop-off.wav` beim Schließen, `release.wav` beim Bestellen, `teksty.wav` je Schritt der Fertigung, `window.wav` und `scanner.wav` beim fertigen Robo.
 
-**Vergleich** (`scenarios/build.txt`, `07-a1-bau` gegen `build-07-open` aus `tests/test_mission.cpp`): 1,7 % der Pixel weichen ab, fast alle in den Modellen (affine Texturen und Licht), ohne Versatz; der Rest des Bildes stimmt.
+**Vergleich** (`scenarios/build.txt`, `07-a1-bau` gegen `build-07-open` aus `tests/test_mission.cpp`): 1,4 % der Pixel weichen ab, fast alle in den Modellen (affine Texturen und Licht), ohne Versatz; der Rest des Bildes stimmt.
 
 Noch nicht gebaut:
 
@@ -339,7 +352,7 @@ Unterschiede:
 - Zwei kleine Teile am Laser der Gegner sind in der Engine orange (so die Texturen `LAMOGPR` und `LASDZIA`), im Original dunkelviolett. Ursache offen.
 - Der Effekt, mit dem ein fertiger Robo erscheint (30 Stufen, eigenes Modell), fehlt.
 - Die Höhe ist fest 10. Ob sie im Wasser dem Boden folgt, ist nicht gemessen.
-- Einzelne Texel weichen ab wie im übrigen Bild (affines Festkomma, siehe oben).
+- Einzelne Texel weichen ab wie im übrigen Bild (ganzzahlige u und v der Modelle, siehe „Missionsansicht“).
 
 ## Auswählen und befehlen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
 

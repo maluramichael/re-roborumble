@@ -42,12 +42,13 @@ private:
 
 struct D3dVertex {
     float x, y, z, rhw, u, v;
-    float r, g, b;  // the light, 1 leaves the texel as it is
+    float column, pair;  // for light.hlsl
+    float r, g, b;       // the light, 1 leaves the texel as it is
     // For the glow: where in the frame (0 to 1) times depth, and depth. Their quotient is linear on screen.
     float sx, sy, sw;
 };
 constexpr DWORD kFormat =
-    D3DFVF_XYZRHW | D3DFVF_TEX3 | D3DFVF_TEXCOORDSIZE2(0) | D3DFVF_TEXCOORDSIZE3(1) | D3DFVF_TEXCOORDSIZE3(2);
+    D3DFVF_XYZRHW | D3DFVF_TEX3 | D3DFVF_TEXCOORDSIZE4(0) | D3DFVF_TEXCOORDSIZE3(1) | D3DFVF_TEXCOORDSIZE3(2);
 
 struct Library {
     HMODULE module = LoadLibraryW(L"d3d9.dll");
@@ -88,9 +89,14 @@ public:
             (caps.TextureCaps & D3DPTEXTURECAPS_POW2) || caps.PixelShaderVersion < D3DPS_VERSION(2, 0))
             return false;
         // FPU_PRESERVE: otherwise Direct3D drops all double arithmetic of the game to single precision.
-        return SUCCEEDED(d3d_->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window_,
-                                            D3DCREATE_SOFTWARE_VERTEXPROCESSING | D3DCREATE_FPU_PRESERVE, &params_,
-                                            device_.put())) &&
+        return SUCCEEDED(d3d_->CreateDevice(
+                   D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window_,
+                   // In software a frame of the mission takes twice as long: it has 150,000
+                   // corners, for the rows of its triangles.
+                   (caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT ? D3DCREATE_HARDWARE_VERTEXPROCESSING
+                                                                  : D3DCREATE_SOFTWARE_VERTEXPROCESSING) |
+                       D3DCREATE_FPU_PRESERVE,
+                   &params_, device_.put())) &&
                // Shaders and the managed table survive Reset.
                SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kLightShader), shader_.put())) &&
                SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kGlowShader), glow_.put())) &&
@@ -229,8 +235,8 @@ private:
             const Vertex& v = vertices[i];
             const auto channel = [&](int shift) { return static_cast<float>(v.light >> shift & 255) / 255; };
             batch_.push_back({snap(v.x) - 0.5f, snap(v.y) - 0.5f, depth_value(v.depth), 1.0f, v.u + nudge.first,
-                              v.v + nudge.second, channel(16), channel(8), channel(0), snap(v.x) / wide,
-                              snap(v.y) / high, 1.0f});
+                              v.v + nudge.second, snap(v.x) / 2, v.pair, channel(16), channel(8), channel(0),
+                              snap(v.x) / wide, snap(v.y) / high, 1.0f});
         }
     }
 

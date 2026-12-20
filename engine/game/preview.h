@@ -77,6 +77,8 @@ struct View {
     float x = 0, y = 0, scale = 1;
     // The focal length across is the width of the picture, the one downwards this part of it.
     float tall = 0.9375f;
+    // Draw the ground two pixels at a time, see add_rows() of preview.cpp.
+    bool pairs = false;
 };
 
 // Where a point of the world lies in the picture of draw_batch: x and y in the frame and the distance along the view.
@@ -88,7 +90,9 @@ struct Ray {
 Ray ray_through(const Camera& camera, const View& view, float sx, float sy);
 
 // The triangles of one batch as the camera sees them; glow: see Renderer::draw_glow.
-void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer);
+// paired: the ground, see add_rows() of preview.cpp.
+void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer,
+                bool paired = false);
 // A flash that lights the ground about (x, y) for one picture: its colour is added to the light of the corners, less
 // the farther away they are, nothing from 640 units on.
 struct Flash {

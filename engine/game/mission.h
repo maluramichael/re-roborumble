@@ -47,10 +47,10 @@ void steer(Camera& camera, const Controls& controls, const CameraRules& rules, i
 // ponytail: fixed; measure the original on a real screen if the speed of camera and vortex feels wrong.
 constexpr int kFramesPerSecond = 60;
 
-// The picture of the mission in a frame: columns 2 to 636 and rows 2 to 476 are shown, as by the original. Its focal
-// length of 637 and the place of the picture are fitted against its pictures, not read from the exe.
+// The picture of the mission in a frame, as rr_soft.exe 1.08 has it: cut to 0.5 to 637.5 across and 0.5 to 477.5 down,
+// the eye at column 319 and row 239, the focal length 637 across and 596.25 (477 / 0.8) downwards.
 inline View game_view(float x, float y, float scale) {
-    return {637, 477, x + 1.625f * scale, y + 1.0f * scale, scale};
+    return {637, 477, x + 0.5f * scale, y + 0.5f * scale, scale, 596.25f / 637, true};
 }
 
 // The screen box of a robot: what a click has to hit and where its brackets are drawn.

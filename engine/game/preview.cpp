@@ -447,7 +447,95 @@ Ray ray_through(const Camera& camera, const View& view, float sx, float sy) {
             {right * ch + along * sh, -right * sh + along * ch, up}};
 }
 
-void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer) {
+namespace {
+
+// The rows of a triangle as the software renderer of the original fills them (rr_soft.exe 0x4b542c): affine in 16.16
+// fixed point and sampled on whole pixels. Texture coordinates are taken on the left edge itself and written to the
+// first pixel right of it. Every row comes out as a quad one pixel high, so both backends draw it alike. paired: the
+// ground, which the original writes two pixels at a time, the second with the v of the first (0x4e6571).
+void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int height, bool paired) {
+    std::sort(t.begin(), t.end(), [](const Vertex& a, const Vertex& b) { return a.y < b.y; });
+    const Vertex &top = t[0], &mid = t[1], &low = t[2];
+    const double det = double(mid.x - top.x) * (low.y - top.y) - double(low.x - top.x) * (mid.y - top.y);
+    if (det == 0) return;
+    // What runs linearly over the triangle: its step to the right and downwards and its value at (0, 0).
+    struct Plane {
+        float right, down, start;
+        double at(double x, double y) const { return double(right) * x + double(down) * y + start; }
+    };
+    const auto plane = [&](double a, double b, double c) {
+        const double right = ((b - a) * (low.y - top.y) - (c - a) * (mid.y - top.y)) / det;
+        const double down = ((c - a) * (mid.x - top.x) - (b - a) * (low.x - top.x)) / det;
+        return Plane{float(right), float(down), float(a - right * top.x - down * top.y)};
+    };
+    const double wide = width * 65536.0, high = height * 65536.0;
+    const Plane u = plane(top.u * wide, mid.u * wide, low.u * wide);
+    const Plane v = plane(top.v * high, mid.v * high, low.v * high);
+    // One over the depth, which is linear on screen; in millionths so that a float holds it well.
+    const Plane near = plane(1e6 / top.depth, 1e6 / mid.depth, 1e6 / low.depth);
+    std::array<Plane, 3> light;
+    for (int c = 0; c < 3; ++c) {
+        const auto of = [c](const Vertex& a) { return a.light >> (16 - 8 * c) & 255; };
+        light[c] = plane(of(top), of(mid), of(low));
+    }
+    const auto slope = [](const Vertex& a, const Vertex& b) { return b.y == a.y ? 0.0f : (b.x - a.x) / (b.y - a.y); };
+    const float longer = slope(top, low);
+    const bool long_left = mid.x > top.x + longer * (mid.y - top.y);
+    const long long du = std::llrint(u.right), dv = std::llrint(v.right);
+
+    long row = std::lrintf(top.y + 0.5f);
+    for (int half = 0; half < 2; ++half) {
+        const Vertex& from = half ? mid : top;
+        const long last = std::lrintf(half ? low.y - 0.5f : mid.y - 0.4999999f);
+        if (row > last) continue;
+        const float shorter = slope(from, half ? low : mid);
+        const float left_slope = long_left ? longer : shorter, right_slope = long_left ? shorter : longer;
+        const Vertex &left = long_left ? top : from, &right = long_left ? from : top;
+        const float x = left.x + (row - left.y) * left_slope;
+        long long xl = std::llrint(x * 65536.0), xr = std::llrint((right.x + (row - right.y) * right_slope) * 65536.0);
+        const long long xl_step = std::llrint(left_slope * 65536.0), xr_step = std::llrint(right_slope * 65536.0);
+        long long u_at = std::llrint(u.at(x, row)), v_at = std::llrint(v.at(x, row));
+        const long long u_step = std::llrint(u.at(left_slope, 1) - u.start),
+                        v_step = std::llrint(v.at(left_slope, 1) - v.start);
+        for (; row <= last; ++row, xl += xl_step, xr += xr_step, u_at += u_step, v_at += v_step) {
+            const long first = static_cast<long>(xl >> 16) + 1, end = static_cast<long>(xr >> 16);
+            if (end < first) continue;
+            // The quad of the columns from a to b: column c covers [c, c + 1) and is sampled in its middle.
+            const auto quad = [&](long a, long b, float pair) {
+                const auto corner = [&](long edge, long y) {
+                    const double column = edge - 0.5, steps = column - first;
+                    uint32_t colour = 0;
+                    for (int c = 0; c < 3; ++c) {
+                        const double value = std::clamp(light[c].at(column, row), 0.0, 255.0);
+                        colour |= static_cast<uint32_t>(std::lround(value)) << (16 - 8 * c);
+                    }
+                    return Vertex{static_cast<float>(edge),
+                                  static_cast<float>(y),
+                                  static_cast<float>((u_at + steps * du) / wide),
+                                  static_cast<float>((v_at + steps * dv) / high),
+                                  static_cast<float>(1e6 / std::max(near.at(column, row), 1e-3)),
+                                  colour,
+                                  pair};
+                };
+                const Vertex p = corner(a, row), q = corner(b, row), r = corner(b, row + 1), s = corner(a, row + 1);
+                out.insert(out.end(), {p, q, r, p, r, s});
+            };
+            long from_column = first;
+            const float pair = paired ? static_cast<float>(dv / high) : 0;
+            // A row that starts on the second pixel of a pair writes that one by itself.
+            if (pair != 0 && first % 2 == 0) {
+                quad(first, first + 1, 0);
+                ++from_column;
+            }
+            if (from_column <= end) quad(from_column, end + 1, pair);
+        }
+    }
+}
+
+}  // namespace
+
+void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer,
+                bool paired) {
     const float tilt = -camera.pitch * kTurn, heading = camera.heading * kTurn, distance = -camera.z;
     const float ct = std::cos(tilt), st = std::sin(tilt), ch = std::cos(heading), sh = std::sin(heading);
     const float focal = view.width * view.scale;
@@ -459,28 +547,48 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
     };
     std::vector<Vertex> vertices, halves;
     for (size_t i = 0; i + 2 < batch.points.size(); i += 3) {
-        Seen in[3], out[4];
+        // Five sides add at most five corners to a convex polygon. 19 holds even when rounding makes it concave.
+        Seen in[3], out[19], cut[19];
         for (int k = 0; k < 3; ++k) {
             const Scene::Point& p = batch.points[i + k];
             const float dx = p.x - camera.x, dy = p.y - camera.y;
             const float y = dx * sh + dy * ch - distance * st, z = p.z - distance * ct;
             in[k] = {dx * ch - dy * sh, ct * y - st * z, -st * y - ct * z, p.u, p.v, p.light};
         }
-        // Cut off what is nearer than the renderer takes.
-        int count = 0;
-        for (int k = 0; k < 3; ++k) {
-            const Seen& a = in[k];
-            const Seen& b = in[(k + 1) % 3];
-            if (a.depth >= kNearDepth) out[count++] = a;
-            if ((a.depth >= kNearDepth) != (b.depth >= kNearDepth)) {
-                const float t = (kNearDepth - a.depth) / (b.depth - a.depth);
-                out[count++] = {a.right + t * (b.right - a.right),
-                                a.down + t * (b.down - a.down),
-                                kNearDepth,
-                                a.u + t * (b.u - a.u),
-                                a.v + t * (b.v - a.v),
-                                blend(a.light, b.light, t)};
+        // Cut off what is nearer than the renderer takes and what lies outside the picture, in front of the projection
+        // as the original does: the new corners keep u, v and light of their place in the world, and the affine mapping
+        // runs between them.
+        // A corner is inside a side when right * a + down * b + depth * c + d >= 0.
+        const float wide = view.width * view.scale, high = view.height * view.scale;
+        const std::array<std::array<float, 4>, 5> sides{{{0, 0, 1, -kNearDepth},
+                                                         {focal, 0, middle_x - view.x, 0},
+                                                         {-focal, 0, view.x + wide - middle_x, 0},
+                                                         {0, focal * view.tall, middle_y - view.y, 0},
+                                                         {0, -focal * view.tall, view.y + high - middle_y, 0}}};
+        int count = 3;
+        std::copy(in, in + 3, out);
+        for (const auto& side : sides) {
+            const auto inside = [&side](const Seen& s) {
+                return side[0] * s.right + side[1] * s.down + side[2] * s.depth + side[3];
+            };
+            int kept = 0;
+            for (int k = 0; k < count; ++k) {
+                const Seen& a = out[k];
+                const Seen& b = out[(k + 1) % count];
+                const float from = inside(a), to = inside(b);
+                if (from >= 0) cut[kept++] = a;
+                if ((from >= 0) != (to >= 0)) {
+                    const float t = from / (from - to);
+                    cut[kept++] = {a.right + t * (b.right - a.right),
+                                   a.down + t * (b.down - a.down),
+                                   a.depth + t * (b.depth - a.depth),
+                                   a.u + t * (b.u - a.u),
+                                   a.v + t * (b.v - a.v),
+                                   blend(a.light, b.light, t)};
+                }
             }
+            count = kept;
+            std::copy(cut, cut + count, out);
         }
         const auto project = [&](const Seen& s) {
             return Vertex{middle_x + focal * s.right / s.depth,
@@ -492,8 +600,19 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
         };
         for (int k = 2; k < count; ++k) {
             const Vertex a = project(out[0]), b = project(out[k - 1]), c = project(out[k]);
-            std::vector<Vertex>& to = shrunk(a, b, c, batch.width, batch.height) ? halves : vertices;
-            to.insert(to.end(), {a, b, c});
+            const bool small = shrunk(a, b, c, batch.width, batch.height);
+            const int shift = small && batch.half != batch.texture ? 1 : 0;
+            std::vector<Vertex>& to = small ? halves : vertices;
+            if (!glow) {
+                add_rows(to, {a, b, c}, batch.width >> shift, batch.height >> shift, paired);
+                continue;
+            }
+            // The glow stays whole triangles, half a pixel on so that they are sampled where rows are: Direct3D copies
+            // the frame for every triangle of it.
+            for (Vertex v : {a, b, c}) {
+                v.x += 0.5f, v.y += 0.5f;
+                to.push_back(v);
+            }
         }
     }
     const auto draw = [&](int texture, const std::vector<Vertex>& list) {
@@ -515,7 +634,7 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
         if (at == scene.ground) renderer.clear_depth();
         const Scene::Batch& batch = scene.batches[at];
         if (flashes.empty() || at >= scene.ground || batch.adding) {
-            draw_batch(batch, camera, view, false, renderer);
+            draw_batch(batch, camera, view, false, renderer, view.pairs && at < scene.ground && !batch.adding);
             continue;
         }
         Scene::Batch lit = batch;
@@ -530,7 +649,7 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
                 }
                 p.light = light;
             }
-        draw_batch(lit, camera, view, false, renderer);
+        draw_batch(lit, camera, view, false, renderer, view.pairs && at < scene.ground);
     }
 }
 
@@ -538,7 +657,7 @@ Image render_preview(const Scene& scene, const Camera& camera, Renderer& rendere
     Image image{kPreviewWidth, kPreviewHeight, {}};
     image.pixels.assign(static_cast<size_t>(kPreviewWidth) * kPreviewHeight, 0xFF000000u);
     if (!renderer.begin_frame(kPreviewWidth, kPreviewHeight, 0)) return image;
-    draw_scene(scene, camera, {kPreviewWidth, kPreviewHeight}, renderer);
+    draw_scene(scene, camera, {kPreviewWidth, kPreviewHeight, -0.5f, -0.5f}, renderer);
     Image seen;
     if (!renderer.end_frame(&seen)) return image;
     // The original draws 16 bit colour.

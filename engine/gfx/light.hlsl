@@ -5,8 +5,9 @@
 // and put "// clang-format off" back on top.
 sampler image : register(s0);
 
-float4 main(float2 uv : TEXCOORD0, float3 light : TEXCOORD1) : COLOR {
-    float4 texel = tex2D(image, uv);
+// uv.z is half the column of the frame, uv.w Vertex::pair: taken off v on the even columns.
+float4 main(float4 uv : TEXCOORD0, float3 light : TEXCOORD1) : COLOR {
+    float4 texel = tex2D(image, float2(uv.x, uv.y - uv.w * step(frac(uv.z), 0.5)));
     // Above one half by kLightNudge of renderer.h.
     float3 value = texel.rgb * light * 255 + 0.5 + 1.0 / 1024;
     return float4((value - frac(value)) / 255, texel.a);

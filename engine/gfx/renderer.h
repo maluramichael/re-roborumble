@@ -37,11 +37,12 @@ inline uint32_t rgb565(uint32_t colour) {
 // x, y in frame pixels from the top left; u, v in texture widths and heights. depth is the distance along the view, at
 // least kNearDepth: nearer pixels cover farther ones and textures are perspective-correct. 0 is flat drawing, which
 // lies in front of everything. light (0x00RRGGBB) is blended between the corners and multiplies the texel, 255 leaves
-// it as it is.
+// it as it is. pair: see add_rows() of preview.cpp; on every even column of the frame v is this much less.
 struct Vertex {
     float x, y, u, v;
     float depth = 0;
     uint32_t light = 0xFFFFFF;
+    float pair = 0;
 };
 
 class Renderer {
