@@ -6,11 +6,14 @@
   "a_buzzer_discharges_over_several_ticks_and_through_water",
   "a_camouflaged_robot_is_not_seen_until_it_fires",
   "a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes",
+  "a_force_field_with_the_weapon_bonus_holds_on_the_walk",
   "a_homing_missile_flies_round_a_wall",
+  "a_longer_force_field_is_weaker",
   "a_magnet_throws_what_it_hits",
   "a_mine_destroys_a_robot_in_time_or_with_the_next_hit",
   "a_mine_on_a_base_goes_off_in_time",
   "a_pulse_goes_through_the_robots",
+  "a_robot_of_red_star_9_runs_from_more_than_three",
   "a_robot_takes_the_bonus_of_its_cell",
   "a_standing_robot_steps_aside_and_comes_back",
   "a_tunnel_of_red_star_8_is_walked_through_between_its_walls",
@@ -26,6 +29,7 @@
   "autopilot_wins_the_fifth_mission",
   "autopilot_wins_the_first_mission",
   "autopilot_wins_the_fourth_mission",
+  "autopilot_wins_the_ninth_and_tenth_missions",
   "autopilot_wins_the_second_mission",
   "autopilot_wins_the_seventh_and_eighth_missions",
   "autopilot_wins_the_sixth_mission",
@@ -51,6 +55,7 @@
   "gfx_fill_rule",
   "gfx_png",
   "gfx_renderers_match",
+  "hovercraft_and_amphibian_cross_deep_water_unharmed",
   "ini_sections_are_kept_apart",
   "intro_reads_its_script",
   "invention_self_repair_heals_a_robot_left_alone",
@@ -64,6 +69,7 @@
   "mesh_binary_takes_textures_from_the_txt",
   "mesh_reads_all_models",
   "mesh_reads_the_text_form",
+  "mission_10_draws_a_force_field_and_what_floats",
   "mission_3_draws_a_robot_with_both_bonuses",
   "mission_3_draws_its_bonuses",
   "mission_3_holds_the_player_to_one_kind_of_robot",
@@ -84,6 +90,7 @@
   "mission_a2_runs_as_the_original",
   "missions_5_and_6_draw_their_views",
   "missions_7_and_8_draw_their_views",
+  "missions_9_and_10_draw_their_views",
   "nothing_fires_through_a_wall",
   "obstacles_take_the_cells_their_drawn_parts_cover",
   "oil_lands_on_the_enemy_and_stops_its_fire_and_its_walk",
@@ -117,7 +124,9 @@
   "the_computer_of_mission_2_builds_guards_and_hunters",
   "the_computer_of_mission_3_guards_the_defense_bonuses",
   "the_computer_of_mission_6_waits_and_then_goes_for_the_base",
+  "the_computer_of_red_star_10_takes_its_posts_and_opens_the_gate",
   "the_computer_of_red_star_7_holds_the_gate_open_and_goes_out",
+  "the_computer_of_red_star_9_builds_robots_with_alien_bonuses",
   "the_convoy_of_red_star_4_reaches_the_tunnel",
   "the_defense_bonus_takes_a_fifth_of_the_damage",
   "the_escort_of_red_star_4_walks_on_spider_legs",
@@ -136,6 +145,7 @@
   "the_turning_booster_turns_three_times_as_fast",
   "the_weapon_bonus_changes_what_a_head_fires",
   "the_weapon_bonus_lengthens_the_buzzer",
+  "two_standing_force_fields_hold_a_beam_that_burns_what_stands_in_it",
   "upgrade_base_energy_gives_the_own_base_a_tenth_more",
   "upgrade_cheaper_production_is_a_tenth_off_for_both_sides",
   "upgrade_faster_production_takes_nine_tenths_of_the_time",
@@ -265,6 +275,22 @@
    1,
    1
   ],
+  "camera m10-computer h 128.000000 p -35.000000 x 4250.000000 y 4850.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m10-field h 128.000000 p -35.000000 x 1100.000000 y 1550.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m10-start h 128.000000 p -35.000000 x 700.000000 y 700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m10-water h 128.000000 p -35.000000 x 1700.000000 y 2500.000000 z -1484.333374": [
+   1,
+   1
+  ],
   "camera m2-build h 128.000000 p -35.000000 x 4500.000000 y 7900.000000 z -1484.333374": [
    1,
    1
@@ -362,6 +388,14 @@
    1
   ],
   "camera m8-start h 128.000000 p -35.000000 x 3900.000000 y 3900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m9-computer h 128.000000 p -35.000000 x 3600.000000 y 8700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m9-start h 128.000000 p -35.000000 x 3500.000000 y 3700.000000 z -1484.333374": [
    1,
    1
   ],

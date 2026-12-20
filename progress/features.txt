@@ -95,7 +95,7 @@ Firepower chassis | Heavy 4-Legs | legs_wade_as_deep_as_their_max_water_level,au
 Firepower chassis | Kangaroo | -
 Firepower chassis | Caterpillar | the_caterpillar_walks_slowly_and_takes_more
 Firepower chassis | 4-Tires | four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar
-Firepower chassis | Amphibian | -
+Firepower chassis | Amphibian | hovercraft_and_amphibian_cross_deep_water_unharmed,mission_10_draws_a_force_field_and_what_floats,autopilot_wins_the_ninth_and_tenth_missions
 Firepower chassis | Propeller | -
 Firepower chassis | Snail | -
 
@@ -104,7 +104,7 @@ Brainpower chassis | Spider Legs | the_escort_of_red_star_4_walks_on_spider_legs
 Brainpower chassis | Teleporter | -
 Brainpower chassis | Jet-Pack | -
 Brainpower chassis | Jet-Car | the_computer_of_mission_2_builds_guards_and_hunters,mission_a2_draws_the_jet_car
-Brainpower chassis | Hovercraft | -
+Brainpower chassis | Hovercraft | hovercraft_and_amphibian_cross_deep_water_unharmed,mission_10_draws_a_force_field_and_what_floats
 Brainpower chassis | Antigraviton | -
 Brainpower chassis | Cube | -
 
@@ -114,7 +114,7 @@ Firepower weapons | Homing Missile | a_homing_missile_flies_round_a_wall,mission
 Firepower weapons | Mine Spreader | a_mine_destroys_a_robot_in_time_or_with_the_next_hit,a_mine_on_a_base_goes_off_in_time,mission_4_draws_a_mine
 Firepower weapons | Oiler | oil_lands_on_the_enemy_and_stops_its_fire_and_its_walk,own_oil_takes_the_effect_away,the_oil_of_the_weapon_bonus_holds_and_burns,mission_8_draws_oil
 Firepower weapons | Magneton | a_magnet_throws_what_it_hits
-Firepower weapons | Force Field | -
+Firepower weapons | Force Field | two_standing_force_fields_hold_a_beam_that_burns_what_stands_in_it,a_longer_force_field_is_weaker,a_force_field_with_the_weapon_bonus_holds_on_the_walk,mission_10_draws_a_force_field_and_what_floats
 Firepower weapons | Nuke | -
 
 Brainpower weapons | Laser | weapons_of_a1_do_the_damage_of_the_original
@@ -141,7 +141,7 @@ Alien bonuses | Weapon | the_weapon_bonus_changes_what_a_head_fires,mission_3_dr
 Alien bonuses | Speed | a_robot_takes_the_bonus_of_its_cell
 Alien bonuses | Intelligence | a_robot_takes_the_bonus_of_its_cell
 
-Terrain | Water | legs_wade_as_deep_as_their_max_water_level
+Terrain | Water | legs_wade_as_deep_as_their_max_water_level,hovercraft_and_amphibian_cross_deep_water_unharmed
 Terrain | Acid | deep_acid_hurts_and_flat_acid_does_not
 Terrain | Fans | the_fans_blow_while_a_robot_stands_on_the_switch,autopilot_wins_the_fifth_mission
 Terrain | Gates on floor switches | a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes,mission_4_draws_its_gates,briefing_keeps_the_doors_of_the_gates
@@ -158,8 +158,8 @@ Firepower campaign | Mission 5 with its enemy behaviour | the_setup_of_red_star_
 Firepower campaign | Mission 6 with its enemy behaviour | the_computer_of_mission_6_waits_and_then_goes_for_the_base,autopilot_wins_the_sixth_mission
 Firepower campaign | Mission 7 with its enemy behaviour | red_star_7_starts_with_the_bonuses_and_the_third_base,the_third_base_builds_for_the_computer_and_gets_its_souls,the_computer_of_red_star_7_holds_the_gate_open_and_goes_out,autopilot_wins_the_seventh_and_eighth_missions
 Firepower campaign | Mission 8 with its enemy behaviour | red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base,autopilot_wins_the_seventh_and_eighth_missions
-Firepower campaign | Mission 9 with its enemy behaviour | -
-Firepower campaign | Mission 10 with its enemy behaviour | -
+Firepower campaign | Mission 9 with its enemy behaviour | the_computer_of_red_star_9_builds_robots_with_alien_bonuses,a_robot_of_red_star_9_runs_from_more_than_three,missions_9_and_10_draw_their_views,autopilot_wins_the_ninth_and_tenth_missions
+Firepower campaign | Mission 10 with its enemy behaviour | the_computer_of_red_star_10_takes_its_posts_and_opens_the_gate,missions_9_and_10_draw_their_views,autopilot_wins_the_ninth_and_tenth_missions
 Firepower campaign | Mission 11 with its enemy behaviour | -
 Firepower campaign | Mission 12 with its enemy behaviour | -
 Firepower campaign | Mission 13 with its enemy behaviour | -
