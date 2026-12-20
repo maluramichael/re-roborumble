@@ -186,6 +186,8 @@ void World::red_star_4() {
             case 431:
                 phase = 500;
                 break;
+            default:  // 300 and 500: where it stays
+                break;
         }
     }
 }
