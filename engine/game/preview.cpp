@@ -600,8 +600,6 @@ Ray ray_through(const Camera& camera, const View& view, float sx, float sy) {
             {right * ch + along * sh, -right * sh + along * ch, up}};
 }
 
-namespace {
-
 // The rows of a triangle as the software renderer of the original fills them (rr_soft.exe 0x4b542c): affine in 16.16
 // fixed point and sampled on whole pixels. Texture coordinates are taken on the left edge itself and written to the
 // first pixel right of it. Every row comes out as a quad one pixel high, so both backends draw it alike. paired: the
@@ -690,8 +688,6 @@ void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int 
         }
     }
 }
-
-}  // namespace
 
 void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer,
                 bool paired) {

@@ -181,6 +181,18 @@ private:
     void draw_selection(float x, float y, float scale);
     void draw_pointer(float x, float y, float scale);
 
+    // The map display of the view.
+    void load_minimap();
+    // The point of the world under a point of the picture on the map display.
+    std::optional<std::array<float, 2>> on_minimap(int x, int y) const;
+    void draw_minimap(float x, float y, float scale);
+    // Sends the selected own robots to a cell inside the border and marks it; false if nothing was sent.
+    bool send(World& world, Tile cell);
+    // The name of the robot the pointer has rested on.
+    void draw_tooltip(float x, float y, float scale);
+    // A new message line with its sound.
+    void say(std::string text);
+
     void load_shop(const PakSet& paks);
     void open_shop();
     void shop_input(World& world, const Event& event);
@@ -238,7 +250,11 @@ private:
     std::array<int, 4> pointers_{};                       // textures: mouse1 to mouse4.pcx
     std::array<Scene::Batch, 2> marks_{};                 // the ring of the click mark: green, red
     std::array<std::array<int, 2>, kPlayers> colours_{};  // textures per player: frame and filling
+    std::array<uint32_t, kPlayers> fill_{};               // FillColor of the players
     int white_ = 0, yellow_bar_ = 0;
+    int map_texture_ = 0;
+    std::optional<size_t> hover_;  // the robot under the pointer
+    int hover_since_ = 0;          // frame it came under it
 
     // The build screen and the production on the view.
     std::string lang_;

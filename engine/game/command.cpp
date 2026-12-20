@@ -24,6 +24,7 @@ constexpr int kMarkStart = 6;        // click_mark_start
 constexpr int kMarkAlpha = 400;      // click_mark_blend_start
 constexpr int kMarkFade = 120;       // click_mark_blend_speed
 constexpr float kRobotRadius = 100;  // half the side of the box of a robot, in world units
+constexpr int kTooltipFrames = 45;   // pointed_timeout, 750 ms
 
 // The keys that change what the mouse and the digits do.
 constexpr int kShift = 0x10, kControl = 0x11, kSpace = 0x20;
@@ -51,7 +52,9 @@ void Mission::load_commands(const PakSet& paks) {
             unsigned r = 255, g = 255, b = 255;
             if (found != colours.end()) std::sscanf(found->second.c_str(), "%u,%u,%u", &r, &g, &b);
             colours_[player][fill] = renderer_.add_texture({1, 1, {0xFF000000u | r << 16 | g << 8 | b}});
+            if (fill) fill_[player] = r << 16 | g << 8 | b;
         }
+    load_minimap();
 }
 
 float Mission::height_at(float x, float y) const {
@@ -118,9 +121,12 @@ void Mission::click(World& world, int x, int y, bool ctrl) {
         if (robots[*hit].player == kHuman && ctrl) {
             drop_others();
             if (!selected_.erase(*hit)) selected_.insert(*hit);
+            sounds_.push_back("wav/click.wav");
             return;
         }
-        if (robots[*hit].player != kHuman && own_selected(world)) {
+        const bool attack = robots[*hit].player != kHuman && own_selected(world);
+        sounds_.push_back(attack ? "wav/set-enmy.wav" : "wav/click.wav");
+        if (attack) {
             drop_others();
             for (size_t i = robots.size(); i-- > 0;)
                 if (selected_.count(i)) world.attack(i, *hit);
@@ -132,17 +138,24 @@ void Mission::click(World& world, int x, int y, bool ctrl) {
     }
     if (!own_selected(world)) return;
     const std::optional<Tile> cell = ground_cell(x, y);
-    if (!cell || cell->x <= 0 || cell->y <= 0 || cell->x >= width_ - 1 || cell->y >= height_ - 1) return;
-    mark_ = *cell;
+    if (cell && send(world, *cell)) sounds_.push_back(mark_red_ ? "wav/set-enmy.wav" : "wav/go-there.wav");
+}
+
+bool Mission::send(World& world, Tile cell) {
+    if (!own_selected(world) || cell.x <= 0 || cell.y <= 0 || cell.x >= width_ - 1 || cell.y >= height_ - 1)
+        return false;
+    mark_ = cell;
     mark_frame_ = frames_;
     // Red on and beside the base of another player.
     mark_red_ = false;
     for (int i = 0; i < static_cast<int>(bases_.size()); ++i)
-        if (i != kHuman && bases_[i].state != 0 && std::abs(cell->x - static_cast<int>(bases_[i].x / kCell)) <= 1 &&
-            std::abs(cell->y - static_cast<int>(bases_[i].y / kCell)) <= 1)
+        if (i != kHuman && bases_[i].state != 0 && std::abs(cell.x - static_cast<int>(bases_[i].x / kCell)) <= 1 &&
+            std::abs(cell.y - static_cast<int>(bases_[i].y / kCell)) <= 1)
             mark_red_ = true;
+    const std::vector<Robot>& robots = world.robots();
     for (size_t i = robots.size(); i-- > 0;)
-        if (robots[i].player == kHuman && selected_.count(i)) world.move(i, *cell);
+        if (robots[i].player == kHuman && selected_.count(i)) world.move(i, cell);
+    return true;
 }
 
 // The own robots whose box the frame touches are selected; with Ctrl, in addition to those from before.
@@ -167,6 +180,11 @@ void Mission::group(const World& world, size_t number, bool keep) {
         group.clear();
         for (const size_t i : selected_)
             if (robots[i].player == kHuman) group.push_back(i);
+        if (group.empty()) return;
+        // "Gruppe %d gespeichert. Drücken Sie %d, um sie aufzurufen."
+        std::string text = lang_text(lang_, 19);
+        for (size_t at; (at = text.find("%d")) != std::string::npos;) text.replace(at, 2, std::to_string(number + 1));
+        say(std::move(text));
         return;
     }
     group.erase(std::remove_if(group.begin(), group.end(), [&](size_t i) { return robots[i].dead; }), group.end());
@@ -200,6 +218,8 @@ void Mission::input(const Event& event, const std::set<int>& held) {
             return world.decide(win ? Outcome::kWon : Outcome::kLost);
     }
     if (building_) return shop_input(world, event);
+    // The tip about the map goes with the next button that goes down.
+    if ((event.type == Event::Type::kClick || event.type == Event::Type::kRightClick) && hint_ == 604) hint_ = 0;
     switch (event.type) {
         case Event::Type::kMove:
             // A frame that is pulled out of the window keeps its last place in the picture.
@@ -217,6 +237,11 @@ void Mission::input(const Event& event, const std::set<int>& held) {
         case Event::Type::kClick:
             pointer_x_ = press_x_ = event.x;
             pointer_y_ = press_y_ = event.y;
+            // The map display comes first: a click on it sends the selected robots at once, without a sound.
+            if (const auto at = on_minimap(event.x, event.y)) {
+                send(world, {static_cast<int>((*at)[0] / kCell), static_cast<int>((*at)[1] / kCell)});
+                break;
+            }
             add_ = held.count(kControl) != 0;
             // A click on a robot acts when the button goes down (adjust.ini: weird_mouse_behavior), all else when it
             // comes up.
@@ -230,6 +255,15 @@ void Mission::input(const Event& event, const std::set<int>& held) {
             pressed_ = dragging_ = false;
             break;
         case Event::Type::kRightClick:
+            // On the map display the camera jumps there.
+            // ponytail: one jump a click; the original also follows while the right button is held, which needs an
+            // event for letting it go.
+            if (const auto at = on_minimap(event.x, event.y)) {
+                camera_.x = (*at)[0], camera_.y = (*at)[1];
+                flight_ = 1;
+                break;
+            }
+            if (!selected_.empty()) sounds_.push_back("wav/click.wav");
             selected_.clear();
             break;
         case Event::Type::kKey:
@@ -311,6 +345,14 @@ void Mission::draw_selection(float x, float y, float scale) {
     if (dragging_)
         outline(white_, std::min(press_x_, pointer_x_), std::min(press_y_, pointer_y_), std::max(press_x_, pointer_x_),
                 std::max(press_y_, pointer_y_));
+}
+
+// At the pointer, inside the picture, once it has rested long enough on a robot.
+void Mission::draw_tooltip(float x, float y, float scale) {
+    if (!world_ || !hover_ || frames_ - hover_since_ <= kTooltipFrames) return;
+    const Robot& robot = world_->robots()[*hover_];
+    const std::string text = lang_text(lang_, 100 + robot.weapon) + " + " + lang_text(lang_, 200 + robot.legs);
+    write(yellow_, x, y, scale, std::min(pointer_x_, 640 - yellow_.font->width(text)), pointer_y_, text);
 }
 
 // The pointers of the original: mouse1 plain, mouse2 with a selection, mouse4 and mouse3 the same over an enemy.

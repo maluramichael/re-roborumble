@@ -308,6 +308,9 @@ void Mission::frame(const Controls& controls) {
             advance_effects();
         }
         advance_hud(*world_, before);
+        const std::optional<size_t> under =
+            building_ || pointer_x_ < 0 ? std::nullopt : robot_at(*world_, pointer_x_, pointer_y_);
+        if (under != hover_) hover_ = under, hover_since_ = frames_;
     }
     if (!flying()) {
         if (!building_) steer(camera_, controls, rules_, width_, height_);
@@ -439,7 +442,9 @@ void Mission::draw(float x, float y, float scale) {
     draw_effects(view);
     lamps_.clear();
     draw_selection(x, y, scale);
+    draw_minimap(x, y, scale);
     draw_hud(x, y, scale);
+    draw_tooltip(x, y, scale);
     draw_end(x, y, scale);
     const float left = x + 2 * scale, top = y + 2 * scale, right = x + 637 * scale, bottom = y + 477 * scale;
     constexpr float kFar = 4096;

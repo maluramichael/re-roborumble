@@ -97,6 +97,9 @@ struct Ray {
 };
 Ray ray_through(const Camera& camera, const View& view, float sx, float sy);
 
+// A triangle that lies on the screen already, cut into the rows the original fills: its corners are pixels of the
+// original, the quads that come out are one pixel high. width and height are those of the texture; see preview.cpp.
+void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> triangle, int width, int height, bool paired);
 // The triangles of one batch as the camera sees them; glow: see Renderer::draw_glow.
 // paired: the ground, see add_rows() of preview.cpp.
 void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer,

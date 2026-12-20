@@ -391,7 +391,6 @@ Ein eigenes Modell gibt es dabei nicht. Der Zähler bei Robo+0x3a5 (0 bis 30) ge
 
 Unterschiede:
 
-- Der Hinweis über dem Robo („MG + 2-Bein A“) fehlt. Vom HUD stehen Geld, Meldungen und der Robo in Arbeit (siehe „Baubildschirm“).
 - Die Höhe ist fest 10. Ob sie im Wasser dem Boden folgt, ist nicht gemessen.
 - Einzelne Texel weichen ab wie im übrigen Bild (ganzzahlige u und v der Modelle, siehe „Missionsansicht“).
 
@@ -417,10 +416,25 @@ Umgesetzt in `engine/game/command.cpp`.
 
 **Vergleich** (`scenarios/select.txt`, Aufnahmen `09-selected`, `10-mark1`, `16-drag-long`, `19-recalled` gegen `select-*` aus `tests/test_mission.cpp`): der Zeiger ist pixelgleich, der weiße Rahmen auch (1259 Pixel). Bei den roten Klammern weichen 0 bis 4 Pixel ab. Der Lebensbalken in `09-selected` ist pixelgleich (nachgemessen mit ROB-5448).
 
-Noch nicht gebaut:
+**Antworttöne** (belegt aus der Exe). Klick auf einen eigenen Robo oder, ohne eigene Auswahl, auf einen Gegner: `wav/click.wav` (Ereignis 99). Befehl auf den Boden: `wav/go-there.wav` (0x19), auf und neben der Basis eines Gegners `wav/set-enmy.wav` (0x18), ebenso der Angriffsklick auf einen Gegner. Rechte Taste mit Auswahl: `click.wav`. Der Klick auf die kleine Karte bleibt stumm.
 
-- Die kleine Karte (Linksklick schickt hin, Rechtsklick springt hin), der Hinweis über dem Robo, die Meldung beim Speichern einer Gruppe („Gruppe 1 gespeichert. …“) und die Hinweiszeile unten.
-- Die Antworttöne der Robos.
+## Kleine Karte, Hinweise und Meldungen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
+
+Umgesetzt in `engine/game/minimap.cpp`, `command.cpp` und `shop.cpp`.
+
+**Bild** (`0x4730e0`, `0x4735f0`). Eine Textur von 128 x 128, einmal beim Start der Mission gemalt: Grund `map_color`, ab Texel (3, 3) (`map_frame`) ein roter Rahmen in Kartengröße, darin in `on_map_color` jede Zelle mit `(Flags & 0x13) == 1`, also ohne den Rand. Die fünf Zellen unter einer Basis bleiben am Bild des Originals leer (**angenommen:** die Textur entsteht, bevor die Basen ihre Zellen belegen). Das Viereck ist `Breite * 200 * map_scale / 150` Pixel in jede Richtung von der Mitte groß, die Mitte liegt bei (`map_disp_x` - Breite / 2 * 200 / 128, `map_disp_y` + Höhe / 2 * 200 / 128), in A1 bei (582, 71). Es dreht sich mit der Kamera, vorne ist oben, und läuft durch denselben Zeilenfüller wie die 3D-Ansicht. Die drei Farben sind die am Bild gemessenen.
+
+**Marken** (`0x473a10`), in Pixeln der Karte bei 150 Einheiten je Pixel: je Robo ein 2 x 2 großer Punkt in `FillColor`, darüber je Basis ein 5 x 5 großes Kreuz ohne Ecken (`bases_blink=2`, `on_map_base_size=2`), das in 64 Bildern einmal von der Spielerfarbe nach Weiß und zurück pulst, dazu ein gelbes Quadrat von 13 Pixeln um den Ort der Kamera. Die Rechteckfüllung des Originals (`0x410470`) verliert bei gerader Startspalte und ungerader Breite die letzte Spalte, deshalb sind die Kreuze links breiter als rechts. Die Engine macht das nach.
+
+**Maus** (`0x473ef0`). Zählt, was innerhalb der Karte liegt, nicht der Rand der Textur. Die linke Taste schickt die ausgewählten Robos beim Drücken zur Zelle (mit Klickmarke, ohne Ton), die rechte setzt die Kamera dorthin und lässt die Auswahl stehen. Das Original führt die Kamera auch mit, solange die rechte Taste gehalten wird; die Engine springt nur einmal, ihr fehlt das Ereignis für das Loslassen.
+
+**Name des Robos** (`0x4747f0`). Liegt der Zeiger 750 ms (`pointed_timeout`) über demselben Robo, steht an der Zeigerspitze Waffe und Chassis („MG + 2-Bein A“, `lang.ini` 100 + Waffe und 200 + Chassis), nach links geschoben, wenn er sonst aus dem Bild liefe. Booster hängt das Original mit an, die Engine hat noch keine.
+
+**Meldung beim Speichern.** Umschalt und Ziffer mit ausgewählten eigenen Robos: „Gruppe 1 gespeichert. Drücken Sie 1, um sie aufzurufen.“ (`lang.ini` 19) in der Meldungszeile, mit `window.wav`.
+
+**Hinweiszeile** unten („TIP“ blinkt im Sekundentakt): ab dem Start 600 (Bauen mit Space), im ersten Baubildschirm 602, im zweiten 605, nach dem ersten Schließen 604 (Rechtsklick auf die Karte), bis die nächste Maustaste fällt.
+
+**Vergleich** (`scenarios/select.txt`, Aufnahmen `08-over` und `18-grouped` gegen `select-08-over` und `select-18-grouped`): Name, Meldung und Hinweis stehen an derselben Stelle. Auf der kleinen Karte weichen 30 von 3721 Pixeln ab, alle an Texelkanten.
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 

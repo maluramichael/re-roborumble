@@ -336,6 +336,14 @@ RE_TEST_DATA(mission_a1_selects_and_commands) {
                     std::to_string(box->y2)
               : "no box");
 
+    // Once into the build screen and out, as the scenario does: the tip about the map display follows. Then the pointer
+    // rests on the robot until its name shows.
+    press(0x20);
+    press(0x20);
+    send(rr::Event::Type::kMove, 320, 340);
+    pair.run({}, 60);
+    pair.shot("select-08-over");
+
     click(320, 340);
     check(selected() == own, "a click selects the own robot");
     send(rr::Event::Type::kMove, 600, 300);
@@ -378,6 +386,12 @@ RE_TEST_DATA(mission_a1_selects_and_commands) {
 
     held = {0x10};
     press('1');
+    check(!pair.software->messages().empty() && pair.software->messages().back() ==
+                                                    "Gruppe 1 gespeichert. Dr\xFC"
+                                                    "cken Sie 1, um sie aufzurufen.",
+          "a saved group is told");
+    pair.run({}, 1);
+    pair.shot("select-18-grouped");
     held = {};
     right_click();
     press('2');
@@ -388,6 +402,72 @@ RE_TEST_DATA(mission_a1_selects_and_commands) {
     pair.run({}, 120);
     check(pair.software->camera().x == 7500 && pair.software->camera().y == 1300, "to the middle of its cell");
     pair.shot("select-19-recalled");
+}
+
+// A robot is sent and the camera moved by clicks on the map display alone, and the clicks in the view answer with the
+// sounds of the original. At the start the map is turned half round: a pixel is 150 units, its middle is (582, 71).
+RE_TEST_DATA(mission_a1_map_display) {
+    Pair pair(game_dir);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    rr::World& world = *pair.software->world();
+    size_t built = 0;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) built = m->world()->place(0, 0, 0, {35, 2});
+    const auto send = [&](rr::Event::Type type, int x, int y) {
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->input({type, x, y, 0}, {});
+    };
+    const auto click = [&](int x, int y) {
+        send(rr::Event::Type::kMove, x, y);
+        send(rr::Event::Type::kClick, x, y);
+        send(rr::Event::Type::kRelease, x, y);
+    };
+    const auto heard = [&] {
+        std::string names;
+        for (const std::string& name : pair.software->take_sounds()) names += name + " ";
+        return names;
+    };
+
+    pair.software->take_sounds();
+    click(320, 340);
+    std::string sounds = heard();
+    check(sounds == "wav/click.wav ", "a selected robot answers: " + sounds);
+    click(150, 150);
+    sounds = heard();
+    check(sounds == "wav/go-there.wav ", "so does one sent over the ground: " + sounds);
+
+    // Cell (33, 7) on the map display.
+    click(565, 88);
+    sounds = heard();
+    check(sounds.empty() && pair.software->selected().count(built) == 1, "the map sends without a word: " + sounds);
+    pair.run({}, 900);
+    const rr::Robot& robot = world.robots()[built];
+    check(static_cast<int>(robot.x / 200) == 33 && static_cast<int>(robot.y / 200) == 7,
+          "it walks to the cell: " + std::to_string(robot.x) + " " + std::to_string(robot.y));
+
+    send(rr::Event::Type::kRightClick, 575, 60);
+    const rr::Camera& camera = pair.software->camera();
+    check(std::fabs(camera.x - 5150) < 1 && std::fabs(camera.y - 5750) < 1,
+          "the right button jumps there: " + std::to_string(camera.x) + " " + std::to_string(camera.y));
+    check(pair.software->selected().count(built) == 1, "and leaves the selection");
+    pair.run({}, 1);
+    pair.shot("map-jumped");
+
+    // Turned by an eighth: the map turns along, so a point above its middle stays ahead of the camera.
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        rr::Camera turned = m->camera();
+        turned.heading = 160;
+        m->look(turned);
+    }
+    pair.run({}, 1);
+    pair.shot("map-turned");
+    send(rr::Event::Type::kRightClick, 582, 51);
+    // 20 pixels are 3000 units, along minus sine and minus cosine of the heading.
+    check(std::fabs(camera.x - 6221.3f) < 2 && std::fabs(camera.y - 6221.3f) < 2,
+          "ahead on the turned map: " + std::to_string(camera.x) + " " + std::to_string(camera.y));
+
+    send(rr::Event::Type::kRightClick, 300, 300);
+    sounds = heard();
+    check(pair.software->selected().empty() && sounds == "wav/click.wav ", "off the map it deselects: " + sounds);
 }
 
 // The build screen, as tools/oracle/scenarios/build.txt drives the original: with events of mouse and keyboard only a
@@ -500,7 +580,10 @@ RE_TEST_DATA(mission_a1_acid_waves) {
     const rr::Image before = pair.at(833, "wave-833");
     const size_t moved = differences(before, pair.at(865, "wave-865"));
     check(moved > 20000, "the wave moves: " + std::to_string(moved) + " pixels");
-    check(differences(before, pair.at(833 + 128, "wave-961")) == 0, "and is back after 128 pictures");
+    // Without the tip line at the bottom: its "TIP" blinks to another beat.
+    rr::Image above = before, back = pair.at(833 + 128, "wave-961");
+    above.pixels.resize(above.pixels.size() * 450 / 480);
+    check(differences(above, back) == 0, "and is back after 128 pictures");
 }
 
 // A turret of the second mission (11ani): its moving part runs with the ticks, while the wave is the same again.

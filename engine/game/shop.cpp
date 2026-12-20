@@ -77,6 +77,7 @@ void Mission::load_shop(const PakSet& paks) {
     red_ = letters("eusml3");
     small_ = letters("plain");
     big_ = letters("bigfont");
+    hint_ = 600;  // "Robos bauen mit Space-Taste", from the start of the mission
 
     // Pure green marks the holes the models show through.
     Image picture = decode_tga(paks.read("effect/shop.tga"));
@@ -113,6 +114,7 @@ void Mission::open_shop() {
 void Mission::shop_input(World& world, const Event& event) {
     const auto close = [&] {
         building_ = false;
+        hint_ = openings_ == 1 ? 604 : 0;  // after the first visit: the tip about the map display
         sounds_.push_back("wav/shop-off.wav");
     };
     switch (event.type) {
@@ -160,17 +162,21 @@ void Mission::order(World& world) {
     sounds_.push_back("wav/release.wav");
 }
 
+void Mission::say(std::string text) {
+    messages_.push_back(std::move(text));
+    if (messages_.size() > kMessages) messages_.pop_front();
+    message_frames_ = kMessageStay;
+    sounds_.push_back("wav/window.wav");
+}
+
 void Mission::advance_hud(const World& world, size_t robots_before) {
     for (size_t i = robots_before; i < world.robots().size(); ++i) {
         const Robot& robot = world.robots()[i];
         if (robot.player != kHuman) continue;
         // Both two-legged chassis have the same name, a letter tells them apart.
         const std::string letter = robot.legs == 0 ? " A" : robot.legs == 8 ? " B" : "";
-        messages_.push_back(lang_text(lang_, 562) + ": " + lang_text(lang_, 700 + robot.weapon) + " + " +
-                            lang_text(lang_, 716 + robot.legs) + letter + ".");
-        if (messages_.size() > kMessages) messages_.pop_front();
-        message_frames_ = kMessageStay;
-        sounds_.push_back("wav/window.wav");
+        say(lang_text(lang_, 562) + ": " + lang_text(lang_, 700 + robot.weapon) + " + " +
+            lang_text(lang_, 716 + robot.legs) + letter + ".");
         sounds_.push_back("wav/scanner.wav");
     }
     if (!messages_.empty() && --message_frames_ <= 0) {
@@ -309,6 +315,7 @@ void Mission::draw_hud(float x, float y, float scale) {
         write(yellow_, x, y, scale, 530, 20, lang_text(lang_, 504) + ": " + std::to_string(world_->funds(kHuman)));
     for (size_t i = 0; i < messages_.size(); ++i)
         write(red_, x, y, scale, 10, 20 + 20 * static_cast<int>(i), messages_[i]);
+    if (hint_ != 0 && !over()) draw_tip(x, y, scale, hint_);
 
     const std::deque<Order>& queue = world_->orders(kHuman);
     if (queue.empty()) return;

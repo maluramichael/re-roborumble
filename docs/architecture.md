@@ -53,6 +53,7 @@ The contract between the program and a renderer is `engine/gfx/renderer.h`. Both
 |---|---|
 | change a talk or the menu picture | `engine/game/`, `tests/test_menu.cpp`, compare with `tools/oracle/scenarios/menu.txt` and `briefing.txt`, `briefing-b.txt` |
 | change the build screen or the view's funds, messages and production | `engine/game/shop.cpp`, `tests/test_mission.cpp`, compare with `tools/oracle/scenarios/build.txt` |
+| change selection, orders, the map display or the tooltip | `engine/game/command.cpp`, `minimap.cpp`, `tests/test_mission.cpp`, compare with `tools/oracle/scenarios/select.txt` |
 | change the end of a mission, the debriefing or saving | `engine/game/game.cpp`, `report.cpp`, `save.cpp`, `tests/test_game.cpp`, compare with `tools/oracle/scenarios/end-won.txt` and `end-lost.txt` |
 | change the films, their places or subtitles | `engine/game/films.cpp`, `tests/test_films.cpp`; the decoder: `engine/assets/indeo5.cpp`, `tests/test_video.cpp`, `tools/video_ref.py` |
 | add a command line switch | `app/options.cpp`, `tests/test_app.cpp` |

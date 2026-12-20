@@ -16,6 +16,7 @@ add_library(rr_engine STATIC
   game/grid.cpp
   game/light.cpp
   game/menu.cpp
+  game/minimap.cpp
   game/mission.cpp
   game/path.cpp
   game/preview.cpp
