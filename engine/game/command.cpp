@@ -312,6 +312,16 @@ void Mission::corners(int texture, float x, float y, float scale, const Box& b, 
 }
 
 void Mission::draw_selection(float x, float y, float scale) {
+    // rr_soft.exe 0x43e7c0: over a mined robot the seconds it has left.
+    // ponytail: the number only, not the two pulsing sprites of 0x439474, until someone misses them.
+    if (world_)
+        for (const Robot& robot : world_->robots()) {
+            if (robot.dead || robot.mine <= 0) continue;
+            const std::optional<Box> box = box_of(robot);
+            if (!box) continue;
+            const std::string left = std::to_string((robot.mine + 15) / 30);
+            write(red_, x, y, scale, (box->x1 + box->x2 - red_.font->width(left)) / 2, box->y1, left);
+        }
     if (!world_) return;
     // Columns x1 to x2 and rows y1 to y2 of the 640x480 picture.
     const auto rect = [&](int texture, int x1, int y1, int x2, int y2) { fill(texture, x, y, scale, x1, y1, x2, y2); };

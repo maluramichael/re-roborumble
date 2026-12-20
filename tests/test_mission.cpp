@@ -228,6 +228,23 @@ RE_TEST_DATA(mission_4_draws_its_gates) {
     pair.shot("m4-base");
 }
 
+// A mined robot carries the seconds it has left.
+RE_TEST_DATA(mission_4_draws_a_mine) {
+    Pair pair(game_dir, 4);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 6400);  // the lasers of the escort lie in wait by now
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->world()->place(0, 3, 3, {11, 38});
+    const rr::World& world = *pair.software->world();
+    const auto mined = [&] {
+        return std::find_if(world.robots().begin(), world.robots().end(),
+                            [](const rr::Robot& r) { return r.mine > 0; });
+    };
+    for (int i = 0; i < 2000 && mined() == world.robots().end(); ++i) pair.run({}, 1);
+    if (mined() == world.robots().end()) return check(false, "a robot is mined");
+    look_at(pair, mined()->x, mined()->y);
+    pair.shot("m4-mine");
+}
+
 // As tools/oracle/scenarios/robots.txt: a robot at the base walks off, and a look at the robots of the enemy.
 RE_TEST_DATA(mission_a1_draws_its_robots) {
     Pair pair(game_dir);
