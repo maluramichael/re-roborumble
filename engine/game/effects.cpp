@@ -84,6 +84,7 @@ void Mission::load_effects(const PakSet& paks) {
     bolt_ = whole("txt/laser1");
     pulsar_ = whole("effect/pulsar");
     zap_ = whole("effect/buzzer");
+    field_ = whole("effect/force");
     oil_ = whole("effect/oil");
     glue_ = whole("effect/glue");
     rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
@@ -182,12 +183,12 @@ void Mission::advance_effects() {
             }
         };
         const float turn = (robot.heading + 128) * kTurn;
-        shatter(legs_.at(robot.legs).model, frame, stand(robot.x, robot.y), turn);
+        shatter(legs_.at(robot.legs).model, frame, stand(robot), turn);
         shatter(weapons_.at(robot.weapon).model, 0, height, turn + robot.turret * kTurn);
     }
 }
 
-// What lights the ground: every rocket and bolt in flight.
+// What lights the ground: every rocket and bolt in flight, and every force field.
 std::vector<Flash> Mission::flashes() const {
     std::vector<Flash> out;
     if (!world_) return out;
@@ -198,6 +199,12 @@ std::vector<Flash> Mission::flashes() const {
         const bool blue = shot.walls && shot.weapon != kPulse;  // pulsar_flash_color is yellow
         const uint32_t rocket = shot.weapon == kEraser ? 0xFF8000u : shot.from % 4 == 3 ? 0xFF0000u : 0xFFFF00u;
         out.push_back({shot.x, shot.y, blue ? 0x0000FFu : shot.walls ? 0xFFFF00u : rocket});
+    }
+    // A force field lights the ground blue at its middle (force_field_light_color, rr_soft.exe 0x4a39a0).
+    // ponytail: it reaches as far as the light of a shot, force_field_light_range is not applied.
+    for (const Field f : world_->fields()) {
+        const Robot &a = world_->robots()[f.owner], &b = world_->robots()[f.partner];
+        out.push_back({(a.x + b.x) / 2, (a.y + b.y) / 2, 0x0000FFu});
     }
     return out;
 }
@@ -362,12 +369,12 @@ void Mission::draw_effects(const View& view) {
             const std::array<float, 3> eye{camera_.x + out * st * sh, camera_.y + out * st * ch, out * ct};
             board(aura_, 0,
                   {r.x + (eye[0] - r.x) * part, r.y + (eye[1] - r.y) * part,
-                   (stand(r.x, r.y) + 70) * (1 - part) + eye[2] * part},
+                   (stand(r) + 70) * (1 - part) + eye[2] * part},
                   (160 + 15 * std::sin((frames_ * 8 & 255) * kTurn)) * 1000 / 640, 0xFFFFFF);
         }
         if (r.struck)
-            board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count,
-                  {r.x, r.y, stand(r.x, r.y) + kSparkHeight}, kSparkHalf, 0xFFFFFF);
+            board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count, {r.x, r.y, stand(r) + kSparkHeight},
+                  kSparkHalf, 0xFFFFFF);
         // Every other picture, two muzzles with two crossed squares each, growing and fading with the shooting.
         if (r.fired < 0 || (frames_ & 1) == 0) continue;
         const uint32_t flicker = noise(static_cast<uint32_t>(frames_ * 31 + i));
@@ -387,6 +394,20 @@ void Mission::draw_effects(const View& view) {
         }
     }
 
+    // rr_soft.exe 0x48e4f0: a force field is one upright quad between both robots, 70 to 150 above the weapon mount of
+    // each, its picture running along it.
+    const float scroll = std::fmod(world_->ticks() * 0.03f, 1.0f);
+    for (const Field f : world_->fields()) {
+        const Robot &a = robots[f.owner], &b = robots[f.partner];
+        const float end = scroll + std::hypot(b.x - a.x, b.y - a.y) * 0.002f;
+        const auto corner = [&](const Robot& r, float up, float along) {
+            return Scene::Point{r.x, r.y, pose(r).second + up, along, up > 100 ? 0.0f : 1.0f, 0xFFFFFF};
+        };
+        const Scene::Point p = corner(a, 150, scroll), q = corner(b, 150, end), s = corner(b, 70, end),
+                           t = corner(a, 70, scroll);
+        field_.batch.points.insert(field_.batch.points.end(), {p, q, s, p, s, t});
+    }
+
     for (const Shot& shot : world_->shots()) {
         if (shot.delay > 0) continue;
         if (shot.weapon == kOiler) {
@@ -398,7 +419,7 @@ void Mission::draw_effects(const View& view) {
         // rr_soft.exe 0x4a0250: a flickering ribbon in pieces, new with every picture.
         if (shot.weapon == kBuzzer) {
             const Robot& r = robots[shot.from];
-            const std::array<float, 3> from{r.x, r.y, stand(r.x, r.y) + kZapHeight},
+            const std::array<float, 3> from{r.x, r.y, stand(r) + kZapHeight},
                 to{shot.x, shot.y, stand(shot.x, shot.y) + kZapHeight};
             const float bx = to[0] - from[0], by = to[1] - from[1], far = std::max(1.0f, std::hypot(bx, by));
             const float ax = -by / far, ay = bx / far;
@@ -510,12 +531,12 @@ void Mission::draw_effects(const View& view) {
                 batch.adding = false;
             }
         };
-        ghost(legs_.at(r.legs).model, frame, stand(r.x, r.y), turn);
+        ghost(legs_.at(r.legs).model, frame, stand(r), turn);
         ghost(weapons_.at(r.weapon).model, 0, height, turn + r.turret * kTurn);
     }
 
     for (Sprite* sprite :
-         {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &smoke_, &glow_, &fire_, &shield_, &aura_, &oil_}) {
+         {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &smoke_, &glow_, &fire_, &shield_, &aura_, &oil_, &field_}) {
         draw_batch(sprite->batch, camera_, view, false, renderer_);
         sprite->batch.points.clear();
     }

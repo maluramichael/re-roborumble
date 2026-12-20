@@ -22,8 +22,8 @@ using re::test::check;
 
 namespace {
 
-constexpr int kOther = 1, kRockets = 1, kNoHead = 6;  // a head the engine never fires
-constexpr rr::Tile kHere{17, 12};                     // open ground to the east
+constexpr int kOther = 1, kRockets = 1, kNoHead = 14;  // a head the engine never fires
+constexpr rr::Tile kHere{17, 12};                      // open ground to the east
 constexpr int kQuiet = 8;  // a mission whose computer has no robots of its own to get in the way
 
 rr::PakSet game_paks(const std::string& game_dir) {

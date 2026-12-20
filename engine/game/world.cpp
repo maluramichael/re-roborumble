@@ -257,6 +257,7 @@ void World::tick() {
     move_gates();
     fling();
     fly();
+    burn_fields();
     tick_bases();
     surge();
     think();
@@ -277,6 +278,7 @@ void World::update(int robot) {
         self.hp = std::min(self.hp + 20, self.max_hp);
     pick_up(robot);
     if (soaks(self)) return hurt(robot, acid_damage_, static_cast<size_t>(-1));
+    if (self.weapon == kForceField) link(robot);
     // 0x439f80: strong oil holds a robot altogether, its head spins and it takes a little damage.
     if (oiled(self, true)) {
         self.turret = draw(256);

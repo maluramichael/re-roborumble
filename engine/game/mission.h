@@ -178,7 +178,8 @@ private:
     uint32_t robot_light(float x, float y) const;
     void draw_robots(const World& world, const View& view);
     float height_at(float x, float y) const;
-    float stand(float x, float y) const;  // the z of a robot there
+    float stand(float x, float y) const;    // the z of a robot there
+    float stand(const Robot& robot) const;  // the same, hovering or swimming
     // The cell of the ground under a point of the picture.
     std::optional<Tile> ground_cell(int x, int y) const;
     std::optional<size_t> robot_at(const World& world, int x, int y) const;
@@ -244,7 +245,7 @@ private:
     int ticks_due_ = 0;                   // eighths of a tick
 
     // The fighting in the picture.
-    Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_;
+    Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_, field_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
     std::vector<Spot> bursts_, puffs_, booms_;
     std::array<int, kPlayers> shown_stages_{3, 3, 3, 3};

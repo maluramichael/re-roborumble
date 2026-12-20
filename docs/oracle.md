@@ -77,6 +77,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/mission7.txt` gewinnt die Missionen 1 bis 6 per Cheat und hält in Mission 7 den Start und das Tor fest, gewinnt sie per Cheat und hält in Mission 8 den Start und eine Gruppe des Rechners fest (Testfall `missions_7_and_8_draw_their_views`, `-Seconds 540 -Fps 200`).
 
+`scenarios/mission9.txt` gewinnt die Missionen 1 bis 8 per Cheat und hält in den Missionen 9 und 10 den Start und später die Basis des Rechners fest, in Mission 10 dazu zwei Kraftfelder mit ihrem Strahl (Testfälle `missions_9_and_10_draw_their_views` und `mission_10_draws_a_force_field_and_what_floats`, `-Seconds 900 -Fps 200`).
+
 `scenarios/build.txt` hält den Baubildschirm fest (mehrere Bilder nach dem Öffnen, Wahl eines Teils, Bestellen, ohne Geld) und die Fertigung in der Missionsansicht. Der Testfall `mission_a1_builds_a_robot` rendert die passenden Zustände nach `.local/bin/mission-shots/build-*.png`.
 
 ## Gleichheit zweier Läufe

@@ -69,6 +69,8 @@ struct Purchases {
     unsigned boosters = 0, upgrades = 0, inventions = 0;
 };
 
+constexpr int kForceField = 6;  // the head that fires nothing but puts up beams
+
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
 
@@ -122,8 +124,9 @@ struct Robot {
     // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
     int born = 0, died = 0, kills = 0;
 
-    int shield = 0;   // ticks it takes no damage, of the secret invention
-    int hurt_at = 0;  // the tick of the last hit, for the self repair
+    int field_wait = 0;  // ticks until a head with a force field looks for its partners again
+    int shield = 0;      // ticks it takes no damage, of the secret invention
+    int hurt_at = 0;     // the tick of the last hit, for the self repair
 
     // For the picture only.
     int fired = -1;       // ticks since the chain gun fired, as long as its flash shows, else -1
@@ -230,6 +233,11 @@ struct Throw {
     bool kill;            // the thrower has the weapon bonus
 };
 
+// The beam of a force field, from the head that put it up to another one.
+struct Field {
+    size_t owner, partner;
+};
+
 struct Order {
     int weapon, legs, ticks_left;
     int booster = -1;
@@ -280,6 +288,7 @@ public:
     const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
     const std::vector<Soul>& souls() const { return souls_; }
     const std::vector<Puddle>& puddles() const { return puddles_; }
+    const std::vector<Field>& fields() const { return fields_; }
     // The ticks the head of a weapon needs between two shots.
     int reload_time(int weapon, int booster = -1) const;
 
@@ -361,9 +370,14 @@ private:
     void lob(int robot, float x, float y);
     void roll(Shot& shot);
     bool oiled(const Robot& robot, bool strong) const;
+    void link(int robot);
+    void burn_fields();
     void red_star_6();
     void red_star_7();
     void red_star_8();
+    void red_star_9();
+    void red_star_10();
+    void flee(int robot);
     bool march(int robot, Tile to);
     int treasury(int player) const;
     float range_of(const Robot& robot) const;
@@ -424,6 +438,9 @@ private:
     int throw_damage_ = 0, crash_damage_ = 0, magnet_base_ = 0;
     float throw_speed_ = 0, throw_slows_ = 0, throw_radius_ = 0;
     int zap_damage_ = 0, zap_water_ = 0, zap_ticks_ = 0, zap_delay_ = 0, zap_range_ = 0;
+    std::vector<Field> fields_;
+    int field_wait_max_ = 15, field_power_ = 0, field_base_damage_ = 0;  // adjust.ini
+    float field_low_ = 0, field_high_ = 0;                               // the two tolerances of the distance
     std::vector<Shot> shots_;
     std::vector<Blast> blasts_;
     std::vector<Soul> souls_;

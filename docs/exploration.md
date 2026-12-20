@@ -826,6 +826,37 @@ Umgesetzt in `engine/game/hazards.cpp`, `combat.cpp`, `ai.cpp` und `effects.cpp`
 
 **Vergleich** (`scenarios/mission7.txt`, Testfall `missions_7_and_8_draw_their_views`, 2026-12-20): abweichende Bildpunkte in Mission 7 am Start 14,6 % und am Tor 13,6 %, in Mission 8 am Start 9,6 % und bei der Gruppe 12,7 %; zum Maß: Missionen 5 und 6 7,5 bis 21,6 %. Sichtbar sind die Phase des Strudels, die Hinweiszeile und Wasser und Säure. Die Ansicht mit einer Gruppe in Mission 8 ist nur nach Augenmaß verglichen (andere Würfel). Die Renderer sind in allen Bildern gleich. Was fehlt: das farbige Licht, das die Scheinwerfer im Original auf den Boden werfen (bei der Gruppe in Mission 8 gut zu sehen). Ihren Lichtkegel (`spot*`, der bewegliche Teil) zeichnete die Missionsansicht bisher als schwarzen Körper, er wird jetzt gar nicht gezeichnet.
 
+## Missionen 9 und 10: Kraftfeld, Amphibie, Hovercraft und der Rechner (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/hazards.cpp`, `ai.cpp`, `combat.cpp`, `mission.cpp` und `effects.cpp`, geprüft in `tests/test_mission910.cpp`. Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
+
+**Kraftfeld** (`Head6`, `ReloadTime` 30, `MetalCost` 150). Der Kopf schießt nicht, er spannt Strahlen.
+
+- Aufbau (`0x4455f0`): alle `forcefield_timeout` (15) Takte sucht ein Kopf die anderen Feldköpfe seines Spielers, die er sieht, und spannt einen Strahl zu jedem, dessen Abstand im Quadrat zwischen 0,8 und 1,01 mal dem des nächsten liegt (`force_field_tollerance1` und `2`) und der selbst noch keinen zu ihm hält. Beide Enden müssen stehen, mit Waffenbonus an einem Ende hält er auch im Gehen. In fremdem Öl baut der Kopf keinen auf.
+- Schaden (`0x4a39a0`, `0x4a315c`): jeden Takt, `force_field_initial_power` (100) bis 400 Einheiten Länge, darüber 100 * 320 / Länge. Er trifft jeden fremden Robo, dessen Zelle auf der Linie liegt, einmal je Zelle.
+- Basis: ein Strahl nimmt ihr `force_field_base_damage` (5). Gelesen, aber kaum erreichbar: die fünf Zellen unter der Basis sperren die Sicht, so dass kein Strahl nah genug an ihre Mitte kommt (alle Paare durchprobiert). Deshalb ohne Testfall.
+- Bild (`0x48e4f0`): ein aufrechtes Viereck von 70 bis 150 über dem Waffenansatz (`robot+0x384`, `0x43f6f0`: Beine plus Drehpunkt; `force_field_down_level`, `_up_level`; `force_field_level` und `_displacement` stehen auf 0), Textur `effect/force`, verodert in voller Helligkeit (`force_field_alpha` wird geladen und nirgends gelesen). Das Bild läuft mit 0,03 je Takt (`force_field_speed`) und wiederholt sich alle 500 Einheiten (`force_field_map_scale`); dass v oben 0 ist, ist **angenommen**. In der Mitte des Strahls liegt ein blaues Bodenlicht; es reicht hier so weit wie das eines Schusses, nicht nach `force_field_light_range`.
+
+**Amphibie** (`Legs5`, `WalkSpeed` 4,5, `Armor` 53, `MetalCost` 150, `MaxWaterLevel` 10): geht durch jedes Wasser. Wo es 90 oder tiefer ist, schwimmt sie und schaukelt zwischen 90 und 110 unter null (`0x44c400`).
+
+**Hovercraft** (`Legs13`, `WalkSpeed` 6, `InitialEnergy` 130): schwebt 30 über dem Wasser und wird nie nass (`0x44dde0`). Die Engine hebt es sofort an, das Original um 5 je Takt.
+
+**Aufbau Mission 9** (`0x4fbc20`): Köpfe 0 bis 5, Beine 0, 1 und 3, Geld 5000 gegen 1600. Waffenboni bei (37,31) und (21,1), Verteidigungsbonus (22,10), Tempobonus (6,23). Der Rechner wartet 80 Denkschritte.
+
+**Rechner Mission 9** (`0x4fb550`, `World::red_star_9`). Er baut Laser, Puls, Eraser oder Buzzer auf Zwei Beinen, Spinne, Düsenwagen oder Hovercraft, gewürfelt. Jeder seiner Robos bekommt Tempo- und Verteidigungsbonus, nimmt also nur ein Fünftel des Schadens. Einer zusätzlich den Waffenbonus: er streift um die eigene Basis und geht auf alles, was er sieht. Die anderen ziehen zur Basis des Menschen, kämpfen gegen bis zu drei Gegner und fliehen vor mehr. Ohne Basis des Menschen jagen sie.
+
+**Flucht** (Befehl 5, `0x43c4a4`): ein stehender Robo mit Gegnern näher als `min_escape_dist` (2000) geht auf die Zelle bis drei Schritte weit, deren Abstände im Quadrat zu diesen Gegnern die größte Summe haben. Zellen mit weniger als `available_penalty_threshold` (20) freien Nachbarn im Umkreis `check_penalty_radius` (2) zählen nur 0,3 davon. Ist keine besser als die eigene, geht er irgendwohin. Die Engine prüft das im Denkschritt, das Original jeden Takt.
+
+**Aufbau Mission 10** (`0x4fc840`): Köpfe 0 bis 6, Beine 0, 1, 3, 4 und 5, Geld 2400, 5000, 1600 und 1600 für die vier Spieler. Waffenboni bei (2,12) und (36,37). Zwei Tore: Schalter (18,24) öffnet (17,22), Schalter (25,24) öffnet (26,22).
+
+**Rechner Mission 10** (`0x4fbd00`, `World::red_star_10`). Er baut fünf Puls-Köpfe auf Spinnen, danach gewürfelte Köpfe auf Hovercraft, alle mit Angriffs-Booster. Die ersten besetzen feste Posten und Wege (Tabelle in `ai.cpp`), darunter die Schalter; den siebten Posten vergibt er nie. Die übrigen ziehen zur Basis des Menschen und schießen dort, je Denkschritt gehen zwei auf dessen Kraftfelder los. Hovercraft ohne Ende gibt es, solange seine Basis Geld hat.
+
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_and_tenth_missions`, nur Maus und Tastatur, aus dem Spielstand nach Mission 8): vor Mission 9 kauft er beim Professor sechs Basisverbesserungen. In Mission 9 halten Ölwerfer und Raketenwerfer im Wechsel acht Posten rund um die eigene Basis und ziehen ab zehn Robos zum Rechner. Mission 10 gewinnen Raketenwerfer auf Amphibien, die geradeaus durchs tiefe Wasser gehen.
+
+**Vergleich** (`scenarios/mission9.txt`, 2026-12-20, `m9-start`, `m9-computer`, `m10-start`, `m10-computer`, `m10-field` gegen die gleichnamigen Bilder aus `missions_9_and_10_draw_their_views` und `mission_10_draws_a_force_field_and_what_floats`): am Start weichen 8,4 und 8,9 % der Bildpunkte ab (Strudel in anderer Phase, Hinweiszeile), später 10,7 und 20,9 %, weil der Rechner würfelt und die Spieltakte beider Läufe nicht gleich laufen. Den Strahl zeigt das Original zwischen zwei gebauten Robos, die Engine in einer gestellten Aufstellung, verglichen nach Augenmaß: Farbe, Textur, Ansatz an den Köpfen passen. Beide Renderer liefern dieselben Bilder.
+
+**Nicht nachgebaut:** das grüne Leuchten eines gedrückten Bodenschalters (`switch_glow_*` in `adjust.ini`), am Orakel in Mission 10 gesehen; es fehlt seit Mission 4.
+
 ## Werkzeuge
 
 ```sh

@@ -284,7 +284,8 @@ void World::fight(int robot) {
     if (r.siege >= 0 && !bases_[r.siege].standing) r.siege = -1;
     if (r.siege >= 0) {
         // The code of mission A7 calls a robot off the base for one it sees, so it keeps looking there.
-        if (level_ == 7 && r.player != kHuman) look(r);
+        // So does that of A9 and A10.
+        if ((level_ == 7 || level_ == 9 || level_ == 10) && r.player != kHuman) look(r);
         const Tile at = bases_[r.siege].at;
         const float x = at.x * kCell + 100, y = at.y * kCell + 100;
         r.aim = -1;

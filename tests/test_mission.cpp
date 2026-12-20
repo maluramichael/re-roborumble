@@ -270,6 +270,52 @@ RE_TEST_DATA(missions_7_and_8_draw_their_views) {
     }
 }
 
+// As tools/oracle/scenarios/mission9.txt: the start of missions 9 and 10 and the computer's base a while later.
+RE_TEST_DATA(missions_9_and_10_draw_their_views) {
+    for (const auto& [level, x, y] : {std::tuple{9, 584, 55}, std::tuple{10, 581, 66}}) {
+        Pair pair(game_dir, level);
+        if (!pair.d3d9) return check(false, "Direct3D 9 device");
+        const std::string name = "m" + std::to_string(level);
+        pair.run({}, 600);
+        pair.shot(name + "-start");
+        pair.run({}, 3000);
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+            m->input({rr::Event::Type::kRightClick, x, y, 0}, {});
+        pair.run({}, 130);
+        pair.shot(name + "-computer");
+    }
+}
+
+// A beam between two force fields, an amphibian and a hovercraft on the water of mission 10.
+RE_TEST_DATA(mission_10_draws_a_force_field_and_what_floats) {
+    Pair pair(game_dir, 10);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    const rr::Grid& grid = pair.software->world()->grid();
+    const auto wet = [&](rr::Tile t) { return grid.inside(t) && (grid.at(t) & rr::kWater) != 0; };
+    rr::Tile water{-1, -1};
+    int nearest = 1 << 30;
+    for (int row = 2; row < grid.height - 2; ++row)
+        for (int column = 2; column < grid.width - 4; ++column) {
+            const int apart = (column - 7) * (column - 7) + (row - 7) * (row - 7);
+            if (apart < nearest && wet({column, row}) && wet({column + 2, row}) && wet({column + 1, row}))
+                water = {column, row}, nearest = apart;
+        }
+    if (water.x < 0) return check(false, "water on the map");
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        m->world()->place(0, rr::kForceField, 0, {3, 7});
+        m->world()->place(0, rr::kForceField, 0, {7, 7});
+        m->world()->place(0, 0, 5, water);
+        m->world()->place(0, 0, 13, {water.x + 2, water.y});
+    }
+    pair.run({}, 60);
+    check(!pair.software->world()->fields().empty(), "the beam is up");
+    look_at(pair, 5 * 200.0f + 100, 7 * 200.0f + 150);
+    pair.shot("m10-field");
+    look_at(pair, (water.x + 1) * 200.0f + 100, water.y * 200.0f + 100);
+    pair.shot("m10-water");
+}
+
 // The oil of two oilers on open ground, the second with the weapon bonus of mission 8.
 RE_TEST_DATA(mission_8_draws_oil) {
     Pair pair(game_dir, 8);

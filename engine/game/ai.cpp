@@ -1,7 +1,7 @@
 // What the computer does in a mission: what it builds and where it sends its robots. Read from rr_soft.exe
 // (docs/exploration.md, "Der Computergegner"): the computer thinks every third tick (0x47baf0), then runs the code of
 // the mission.
-// ponytail: only Red Star 1 to 8; every mission has code of its own. That of 5 does nothing but what its setup does
+// ponytail: only Red Star 1 to 10; every mission has code of its own. That of 5 does nothing but what its setup does
 // once (hazards.cpp).
 #include <algorithm>
 #include <array>
@@ -14,8 +14,22 @@ namespace {
 
 constexpr int kThinkEvery = 3;  // computer_ai_every
 constexpr int kHuman = 0, kComputer = 1, kNobody = 2;
-constexpr int kMagneton = 5, kLaser = 8, kPulse = 9, kEraser = 10;
-constexpr int kLegs2A = 8, kJetCar = 12;
+constexpr int kMagneton = 5, kLaser = 8, kPulse = 9, kEraser = 10, kBuzzer = 11;
+constexpr int kLegs2A = 8, kSpider = 11, kJetCar = 12, kHovercraft = 13;
+
+// The flight of a robot of mission A9, of adjust.ini: min_escape_dist, check_penalty_radius,
+// available_penalty_threshold and available_penalty.
+constexpr float kEscapeNear = 2000, kCramped = 0.3f;
+constexpr int kRoomRadius = 2, kRoom = 20;
+
+// Mission 10 (0x4fbd00): in these states a robot of the computer walks to the cell and then takes the next one.
+struct Leg {
+    int state;
+    Tile to;
+};
+constexpr Leg kLegs10[] = {{10, {23, 28}}, {20, {22, 27}}, {21, {21, 27}}, {30, {17, 27}}, {40, {23, 20}},
+                           {50, {26, 21}}, {60, {18, 24}}, {61, {16, 24}}, {80, {18, 24}}, {81, {16, 24}},
+                           {82, {6, 12}},  {83, {37, 12}}, {84, {37, 36}}, {85, {6, 36}}};
 
 // Mission 3 (0x4f70c0): the posts of the four erasers, the cells of the defense bonuses.
 constexpr Tile kPosts[4] = {{7, 7}, {17, 6}, {20, 6}, {7, 14}};
@@ -64,6 +78,23 @@ int nearest_seen(const std::vector<Robot>& robots, const Robot& from) {
     return nearest;
 }
 
+int seen_alive(const std::vector<Robot>& robots, const Robot& from) {
+    return static_cast<int>(std::count_if(from.seen.begin(), from.seen.end(), [&](int v) { return !robots[v].dead; }));
+}
+
+// The nearest robot of another player anywhere, with `weapon` if given.
+int nearest_enemy(const std::vector<Robot>& robots, const Robot& from, int weapon = -1) {
+    int nearest = -1;
+    float best = 0;
+    for (size_t i = 0; i < robots.size(); ++i) {
+        const Robot& o = robots[i];
+        const float dx = o.x - from.x, dy = o.y - from.y, far = dx * dx + dy * dy;
+        if (o.dead || o.player == from.player || (weapon >= 0 && o.weapon != weapon)) continue;
+        if (nearest < 0 || far < best) nearest = static_cast<int>(i), best = far;
+    }
+    return nearest;
+}
+
 }  // namespace
 
 void World::think() {
@@ -80,6 +111,172 @@ void World::think() {
     if (level_ == 6) red_star_6();
     if (level_ == 7) red_star_7();
     if (level_ == 8) red_star_8();
+    if (level_ == 9) red_star_9();
+    if (level_ == 10) red_star_10();
+}
+
+// Order 5 (0x43c4a4): a standing robot with enemies within min_escape_dist walks to the cell up to three away that lies
+// furthest from them; one with little room around it counts less. Without a better cell it goes anywhere.
+// ponytail: looked at when the computer thinks, the original looks every tick.
+void World::flee(int robot) {
+    Robot& r = robots_[robot];
+    if (r.next >= 0) return;
+    std::vector<size_t> near;
+    for (size_t i = 0; i < robots_.size(); ++i) {
+        const Robot& o = robots_[i];
+        const float dx = o.x - r.x, dy = o.y - r.y;
+        if (!o.dead && o.player != r.player && dx * dx + dy * dy < kEscapeNear * kEscapeNear) near.push_back(i);
+    }
+    if (near.empty()) return;
+    const auto far_from = [&](float x, float y) {
+        float sum = 0;
+        for (const size_t i : near)
+            sum += (robots_[i].x - x) * (robots_[i].x - x) + (robots_[i].y - y) * (robots_[i].y - y);
+        return sum;
+    };
+    const uint32_t mask = legs_mask(r.legs);
+    const auto open = [&](Tile t) { return grid_.inside(t) && grid_.free(t, mask); };
+    const Tile here = cell_of(r);
+    float best = 0;
+    Tile to{};
+    for (int y = here.y - 3; y <= here.y + 3; ++y)
+        for (int x = here.x - 3; x <= here.x + 3; ++x) {
+            if (!open({x, y})) continue;
+            int room = 0;
+            for (int dy = -kRoomRadius; dy <= kRoomRadius; ++dy)
+                for (int dx = -kRoomRadius; dx <= kRoomRadius; ++dx) room += open({x + dx, y + dy});
+            const float far = far_from(x * 200.0f + 100, y * 200.0f + 100) * (room < kRoom ? kCramped : 1);
+            if (far > best) best = far, to = {x, y};
+        }
+    if (best <= far_from(r.x, r.y)) {
+        const int x = 1 + draw(grid_.width - 2);
+        to = {x, 1 + draw(grid_.height - 2)};
+    }
+    move(robot, to);
+}
+
+// Mission A9 (0x4fb550), after a wait of 80 thinks: robots with alien bonuses. One roams around its base and goes for
+// what it sees. All others go for the base of the human, fight up to three enemies and run from more.
+// patrol: -1 new, 0 to the base, 1 fighting, 2 fleeing, 4 hunting, 100 roaming, 101 after an enemy.
+void World::red_star_9() {
+    if (waits_ > 0) {
+        --waits_;
+        return;
+    }
+    if (next_.weapon == 0) {
+        constexpr int kWeapons[4] = {kLaser, kPulse, kEraser, kBuzzer};
+        constexpr int kChassis[4] = {kLegs2A, kSpider, kJetCar, kHovercraft};
+        const int weapon = kWeapons[draw(4)];
+        next_ = {weapon, kChassis[draw(4)], 0};
+    }
+    int collectors = 0;
+    for (const Robot& r : robots_) collectors += !r.dead && r.player == kComputer && r.patrol >= 100 && r.patrol < 200;
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer) continue;
+        if (!bases_[kHuman].standing) r.patrol = 4;
+        const int seen = seen_alive(robots_, r), enemy = nearest_seen(robots_, r);
+        if (r.patrol < 0) {
+            r.bonuses |= 1 << kSpeedBonus | 1 << kDefenseBonus;
+            r.patrol = 0;
+            if (collectors == 0) r.bonuses |= 1 << kWeaponBonus, r.patrol = 100, collectors = 1;
+        } else if (r.patrol == 0) {
+            if (r.siege < 0) move(i, bases_[kHuman].at);
+            if (seen > 0) r.patrol = seen < 4 ? 1 : 2;
+        } else if (r.patrol == 1) {
+            if (enemy >= 0 && r.order != enemy) attack(i, enemy);
+            if (seen == 0)
+                r.patrol = 0;
+            else if (seen > 3)
+                r.patrol = 2;
+        } else if (r.patrol == 2) {
+            r.order = r.siege = -1;
+            flee(i);
+            if (seen == 0) r.patrol = 0;
+        } else if (r.patrol == 4) {
+            const int prey = r.order < 0 ? nearest_enemy(robots_, r) : -1;
+            if (prey >= 0) attack(i, prey);
+        } else if (r.patrol == 100) {
+            if (r.next < 0) {
+                constexpr Tile kCorners[4] = {{-3, -3}, {3, -3}, {3, 3}, {-3, 3}};
+                const int dx = draw(7) - 3;
+                Tile off{dx, draw(7) - 3};
+                if (std::abs(off.x) < 2 && std::abs(off.y) < 2) off = kCorners[draw(4)];
+                move(i, {bases_[kComputer].at.x + off.x, bases_[kComputer].at.y + off.y});
+            }
+            if (enemy >= 0) attack(i, enemy), r.patrol = 101;
+        } else if (enemy < 0) {
+            r.patrol = 100;
+        } else if (r.order != enemy) {
+            attack(i, enemy);
+        }
+    }
+}
+
+// Mission A10 (0x4fbd00): five spiders with pulse guns take posts around the base, hovercraft with the attack booster
+// follow without end. Of two such, one opens the gate and goes through it for the human, another goes through it and
+// then rounds the map until the human's base comes.
+// patrol: -1 new, else ten times the post (kLegs10), 100 and 200 attacking.
+void World::red_star_10() {
+    int spiders = 0;
+    std::array<bool, 8> taken{};
+    taken[6] = true;  // the original never gives the seventh post away
+    for (const Robot& r : robots_) {
+        if (r.dead || r.player != kComputer) continue;
+        spiders += r.weapon == kPulse && r.legs == kSpider;
+        if (r.patrol >= 10 && r.patrol < 90) taken[r.patrol / 10 - 1] = true;
+    }
+    for (const Order& order : orders_[kComputer]) spiders += order.weapon == kPulse && order.legs == kSpider;
+    if (next_.weapon == 0) {
+        constexpr int kWeapons[4] = {kLaser, kPulse, kEraser, kBuzzer};
+        next_ = spiders < 5 ? Order{kPulse, kSpider, 0, kAttackBooster}
+                            : Order{kWeapons[draw(4)], kHovercraft, 0, kAttackBooster};
+    }
+    int hunters = 0;  // of the force fields of the human, two a think
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer) continue;
+        const auto leg =
+            std::find_if(std::begin(kLegs10), std::end(kLegs10), [&](const Leg& l) { return l.state == r.patrol; });
+        if (leg != std::end(kLegs10)) {
+            if (r.next < 0) move(i, leg->to);
+            if (cell_of(r) == leg->to) ++r.patrol;
+        } else if (r.patrol < 0) {
+            const int first = r.legs == kSpider ? 0 : 5, end = r.legs == kSpider ? 5 : 8;
+            for (int k = first; k < end; ++k)
+                if (!taken[k]) {
+                    r.patrol = 10 * (k + 1);
+                    taken[k] = true;
+                    break;
+                }
+        } else if (r.patrol == 62) {
+            r.patrol = 100;
+        } else if (r.patrol == 86) {
+            r.patrol = 82;
+        } else if (r.patrol == 100) {
+            r.patrol = 200;
+        } else if (r.patrol == 200) {
+            const int enemy = nearest_seen(robots_, r);
+            if (r.order >= 0) {
+                if (enemy < 0 && robots_[r.order].weapon != kForceField && bases_[kHuman].standing)
+                    move(i, bases_[kHuman].at);
+            } else if (r.siege < 0) {
+                if (bases_[kHuman].standing) {
+                    move(i, bases_[kHuman].at);
+                } else {
+                    const int prey = nearest_enemy(robots_, r);
+                    if (prey >= 0) attack(i, prey);
+                }
+            } else {
+                int prey = hunters < 2 ? nearest_enemy(robots_, r, kForceField) : -1;
+                if (prey >= 0)
+                    ++hunters;
+                else
+                    prey = enemy;
+                if (prey >= 0) attack(i, prey);
+            }
+        }
+    }
 }
 
 // Goes for an enemy it sees, else walks to the cell; true once it is there.

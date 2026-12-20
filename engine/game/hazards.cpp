@@ -24,9 +24,35 @@ constexpr float kLobTicks = 0.05f, kLobShortest = 15, kLobSpeed = 20, kLobShare 
 constexpr float kBounce = 0.25f, kLies = 10, kPassed = 100;
 constexpr int kOilHit = 50, kStrongOilHit = 250;  // of a grenade on a robot it passes
 constexpr float kThrowUnder = 0.001f;             // a throw slower than this is over
+constexpr int kHovercraft = 13;                   // legs that float over water
+// A beam of a force field has its full power below kFieldFull and then less, by the distance (0x4a39a0).
+constexpr float kFieldFull = 400;
+constexpr double kFieldFade = 320;
 
 Tile cell(float x, float y) {
     return {static_cast<int>(x) / 200, static_cast<int>(y) / 200};
+}
+
+// The quarters of the cells on the line from a to b, both ends with them.
+template <class F>
+void quarters(float ax, float ay, float bx, float by, F visit) {
+    int x = static_cast<int>(ax) / 50, y = static_cast<int>(ay) / 50;
+    const int goal_x = static_cast<int>(bx) / 50, goal_y = static_cast<int>(by) / 50;
+    const int dx = std::abs(goal_x - x), dy = std::abs(goal_y - y);
+    const int sx = goal_x < x ? -1 : 1, sy = goal_y < y ? -1 : 1;
+    const int major = std::max(dx, dy), minor = std::min(dx, dy);
+    int error = 2 * minor - major;
+    for (int i = 0; i <= major; ++i) {
+        visit(x, y);
+        if (error >= 0) {
+            x += sx;
+            y += sy;
+            error += 2 * (minor - major);
+        } else {
+            (dx >= dy ? x : y) += dx >= dy ? sx : sy;
+            error += 2 * minor;
+        }
+    }
 }
 
 }  // namespace
@@ -57,6 +83,11 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
     zap_ticks_ = static_cast<int>(value("buzzer_shoot_timeout"));
     zap_delay_ = static_cast<int>(value("buzzer_const_frame"));
     zap_range_ = static_cast<int>(value("boostered_buzzer_range"));
+    field_wait_max_ = static_cast<int>(value("forcefield_timeout"));
+    field_power_ = static_cast<int>(value("force_field_initial_power"));
+    field_base_damage_ = static_cast<int>(value("force_field_base_damage"));
+    field_low_ = value("force_field_tollerance1");
+    field_high_ = value("force_field_tollerance2");
     for (int i = 0; i < kParts; ++i) {
         const auto legs = ini_values(reflux_ini, "Legs" + std::to_string(i));
         const auto found = legs.find("MaxWaterLevel");
@@ -81,7 +112,8 @@ bool World::soaks(const Robot& robot) const {
     const uint32_t flags = grid_.at(cell(robot.x, robot.y));
     const float below = depth(robot.x, robot.y) - kRobotZ;
     if ((flags & kAcid) != 0 && below > kAcidDepth) return true;
-    if ((flags & kWater) == 0 || below < 0) return false;
+    // The hovercraft rides 30 above the water and never gets wet (0x44dde0).
+    if ((flags & kWater) == 0 || below < 0 || robot.legs == kHovercraft) return false;
     const int deep = 1 + ((flags & 0x10000) != 0) + ((flags & 0x20000) != 0) + ((flags & 0x1000000) != 0);
     return deep > wade_[robot.legs];
 }
@@ -158,28 +190,15 @@ void World::fling() {
 // base there; one that stands in water passes it on.
 void World::zap(const Shot& shot) {
     const Robot& from = robots_[shot.from];
-    int x = static_cast<int>(from.x) / 50, y = static_cast<int>(from.y) / 50;
-    const int goal_x = static_cast<int>(shot.x) / 50, goal_y = static_cast<int>(shot.y) / 50;
-    const int dx = std::abs(goal_x - x), dy = std::abs(goal_y - y);
-    const int sx = goal_x < x ? -1 : 1, sy = goal_y < y ? -1 : 1;
-    const int major = std::max(dx, dy), minor = std::min(dx, dy);
-    int error = 2 * minor - major, last = -1;
-    for (int i = 0; i <= major; ++i) {
+    int last = -1;
+    quarters(from.x, from.y, shot.x, shot.y, [&](int x, int y) {
         const int there = occupant_[(y / 4) * grid_.width + x / 4];
         if (there >= 0 && there != last && robots_[there].player != shot.player) {
             hurt(there, zap_damage_, shot.from);
             discharge(cell(robots_[there].x, robots_[there].y), shot.from);
         }
         last = there;
-        if (error >= 0) {
-            x += sx;
-            y += sy;
-            error += 2 * (minor - major);
-        } else {
-            (dx >= dy ? x : y) += dx >= dy ? sx : sy;
-            error += 2 * minor;
-        }
-    }
+    });
     hit_base(shot.x, shot.y, shot.player, zap_damage_);
 }
 
@@ -200,6 +219,68 @@ void World::discharge(Tile start, size_t by) {
                 seen[n.y * grid_.width + n.x] = true;
                 queue.push_back(n);
             }
+    }
+}
+
+// rr_soft.exe 0x4455f0: every forcefield_timeout ticks a head with a force field puts up a beam to every other such
+// head of its player nearest to it, and takes down those that no longer hold. A head holds one while it stands, or
+// while it walks with the weapon bonus on either end, and sees the other.
+void World::link(int robot) {
+    Robot& r = robots_[robot];
+    if (--r.field_wait > 0) return;
+    r.field_wait = field_wait_max_;
+    const size_t self = static_cast<size_t>(robot);
+    const auto linked = [&](size_t owner, size_t partner) {
+        return std::any_of(fields_.begin(), fields_.end(),
+                           [&](const Field& f) { return f.owner == owner && f.partner == partner; });
+    };
+    std::vector<std::pair<float, size_t>> others;  // the squared distance of every head it can reach
+    if (!oiled(r, true) && (r.next < 0 || r.has(kWeaponBonus)))
+        for (size_t i = 0; i < robots_.size(); ++i) {
+            const Robot& o = robots_[i];
+            if (i == self || o.dead || o.player != r.player || o.weapon != kForceField) continue;
+            if ((o.next >= 0 && !o.has(kWeaponBonus) && !r.has(kWeaponBonus)) || !in_sight(r, o.x, o.y)) continue;
+            others.emplace_back((o.x - r.x) * (o.x - r.x) + (o.y - r.y) * (o.y - r.y), i);
+        }
+    float nearest = 1e10f;
+    for (const auto& other : others) nearest = std::min(nearest, other.first);
+    std::vector<size_t> wanted;  // those as near as the nearest, which hold no beam to this one
+    for (const auto& [far, i] : others)
+        if (far >= nearest * field_low_ && far <= nearest * field_high_ && !linked(i, self)) wanted.push_back(i);
+    fields_.erase(std::remove_if(fields_.begin(), fields_.end(),
+                                 [&](const Field& f) {
+                                     return f.owner == self &&
+                                            std::find(wanted.begin(), wanted.end(), f.partner) == wanted.end();
+                                 }),
+                  fields_.end());
+    for (const size_t i : wanted)
+        if (!linked(self, i)) fields_.push_back({self, i});
+}
+
+// rr_soft.exe 0x4a39a0, 0x4a315c: every tick a beam hurts each robot of another player that stands on its way, once a
+// cell, and the first base of another one it comes near. The longer it is, the weaker.
+void World::burn_fields() {
+    fields_.erase(std::remove_if(fields_.begin(), fields_.end(),
+                                 [&](const Field& f) { return robots_[f.owner].dead || robots_[f.partner].dead; }),
+                  fields_.end());
+    for (const Field f : fields_) {
+        const Robot &a = robots_[f.owner], &b = robots_[f.partner];
+        const float far = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+        const int power =
+            far < kFieldFull ? field_power_ : static_cast<int>(std::lrint(field_power_ * kFieldFade / far));
+        int last = -1;
+        bool based = false;
+        quarters(a.x, a.y, b.x, b.y, [&](int x, int y) {
+            int there = occupant_[(y / 4) * grid_.width + x / 4];
+            if (there >= 0 && there != last && robots_[there].player != a.player) {
+                if (cell(robots_[there].x, robots_[there].y) == Tile{x / 4, y / 4})
+                    hurt(there, power, static_cast<size_t>(-1));
+                else
+                    there = -1;  // only its step reaches here
+            }
+            last = there;
+            if (!based) based = hit_base(x * 50.0f + 25, y * 50.0f + 25, a.player, field_base_damage_);
+        });
     }
 }
 
@@ -328,6 +409,17 @@ void World::set_the_stage() {
             const int a = draw(8), b = draw(8);
             std::swap(squads_[a], squads_[b]);
         }
+    }
+    if (level_ == 9) {  // 0x4fbc20
+        drop_bonus(kWeaponBonus, {37, 31});
+        drop_bonus(kWeaponBonus, {21, 1});
+        drop_bonus(kDefenseBonus, {22, 10});
+        drop_bonus(kSpeedBonus, {6, 23});
+        waits_ = 80;
+    }
+    if (level_ == 10) {  // 0x4fc840
+        drop_bonus(kWeaponBonus, {2, 12});
+        drop_bonus(kWeaponBonus, {36, 37});
     }
 }
 

@@ -278,6 +278,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         if (level == 2) weapons.insert({8, 9}), legs.insert({8, 12});
         if (level == 3) weapons.insert({8, 9, 10}), legs.insert(8);
         if (level == 7) weapons.insert(8), legs.insert(8);
+        if (level == 9) weapons.insert({8, 9, 10, 11}), legs.insert({8, 11, 12, 13});
+        if (level == 10) weapons.insert({8, 9, 10, 11}), legs.insert({11, 13});
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
@@ -398,13 +400,27 @@ std::pair<int, float> Mission::pose(const Robot& robot) const {
     const Part& legs = legs_.at(robot.legs);
     const int length = std::max(1, legs.loop_end - legs.loop_begin), step = (robot.stride + 1) / 2;
     const int frame = step < legs.loop_end ? step : legs.loop_begin + (step - legs.loop_begin) % length;
-    return {frame, stand(robot.x, robot.y) + legs.model.top[frame % legs.model.top.size()] +
-                       weapons_.at(robot.weapon).pivot_z + legs.pivot_z};
+    return {frame, stand(robot) + legs.model.top[frame % legs.model.top.size()] + weapons_.at(robot.weapon).pivot_z +
+                       legs.pivot_z};
 }
 
 // The original keeps its robots 10 over the ground, down into water and acid (0x4498f0, traced on the oracle).
 float Mission::stand(float x, float y) const {
     return height_at(x, y) + 10;
+}
+
+// Over water a hovercraft rides 30 above it (0x44dde0), and legs of an amphibian that would be 90 or more deep swim
+// there, rising and falling (0x44c400). The rules of the game do not look at either.
+// ponytail: the hovercraft is up at once, the original lifts it 5 a tick.
+float Mission::stand(const Robot& robot) const {
+    const float z = stand(robot.x, robot.y);
+    if (!world_) return z;
+    const Grid& grid = world_->grid();
+    const Tile at{static_cast<int>(robot.x / 200), static_cast<int>(robot.y / 200)};
+    if (z > 0 || !grid.inside(at) || (grid.at(at) & kWater) == 0) return z;
+    if (robot.legs == 13) return 30;
+    if (robot.legs == 5) return std::max(z, -90 - (1 + std::sin(2.0f * world_->ticks())) * 10);
+    return z;
 }
 
 // The legs, and the weapon on their highest vertex. The original casts no shadow of them.
@@ -414,7 +430,7 @@ void Mission::draw_robots(const World& world, const View& view) {
         Part& legs = legs_.at(robot.legs);
         Part& weapon = weapons_.at(robot.weapon);
         const auto [frame, height] = pose(robot);
-        const float z = stand(robot.x, robot.y);
+        const float z = stand(robot);
         const float turn = (robot.heading + 128) * kTurn;
         const float aim = turn + robot.turret * kTurn;
         // rr_soft.exe 0x43d853: for its first 768 ms a built robot is a glow, ORed into the picture at one of the 16
