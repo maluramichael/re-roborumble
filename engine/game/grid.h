@@ -47,6 +47,8 @@ struct Footprint {
 
 bool marker(const MeshObject& object);
 Footprint footprint(const Model& model, int width, int depth);
+// Where a vertex of the model lies on the map, x and y in world units.
+std::array<float, 2> place(const MeshVertex& v, const Footprint& foot, const MapObject& object);
 
 // Liquids, pits, obstacles, the border and the bases of a map, without robots.
 Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& bases);

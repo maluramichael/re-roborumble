@@ -414,10 +414,10 @@ Umgesetzt in `engine/game/grid.cpp`, `path.cpp` und `world.cpp`. Zwei Laufbefehl
 **Zellen.** 200 x 200 Einheiten, je Zelle Flags. Beine betreten eine Zelle, wenn ihre Maske und die Flags kein Bit gemeinsam haben.
 
 - Rand der Karte: `0x2800011`.
-- Flüssigkeit: die Tiefe ist der höchste Pegel der vier Ecken. Säure setzt `0x100000`, Wasser je Tiefe `0x8000`, `0x10000`, `0x20000`, `0x1000000`.
+- Flüssigkeit: die Tiefe ist der höchste Pegel der vier Ecken. Säure setzt ab Tiefe 1 `0x100000`, Wasser je Tiefe `0x8000`, `0x10000`, `0x20000`, `0x1000000`.
 - Trockene Höhenstufen sperren nicht.
 - Basis: ein Kreuz aus fünf Zellen.
-- Hindernisse: `elements/<Modell>.m` gibt je Zelle ein Zeichen (`H`, `L`, `X`, `T`, `x`), mit dem Objekt gedreht. Ohne Datei ist die ganze Grundfläche besetzt.
+- Hindernisse: `elements/<Modell>.m` gibt je Zelle ein Zeichen (`H`, `L`, `X`, `T`, `x`), mit dem Objekt gedreht. Ohne Datei zählen die gezeichneten Teile des platzierten Modells (ohne `box`): besetzt sind die Zellen `(min + 50) / 200` bis `(max - 50) / 200` je Achse (`0x45e7e0`). Ein Teil, der dünner ist, belegt nichts, etwa das Ende eines Luftrohrs (`air_endl`). Animierte Klassen nehmen dafür das Modell ihres Standbilds (`0x4a6900`), und `19still` (die Gebläse) setzt in seinen 2x3 Zellen `H`, per Name im Code. Geprüft an Mission 5: das Raster der Engine gleicht bis auf den Kartenrand Zelle für Zelle dem des laufenden Originals.
 - Rohrbögen (`0x40`) und tieferer Boden (`0x200000`) sperren einen schrägen Schritt daran vorbei nicht.
 
 **Masken** (Konstruktoren der Beinklassen, zugeordnet über `Class=` in `reflux.ini`):
@@ -756,6 +756,39 @@ Tabellen je Mission: Aufbau `0x52f4f0` (Mission 4: `0x4f8630`, Geld 1600), Compu
 - **Nicht nachgebaut:** die zwei pulsierenden Sprites der Anzeige (`0x439474`), die Anzeige an einer verminten Basis und die fliegende Mine mit Weapon-Bonus (`0x4f3a90`), weil keine Mission bisher beides hat.
 
 **Vergleich** (`scenarios/mission4.txt`, Testfall `mission_4_draws_its_gates`, 2026-12-20): am Start weichen 12,3 % der Bildpunkte ab (mit hellen Torrahmen 16,6 %), an der zweiten Kameraposition 10,2 %. Der sichtbare Rest liegt vor allem im Strudel der Basis, der in einer anderen Phase steht (**vermutet** als Hauptursache, nicht ausmaskiert gemessen), und in der Hinweiszeile. Die Renderer unterscheiden sich in 1 bis 3 Pixeln.
+
+## Missionen 5 und 6: Gelände, Gebläse, Magneton und Buzzer (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/hazards.cpp`, `combat.cpp` und `ai.cpp`, geprüft in `tests/test_mission56.cpp`. Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
+
+**Aufbau Mission 5** (`0x4f8910`): Geld 2400 gegen 3000, Rechnerbasis mit einer Stufe (`0xa7dddc` = 1), vier Gebläse (Modell `19ani` bei (5,29), (13,29), (22,27), (36,27)) und sechs Robos des Rechners (Buzzer auf Spider mit Reichweiten-Booster) bei (7,10), (13,11), (18,11), (25,11), (34,11), (42,11). Der Rechner (`0x4f8740`) gibt jedem einmal den Waffenbonus und befiehlt ihnen nichts.
+
+**Schalter und Gebläse.** Betritt ein Robo die Zelle (22,33), ist das Ziel der Windstärke `blower_max_speed` (90), verlässt er sie, 0 (`0x4f86a0`, gerufen beim Zellwechsel `0x439eb4`). Je Takt (`0x4f90e0`) geht die Stärke einen Schritt aufs Ziel zu. Solange sie nicht 0 ist, läuft das Gebläse und schiebt jeden Robo, dessen Zelle in seinen beiden Spalten (x, x+1) liegt:
+
+- in den Zeilen y-20 bis y-1 um bis zu `blower_y` (-40) je Takt nach Norden, dabei hält er an (**angenommen**: der Aufruf an den Beinen),
+- in den Zeilen y+3 bis y+11 um bis zu `blower_y2` (15) nach Süden.
+
+Geschoben wird nur auf eine freie Zelle ohne anderen Robo im Umkreis `robot_radius` (190). Der Schalter liegt selbst im Südwind des Gebläses bei (22,27). **Angenommen:** die Gebläse wehen vor den Robos eines Takts.
+
+**Flüssigkeit** (`0x439f80`). Ein Robo liegt 10 über dem Boden unter ihm (`0x4498f0`, bilinear aus den Eckhöhen), im Wasser und in der Säure also tiefer.
+
+- Säure: liegt er mehr als 5 unter dem ebenen Boden, nimmt er je Takt `acid_damage` (10) und tut sonst nichts.
+- Wasser: ebenso, wenn die Zelle tiefer ist als `MaxWaterLevel` seiner Beine (`reflux.ini`: 2-Legs 1, 4-Legs 3, Amphibie 10).
+- Flache Flüssigkeit ist nur Farbe: ohne Höhenstufe setzt das Original kein Säurebit (im laufenden Original gelesen, Mission A3, Zelle (11,9): Flags 0, die Nachbarn mit Stufe 1: `0x100000`). Die Engine hatte die Zellen gesperrt.
+
+**Magneton** (`Head5`, Vtable `0x52cad0`). Auf eine Basis (`0x446980`): `magnetic_damage` (50). Auf einen Robo (`0x446a20`, `0x496e90`): sofort `magneton_damage` (120), dann fliegt er vom Schützen weg, je Takt `small_magnet_hspeed` (13), verlangsamt um `small_magnet_hdecel` (-0,1) (`0x497080`). Ist vor ihm eine besetzte Zelle oder der Kartenrand (Punkt und `illegal_pos_radius` 90 in x und y), nimmt er `magneton_jebut_damage` (50), mit Waffenbonus beim Schützen 10000000, und bleibt liegen. Nicht nachgebaut: die Höhe des Flugs (Wurf mit `vspeed` -20, Aufprallen) und die Drehung. Die Schlüssel `magnet_attract_range`, `magnet_attract_angle` und `magnetic_throw_range` werden geladen und nie gelesen.
+
+**Buzzer** (`Head11`, Vtable `0x52cb40`, `0x49fca0`, `0x49fe70`). Nach `buzzer_const_frame` (7) Takten entlädt er sich `buzzer_shoot_timeout` + 1 (21) Takte lang und lädt erst danach wieder.
+
+- Je Takt geht die Linie in Viertelzellen vom Schützen zum gezielten Punkt. Jeder Robo eines anderen Spielers darauf nimmt `buzzer_damage` (4).
+- Steht er im Wasser, breitet sich die Entladung über alle zusammenhängenden Wasserzellen (acht Nachbarn) aus: jeder Robo darin, auch ein eigener, nimmt `buzzer_water_damage` (15) (`0x49f638`).
+- Zuletzt trifft sie eine Basis am Ziel (`0x41e230`).
+- Mit Waffenbonus reicht er `boostered_buzzer_range` (2000) weit, mit den Boostern 3 oder 8 noch 400 weiter (`0x446cc0`; 8 ist der Verteidigungs-Booster, vermutlich ein Fehler des Originals).
+- Gezeichnet (`0x4a0250`) als flackerndes Band in fünf Stücken mit `effect/buzzer`, `buzzer_width` 100. Die Werte für Zittern und Höhe sind nachempfunden, das Bodenlicht (`buzzer_light_*`) fehlt.
+
+**Aufbau Mission 6** (`0x4f9d20`): Geld 550 gegen 3000, beide Basen mit einer Stufe, ein Verteidigungsbonus bei (9,3), ein Waffenbonus bei (42,30). Der Rechner hat eigenen Code, auch wenn es keine eigene Quelldatei gibt.
+
+**Rechner Mission 6** (`0x4f97d0`, umgesetzt in `ai.cpp`). Die ersten 80 Denkschritte (240 Takte) tut er nichts (`0xd27b50`). Danach, je Denkschritt für einen Robo, den neuesten zuerst: alle gehen zur Basis des Menschen. Steht sie nicht mehr, beziehen die ersten fünf Posten bei (9,25), (17,13), (35,10), (32,14), (32,4), die übrigen greifen den ältesten Robo des Menschen an. Der erste Posten bleibt, die anderen vier jagen danach ebenfalls.
 
 ## Werkzeuge
 

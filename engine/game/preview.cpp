@@ -238,24 +238,13 @@ struct Corner {
 // point is its place in the welds.
 void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, std::vector<Corner>& lit, const Model& model,
                 const Footprint& foot, const MapObject& object, float light_mult) {
-    // Turned in quarters about the corner of the model. After half and three quarter turns the original moves it back
-    // by one cell only, not by its size.
-    const int turn = object.rotation & 3;
-    const float shift_x = turn == 1 ? foot.depth * kCell : turn == 2 ? kCell : 0;
-    const float shift_y = turn == 2 ? foot.depth * kCell : turn == 3 ? kCell : 0;
     for (const MeshObject& part : model.objects) {
         if (marker(part)) continue;
         std::vector<Position> corners;
         corners.reserve(part.vertices.size());
         for (const MeshVertex& v : part.vertices) {
-            float x = (v.x - foot.x) * foot.scale_x, y = (v.y - foot.y) * foot.scale_y;
-            for (int i = 0; i < turn; ++i) {
-                const float old = x;
-                x = -y;
-                y = old;
-            }
-            corners.push_back({x + shift_x + object.x * kCell, y + shift_y + object.y * kCell,
-                               v.z * foot.scale_z - object.flags * kLevel});
+            const std::array<float, 2> at = place(v, foot, object);
+            corners.push_back({at[0], at[1], v.z * foot.scale_z - object.flags * kLevel});
         }
         std::vector<uint32_t> places(corners.size());
         for (size_t i = 0; i < corners.size(); ++i) {

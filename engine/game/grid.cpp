@@ -133,6 +133,21 @@ Footprint footprint(const Model& model, int width, int depth) {
     return foot;
 }
 
+std::array<float, 2> place(const MeshVertex& v, const Footprint& foot, const MapObject& object) {
+    // Turned in quarters about the corner of the model. After half and three quarter turns the original moves it back
+    // by one cell only, not by its size.
+    const int turn = object.rotation & 3;
+    float x = (v.x - foot.x) * foot.scale_x, y = (v.y - foot.y) * foot.scale_y;
+    for (int i = 0; i < turn; ++i) {
+        const float old = x;
+        x = -y;
+        y = old;
+    }
+    x += turn == 1 ? foot.depth * kCell : turn == 2 ? kCell : 0;
+    y += turn == 2 ? foot.depth * kCell : turn == 3 ? kCell : 0;
+    return {x + object.x * kCell, y + object.y * kCell};
+}
+
 Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& bases) {
     Grid grid;
     grid.width = map.field.width;
@@ -168,17 +183,30 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
                 for (int i = 0; i < width; ++i) add({from.x + i, from.y + j}, mask_flags(turned(mask, turn, i, j)));
             continue;
         }
-        // Without a mask every cell of the model is taken.
-        // ponytail: the size of the class, or of the BOX markers for a class without one; the original measures the
-        // bounds of the model.
-        Footprint foot{};
-        foot.width = c.width;
-        foot.depth = c.depth;
-        if (c.width == 0 || c.depth == 0) foot = footprint(load_model(paks, "elements/" + c.model + ".msh"), 0, 0);
-        if (turn & 1) std::swap(foot.width, foot.depth);
-        const Tile from = corner(object, turn, foot.width, foot.depth);
-        for (int j = 0; j < foot.depth; ++j)
-            for (int i = 0; i < foot.width; ++i) add({from.x + i, from.y + j}, kStatic | kTaken);
+        // Without a mask the cells are those the drawn parts cover, leaving out half a quarter cell at each side
+        // (rr_soft.exe 0x45e7e0). A part that is thinner than that takes no cell, like the end of an air duct.
+        // An animated class takes the cells of its still picture.
+        const Model model = load_model(paks, "elements/" + (c.still.empty() ? c.model : c.still) + ".msh");
+        const Footprint foot = footprint(model, c.width, c.depth);
+        float low_x = 1e9f, low_y = 1e9f, high_x = -1e9f, high_y = -1e9f;
+        for (const MeshObject& part : model.objects) {
+            if (marker(part)) continue;
+            for (const MeshVertex& v : part.vertices) {
+                const std::array<float, 2> at = place(v, foot, object);
+                low_x = std::min(low_x, at[0]);
+                low_y = std::min(low_y, at[1]);
+                high_x = std::max(high_x, at[0]);
+                high_y = std::max(high_y, at[1]);
+            }
+        }
+        const auto cell = [](float value) { return static_cast<int>(std::lrint(value)) / static_cast<int>(kCell); };
+        for (int y = cell(low_y + 50); y <= cell(high_y - 50); ++y)
+            for (int x = cell(low_x + 50); x <= cell(high_x - 50); ++x) add({x, y}, kStatic | kTaken);
+        // The body of a fan is as high as an 'H' of a mask (by name in the original).
+        // ponytail: every fan of the game is turned once; the other three turns of the original are not read.
+        if (lower(c.still) == "19still")
+            for (int y = 0; y < 3; ++y)
+                for (int x = 0; x < 2; ++x) add({object.x + x, object.y + y}, mask_flags('H'));
     }
     return grid;
 }

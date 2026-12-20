@@ -67,6 +67,18 @@ RE_TEST_DATA(the_fans_blow_while_a_robot_stands_on_the_switch) {
     check(world.wind() == 0, "calm again");
 }
 
+// The cells as the running original has them in mission A5.
+RE_TEST_DATA(obstacles_take_the_cells_their_drawn_parts_cover) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::World world(paks, 0, 5);
+    const auto taken = [&world](int x, int y) { return !world.grid().free({x, y}, rr::kTaken); };
+    check(!taken(4, 28) && !taken(7, 28) && !taken(21, 26), "the ends of the air ducts take no cell");
+    check(taken(21, 28) && taken(24, 28) && !taken(20, 28), "the pipes beside a fan take the cells of their picture");
+    check((world.grid().at({22, 27}) & 0x8000000) != 0 && (world.grid().at({23, 29}) & 0x8000000) != 0 &&
+              (world.grid().at({21, 28}) & 0x8000000) == 0,
+          "the body of a fan is high");
+}
+
 RE_TEST_DATA(deep_acid_hurts_and_flat_acid_does_not) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 5);
