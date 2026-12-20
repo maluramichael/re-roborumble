@@ -63,6 +63,8 @@ struct Robot {
     int siege = -1;           // the player whose base it attacks
     std::vector<int> seen{};  // the enemies in range and in sight at the last look
 
+    int patrol = -1;  // of a robot of the computer: how far the mission's code has led it (engine/game/ai.cpp)
+
     // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
     int born = 0, died = 0, kills = 0;
 
@@ -81,6 +83,13 @@ struct Shot {
     bool walls;          // obstacles stop it
     int age = 0;
     size_t from = 0;  // the robot that fired it
+    int weapon = 1;   // the head it came from
+
+    // A homing missile: the cells it flies along, the goal first, the one it makes for (-1 past the last) and how long
+    // it has flown on since.
+    std::vector<Tile> way{};
+    int next = -1, heading = 0, past = 0;
+    int through = -1;  // a pulse: the robot it has just gone through
 };
 
 // What a tick has to show and nothing else keeps: a rocket that burst or a robot that was destroyed.
@@ -90,7 +99,7 @@ struct Blast {
     bool death;
 };
 
-// The soul of a destroyed robot of the player: it rises, flies to the base and brings the funds there.
+// The soul of a destroyed robot: it rises, flies to the base and brings the funds there.
 struct Soul {
     size_t robot;
     float to_x, to_y;
@@ -120,6 +129,7 @@ struct Wave {
 
 struct Order {
     int weapon, legs, ticks_left;
+    int booster = -1;  // only the computer builds one in so far
 };
 
 class World {
@@ -141,8 +151,8 @@ public:
     // of the same player.
     bool attack(size_t robot, size_t victim);
 
-    // Lost with the base of the human destroyed, won with every other base destroyed. In Red Star 1 lost with more
-    // than two robots of the human destroyed, won with none of the computer left.
+    // Lost with neither a base nor a robot of the human left, won with neither left of all the others. In Red Star 1
+    // also lost with more than two robots of the human destroyed.
     Outcome outcome() const { return outcome_; }
     // Ends a mission still running, as the cheats of the original do.
     void decide(Outcome outcome) {
@@ -173,6 +183,8 @@ public:
 
 private:
     void add(const Robot& robot);
+    int cost(int weapon, int legs, int booster) const;
+    bool enqueue(int player, int weapon, int legs, int booster);
     void spawn(int player);
     void mark(int robot);
     void unmark(int robot);
@@ -190,22 +202,28 @@ private:
     int draw(int limit);
     bool wall(Tile t) const;
     bool in_sight(const Robot& from, float x, float y, const Tile* base = nullptr) const;
+    bool reaches(const Robot& from, Tile to, const Tile* base) const;
     bool base_cell(Tile t) const;
     void fight(int robot);
     void shoot(int robot, float x, float y, int victim);
+    void home_in(Shot& shot);
     bool hit_base(float x, float y, int by, int power);
     void blow(int player);
     void surge();
     void fly();
     void hurt(int robot, int power, size_t by);
+    void think();
     void alarm();
+    void red_star_2();
+    void guard(int robot);
+    void patrol(int robot);
     void settle();
 
     ProductionRules rules_;
     std::array<int, kPlayers> funds_{};
     std::array<std::deque<Order>, kPlayers> orders_;
     std::array<MainBase, kPlayers> bases_{};
-    unsigned had_base_ = 0;  // a bit per player with a base at the start
+    Order next_{};  // what the computer builds next, weapon 0 for nothing
     int level_;
     std::vector<Wave> waves_;
     int full_energy_ = 0, base_radius_ = 0, blow_power_ = 0, wave_power_ = 0, wave_width_ = 0;
@@ -226,11 +244,11 @@ private:
     };
     std::array<Head, kParts> heads_{};
     std::array<int, kParts> energy_{};
-    Ammo chain_, rocket_, laser_;
+    Ammo chain_, rocket_, laser_, homing_, pulse_;
     int damage_ = 100;  // percent of the firepower that is taken off
     std::vector<Shot> shots_;
     std::vector<Blast> blasts_;
-    std::vector<Soul> souls_;  // of the human
+    std::vector<Soul> souls_;
     int losses_ = 0;
     int ticks_ = 0;
     std::array<int, kPlayers> fired_{};

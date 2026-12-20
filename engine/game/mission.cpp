@@ -277,6 +277,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
         const std::vector<uint8_t> reflux = paks.read("reflux.ini");
         std::set<int> weapons, legs;
         for (const Robot& robot : world_->robots()) weapons.insert(robot.weapon), legs.insert(robot.legs);
+        // What the computer of mission 2 builds (ai.cpp). ponytail: its booster is not drawn.
+        if (level == 2) weapons.insert({8, 9}), legs.insert({8, 12});
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);

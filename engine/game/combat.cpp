@@ -1,7 +1,7 @@
-// The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage, what the computer does
-// about it and how the mission ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
-// ponytail: only three heads fire (0 chain gun, 1 rocket launcher, 8 laser) and no booster works in a fight; the other
-// parts come with the missions that need them.
+// The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage and how the mission
+// ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
+// ponytail: only five heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 8 laser, 9 pulse gun) and no
+// booster works in a fight; the other parts come with the missions that need them.
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -16,8 +16,8 @@ namespace {
 
 constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
-constexpr int kChainGun = 0, kRockets = 1, kLaser = 8;
-constexpr int kHuman = 0, kComputer = 1;
+constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kLaser = 8, kPulse = 9;
+constexpr int kHuman = 0;
 constexpr int kAimed = 3;                // adjust.ini: targetting_tollerancy, the head fires within this angle
 constexpr int kSettle = 10;              // after_shot_return_time
 constexpr float kHit = 150;              // a shot hits a robot of another player this close
@@ -26,8 +26,12 @@ constexpr float kLaserAhead = 200;       // laser_displacement
 constexpr float kLaserSide = 60;         // laser_spread
 constexpr int kLaserDelay[2] = {2, 15};  // laser_delay1, laser_delay2
 constexpr int kLaserSteps = 3;
-constexpr int kWallAge = 4;     // timeout_to_ignore_building
-constexpr int kThinkEvery = 3;  // computer_ai_every
+constexpr int kWallAge = 4;  // timeout_to_ignore_building
+// The homing missile (rr_soft.exe 0x47d540): three moves a tick, each turning up to the ts of its ammo; a cell of its
+// way counts as reached within 100.
+constexpr int kHomingMoves = 3, kHomingTurn = 5;
+constexpr float kHomingAhead = 100, kHomingSide = 40, kHomingReached = 100;
+constexpr int kHomingPast = 15;  // trailed_rocket_final_timeout
 // The soul of a destroyed robot: soul_delay, the ticks it grows to soul_max_scale and its soul_speed to the base.
 constexpr int kSoulDelay = 60, kSoulGrow = 14, kSoulSpeed = 60;
 
@@ -79,6 +83,8 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     chain_ = ammo("chain_gun_params");
     rocket_ = ammo("guided_rocket");
     laser_ = ammo("laser_rocket");
+    homing_ = ammo("trailed_rocket");
+    pulse_ = ammo("pulsar_rocket");
     damage_ = std::atoi(value("base_damage").c_str());
     const auto number_of = [&](const char* key) { return std::atoi(value(key).c_str()); };
     full_energy_ = number_of("initial_base_energy");
@@ -120,8 +126,34 @@ bool World::base_cell(Tile t) const {
     });
 }
 
+// How the homing missile sees (rr_soft.exe 0x419910): from cell to cell, all eight ways, round whatever stands on
+// one, at most range / 200 - 2 steps.
+bool World::reaches(const Robot& from, Tile to, const Tile* base) const {
+    const Tile start = cell(from.x, from.y);
+    const int limit = heads_[from.weapon].range / 200 - 2;
+    std::vector<int> steps(grid_.flags.size(), -1);
+    std::vector<Tile> queue{start};
+    steps[start.y * grid_.width + start.x] = 0;
+    for (size_t i = 0; i < queue.size(); ++i) {
+        const Tile t = queue[i];
+        if (t == to) return true;
+        const int walked = steps[t.y * grid_.width + t.x];
+        if (walked >= limit) continue;
+        for (const int dx : {-1, 0, 1})
+            for (const int dy : {-1, 0, 1}) {
+                const Tile n{t.x + dx, t.y + dy};
+                if (!grid_.inside(n) || steps[n.y * grid_.width + n.x] >= 0) continue;
+                if (wall(n) && !(base && std::abs(n.x - base->x) + std::abs(n.y - base->y) <= 1)) continue;
+                steps[n.y * grid_.width + n.x] = walked + 1;
+                queue.push_back(n);
+            }
+    }
+    return false;
+}
+
 // The line over the quarters of the cells; the cells at its two ends do not block it, nor those of the base aimed at.
 bool World::in_sight(const Robot& from, float to_x, float to_y, const Tile* base) const {
+    if (from.weapon == kHoming) return reaches(from, cell(to_x, to_y), base);
     int x = static_cast<int>(from.x) / 50, y = static_cast<int>(from.y) / 50;
     const int goal_x = static_cast<int>(to_x) / 50, goal_y = static_cast<int>(to_y) / 50;
     const Tile first{x / 4, y / 4}, last{goal_x / 4, goal_y / 4};
@@ -247,7 +279,43 @@ void World::fight(int robot) {
 
 void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
-    if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kLaser) return;
+    if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kLaser &&
+        r.weapon != kPulse)
+        return;
+    const double angle = ((r.heading + r.turret) & 255) * kHalfTurn / 128;
+    const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
+    Shot homing{r.player,
+                homing_.power,
+                r.x + kHomingAhead * ahead + kHomingSide * across,
+                r.y + kHomingAhead * across - kHomingSide * ahead,
+                homing_.speed * ahead,
+                homing_.speed * across,
+                0,
+                kHomingMoves,
+                0,
+                false,
+                0,
+                static_cast<size_t>(robot),
+                kHoming};
+    if (r.weapon == kHoming) {
+        // The way over the map as it is now (0x47ce44): only what stands on a cell is in it. Without one no shot.
+        const Tile from = cell(r.x, r.y), to = cell(to_x, to_y);
+        Grid air = grid_;
+        for (int y = 0; y < air.height; ++y)
+            for (int x = 0; x < air.width; ++x) air.at({x, y}) = wall({x, y}) ? kTaken : 0;
+        for (const Tile d : {Tile{0, 0}, Tile{-1, 0}, Tile{1, 0}, Tile{0, -1}, Tile{0, 1}}) {
+            const Tile n{to.x + d.x, to.y + d.y};
+            if (victim < 0 && air.inside(n)) air.at(n) = 0;
+        }
+        homing.way = from == to ? std::vector<Tile>{to} : find_path(air, kTaken, from, to);
+        if (homing.way.empty()) return;
+        homing.next = static_cast<int>(homing.way.size()) - 2;
+        homing.heading = (r.heading + r.turret) & 255;
+        if (homing.next >= 0) {
+            const Tile first = homing.way[homing.next];
+            homing.heading = direction(first.x * kCell + 100 - homing.x, first.y * kCell + 100 - homing.y);
+        }
+    }
     r.reload = heads_[r.weapon].reload;
     r.settle = kSettle;
     ++fired_[r.player];
@@ -261,9 +329,14 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         robots_[victim].struck = true;
         return hurt(victim, chain_.power * 3, static_cast<size_t>(robot));
     }
+    if (r.weapon == kHoming) return shots_.push_back(std::move(homing));
+    // The pulse starts in the middle of the robot and flies until something stops it (0x492570).
+    if (r.weapon == kPulse) {
+        shots_.push_back({r.player, pulse_.power, r.x, r.y, pulse_.speed * ahead, pulse_.speed * across, 1e9f, 1, 0,
+                          true, 0, static_cast<size_t>(robot), kPulse});
+        return;
+    }
     // Rockets and bolts fly straight on where the head faces, two of them side by side, past the enemy by a tenth.
-    const double angle = ((r.heading + r.turret) & 255) * kHalfTurn / 128;
-    const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
     const bool laser = r.weapon == kLaser;
     const Ammo& ammo = laser ? laser_ : rocket_;
     for (int i = 0; i < 2; ++i) {
@@ -271,8 +344,30 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         const float x = r.x + lead * ahead - side * across, y = r.y + lead * across + side * ahead;
         shots_.push_back({r.player, ammo.power, x, y, ammo.speed * ahead, ammo.speed * across,
                           1.1f * std::sqrt(square(x, y, to_x, to_y)), laser ? kLaserSteps : 1,
-                          laser ? kLaserDelay[i] : 0, laser, 0, static_cast<size_t>(robot)});
+                          laser ? kLaserDelay[i] : 0, laser, 0, static_cast<size_t>(robot), r.weapon});
     }
+}
+
+// A tick of a homing missile (rr_soft.exe 0x47d540): along its way, then straight on for a moment. It hits a base on
+// the way with four fifths of its power and a robot where the tick ends.
+void World::home_in(Shot& shot) {
+    for (int i = 0; i < shot.steps; ++i) {
+        const float x = shot.next < 0 ? 0 : shot.way[shot.next].x * kCell + 100;
+        const float y = shot.next < 0 ? 0 : shot.way[shot.next].y * kCell + 100;
+        if (shot.next >= 0) shot.heading = turned(shot.heading, direction(x - shot.x, y - shot.y), kHomingTurn);
+        const double angle = shot.heading * kHalfTurn / 128;
+        shot.dx = homing_.speed * static_cast<float>(std::cos(angle));
+        shot.dy = homing_.speed * static_cast<float>(std::sin(angle));
+        shot.x += shot.dx;
+        shot.y += shot.dy;
+        if (shot.x < 0 || shot.y < 0 || !grid_.inside(cell(shot.x, shot.y)) ||
+            hit_base(shot.x, shot.y, shot.player, shot.power * 8 / 10)) {
+            shot.left = -1;
+            return;
+        }
+        if (shot.next >= 0 && square(shot.x, shot.y, x, y) < kHomingReached * kHomingReached) --shot.next;
+    }
+    if (shot.next < 0 && ++shot.past > kHomingPast) shot.left = -1;
 }
 
 void World::fly() {
@@ -280,6 +375,29 @@ void World::fly() {
         Shot& shot = shots_[s];
         if (shot.delay > 0) {
             --shot.delay;
+            continue;
+        }
+        const auto nearest = [&] {
+            int hit = -1;
+            float best = kHit * kHit;
+            for (size_t j = 0; j < robots_.size(); ++j) {
+                const Robot& r = robots_[j];
+                if (r.dead || r.player == shot.player) continue;
+                const float far = square(shot.x, shot.y, r.x, r.y);
+                if (far < best) best = far, hit = static_cast<int>(j);
+            }
+            return hit;
+        };
+        if (shot.weapon == kHoming) {
+            home_in(shot);
+            const int hit = shot.left < 0 ? -1 : nearest();
+            if (hit >= 0) {
+                hurt(hit, shot.power, shot.from);
+                shot.left = -1;
+            }
+            if (shot.left < 0 && grid_.inside(cell(shot.x, shot.y)))
+                blasts_.push_back({shot.x, shot.y, shot.from, false});
+            ++shot.age;
             continue;
         }
         const float step = std::sqrt(shot.dx * shot.dx + shot.dy * shot.dy);
@@ -295,16 +413,13 @@ void World::fly() {
                 shot.left = -1;
                 break;
             }
-            int hit = -1;
-            float best = kHit * kHit;
-            for (size_t j = 0; j < robots_.size(); ++j) {
-                const Robot& r = robots_[j];
-                if (r.dead || r.player == shot.player) continue;
-                const float far = square(shot.x, shot.y, r.x, r.y);
-                if (far < best) best = far, hit = static_cast<int>(j);
-            }
-            if (hit >= 0) hurt(hit, shot.power, shot.from);
-            if (hit >= 0 || (shot.walls && shot.age >= kWallAge && wall(at) && !base_cell(at))) shot.left = -1;
+            // A pulse goes through the robots, hitting each once.
+            const int hit = nearest();
+            const bool pulse = shot.weapon == kPulse;
+            if (hit >= 0 && !(pulse && hit == shot.through)) hurt(hit, shot.power, shot.from);
+            shot.through = hit;
+            if ((hit >= 0 && !pulse) || (shot.walls && shot.age >= kWallAge && wall(at) && !base_cell(at)))
+                shot.left = -1;
         }
         // A rocket bursts where it ends, on a robot or on the ground; a bolt just goes out.
         if (shot.left < 0 && !shot.walls && grid_.inside(cell(shot.x, shot.y)))
@@ -336,13 +451,13 @@ void World::hurt(int robot, int power, size_t by) {
         if (!other.dead && std::find(other.seen.begin(), other.seen.end(), robot) != other.seen.end())
             stop(static_cast<int>(i));
     }
-    if (r.player != kHuman) return;
-    ++losses_;
-    if (!bases_[kHuman].standing) return;
-    const Tile base = bases_[kHuman].at;
+    if (r.player == kHuman) ++losses_;
+    // Every player with a base gets the funds of its robots back (0x4f4380).
+    if (!bases_[r.player].standing) return;
+    const Tile base = bases_[r.player].at;
     const float x = base.x * kCell, y = base.y * kCell;
     const int ticks = kSoulDelay + kSoulGrow + static_cast<int>(std::sqrt(square(r.x, r.y, x, y))) / kSoulSpeed;
-    souls_.push_back({static_cast<size_t>(robot), x, y, rules_.cost(r.weapon, r.legs), ticks});
+    souls_.push_back({static_cast<size_t>(robot), x, y, cost(r.weapon, r.legs, r.booster), ticks});
 }
 
 // rr_soft.exe 0x41e23c: the base of another player within main_base_radius loses base_damage percent of the power. A
@@ -406,46 +521,22 @@ void World::surge() {
                  waves_.end());
 }
 
-// Mission A1: the robots of the computer wait until one of them sees an enemy, then all of them go for it.
-void World::alarm() {
-    if (level_ != 1) return;  // what the computer does in the other missions comes with them
-    if (++thought_ < kThinkEvery) return;
-    thought_ = 0;
-    const int count = static_cast<int>(robots_.size());
-    for (int i = count - 1; i >= 0; --i) {
-        const Robot& scout = robots_[i];
-        if (scout.dead || scout.player != kComputer) continue;
-        int nearest = -1;
-        for (const int v : scout.seen)
-            if (!robots_[v].dead && (nearest < 0 || square(scout, robots_[v]) < square(scout, robots_[nearest])))
-                nearest = v;
-        if (nearest < 0) continue;
-        for (int j = count - 1; j >= 0; --j)
-            if (!robots_[j].dead && robots_[j].player == kComputer && robots_[j].order < 0) attack(j, nearest);
-        return;
-    }
-}
-
 // The funds that come back and the end of the mission.
 void World::settle() {
     for (Soul& soul : souls_)
-        if (++soul.age >= soul.ticks) funds_[kHuman] += soul.refund;
+        if (++soul.age >= soul.ticks) funds_[robots_[soul.robot].player] += soul.refund;
     souls_.erase(std::remove_if(souls_.begin(), souls_.end(), [](const Soul& s) { return s.age >= s.ticks; }),
                  souls_.end());
     if (outcome_ != Outcome::kRunning) return;
-    const auto computer = [](const Robot& r) { return !r.dead && r.player == kComputer; };
-    unsigned stand = 0;
-    for (int i = 0; i < kPlayers; ++i) stand |= (bases_[i].standing ? 1u : 0u) << i;
-    const unsigned own = 1u << kHuman;
-    if ((had_base_ & ~stand & own) != 0)
+    // rr_soft.exe 0x479a20: a player is out with neither a base nor a robot left.
+    bool own = bases_[kHuman].standing, others = false;
+    for (int i = 0; i < kPlayers; ++i) others |= i != kHuman && bases_[i].standing;
+    for (const Robot& r : robots_)
+        if (!r.dead) (r.player == kHuman ? own : others) = true;
+    // Mission 1 is lost with the third robot of the player (0x47b980).
+    if (!own || (level_ == 1 && losses_ > 2))
         outcome_ = Outcome::kLost;
-    else if ((had_base_ & ~own) != 0 && (stand & ~own) == 0)
-        outcome_ = Outcome::kWon;
-    // ponytail: the other ends of a mission are code of its own; so far only those of Red Star 1.
-    if (level_ != 1 || outcome_ != Outcome::kRunning) return;
-    if (losses_ > 2)
-        outcome_ = Outcome::kLost;
-    else if (orders_[kComputer].empty() && std::none_of(robots_.begin(), robots_.end(), computer))
+    else if (!others)
         outcome_ = Outcome::kWon;
 }
 

@@ -31,6 +31,8 @@ constexpr int kBurstFrameTicks = 3;
 constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
 constexpr float kBoomRange = 1000;  // explosion_light_range
 constexpr int kShardTicks = 48;
+constexpr int kPulse = 9;                               // the weapon that shoots the pulsar
+constexpr float kPulsarLevel = 30, kPulsarSize = 1.5f;  // pulsar_level, pulsar_max_size (below pulsar_size_mult)
 constexpr float kRocketRange2 = 1500.0f * 1500, kRocketInner2 = 100.0f * 100;  // as the original sets them
 constexpr int kSoulDelay = 60, kSoulGrow = 14;                                 // soul_delay, ticks up to soul_max_scale
 constexpr float kSoulStep = 0.3f, kSoulMax = 5, kSoulHeight = 100;
@@ -72,6 +74,7 @@ void Mission::load_effects(const PakSet& paks) {
     };
     muzzle_ = whole("effect/gunfire/crossf01");
     bolt_ = whole("txt/laser1");
+    pulsar_ = whole("effect/pulsar");
     rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
 }
 
@@ -172,7 +175,8 @@ std::vector<Flash> Mission::flashes() const {
     for (const Shot& shot : world_->shots()) {
         if (shot.delay > 0) continue;
         // A rocket flashes yellow, one in four red. ponytail: by its shooter, the original draws it at random.
-        out.push_back({shot.x, shot.y, shot.walls ? 0x0000FFu : shot.from % 4 == 3 ? 0xFF0000u : 0xFFFF00u});
+        const bool blue = shot.walls && shot.weapon != kPulse;  // pulsar_flash_color is yellow
+        out.push_back({shot.x, shot.y, blue ? 0x0000FFu : !shot.walls && shot.from % 4 == 3 ? 0xFF0000u : 0xFFFF00u});
     }
     return out;
 }
@@ -295,6 +299,15 @@ void Mission::draw_effects(const View& view) {
         if (length == 0) continue;
         const float ax = shot.dx / length, ay = shot.dy / length;
         const float seat = pose(robots[shot.from]).second;
+        if (shot.weapon == kPulse) {
+            // A flat square at the height of the hips, its length swinging and its light rising over and over
+            // (rr_soft.exe 0x4928a0).
+            const float across = kPulsarSize * 100,
+                        along = kPulsarSize * (100 + 40 * std::sin((frames_ * 16 & 255) * kTurn));
+            quad(pulsar_, 0, {shot.x, shot.y, kRobotZ + kPulsarLevel}, {-ay * across, ax * across, 0},
+                 {ax * along, ay * along, 0}, grey(128 + (frames_ * 8 & 127)));
+            continue;
+        }
         if (shot.walls) {
             // A flat square along its way, its front lower than its back.
             quad(bolt_, 0, {shot.x, shot.y, seat + kLaserLevel}, {-ay * kLaserHalf, ax * kLaserHalf, 0},
@@ -347,7 +360,7 @@ void Mission::draw_effects(const View& view) {
         ghost(weapons_.at(r.weapon).model, 0, height, turn + r.turret * kTurn);
     }
 
-    for (Sprite* sprite : {&muzzle_, &spark_, &bolt_, &smoke_, &glow_, &fire_}) {
+    for (Sprite* sprite : {&muzzle_, &spark_, &bolt_, &pulsar_, &smoke_, &glow_, &fire_}) {
         draw_batch(sprite->batch, camera_, view, false, renderer_);
         sprite->batch.points.clear();
     }

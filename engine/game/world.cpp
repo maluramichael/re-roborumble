@@ -153,7 +153,6 @@ World::World(const PakSet& paks, int side, int level) : level_(level) {
                      full_energy_};
         // The code of the last mission takes the computer's base away (0x5166b0), which lies where the own one does.
         if (level == 16 && i == 1) bases_[i].standing = false;
-        had_base_ |= (bases_[i].standing ? 1u : 0u) << i;
     }
     // The code of two missions takes two stages: of the computer's base in 5, of both in 6.
     if (level == 5 || level == 6) bases_[1].stages = 1;
@@ -175,11 +174,20 @@ bool World::offers_legs(int legs) const {
 }
 
 bool World::order(int player, int weapon, int legs) {
-    if (!offers_weapon(weapon) || !offers_legs(legs) || !bases_.at(player).standing) return false;
-    const int cost = rules_.cost(weapon, legs);
-    if (cost > funds_.at(player)) return false;
-    funds_[player] -= cost;
-    orders_[player].push_back({weapon, legs, rules_.ticks(cost)});
+    return offers_weapon(weapon) && offers_legs(legs) && enqueue(player, weapon, legs, -1);
+}
+
+// rr_soft.exe 0x4b1c64: the first six boosters cost 50. The computer is not held to what the mission offers.
+int World::cost(int weapon, int legs, int booster) const {
+    // ponytail: the dearer boosters (6 to 8) come with the missions that need them.
+    return rules_.cost(weapon, legs) + (booster < 0 ? 0 : 50);
+}
+
+bool World::enqueue(int player, int weapon, int legs, int booster) {
+    const int price = cost(weapon, legs, booster);
+    if (!bases_.at(player).standing || price > funds_.at(player)) return false;
+    funds_[player] -= price;
+    orders_[player].push_back({weapon, legs, rules_.ticks(price), booster});
     return true;
 }
 
@@ -220,7 +228,7 @@ void World::tick() {
     }
     fly();
     surge();
-    alarm();
+    think();
     settle();
 }
 
@@ -242,7 +250,7 @@ void World::spawn(int player) {
     const Tile at{bases_[player].at.x + d.x, bases_[player].at.y + d.y};
     const Order& order = orders_[player].front();
     if (!grid_.inside(at) || !grid_.free(at, legs_mask(order.legs))) return;
-    place(player, order.weapon, order.legs, at);
+    robots_[place(player, order.weapon, order.legs, at)].booster = order.booster;
     orders_[player].pop_front();
 }
 

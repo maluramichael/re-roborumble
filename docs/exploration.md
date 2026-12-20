@@ -484,9 +484,9 @@ Umgesetzt in `engine/game/combat.cpp` und `world.cpp` (ROB-5456). Alles **aus de
 
 **Druckwelle** (`disturb.cpp`: `0x49e280`, `0x49e654`, `0x49e870`): eine verlorene Stufe schickt drei Ringe los (Wachstum je Takt 2,0, 1,8, 1,6), die zerstörte Basis vier (dazu 1,4). Der Maßstab beginnt bei `disturber_start_scale` (1) und endet nach `mega_disturber_end_scale` (200). Außenradius ist Maßstab mal 17,15 (größtes x von `effect/disturb.msh`, beim Laden mal 0,1), innen `mega_disturber_kill_range` (120) weniger, verglichen werden die Quadrate. Robos anderer Spieler im Ring bekommen in jedem Takt `mega_disturber_damage` (170) wie einen Treffer. Fremde Basen trifft nur ein Ring (bei einer Stufe der erste, bei der Zerstörung der vierte), einmal mit `blow_up_power` (1100, also 770 Schaden). Der Ring gehört dem Spieler der Basis; in Mission 15 niemandem, in Mission 7 zählt die dritte Basis als Spieler 1 (`0x47bd20`).
 
-**Ende der Mission.** Die Engine verliert mit der eigenen Basis und gewinnt, wenn alle fremden Basen weg sind; in Mission 1 gelten dazu die bisherigen Regeln (drei verlorene Robos, keine Gegner mehr). Die Ziele der übrigen Missionen stehen als Code in der Exe (Tabelle `0x52f420`) und sind **nicht gelesen**.
+**Ende der Mission.** Siehe „Der Computergegner“: eine Basis zu verlieren beendet die Mission noch nicht, solange der Spieler Robos hat.
 
-**Nicht nachgebaut:** die Ringe werden nicht gezeichnet (beim Verlust einer Stufe gibt es Feuer und `wav/expl_bas.wav`, beides nach Augenmaß), die Warnung beim Beschuss der eigenen Basis, die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6, und die Rechnergegner greifen noch keine Basen an.
+**Nicht nachgebaut:** die Ringe werden nicht gezeichnet (beim Verlust einer Stufe gibt es Feuer und `wav/expl_bas.wav`, beides nach Augenmaß), die Warnung beim Beschuss der eigenen Basis, die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6. Der Rechnergegner greift bisher nur in Mission 2 Basen an.
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 
@@ -501,6 +501,8 @@ Umgesetzt in `engine/game/combat.cpp`. Aus der Exe gelesen. Am Orakel nachgemess
 | Chain Gun (0) | dreimal `fp:4`, also 8 | 1199 | 36 Takte | trifft sofort |
 | Raketenwerfer (1) | zwei Raketen zu `fp:25`, je 17 | 1400 | 72 Takte | 70 je Takt, 70 links und rechts versetzt |
 | Laser (8) | zwei Bolzen zu `fp:10`, je 7 | 2000 | 144 Takte | drei Schritte zu 40 je Takt, 200 voraus, 60 seitlich, nach 2 und 15 Takten |
+| Zielsuchende Rakete (2) | eine Rakete zu `fp:60`, 42 | 2000 | 108 Takte | drei Schritte zu 10 je Takt, siehe unten |
+| Pulsgeschütz (9) | ein Puls zu `fp:60`, 42 je Robo | 1600 | 96 Takte | 50 je Takt, durch Robos hindurch, siehe unten |
 
 Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 
@@ -516,9 +518,18 @@ Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 
 **Gegner in A1.** Alle 3 Takte: Sieht einer der Robos des Computers einen Gegner, bekommen alle ohne Befehl den Angriffsbefehl auf den nächsten davon.
 
-**Ende der Mission.** Verloren in A1 bei mehr als 2 zerstörten eigenen Robos (`Spielwissen` bestätigt). Gewonnen, wenn der Computer keinen Robo mehr hat und keinen baut.
+**Robo Funds.** Die Kosten eines zerstörten Robos kommen zurück, wenn seine Seele die Basis erreicht (`soul_delay` 60 Takte, dann der Flug mit 60 je Takt). Das gilt für jeden Spieler, dessen Basis steht (`0x4400a4`, `0x4f4380`, Ankunft `0x4f4720`).
 
-**Robo Funds.** Die Kosten eines zerstörten eigenen Robos kommen zurück, wenn seine Seele die Basis erreicht (`soul_delay` 60 Takte, dann der Flug mit 60 je Takt).
+**Zielsuchende Rakete** (`Head_HeatGuided`, Schuss `0x4450f0`, Konstruktor `0x47c2e0` nach `0x47ce44`, Flug `0x47d540`; aus der Exe).
+
+- Eine Rakete je Salve, 100 voraus und 40 rechts vom Kopf (`0xe4d260`, `0xe4d264`).
+- Der Weg wird einmal beim Abschuss berechnet (`0x4dc100`, acht Nachbarn) und führt zur Zelle, auf der das Ziel dann steht. Nur was eine Zelle belegt, sperrt ihn; Robos nicht. Ohne Weg fällt kein Schuss.
+- Je Takt drei Schritte, jeder dreht höchstens um `ts` (5 von 256). Eine Wegzelle gilt im Umkreis von 100 als erreicht; nach der letzten fliegt sie 15 Takte weiter (`trailed_rocket_final_timeout`).
+- Nach den drei Schritten trifft sie den nächsten Robo in 150 Einheiten. Eine Basis trifft sie unterwegs mit vier Fünfteln (48; `0x41e230`, Faktor 0,8 bei `0xe51280`).
+- Sehen (`0x445470` nach `0x419910`): keine Sichtlinie, sondern eine Breitensuche über freie Zellen, acht Nachbarn, bis `ShootRange / 200 - 2` Schritte, also 8. Sie schießt damit um Hindernisse.
+- **Vermutet:** die Reichweite in Luftlinie und die Wahl des nächsten Ziels gelten wie bei den anderen Köpfen.
+
+**Pulsgeschütz** (`Head_PulseGun`, Schuss `0x445f10` nach `0x492570`, Konstruktor `0x492804`, Tempo `0x48a260`; aus der Exe). Ein Puls aus der Mitte des Robos, praktisch ohne Reichweitenende (1e11, `0x492d30`). Er geht durch Robos hindurch und merkt sich den zuletzt getroffenen; an einer Basis und, ab 4 Takten Alter, an Hindernissen endet er. Mit Booster (nicht gebaut) sind es andere Werte.
 
 **Vereinfacht oder offen:** Booster, die anderen Waffen, die Drall-Bahn junger Raketen, Schaden an Basen, die Höhe (Geschosse über Gräben) und die zusätzliche Dicke von Hindernissen an ihren Ecken fehlen. Die Dauer des Seelenflugs ist aus dem Ablauf **abgeleitet**.
 
@@ -550,6 +561,33 @@ Unterschiede und Vermutetes:
 - Die Seele schwillt im Original zusätzlich seitlich (`soul_xamp`, `soul_yamp`).
 - Die Geschosse haben keine Höhe über dem Gelände: sie fliegen in der Höhe des Robos, der sie abgefeuert hat.
 - Ton fehlt.
+
+**Puls im Bild** (`0x4928a0`, Texturwerte `0x492d50`, Licht `0x492bf0`; aus der Exe). Eine flache Fläche mit `effect/pulsar`, 30 über dem Boden (`pulsar_level`), quer 150 zu jeder Seite (`pulsar_max_size` mal 100), längs 1,5 mal (100 + 40 · Sinus), der Winkel wächst je Bild um 16 von 256. Die Helligkeit läuft von 128 bis 255 (Bild mal 8). Auf den Boden wirft er gelbes Licht (`pulsar_flash_color`). Am Orakel gesehen (`scenarios/mission2.txt`, weitergeführt bis zum Kampf): ein schmaler gelber Ring mit heller Vorderkante. **Vermutet:** dass der Zähler der Schwingung der Bildzähler ist.
+
+## Der Computergegner (aus `rr_soft.exe` GOG 1.08 gelesen, Teile am Orakel gesehen)
+
+Umgesetzt in `engine/game/ai.cpp`, `world.cpp` und `combat.cpp` (ROB-5457), nur für die Missionen 1 und 2 der Red Star. Jede Mission hat eigenen Code: Aufbau über die Tabelle `0x52f4f0`, Takt über `0x52f420`.
+
+**Takt** (`0x47baf0`): alle 3 Takte (`computer_ai_every`). Zuerst geht der Bauauftrag, den die Mission beim letzten Mal gewählt hat, in die Produktion (`0x4b1e90`), sobald das Geld reicht. Dann läuft der Code der Mission.
+
+**Bauen des Rechners.** Geprüft werden nur Geld und Basis (`0x4b1d0c`), nicht die angebotenen Teile. Preis mit Booster (`0x4b1c64`): ohne nichts, Nummer 0 bis 5 kosten 50, Nummer 6 kostet 300, 7 und 8 kosten 150; die Engine kennt bisher nur die 50. Bauzeit wie beim Spieler (`0x4b1d5c`). `computer_prod_time` wird geladen und nie gelesen.
+
+**Mission 2** (Aufbau `0x4f7030`: 1500 Robo Funds für den Spieler, 2300 für den Rechner; angeboten sind die Waffen 0, 1, 2 und die zwei Beine. Takt `0x4f62f0`):
+
+| Lage | Bauauftrag |
+|---|---|
+| weniger als 2 Pulsgeschütz-Robos, gebaute und bestellte | Pulsgeschütz (9) auf Zweibein (8), ohne Booster |
+| sonst | Laser (8) auf Jet Car (12) mit Speed-Booster (0) |
+
+- **Wachen** (Pulsgeschütz): gehen auf eine der Zellen (21, 22) oder (22, 22) in der Mitte der Karte und bleiben dort stehen. Sobald sie eine davon betreten, endet ihr Weg (`0x47b8b0`, `0x4401d0`).
+- **Sucher** (alle anderen): ziehen einen von acht Wegen über die Karte (`0x4f6524`, Spielzufall mal 8) und gehen danach auf die Basis des Spielers los.
+- Steht die Basis des Spielers nicht mehr, greifen alle an, wen sie sehen.
+
+Am Orakel gesehen: die beiden Wachen stehen nebeneinander in der Mitte, das Geld eines zerstörten Robos kommt ganz zurück (1150 auf 1500), der Bauschirm bietet die drei Waffen und nur das Zweibein an.
+
+**Ende der Mission** (`0x479a20`, `0x47b980`): ein Spieler ist erst draußen, wenn er weder eine Basis noch einen lebenden Robo hat. Ist der Mensch draußen, ist die Mission verloren; sind alle anderen draußen, gewonnen. Mission 1 ist zusätzlich mit dem dritten verlorenen Robo verloren (`Spielwissen` bestätigt). Die Sonderregeln der übrigen Missionen (`0x47b980`) sind **nicht gelesen**.
+
+**Vereinfacht:** Der Speed-Booster wirkt (zwei Schritte je Takt, siehe „Laufen“; Jet Car geht damit 12 je Takt), wird aber nicht gezeichnet. Ein Wachposten, auf dem ein Robo steht, wird nach dem nächsten Ziehen erneut angelaufen.
 
 ## Missionsende, Bericht und Spielstände (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gesehen)
 

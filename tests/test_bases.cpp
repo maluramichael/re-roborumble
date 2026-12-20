@@ -137,7 +137,16 @@ RE_TEST_DATA(a_base_is_shot_through_its_stages) {
     }
     check(!world.base(1).standing, "the third stage takes the base");
     check(world.grid().free(base, rr::kStatic), "its cells are free");
-    check(world.outcome() == rr::Outcome::kWon, "and ends the mission");
+    check(world.outcome() == rr::Outcome::kRunning, "its robots are left");
+    for (int round = 0; round < 40 && world.outcome() == rr::Outcome::kRunning; ++round)
+        for (size_t enemy = 0; enemy < world.robots().size(); ++enemy) {
+            const rr::Robot r = world.robots()[enemy];
+            if (r.dead || r.player != 1) continue;
+            for (const size_t i : gather(world, 0, 1, {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200}, 6))
+                world.attack(i, enemy);
+            for (int t = 0; t < 250; ++t) world.tick();
+        }
+    check(world.outcome() == rr::Outcome::kWon, "the last of them ends the mission");
     check(rr::make_report(world, {}, 2, 100).energy == 3, "the report has the stage of the own base");
 }
 
@@ -147,12 +156,19 @@ RE_TEST_DATA(the_own_base_is_lost) {
     rr::World world(paks, 0, 6);
     const std::vector<size_t> enemies = gather(world, 1, 0, world.base(0).at, 16);
     for (const size_t i : enemies) world.move(i, world.base(0).at);
+    const size_t last = gather(world, 0, 0, {world.base(1).at.x, world.base(1).at.y + 3}, 1).at(0);
     int before = world.base(0).energy;
     for (int t = 0; t < 2000 && world.base(0).energy == before; ++t) world.tick();
     check((before - world.base(0).energy) % 2 == 0 && before > world.base(0).energy,
           "a chain gun takes 70 percent of its 4, rounded down");
     for (int t = 0; t < 60000 && world.base(0).standing; ++t) world.tick();
-    check(!world.base(0).standing && world.outcome() == rr::Outcome::kLost, "the mission is lost");
+    check(!world.base(0).standing && !world.robots()[last].dead && world.outcome() == rr::Outcome::kRunning,
+          "a robot is left, so it goes on");
+    const rr::Robot r = world.robots()[last];
+    for (const size_t i : gather(world, 1, 1, {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200}, 12))
+        world.attack(i, last);
+    for (int t = 0; t < 4000 && world.outcome() == rr::Outcome::kRunning; ++t) world.tick();
+    check(world.robots()[last].dead && world.outcome() == rr::Outcome::kLost, "the mission is lost");
     check(rr::make_report(world, {}, 6, 100).energy == 0, "the report has no stage left");
     check(!world.order(0, 0, 0), "and nothing is built any more");
 }

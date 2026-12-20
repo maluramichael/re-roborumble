@@ -102,14 +102,14 @@ Brainpower chassis | 2-Legs | -
 Brainpower chassis | Spider Legs | -
 Brainpower chassis | Teleporter | -
 Brainpower chassis | Jet-Pack | -
-Brainpower chassis | Jet-Car | -
+Brainpower chassis | Jet-Car | the_computer_of_mission_2_builds_guards_and_hunters,mission_a2_draws_the_jet_car
 Brainpower chassis | Hovercraft | -
 Brainpower chassis | Antigraviton | -
 Brainpower chassis | Cube | -
 
 Firepower weapons | Chain Gun | weapons_of_a1_do_the_damage_of_the_original
 Firepower weapons | Rocket Launcher | weapons_of_a1_do_the_damage_of_the_original
-Firepower weapons | Homing Missile | -
+Firepower weapons | Homing Missile | a_homing_missile_flies_round_a_wall,mission_a2_draws_missiles_and_pulses
 Firepower weapons | Mine Spreader | -
 Firepower weapons | Oiler | -
 Firepower weapons | Magneton | -
@@ -117,7 +117,7 @@ Firepower weapons | Force Field | -
 Firepower weapons | Nuke | -
 
 Brainpower weapons | Laser | weapons_of_a1_do_the_damage_of_the_original
-Brainpower weapons | Pulse Gun | -
+Brainpower weapons | Pulse Gun | a_pulse_goes_through_the_robots,mission_a2_draws_missiles_and_pulses
 Brainpower weapons | Eraser | -
 Brainpower weapons | Buzzer | -
 Brainpower weapons | Nitrogrenade | -
@@ -150,7 +150,7 @@ Terrain | Pipes | -
 Terrain | Animated sky and ground | -
 
 Firepower campaign | Mission 1 with its enemy behaviour | a1_enemies_attack_together,a1_is_won_and_lost,autopilot_wins_the_first_mission
-Firepower campaign | Mission 2 with its enemy behaviour | -
+Firepower campaign | Mission 2 with its enemy behaviour | the_computer_of_mission_2_builds_guards_and_hunters,the_computer_gets_the_funds_of_its_robots_back,mission_a2_runs_as_the_original,autopilot_wins_the_second_mission
 Firepower campaign | Mission 3 with its enemy behaviour | -
 Firepower campaign | Mission 4 with its enemy behaviour | -
 Firepower campaign | Mission 5 with its enemy behaviour | -

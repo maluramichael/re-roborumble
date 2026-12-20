@@ -67,6 +67,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/end-won.txt` und `end-lost.txt` gewinnen und verlieren die erste Mission mit den Cheats und halten Meldung, Türen, Speichern und Bericht fest; verglichen wird mit `.local/bin/end-shots/` aus `tests/test_game.cpp`.
 
+`scenarios/mission2.txt` führt aus einer neuen Kampagne in Mission 2 (Mission 1 per Cheat gewonnen, ohne zu speichern, Bericht, Auftrag, Start) und hält Start, Bauschirm mit der zielsuchenden Rakete, den gebauten Robo und die beiden Wachen des Rechners fest; verglichen wird mit dem Testfall `mission_a2_runs_as_the_original`.
+
 `scenarios/build.txt` hält den Baubildschirm fest (mehrere Bilder nach dem Öffnen, Wahl eines Teils, Bestellen, ohne Geld) und die Fertigung in der Missionsansicht. Der Testfall `mission_a1_builds_a_robot` rendert die passenden Zustände nach `.local/bin/mission-shots/build-*.png`.
 
 ## Gleichheit zweier Läufe

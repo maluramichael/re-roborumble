@@ -7,6 +7,7 @@ add_library(rr_engine STATIC
   assets/pak.cpp
   assets/picture.cpp
   assets/texture.cpp
+  game/ai.cpp
   game/combat.cpp
   game/command.cpp
   game/dialog.cpp

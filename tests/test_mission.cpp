@@ -630,3 +630,87 @@ RE_TEST_DATA(mission_a2_obstacles_move) {
     const size_t moved = differences(before, pair.at(640 + 128, "obstacle-768"));
     check(moved > 100, "the obstacle moves: " + std::to_string(moved) + " pixels");
 }
+
+// As tools/oracle/scenarios/mission2.txt: the start of mission 2, its build screen with the homing missile, the robot
+// built, and later the two guards of the computer in the middle of the map, jumped to over the map display.
+RE_TEST_DATA(mission_a2_runs_as_the_original) {
+    Pair pair(game_dir, 2);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    const auto send = [&](rr::Event::Type type, int x, int y, int key) {
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->input({type, x, y, key}, {});
+    };
+    const auto click = [&](rr::Event::Type type, int x, int y) {
+        send(rr::Event::Type::kMove, x, y, 0);
+        send(type, x, y, 0);
+        send(rr::Event::Type::kRelease, x, y, 0);
+        send(rr::Event::Type::kMove, 600, 300, 0);
+    };
+    const auto space = [&] { send(rr::Event::Type::kKey, 0, 0, 0x20); };
+    rr::World& world = *pair.software->world();
+
+    pair.run({}, 660);
+    pair.shot("m2-start");
+    space();
+    pair.run({}, 208);
+    pair.shot("m2-build");
+    send(rr::Event::Type::kMove, 80, 250, 0);
+    send(rr::Event::Type::kClick, 80, 250, 0);
+    send(rr::Event::Type::kRelease, 80, 250, 0);
+    pair.run({}, 60);
+    pair.shot("m2-homing");
+    check(pair.software->chosen() == std::pair{2, 0}, "mission 2 offers the homing missile");
+    click(rr::Event::Type::kClick, 320, 130);
+    check(world.funds(0) == 1150, "a robot with it costs 350");
+    pair.run({}, 60);
+    space();
+    pair.run({}, 1500);
+    pair.shot("m2-built");
+    check(!world.robots().empty() && std::any_of(world.robots().begin(), world.robots().end(),
+                                                 [](const rr::Robot& r) { return r.player == 0 && r.weapon == 2; }),
+          "it is built");
+    pair.run({}, 3000);
+    click(rr::Event::Type::kRightClick, 580, 75);
+    pair.run({}, 160);
+    pair.shot("m2-guards");
+}
+
+// Homing missiles against the pulse of the computer's guards, a picture of each in flight.
+RE_TEST_DATA(mission_a2_draws_missiles_and_pulses) {
+    Pair pair(game_dir, 2);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 660);
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        for (const int x : {20, 21, 22}) m->world()->place(0, 2, 0, {x, 27});
+        for (const int x : {21, 22}) m->world()->place(1, 9, 8, {x, 22});
+    }
+    look_at(pair, 4400, 4900);
+    const rr::World& world = *pair.software->world();
+    const auto flies = [&](int weapon) {
+        return std::any_of(world.shots().begin(), world.shots().end(),
+                           [&](const rr::Shot& s) { return s.weapon == weapon && s.delay == 0 && s.age >= 6; });
+    };
+    bool missile = false, pulse = false;
+    for (int frame = 0; frame < 1000 && !(missile && pulse); ++frame) {
+        pair.run({}, 1);
+        if (!missile && flies(2)) {
+            pair.shot("m2-missile");
+            missile = true;
+        }
+        if (!pulse && flies(9)) {
+            pair.shot("m2-pulse");
+            pulse = true;
+        }
+    }
+    check(missile, "a homing missile flies");
+    check(pulse, "a pulse flies");
+}
+
+// The jet car legs the computer of mission 2 builds, at the base of the player.
+RE_TEST_DATA(mission_a2_draws_the_jet_car) {
+    Pair pair(game_dir, 2);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 660);
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->world()->place(0, 8, 12, {24, 39});
+    pair.run({}, 60);
+    pair.shot("m2-jetcar");
+}
