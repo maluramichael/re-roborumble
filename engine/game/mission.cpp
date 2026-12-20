@@ -152,6 +152,7 @@ void steer(Camera& camera, const Controls& c, const CameraRules& r, int width, i
 
 // A base the world no longer has is gone from the view, the map display and the commands.
 void Mission::sync_bases() {
+    if (!world_) return;
     for (int i = 0; i < kPlayers; ++i)
         if (!world_->base(i).standing) bases_.at(i).state = 0;
 }
