@@ -450,7 +450,10 @@ void Mission::draw(float x, float y, float scale) {
     if (building_) return draw_shop(x, y, scale);
     const View view = game_view(x, y, scale);
     // The waves go by the picture, the obstacles by the tick of the game (5 in 8 pictures), as in the original.
-    animate(scene_, frames_, frames_ * 5 / 8);
+    std::vector<Posed> doors;
+    if (world_)
+        for (const Gate& gate : world_->gates()) doors.push_back({gate.at.x, gate.at.y, gate.frame});
+    animate(scene_, frames_, frames_ * 5 / 8, doors);
     draw_scene(scene_, camera_, view, renderer_, flashes());
     draw_mark(view);
     lamps_ = lamps();

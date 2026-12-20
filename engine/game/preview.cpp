@@ -302,15 +302,20 @@ struct Mover {
     std::vector<size_t> batches;  // of its materials, none for one that is not drawn
     float x, y, z, cos, sin, scale;
     bool resting;  // a gate, closed as long as no switch opens it
+    int col, row;  // of its cell of the map
     SideLight light;
 };
 
 constexpr size_t kNotDrawn = static_cast<size_t>(-1);
 
-void add_mover(std::vector<Scene::Batch>& batches, const Mover& mover, int tick) {
+void add_mover(std::vector<Scene::Batch>& batches, const Mover& mover, int tick, const std::vector<Posed>& posed) {
     const Model& model = mover.what->model;
     const Animation& animation = mover.what->animation;
-    const auto& frame = animation.frames[mover.resting ? 0 : tick % animation.frames.size()];
+    size_t at_frame = mover.resting ? 0 : tick % animation.frames.size();
+    for (const Posed& pose : posed)
+        if (mover.resting && pose.x == mover.col && pose.y == mover.row)
+            at_frame = pose.frame % animation.frames.size();
+    const auto& frame = animation.frames[at_frame];
     std::vector<std::vector<Position>> parts(model.objects.size());
     float lowest = std::numeric_limits<float>::max();
     for (size_t i = 0; i < model.objects.size(); ++i) {
@@ -369,7 +374,7 @@ struct Motion {
     std::vector<Mover> movers;
 };
 
-void animate(Scene& scene, int frame, int tick) {
+void animate(Scene& scene, int frame, int tick, const std::vector<Posed>& posed) {
     if (!scene.motion) return;
     const Motion& motion = *scene.motion;
     for (const auto& liquid : motion.liquids) scene.batches[liquid.second].points.clear();
@@ -381,7 +386,7 @@ void animate(Scene& scene, int frame, int tick) {
                     scene.batches[motion.liquids.at(ground.liquid[static_cast<size_t>(y) * ground.width + x])].points,
                     ground, x, y, frame);
     for (const size_t batch : motion.moving) scene.batches[batch].points.clear();
-    for (const Mover& mover : motion.movers) add_mover(scene.batches, mover, tick);
+    for (const Mover& mover : motion.movers) add_mover(scene.batches, mover, tick, posed);
 }
 
 std::vector<Camera> parse_seq(const std::string& text) {
@@ -493,15 +498,15 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
             const ObstacleClass& c = type->second;
             Loaded loaded;
             if (!c.still.empty()) loaded.parts.push_back(load_model(paks, "elements/" + c.still + ".msh"));
-            // Of the animated classes only the gates show their moving part while they rest; what moves on the others
-            // is pulled in (turrets) or a beam of light.
-            if (c.still.empty() || lower(c.model).rfind("gat", 0) == 0) {
+            // The moving part of an animated class is drawn below; what has nothing else stands as it rests.
+            if (c.still.empty()) {
                 loaded.parts.push_back(load_model(paks, "elements/" + c.model + ".msh"));
                 const std::string animation = "elements/" + c.model + ".msa";
                 if (paks.contains(animation)) rest(loaded.parts.back(), parse_animation(paks.read(animation)));
             }
             loaded.foot = footprint(loaded.parts.front(), c.width, c.depth);
-            loaded.light_mult = c.light_mult;
+            // lightMult is for the moving part: the still one beside it is as dark as any obstacle (oracle, mission 4).
+            loaded.light_mult = c.still.empty() || !paks.contains("elements/" + c.model + ".msa") ? c.light_mult : 1;
             found = models.emplace(type->first, std::move(loaded)).first;
         }
         const Loaded& loaded = found->second;
@@ -509,10 +514,10 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         ShadowMask* mask = flooded(ground, object.x, object.y) ? nullptr : &shadow;
         for (const Model& model : loaded.parts)
             add_object(textures, mask, welds, lit, model, loaded.foot, object, loaded.light_mult);
-        // The moving part of the animated classes; the gates are drawn above, closed.
+        // The moving part of the animated classes.
         const ObstacleClass& c = type->second;
         const std::string animation = "elements/" + c.model + ".msa";
-        if (c.still.empty() || lower(c.model).rfind("gat", 0) == 0 || !paks.contains(animation)) continue;
+        if (c.still.empty() || !paks.contains(animation)) continue;
         std::shared_ptr<const Moving>& what = moving[type->first];
         if (!what)
             what = std::make_shared<Moving>(
@@ -535,6 +540,8 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         mover.sin = std::sin(heading);
         mover.scale = c.scale;
         mover.resting = c.switched && lower(c.model) != "19ani";
+        mover.col = object.x;
+        mover.row = object.y;
         const float x = object.x * kCell + kCell / 2 + c.place[turn][0],
                     y = object.y * kCell + kCell / 2 + c.place[turn][1], floor = -object.flags * kLevel;
         mover.x = x + c.center_x * mover.cos - c.center_y * mover.sin;

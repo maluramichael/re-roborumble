@@ -216,6 +216,18 @@ RE_TEST_DATA(mission_3_draws_its_bonuses) {
     pair.shot("m3-erasers");
 }
 
+// As tools/oracle/scenarios/mission4.txt: the start, and the own base behind its gates.
+RE_TEST_DATA(mission_4_draws_its_gates) {
+    Pair pair(game_dir, 4);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    pair.shot("m4-start");
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+        m->input({rr::Event::Type::kRightClick, 546, 53, 0}, {});
+    pair.run({}, 130);
+    pair.shot("m4-base");
+}
+
 // As tools/oracle/scenarios/robots.txt: a robot at the base walks off, and a look at the robots of the enemy.
 RE_TEST_DATA(mission_a1_draws_its_robots) {
     Pair pair(game_dir);

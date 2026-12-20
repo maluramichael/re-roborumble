@@ -63,9 +63,14 @@ struct Scene {
     std::shared_ptr<const struct Motion> motion;
 };
 
+// The picture of the animation a switched obstacle (a gate) on a cell of the map shows.
+struct Posed {
+    int x, y, frame;
+};
+
 // The waves of the liquids as they are in picture `frame` of the mission, and the animated obstacles as they are after
-// `tick` ticks of the game.
-void animate(Scene& scene, int frame, int tick);
+// `tick` ticks of the game. A gate that is not posed is closed.
+void animate(Scene& scene, int frame, int tick, const std::vector<Posed>& posed = {});
 
 // The corner of the ground at column x and row y, in world units: jitter moves it off its place in the grid.
 std::array<float, 2> ground_corner(const Ground& ground, int x, int y);
