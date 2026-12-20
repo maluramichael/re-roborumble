@@ -435,8 +435,8 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     // The buzzer's discharge starts a moment later and lasts; the head loads only once it is over (0x49fca0, 0x444440).
     if (r.weapon == kBuzzer) {
         r.reload += zap_ticks_;
-        Shot shot{r.player, zap_damage_, to_x, to_y, 0, 0, static_cast<float>(zap_ticks_), 0, zap_delay_, false, 0, self,
-                  kBuzzer};
+        Shot shot{r.player, zap_damage_, to_x,  to_y, 0,    0,      static_cast<float>(zap_ticks_),
+                  0,        zap_delay_,  false, 0,    self, kBuzzer};
         shots_.push_back(std::move(shot));
         return;
     }

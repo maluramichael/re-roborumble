@@ -352,7 +352,7 @@ private:
     std::array<int, kPlayers> funds_{};
     std::array<std::deque<Order>, kPlayers> orders_;
     std::array<MainBase, kPlayers> bases_{};
-    Order next_{};  // what the computer builds next, weapon 0 for nothing
+    Order next_{};   // what the computer builds next, weapon 0 for nothing
     int waits_ = 0;  // thinks the computer of mission A6 still lets pass
     int level_;
     std::vector<Wave> waves_;

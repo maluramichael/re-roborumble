@@ -223,9 +223,8 @@ void World::red_star_6() {
             return;
         }
         if (r.patrol == 1) {
-            const auto posted = std::count_if(robots_.begin(), robots_.end(), [](const Robot& o) {
-                return o.player == kComputer && o.patrol >= 30;
-            });
+            const auto posted = std::count_if(robots_.begin(), robots_.end(),
+                                              [](const Robot& o) { return o.player == kComputer && o.patrol >= 30; });
             r.patrol = posted < 5 ? 30 + 10 * static_cast<int>(posted) : 100;
             return;
         }

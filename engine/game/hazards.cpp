@@ -13,12 +13,12 @@ namespace rr {
 namespace {
 
 constexpr float kCell = 200, kLevel = 75;
-constexpr float kRobotZ = 10;                // how high over the ground a robot stands (0x4498f0)
-constexpr float kAcidDepth = 5;              // further below the level ground than this the acid bites (0x439f80)
-constexpr Tile kFanSwitch{22, 33};           // of mission A5 (0x4f86a0)
+constexpr float kRobotZ = 10;       // how high over the ground a robot stands (0x4498f0)
+constexpr float kAcidDepth = 5;     // further below the level ground than this the acid bites (0x439f80)
+constexpr Tile kFanSwitch{22, 33};  // of mission A5 (0x4f86a0)
 constexpr Tile kFans[4] = {{5, 29}, {13, 29}, {22, 27}, {36, 27}};  // its "19ani" (0x4f8910)
-constexpr int kKill = 10000000;              // of a throw with the weapon bonus
-constexpr float kThrowUnder = 0.001f;        // a throw slower than this is over
+constexpr int kKill = 10000000;                                     // of a throw with the weapon bonus
+constexpr float kThrowUnder = 0.001f;                               // a throw slower than this is over
 
 Tile cell(float x, float y) {
     return {static_cast<int>(x) / 200, static_cast<int>(y) / 200};
