@@ -7,7 +7,7 @@
 An own engine for Robo Rumble (Metropolis Software / TopWare, 1998), written in C++ for Windows XP and later. It reads the data files of your own copy of the game. It contains no code from the original executables and no game data.
 
 <!-- status:start -->
-**Features: 52 of 170 (31 %).** Data 7/8, Platform 4/5, Audio and video 2/7, Menus 5/13, Economy 4/8, Build screen 4/5, Battle 14/17, Camera 8/13, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 2/8, Brainpower weapons 1/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 1/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-20 04:25, details in [docs/progress.md](docs/progress.md).
+**Features: 53 of 170 (31 %).** Data 7/8, Platform 4/5, Audio and video 2/7, Menus 5/13, Economy 4/8, Build screen 4/5, Battle 15/17, Camera 8/13, Firepower chassis 0/8, Brainpower chassis 0/8, Firepower weapons 2/8, Brainpower weapons 1/8, Boosters 0/9, Alien bonuses 0/4, Terrain 0/8, Firepower campaign 1/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-20 05:39, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
