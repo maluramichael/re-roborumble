@@ -128,14 +128,16 @@ RE_TEST_DATA(a_mine_destroys_a_robot_in_time_or_with_the_next_hit) {
             return false;
         };
         ticks_until(world, 600, mined);
-        const rr::Robot& v = world.robots()[victim];
-        check(v.mine >= 899 && v.player == 1, "a mine on a robot of the computer");
+        // by index: placing another robot moves them all
+        check(world.robots()[victim].mine >= 899 && world.robots()[victim].player == 1,
+              "a mine on a robot of the computer");
         if (shot_at) {
             world.drop_bonus(rr::kDefenseBonus, {11, 37});
             const size_t gunner = world.place(0, 0, 3, {11, 37});
             check(world.attack(gunner, victim), "the order to attack it");
         }
-        const int fuse = v.mine, t = ticks_until(world, 1000, [&] { return world.robots()[victim].dead; });
+        const int fuse = world.robots()[victim].mine,
+                  t = ticks_until(world, 1000, [&] { return world.robots()[victim].dead; });
         const rr::Robot& after = world.robots()[victim];
         std::printf("fuse %d, dead after %d, hp %d, mine %d, spreader dead %d, shots %d, reload %d\n", fuse, t,
                     after.hp, after.mine, world.robots()[spreader].dead, world.shots_fired(0), world.reload_time(3));
