@@ -1,5 +1,5 @@
 // Models (.msh) and their animations (.msa). A model is binary ("BMSH") or, for 80 of them, the text export of the
-// modelling tool with the textures of its materials in the .txt next to it.
+// modelling tool. The textures of its materials are named in the .txt next to it.
 #pragma once
 #include <array>
 #include <cstdint>
@@ -46,7 +46,7 @@ struct Animation {
 // pivot, into those of the frame.
 std::array<float, 3> frame_vertex(const MeshObject& part, const std::array<float, 12>& frame, const MeshVertex& vertex);
 
-// All of these throw std::runtime_error. sidecar is the .txt of a text model and ignored for a binary one.
+// All of these throw std::runtime_error. sidecar is the .txt of the model, v of a vertex counts from the top.
 Model parse_mesh(const std::vector<uint8_t>& data, const std::vector<uint8_t>& sidecar);
 Animation parse_animation(const std::vector<uint8_t>& data);
 // path is a .msh in the archives.

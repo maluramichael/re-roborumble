@@ -52,8 +52,15 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 | `.msh` binär | `"BMSH"`, u16 Materialzahl, je Material Name und Textur (u8-Länge), dann Blöcke: u32 Art, u32 absolutes Ende, u8-Länge und Name, Inhalt | 164 Dateien, 1889 Objekte |
 | Art 1 | u32 Vertexzahl, je 5 float (x y z u v), u32 Flächenzahl, je 16 Bytes: 3 u16 Indizes, u16 (immer 0), u32 Glättungsgruppen, u32 Materialindex | Indizes im Bereich; bei 2 Flächen von `lighthan.msh` liegt das Material hinter der Liste |
 | Art 2, Art 3 | 3x3-Matrix bzw. ein Punkt (3 float); Bedeutung **vermutet** Objektachsen und Drehpunkt | Länge stimmt überall |
-| `.msh` Text | `Mesh:`, `Vertices:` (`X: Y: Z: U: V: nX: nY: nZ:`), `Faces:` (`A: B: C: ... Smoothing: Material:`), `Matrix:`, `Translation:`; auch `OmniLight` und `SpotLight` (nicht gelesen). Die Textur je Material steht in der `.txt` daneben (`Material,Textur`) | 80 Dateien (`engine/assets/mesh.cpp`, Testfall `mesh_reads_all_models`); `elements/redstill.msh` ist leer |
+| `.msh` Text | `Mesh:`, `Vertices:` (`X: Y: Z: U: V: nX: nY: nZ:`), `Faces:` (`A: B: C: ... Smoothing: Material:`), `Matrix:`, `Translation:`; auch `OmniLight` und `SpotLight` (nicht gelesen). Die Textur je Material steht in der `.txt` daneben (`Material,Textur`), auch bei binären Modellen (siehe unten) | 80 Dateien (`engine/assets/mesh.cpp`, Testfall `mesh_reads_all_models`); `elements/redstill.msh` ist leer |
 | `.msa` | `"BMSA"`, u32 Bilder, u32 Objekte, Namen, dann Bilder mal Objekte Sätze: u16 Objektindex und 3x4-Matrix | 157 Dateien |
+
+**Textur und v eines Modells** (`rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen, ROB-5436, umgesetzt in `engine/assets/mesh.cpp`):
+
+- **v zählt von unten.** Der Lader der Ecken (`0x407d24`, für binäre und Textmodelle derselbe) speichert `1 - v` (Konstante `0xe48b18` = 1,0). Ohne das lag jede Modelltextur gespiegelt: an den MG-Läufen (`UCHWYDZ`, unten schwarz) fehlten die dunklen Enden.
+- **Die `.txt` nennt die Textur**, nicht der Kopf der `.msh` (`0x407450`, „Adding material names from %s“). `robots/laser.msh` nennt für `LASDZIA` die gleichnamige orange Textur, `laser.txt` die violette `REDBRON`, und so zeichnet sie das Original. Namen mit `ANI` stehen für Bildfolgen, `ice_texture` ist eine vom Spiel erzeugte Textur, dort bleibt die Engine beim Kopf.
+- **Offen:** das Original führt eine Tabelle für alle Modelle, der erste Eintrag eines Namens gewinnt. Die Engine nimmt die `.txt` des jeweiligen Modells. Das macht einen Unterschied bei Namen, die je Modell verschiedene Texturen haben (`MAT0`, `00`, `0`, `0NITY`, `0WEAPON`, `0MET3`, `0TAJL5`, `SPINODO` und wenige mehr). Die Ladereihenfolge des Originals ist nicht gelesen.
+- **Wirkung** (abweichende Pixel im ganzen Bild samt Anzeige, mehr als eine RGB565-Stufe, vorher und nachher): `07-a1-moved` 7,8 und 6,0 %, `08-a1-turned` 7,5 und 4,5 %, `09-a1-zoomed` 7,5 und 4,7 %, `robots-walked` 17,5 und 13,2 %, `build-07-open` 1,8 und 1,5 %. Die Briefing-Bilder sind gleich oder näher. Bildzähler sind dabei nicht angeglichen (Strudel), mit den Zahlen unter „Missionsansicht“ sind diese Werte nicht vergleichbar.
 
 `elements/metal.msa` passt nicht (Kopf nennt 100 Bilder, die Datei ist zu kurz) und steht als erwartete Ausnahme in `tools/formats.py`.
 
@@ -270,7 +277,7 @@ Die Engine macht daraus in `add_rows()` (`engine/game/preview.cpp`) einen Streif
 
 Offen:
 
-- Modelle: das Original übergibt ganzzahlige u und v (die Engine etwa 171,074, das Original 171; 54,92 und 55; 142,635 und 142; v gespiegelt). Die Rundungsregel ist nicht gefunden, weder ab- noch kaufmännisches Runden passt überall.
+- Modelle: das Original übergibt ganzzahlige u und v (die Engine etwa 171,074, das Original 171; 54,92 und 55; 142,635 und 142; das gespiegelte v macht seit ROB-5436 der Lader). Die Rundungsregel ist nicht gefunden, weder ab- noch kaufmännisches Runden passt überall.
 - Das Licht wird im MMX-Zweig gerastert (Dithering). Liegt unter der Vergleichsschwelle und fehlt in der Engine.
 - Affine Koordinaten auf einer Texelkante rundet die Grafikkarte anders als die Software: auf Spieldaten dürfen die Renderer in 1 von 50 000 Pixeln abweichen (`tests/support.h`), bei erfundenen Daten in keinem.
 - Geschwindigkeit: ein Bild der Mission hat wegen der Zeilenstreifen rund 150 000 Ecken. Im Testlauf (mit Zurücklesen) rund 65 ms je Bild in Software (davor 60) und 62 ms mit Direct3D 9 (davor 77). Direct3D rechnet die Ecken dafür auf der Grafikkarte, ohne diese Fähigkeit dauert es rund doppelt so lang.
@@ -378,15 +385,13 @@ Umgesetzt in `engine/game/mission.cpp`.
 
 Ein eigenes Modell gibt es dabei nicht. Der Zähler bei Robo+0x3a5 (0 bis 30) gehört zum Würfel-Chassis (Legs_Cube, `robots/cube.msh` mit `cube_ex.msa`) und zählt dessen Verwandlung, die Engine zeigt sie noch nicht. Abgewandte Flächen gibt das Original nicht an den Rasterizer, geprüft mit der Flächennormale gegen eine Blickrichtung je Modell. Bei deckendem Zeichnen fällt das nicht auf, beim Verodern schon, deshalb sortiert die Engine sie für diesen Effekt aus.
 
-**Vergleich Erscheinen** (`scenarios/appear.txt` gegen `appear-1` bis `appear-4` aus `tests/test_mission.cpp`, Ausschnitt 88 x 118 um den Robo): Ort, Umriss, Farben und Verlauf stimmen. Bei 213, 293 und 480 ms weichen die Pixel im Mittel um 21 von 255 ab, ohne Versatz und ohne Farbstich (unter 3 von 255), bei 720 ms um 4, der fertige Robo um 7. Die große Zahl kommt aus der Texelwahl (siehe „Missionsansicht“): beim Verodern mehrerer Lagen ändert jeder andere Texel Bits. Weitere Unterschiede: die Engine zählt in Spieltakten zu 27 ms statt je Bild in Schritten von 8 ms, die schrägen Enden der Waffe sind bei ihr gerade, und die Startrobos aus `.ir` erscheinen ohne den Effekt (die Exe unterscheidet hier nicht, ob man ihn beim Laden je sieht, ist nicht gemessen).
+**Vergleich Erscheinen** (`scenarios/appear.txt` gegen `appear-1` bis `appear-4` aus `tests/test_mission.cpp`, Ausschnitt 88 x 118 um den Robo): Ort, Umriss, Farben und Verlauf stimmen. Bei 213 ms weichen die Pixel im Mittel um 13 von 255 ab (vor ROB-5436, mit gespiegeltem v, um 21). Ohne Versatz und Farbstich; 293, 480 und 720 ms sind seither nicht neu gemessen. Die große Zahl kommt aus der Texelwahl (siehe „Missionsansicht“): beim Verodern mehrerer Lagen ändert jeder andere Texel Bits. Weitere Unterschiede: die Engine zählt in Spieltakten zu 27 ms statt je Bild in Schritten von 8 ms, und die Startrobos aus `.ir` erscheinen ohne den Effekt (die Exe unterscheidet hier nicht, ob man ihn beim Laden je sieht, ist nicht gemessen).
 
 **Vergleich** (`scenarios/robots.txt`, Aufnahmen `07-built`, `10-walked`, `12-enemy` gegen `robots-built`, `robots-walked`, `robots-enemy` aus `tests/test_mission.cpp`): die Robos liegen ohne Versatz auf denen des Originals, beim gelaufenen Robo weichen die unteren Beine im Mittel um 1,9 von 255 ab. Beide Renderer liefern dieselben Bilder.
 
 Unterschiede:
 
 - Der Hinweis über dem Robo („MG + 2-Bein A“) fehlt. Vom HUD stehen Geld, Meldungen und der Robo in Arbeit (siehe „Baubildschirm“).
-- Die Enden der MG-Läufe sind im Original dunkel, in der Engine nicht. Keines der 31 Animationsbilder der Waffe und keine gespiegelte oder gedrehte Lage erklärt das. Ursache offen.
-- Zwei kleine Teile am Laser der Gegner sind in der Engine orange (so die Texturen `LAMOGPR` und `LASDZIA`), im Original dunkelviolett. Ursache offen.
 - Die Höhe ist fest 10. Ob sie im Wasser dem Boden folgt, ist nicht gemessen.
 - Einzelne Texel weichen ab wie im übrigen Bild (ganzzahlige u und v der Modelle, siehe „Missionsansicht“).
 

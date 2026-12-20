@@ -50,6 +50,7 @@ RE_TEST(mesh_reads_the_text_form) {
     const rr::Model m = rr::parse_mesh(bytes(text), bytes("rust,MET3\r\n"));
     check(m.objects.size() == 1 && m.objects[0].name == "box" && m.objects[0].vertices.size() == 3, "object");
     check(m.objects[0].vertices[1].y == 5 && m.objects[0].vertices[1].u == 0.5f, "vertex");
+    check(m.objects[0].vertices[0].v == 0 && m.objects[0].vertices[1].v == 1, "v counts from the top");
     check(m.materials.size() == 2 && m.materials[0].texture == "MET3" && m.materials[1].name == "Material #1",
           "materials of the .txt first, unknown ones without a texture");
     check(m.objects[0].faces[0].material == 1 && m.objects[0].faces[0].smoothing == 513 &&
@@ -60,6 +61,21 @@ RE_TEST(mesh_reads_the_text_form) {
           "a face without its vertices is rejected");
     check(rejects([] { rr::parse_mesh(bytes("BMSH\xff\xff"), {}); }), "a short binary file is rejected");
     check(rejects([] { rr::parse_animation(bytes("BMSA")); }), "a short animation is rejected");
+}
+
+RE_TEST(mesh_binary_takes_textures_from_the_txt) {
+    // Two materials (OLD for "a", KEPT for "ANI-b"), one object with one vertex and no face.
+    std::string data = "BMSH";
+    const auto u32 = [](uint32_t n) { return std::string(reinterpret_cast<const char*>(&n), 4); };
+    data += std::string("\2\0", 2) + "\1a\3OLD\5ANI-b\4KEPT";
+    const float vertex[5] = {1, 2, 3, 0.5f, 0.25f};
+    const std::string body =
+        "\1o" + u32(1) + std::string(reinterpret_cast<const char*>(vertex), sizeof(vertex)) + u32(0);
+    data += u32(1) + u32(static_cast<uint32_t>(data.size() + 8 + body.size())) + body;
+    const rr::Model m = rr::parse_mesh(bytes(data), bytes("A,NEW\r\nANI-b,SEQUENCE\\00\r\n"));
+    check(m.materials[0].texture == "NEW", "the .txt names the texture");
+    check(m.materials[1].texture == "KEPT", "but not for an animated one");
+    check(m.objects[0].vertices[0].u == 0.5f && m.objects[0].vertices[0].v == 0.75f, "v counts from the top");
 }
 
 RE_TEST_DATA(map_reads_all_maps) {

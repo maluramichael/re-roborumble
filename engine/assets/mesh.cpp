@@ -83,14 +83,34 @@ Model parse_binary(const std::vector<uint8_t>& data) {
     return model;
 }
 
+// The .txt next to a model: one "material,texture" per line.
+std::vector<Material> sidecar_materials(const std::vector<uint8_t>& sidecar) {
+    std::vector<Material> materials;
+    for (const std::string& line : text_lines(sidecar)) {
+        const std::vector<std::string> f = split(line, ',');
+        if (f.size() >= 2) materials.push_back({f[0], f[1]});
+    }
+    return materials;
+}
+
+// rr_soft.exe 0x407450: the textures of the materials come from the .txt, also for a binary model, whose header can
+// name another one (LASDZIA of robots/laser.msh is REDBRON). "ANI..." names a sequence and "ice_texture" a texture
+// made by the game, neither a .3df.
+// ponytail: the .txt of this model only. The original keeps one table for all models, where the first line of a name
+// counts; MAT0 and a few others differ between models.
+void apply_sidecar(Model& model, const std::vector<uint8_t>& sidecar) {
+    for (const Material& named : sidecar_materials(sidecar)) {
+        if (named.texture.empty() || named.texture == "ice_texture" || lower(named.name).rfind("ani", 0) == 0) continue;
+        for (Material& m : model.materials)
+            if (lower(m.name) == lower(named.name)) m.texture = named.texture;
+    }
+}
+
 // "Mesh:", "Vertices: n" and its lines, "Faces: n" and its lines, "Matrix:" with three rows, "Translation:" with one.
 // Lights of the scene (OmniLight, SpotLight) are not part of the model.
 Model parse_text(const std::vector<uint8_t>& data, const std::vector<uint8_t>& sidecar) {
     Model model;
-    for (const std::string& line : text_lines(sidecar)) {
-        const std::vector<std::string> f = split(line, ',');
-        if (f.size() >= 2) model.materials.push_back({f[0], f[1]});
-    }
+    model.materials = sidecar_materials(sidecar);
     const auto material = [&](const std::string& name) {
         for (size_t i = 0; i < model.materials.size(); ++i)
             if (lower(model.materials[i].name) == lower(name)) return static_cast<uint32_t>(i);
@@ -144,6 +164,10 @@ Model parse_text(const std::vector<uint8_t>& data, const std::vector<uint8_t>& s
 Model parse_mesh(const std::vector<uint8_t>& data, const std::vector<uint8_t>& sidecar) {
     const bool binary = data.size() >= 4 && std::memcmp(data.data(), "BMSH", 4) == 0;
     Model model = binary ? parse_binary(data) : parse_text(data, sidecar);
+    if (binary) apply_sidecar(model, sidecar);
+    // Both forms count v from the bottom of the texture (rr_soft.exe 0x407d24 stores 1 - v).
+    for (MeshObject& object : model.objects)
+        for (MeshVertex& v : object.vertices) v.v = 1 - v.v;
     // elements/redstill.msh is empty: nothing stands there.
     for (const MeshObject& object : model.objects)
         for (const Face& face : object.faces)

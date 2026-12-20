@@ -32,6 +32,7 @@
   "light_and_shadow_as_the_original",
   "map_reads_all_maps",
   "menu_runs_and_renders",
+  "mesh_binary_takes_textures_from_the_txt",
   "mesh_reads_all_models",
   "mesh_reads_the_text_form",
   "mission_a1_acid_waves",
