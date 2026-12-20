@@ -277,8 +277,9 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer) : 
         const std::vector<uint8_t> reflux = paks.read("reflux.ini");
         std::set<int> weapons, legs;
         for (const Robot& robot : world_->robots()) weapons.insert(robot.weapon), legs.insert(robot.legs);
-        // What the computer of mission 2 builds (ai.cpp). ponytail: its booster is not drawn.
+        // What the computers of missions 2 and 3 build (ai.cpp). ponytail: their boosters are not drawn.
         if (level == 2) weapons.insert({8, 9}), legs.insert({8, 12});
+        if (level == 3) weapons.insert({8, 9, 10}), legs.insert(8);
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
@@ -435,7 +436,11 @@ void Mission::draw_robots(const World& world, const View& view) {
             }
             continue;
         }
-        const uint32_t light = robot_light(robot.x, robot.y);
+        uint32_t light = robot_light(robot.x, robot.y);
+        // adjust.ini: shieldHightlight 128,64,0 on a robot with the defense bonus.
+        if (robot.has(kDefenseBonus))
+            light = std::min(255u, (light >> 16 & 255) + 128) << 16 | std::min(255u, (light >> 8 & 255) + 64) << 8 |
+                    (light & 255);
         put(legs.model, frame, robot.x, robot.y, kRobotZ, turn, light, false, camera_, view);
         put(weapon.model, 0, robot.x, robot.y, height, aim, light, false, camera_, view);
     }

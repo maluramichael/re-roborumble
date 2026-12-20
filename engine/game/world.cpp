@@ -16,6 +16,16 @@ namespace {
 
 constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
+constexpr int kHuman = 0;
+
+// The bonuses of Red Star 3, set by its code (0x4f76d0).
+struct Lying {
+    int bonus;
+    Tile at;
+};
+constexpr Lying kBonuses3[9] = {{kDefenseBonus, {7, 7}},  {kDefenseBonus, {20, 6}}, {kDefenseBonus, {17, 6}},
+                                {kDefenseBonus, {7, 14}}, {kWeaponBonus, {35, 2}},  {kWeaponBonus, {33, 28}},
+                                {kWeaponBonus, {27, 28}}, {kWeaponBonus, {33, 22}}, {kWeaponBonus, {27, 22}}};
 
 // The cells around a base on which a built robot appears, one of them by the random number of the logic.
 constexpr Tile kSpawns[16] = {{-2, -2}, {-1, -2}, {0, -2}, {1, -2}, {2, -2}, {2, -1}, {2, 0},  {2, 1},
@@ -144,6 +154,8 @@ World::World(const PakSet& paks, int side, int level) : level_(level) {
     const Map map = load_map(paks, name);
     grid_ = load_grid(paks, map, bases);
     occupant_.assign(grid_.flags.size(), -1);
+    if (level == 3)
+        for (const Lying& b : kBonuses3) drop_bonus(b.bonus, b.at);
     load_combat(reflux, paks.read("adjust.ini"));
     // The energy and stages of the .lgd are overwritten as the original does (0x410d34): every base starts full.
     for (int i = 0; i < kPlayers && i < static_cast<int>(bases.size()); ++i) {
@@ -174,7 +186,14 @@ bool World::offers_legs(int legs) const {
 }
 
 bool World::order(int player, int weapon, int legs) {
-    return offers_weapon(weapon) && offers_legs(legs) && enqueue(player, weapon, legs, -1);
+    if (!offers_weapon(weapon) || !offers_legs(legs)) return false;
+    // Mission 3 allows one kind of robot: the first order fixes it, paid or not.
+    if (player == kHuman && level_ == 3) {
+        const std::pair<int, int> kind{weapon, legs};
+        if (choice_.first >= 0 && choice_ != kind) return false;
+        choice_ = kind;
+    }
+    return enqueue(player, weapon, legs, -1);
 }
 
 // rr_soft.exe 0x4b1c64: the first six boosters cost 50. The computer is not held to what the mission offers.
@@ -209,27 +228,46 @@ void World::tick() {
         if (queue.front().ticks_left == 0) spawn(player);
     }
     // The newest robot first, as in the list of the original.
-    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
-        if (robots_[i].dead) continue;
-        walk(i);
-        Robot& r = robots_[i];
-        // The timer of an order runs only while the robot is under way.
-        if (r.next < 0) r.rethink = 0;
-        if (r.rethink > 0) {
-            --r.rethink;
-            if (r.rethink == 0 && !plan(i, r.target, false)) stop(i);
-        }
-        // adjust.ini: initial_return_timeout 150, try_return_below 30
-        if (r.next < 0 && r.back >= 0) {
-            --r.back;
-            if (r.back < 30) go_back(i);
-        }
-        fight(i);
-    }
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i)
+        // With the speed bonus its whole tick runs four times (0x439f80).
+        for (int n = robots_[i].has(kSpeedBonus) ? 4 : 1; n > 0 && !robots_[i].dead; --n) update(i);
     fly();
     surge();
     think();
     settle();
+}
+
+void World::drop_bonus(int bonus, Tile at) {
+    uint32_t& flags = grid_.at(at);
+    flags = (flags & ~kBonusMask) | (static_cast<uint32_t>(bonus) << kBonusShift);
+}
+
+void World::update(int robot) {
+    pick_up(robot);
+    walk(robot);
+    Robot& r = robots_[robot];
+    // The timer of an order runs only while the robot is under way.
+    if (r.next < 0) r.rethink = 0;
+    if (r.rethink > 0) {
+        --r.rethink;
+        if (r.rethink == 0 && !plan(robot, r.target, false)) stop(robot);
+    }
+    // adjust.ini: initial_return_timeout 150, try_return_below 30
+    if (r.next < 0 && r.back >= 0) {
+        --r.back;
+        if (r.back < 30) go_back(robot);
+    }
+    fight(robot);
+}
+
+// rr_soft.exe 0x492160: a robot takes the bonus of the cell it is on, unless it has that one already.
+void World::pick_up(int robot) {
+    Robot& r = robots_[robot];
+    uint32_t& flags = grid_.at(tile_of(r));
+    const int bonus = static_cast<int>((flags & kBonusMask) >> kBonusShift);
+    if (bonus == 0 || r.has(bonus)) return;
+    r.bonuses |= 1 << bonus;
+    if (bonus != kIntelligenceBonus) flags &= ~kBonusMask;  // the original leaves that one lying
 }
 
 void World::add(const Robot& robot) {

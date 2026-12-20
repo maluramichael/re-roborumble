@@ -1,7 +1,7 @@
 // The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage and how the mission
 // ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
-// ponytail: only five heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 8 laser, 9 pulse gun) and no
-// booster works in a fight; the other parts come with the missions that need them.
+// ponytail: only six heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 8 laser, 9 pulse gun, 10 eraser)
+// and no booster works in a fight; the other parts come with the missions that need them.
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -16,7 +16,11 @@ namespace {
 
 constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
-constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kLaser = 8, kPulse = 9;
+constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kLaser = 8, kPulse = 9, kEraser = 10;
+constexpr int kFan = 40, kFanStep = 5;  // the pulses with the weapon bonus, in 256th of a turn
+constexpr int kEraserSteps = 4;         // at a near target twice as many of half the length
+constexpr float kEraserSide = 50;       // eraser_spread
+constexpr int kSeeSkip = 8;             // can_see_ground_skip: quarter cells before the target that do not block
 constexpr int kHuman = 0;
 constexpr int kAimed = 3;                // adjust.ini: targetting_tollerancy, the head fires within this angle
 constexpr int kSettle = 10;              // after_shot_return_time
@@ -65,6 +69,15 @@ int turned(int from, int to, int steps) {
 
 }  // namespace
 
+// rr_soft.exe 0x4a21a0: the two outer projectiles bulge to the sides by half a sine, the more the nearer the start.
+std::array<float, 2> eraser_at(const Shot& shot, float flown) {
+    const float t = flown / std::max(shot.length, 1.0f), step = std::max(std::hypot(shot.dx, shot.dy), 1.0f);
+    const float ux = shot.dx / step, uy = shot.dy / step;
+    const float off = static_cast<float>(shot.side) * (shot.wide + (shot.narrow - shot.wide) * t) *
+                      static_cast<float>(std::sin(t * kHalfTurn));
+    return {shot.from_x + ux * flown + uy * off, shot.from_y + uy * flown - ux * off};
+}
+
 void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini) {
     const std::map<std::string, std::string> adjust = ini_values(adjust_ini);
     const auto value = [&](const char* key) {
@@ -85,6 +98,15 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     laser_ = ammo("laser_rocket");
     homing_ = ammo("trailed_rocket");
     pulse_ = ammo("pulsar_rocket");
+    eraser_ = ammo("eraser");
+    const auto real = [&](const char* key) { return static_cast<float>(std::atof(value(key).c_str())); };
+    eraser_speed_ = real("eraser_start_speed");
+    eraser_small_ = real("eraser_small_threshold");
+    eraser_wide_ = real("eraser_amplitude");
+    eraser_narrow_ = real("eraser_amplitude2");
+    eraser_scale_ = real("eraser_small_scale");
+    beam_ticks_ = std::atoi(value("long_laser_duration").c_str());
+    beam_every_ = std::max(1, std::atoi(value("long_laser_hurt_every").c_str()));
     damage_ = std::atoi(value("base_damage").c_str());
     const auto number_of = [&](const char* key) { return std::atoi(value(key).c_str()); };
     full_energy_ = number_of("initial_base_energy");
@@ -103,8 +125,9 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
             const auto found = values.find(key);
             return found == values.end() ? otherwise : std::atoi(found->second.c_str());
         };
-        heads_[i] = {number(head, "ShootRange", 0), reload * number(head, "ReloadTime", 0) * 2 / 100,
-                     number(head, "TurnSpeed", 10)};
+        const int time = number(head, "ReloadTime", 0);
+        heads_[i] = {number(head, "ShootRange", 0), reload * time * 2 / 100,
+                     reload * number(head, "BoosteredReloadTime", time) * 2 / 100, number(head, "TurnSpeed", 10)};
         energy_[i] = static_cast<int>(std::lround(number(legs, "InitialEnergy", 100) * energy));
     }
 }
@@ -161,7 +184,9 @@ bool World::in_sight(const Robot& from, float to_x, float to_y, const Tile* base
     const int sx = goal_x < x ? -1 : 1, sy = goal_y < y ? -1 : 1;
     const int major = std::max(dx, dy), minor = std::min(dx, dy);
     int error = 2 * minor - major;
-    for (int i = 0; i <= major; ++i) {
+    // The eraser does not look at what is near its target (0x419350), so it shoots through a wall there.
+    const int end = major - (from.weapon == kEraser ? kSeeSkip : 0);
+    for (int i = 0; i <= end; ++i) {
         const Tile t{x / 4, y / 4};
         const bool target = base && std::abs(t.x - base->x) + std::abs(t.y - base->y) <= 1;
         if (t != first && t != last && !target && wall(t)) return false;
@@ -187,6 +212,14 @@ bool World::attack(size_t robot, size_t victim) {
     r.search = 30;
     r.rethink = 0;
     return true;
+}
+
+// The eraser hits only what walks, or what stands on a cell beside it (rr_soft.exe 0x445d70); with the weapon bonus
+// anything.
+bool World::targets(const Robot& from, const Robot& enemy) const {
+    if (from.weapon != kEraser || from.has(kWeaponBonus) || enemy.next >= 0) return true;
+    const Tile at = cell(from.x, from.y), to = cell(enemy.x, enemy.y);
+    return std::abs(at.x - to.x) <= 1 && std::abs(at.y - to.y) <= 1;
 }
 
 // The head of one robot for one tick.
@@ -226,7 +259,9 @@ void World::fight(int robot) {
         r.seen.clear();
         for (size_t i = 0; i < robots_.size(); ++i) {
             const Robot& other = robots_[i];
-            if (!other.dead && other.player != r.player && square(r, other) < range && in_sight(r, other.x, other.y))
+            // The eraser lists what it would aim at without a look at the walls.
+            if (!other.dead && other.player != r.player && square(r, other) < range &&
+                (r.weapon == kEraser || in_sight(r, other.x, other.y)))
                 r.seen.push_back(static_cast<int>(i));
         }
         r.look = 20 + draw(20);
@@ -235,7 +270,7 @@ void World::fight(int robot) {
     bool ordered = false;
     float best = range;
     for (const int i : r.seen) {
-        if (robots_[i].dead) continue;
+        if (robots_[i].dead || !targets(r, robots_[i])) continue;
         const float far = square(r, robots_[i]);
         if (far >= range) continue;
         ordered |= i == r.order;
@@ -270,55 +305,76 @@ void World::fight(int robot) {
         const int want = direction(v.x - r.x, v.y - r.y);
         if (apart(facing, want) >= kAimed)
             r.turret = (turned(facing, want, turns) - r.heading) & 255;
-        else if (r.reload == 0 && square(r, v) < range && in_sight(r, v.x, v.y))
+        else if (r.reload == 0 && square(r, v) < range && targets(r, v) &&
+                 // A homing missile with the weapon bonus needs no look (0x4453b0).
+                 ((r.weapon == kHoming && r.has(kWeaponBonus)) || in_sight(r, v.x, v.y)))
             shoot(robot, v.x, v.y, r.aim);
     } else if (r.settle == 0) {
         r.turret = turned(r.turret, 0, turns);
     }
 }
 
+// Puts one homing missile on its way to the target. False if there is no way.
+bool World::launch_homing(int robot, float to_x, float to_y, int victim) {
+    const Robot& r = robots_[robot];
+    const double angle = ((r.heading + r.turret) & 255) * kHalfTurn / 128;
+    const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
+    Shot shot{r.player,
+              homing_.power,
+              r.x + kHomingAhead * ahead + kHomingSide * across,
+              r.y + kHomingAhead * across - kHomingSide * ahead,
+              homing_.speed * ahead,
+              homing_.speed * across,
+              0,
+              kHomingMoves,
+              0,
+              false,
+              0,
+              static_cast<size_t>(robot),
+              kHoming};
+    // The way over the map as it is now (0x47ce44): only what stands on a cell is in it. Without one no shot.
+    const Tile from = cell(r.x, r.y), to = cell(to_x, to_y);
+    Grid air = grid_;
+    for (int y = 0; y < air.height; ++y)
+        for (int x = 0; x < air.width; ++x) air.at({x, y}) = wall({x, y}) ? kTaken : 0;
+    for (const Tile d : {Tile{0, 0}, Tile{-1, 0}, Tile{1, 0}, Tile{0, -1}, Tile{0, 1}}) {
+        const Tile n{to.x + d.x, to.y + d.y};
+        if (victim < 0 && air.inside(n)) air.at(n) = 0;
+    }
+    shot.way = from == to ? std::vector<Tile>{to} : find_path(air, kTaken, from, to);
+    if (shot.way.empty()) return false;
+    shot.next = static_cast<int>(shot.way.size()) - 2;
+    shot.heading = (r.heading + r.turret) & 255;
+    if (shot.next >= 0) {
+        const Tile first = shot.way[shot.next];
+        shot.heading = direction(first.x * kCell + 100 - shot.x, first.y * kCell + 100 - shot.y);
+    }
+    shots_.push_back(std::move(shot));
+    return true;
+}
+
 void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kLaser &&
-        r.weapon != kPulse)
+        r.weapon != kPulse && r.weapon != kEraser)
         return;
-    const double angle = ((r.heading + r.turret) & 255) * kHalfTurn / 128;
-    const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
-    Shot homing{r.player,
-                homing_.power,
-                r.x + kHomingAhead * ahead + kHomingSide * across,
-                r.y + kHomingAhead * across - kHomingSide * ahead,
-                homing_.speed * ahead,
-                homing_.speed * across,
-                0,
-                kHomingMoves,
-                0,
-                false,
-                0,
-                static_cast<size_t>(robot),
-                kHoming};
+    const bool armed = r.has(kWeaponBonus);
     if (r.weapon == kHoming) {
-        // The way over the map as it is now (0x47ce44): only what stands on a cell is in it. Without one no shot.
-        const Tile from = cell(r.x, r.y), to = cell(to_x, to_y);
-        Grid air = grid_;
-        for (int y = 0; y < air.height; ++y)
-            for (int x = 0; x < air.width; ++x) air.at({x, y}) = wall({x, y}) ? kTaken : 0;
-        for (const Tile d : {Tile{0, 0}, Tile{-1, 0}, Tile{1, 0}, Tile{0, -1}, Tile{0, 1}}) {
-            const Tile n{to.x + d.x, to.y + d.y};
-            if (victim < 0 && air.inside(n)) air.at(n) = 0;
+        bool fired = false;
+        // With the weapon bonus one missile to every enemy it has listed (0x445270).
+        if (armed && victim >= 0) {
+            for (const int i : r.seen)
+                if (!robots_[i].dead) fired |= launch_homing(robot, robots_[i].x, robots_[i].y, i);
+        } else {
+            fired = launch_homing(robot, to_x, to_y, victim);
         }
-        homing.way = from == to ? std::vector<Tile>{to} : find_path(air, kTaken, from, to);
-        if (homing.way.empty()) return;
-        homing.next = static_cast<int>(homing.way.size()) - 2;
-        homing.heading = (r.heading + r.turret) & 255;
-        if (homing.next >= 0) {
-            const Tile first = homing.way[homing.next];
-            homing.heading = direction(first.x * kCell + 100 - homing.x, first.y * kCell + 100 - homing.y);
-        }
+        if (!fired) return;
     }
-    r.reload = heads_[r.weapon].reload;
+    r.reload = armed ? heads_[r.weapon].boosted : heads_[r.weapon].reload;
     r.settle = kSettle;
     ++fired_[r.player];
+    if (r.weapon == kHoming) return;
+    const size_t self = static_cast<size_t>(robot);
     // The chain gun hits at once: a robot with three times its firepower, a base with its firepower.
     if (r.weapon == kChainGun) {
         r.fired = 0;
@@ -327,24 +383,72 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
             return;
         }
         robots_[victim].struck = true;
-        return hurt(victim, chain_.power * 3, static_cast<size_t>(robot));
+        return hurt(victim, chain_.power * 3, self);
     }
-    if (r.weapon == kHoming) return shots_.push_back(std::move(homing));
-    // The pulse starts in the middle of the robot and flies until something stops it (0x492570).
+    const int facing = (r.heading + r.turret) & 255;
+    const double angle = facing * kHalfTurn / 128;
+    const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
+    // The pulse starts in the middle of the robot and flies until something stops it (0x492570); with the weapon bonus
+    // a fan of them.
     if (r.weapon == kPulse) {
-        shots_.push_back({r.player, pulse_.power, r.x, r.y, pulse_.speed * ahead, pulse_.speed * across, 1e9f, 1, 0,
-                          true, 0, static_cast<size_t>(robot), kPulse});
+        const int fan = armed ? kFan : 0;
+        for (int k = -fan; k <= fan; k += kFanStep) {
+            const double way = ((facing + k) & 255) * kHalfTurn / 128;
+            shots_.push_back({r.player, pulse_.power, r.x, r.y, pulse_.speed * static_cast<float>(std::cos(way)),
+                              pulse_.speed * static_cast<float>(std::sin(way)), 1e9f, 1, 0, true, 0, self, kPulse});
+        }
+        return;
+    }
+    // Three projectiles from the side of the head to where the enemy is now (0x4a2fa0), no wall stops them.
+    if (r.weapon == kEraser) {
+        const float x = r.x + kEraserSide * across, y = r.y - kEraserSide * ahead;
+        const float length = std::sqrt(square(x, y, to_x, to_y));
+        const bool near = length < eraser_small_;
+        const float per_unit = (near ? eraser_speed_ / 2 : eraser_speed_) / std::max(length, 1.0f);
+        const float bulge = near ? eraser_scale_ : 1;
+        for (const int side : {1, -1, 0}) {
+            Shot shot{r.player,
+                      eraser_.power,
+                      x,
+                      y,
+                      per_unit * (to_x - x),
+                      per_unit * (to_y - y),
+                      length,
+                      near ? 2 * kEraserSteps : kEraserSteps,
+                      0,
+                      false,
+                      0,
+                      self,
+                      kEraser};
+            shot.from_x = x;
+            shot.from_y = y;
+            shot.length = length;
+            shot.side = side;
+            shot.wide = eraser_wide_ * bulge;
+            shot.narrow = eraser_narrow_ * bulge;
+            shots_.push_back(std::move(shot));
+        }
+        return;
+    }
+    // With the weapon bonus the laser burns the spot it aimed at with two beams instead of firing (0x4902d8).
+    const bool laser = r.weapon == kLaser;
+    if (laser && armed) {
+        for (const int side : {-1, 1}) {
+            Shot shot{r.player, laser_.power, to_x, to_y, 0, 0, 0, 0, 0, true, 0, self, kLaser};
+            shot.side = side;
+            shot.beam = true;
+            shots_.push_back(std::move(shot));
+        }
         return;
     }
     // Rockets and bolts fly straight on where the head faces, two of them side by side, past the enemy by a tenth.
-    const bool laser = r.weapon == kLaser;
     const Ammo& ammo = laser ? laser_ : rocket_;
     for (int i = 0; i < 2; ++i) {
         const float side = (i ? -1 : 1) * (laser ? kLaserSide : kRocketSide), lead = laser ? kLaserAhead : 0;
         const float x = r.x + lead * ahead - side * across, y = r.y + lead * across + side * ahead;
         shots_.push_back({r.player, ammo.power, x, y, ammo.speed * ahead, ammo.speed * across,
                           1.1f * std::sqrt(square(x, y, to_x, to_y)), laser ? kLaserSteps : 1,
-                          laser ? kLaserDelay[i] : 0, laser, 0, static_cast<size_t>(robot), r.weapon});
+                          laser ? kLaserDelay[i] : 0, laser, 0, self, r.weapon});
     }
 }
 
@@ -388,6 +492,15 @@ void World::fly() {
             }
             return hit;
         };
+        // A beam of the boosted laser stands still and hurts what is there every few ticks (0x490c60).
+        if (shot.beam) {
+            if (++shot.age % beam_every_ == 0 && !hit_base(shot.x, shot.y, shot.player, shot.power)) {
+                const int hit = nearest();
+                if (hit >= 0) hurt(hit, shot.power, shot.from);
+            }
+            if (shot.age >= beam_ticks_) shot.left = -1;
+            continue;
+        }
         if (shot.weapon == kHoming) {
             home_in(shot);
             const int hit = shot.left < 0 ? -1 : nearest();
@@ -402,9 +515,16 @@ void World::fly() {
         }
         const float step = std::sqrt(shot.dx * shot.dx + shot.dy * shot.dy);
         for (int i = 0; i < shot.steps && shot.left >= 0; ++i) {
-            shot.x += shot.dx;
-            shot.y += shot.dy;
             shot.left -= step;
+            if (shot.weapon == kEraser) {
+                if (shot.left < 0) break;  // past the target it ends without another look for a hit
+                const std::array<float, 2> to = eraser_at(shot, shot.length - shot.left);
+                shot.x = to[0];
+                shot.y = to[1];
+            } else {
+                shot.x += shot.dx;
+                shot.y += shot.dy;
+            }
             const Tile at = cell(shot.x, shot.y);
             if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) shot.left = -1;
             if (shot.left < 0) break;
@@ -422,7 +542,7 @@ void World::fly() {
                 shot.left = -1;
         }
         // A rocket bursts where it ends, on a robot or on the ground; a bolt just goes out.
-        if (shot.left < 0 && !shot.walls && grid_.inside(cell(shot.x, shot.y)))
+        if (shot.left < 0 && !shot.walls && shot.weapon != kEraser && grid_.inside(cell(shot.x, shot.y)))
             blasts_.push_back({shot.x, shot.y, shot.from, false});
         ++shot.age;
     }
@@ -433,7 +553,9 @@ void World::hurt(int robot, int power, size_t by) {
     Robot& r = robots_[robot];
     if (r.dead) return;
     // The factor 0.01 is a float in the exe: a half comes out just below it, so a rocket of 25 takes 17, not 18.
-    r.hp -= std::max(1, static_cast<int>(std::lrint(damage_ * power * static_cast<double>(0.01f))));
+    int damage = std::max(1, static_cast<int>(std::lrint(damage_ * power * static_cast<double>(0.01f))));
+    if (r.has(kDefenseBonus)) damage = std::max(1, damage / 5);  // 0x43faf0, 0x43fe20
+    r.hp -= damage;
     if (r.hp >= 0) return;
     unmark(robot);
     r.dead = true;

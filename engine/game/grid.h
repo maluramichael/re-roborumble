@@ -23,6 +23,8 @@ constexpr uint32_t kAcid = 0x100000;
 constexpr uint32_t kPit = 0x200000;  // lower ground: does not block a diagonal step
 constexpr uint32_t kRobot = 0x400000;
 constexpr uint32_t kStatic = 0x800000;  // stays taken when a robot leaves
+// An alien bonus lying on the cell, its number (world.h) in these three bits. It stops no legs.
+constexpr uint32_t kBonusShift = 7, kBonusMask = 0x380;
 
 struct Grid {
     int width = 0, height = 0;

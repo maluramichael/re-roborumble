@@ -184,7 +184,8 @@ void Mission::shop_input(World& world, const Event& event) {
             pointer_x_ = event.x;
             pointer_y_ = event.y;
             // ponytail: slot n holds part n, which is Red Star's side; Terraflux's parts are 8 to 15.
-            for (int i = 0; i < 8; ++i) {
+            // Mission 3: after the first order the choice stays (world.h).
+            for (int i = 0; i < 8 && world.fixed_choice().first < 0; ++i) {
                 if (inside(kWeapons[i], event.x, event.y) && world.offers_weapon(i)) {
                     chosen_weapon_ = i;
                     sounds_.push_back("wav/shop-on.wav");

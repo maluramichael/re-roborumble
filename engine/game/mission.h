@@ -237,8 +237,8 @@ private:
     int ticks_due_ = 0;                   // eighths of a tick
 
     // The fighting in the picture.
-    Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_;
-    Animated rocket_;
+    Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_, shield_;
+    Animated rocket_, speed_bonus_, weapon_bonus_;
     std::vector<Spot> bursts_, puffs_, booms_;
     std::array<int, kPlayers> shown_stages_{3, 3, 3, 3};
     std::vector<Shard> shards_;

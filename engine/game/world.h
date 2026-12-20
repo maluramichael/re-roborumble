@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <utility>
 #include <vector>
 
 #include "assets/pak.h"
@@ -28,6 +29,9 @@ struct ProductionRules {
 
 // Throws std::runtime_error if a value is missing.
 ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini);
+
+// The alien bonuses, numbered as in rr_soft.exe. A robot keeps the one it has driven over.
+constexpr int kSpeedBonus = 1, kDefenseBonus = 2, kWeaponBonus = 3, kIntelligenceBonus = 4;
 
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
@@ -63,6 +67,9 @@ struct Robot {
     int siege = -1;           // the player whose base it attacks
     std::vector<int> seen{};  // the enemies in range and in sight at the last look
 
+    int bonuses = 0;  // a bit per alien bonus picked up
+    bool has(int bonus) const { return (bonuses >> bonus & 1) != 0; }
+
     int patrol = -1;  // of a robot of the computer: how far the mission's code has led it (engine/game/ai.cpp)
 
     // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
@@ -90,7 +97,17 @@ struct Shot {
     std::vector<Tile> way{};
     int next = -1, heading = 0, past = 0;
     int through = -1;  // a pulse: the robot it has just gone through
+
+    // A projectile of the eraser: where it started, how far its target was, to which side it bulges (-1, 0, 1) and by
+    // how much at the start and at the target.
+    float from_x = 0, from_y = 0, length = 0, wide = 0, narrow = 0;
+    int side = 0;
+    // A beam of the laser with the weapon bonus: it stays at (x, y) and burns there.
+    bool beam = false;
 };
+
+// Where a projectile of the eraser is after flying `flown` world units.
+std::array<float, 2> eraser_at(const Shot& shot, float flown);
 
 // What a tick has to show and nothing else keeps: a rocket that burst or a robot that was destroyed.
 struct Blast {
@@ -140,6 +157,10 @@ public:
     // Pays for a robot and puts it into the production of the player. False if the mission does not offer a part or
     // the funds do not reach.
     bool order(int player, int weapon, int legs);
+    // Weapon and legs the human is held to after the first order of mission 3; -1 while free.
+    std::pair<int, int> fixed_choice() const { return choice_; }
+    // Lays an alien bonus on a cell: the code of a mission does so, and tests.
+    void drop_bonus(int bonus, Tile at);
     // Only the first order of each player is being built. A built robot appears on a cell around the base.
     void tick();
     // Puts a robot of the player on the middle of a free cell, without an order or funds. Returns its index.
@@ -194,6 +215,8 @@ private:
     bool ask_aside(int asker, Tile cell);
     bool step_aside(int robot, std::vector<Tile>& asked);
     void go_back(int robot);
+    void update(int robot);
+    void pick_up(int robot);
     void walk(int robot);
     int step(int robot, Tile to);
     void turn(Robot& robot, float x, float y, int times) const;
@@ -203,9 +226,11 @@ private:
     bool wall(Tile t) const;
     bool in_sight(const Robot& from, float x, float y, const Tile* base = nullptr) const;
     bool reaches(const Robot& from, Tile to, const Tile* base) const;
+    bool targets(const Robot& from, const Robot& enemy) const;
     bool base_cell(Tile t) const;
     void fight(int robot);
     void shoot(int robot, float x, float y, int victim);
+    bool launch_homing(int robot, float x, float y, int victim);
     void home_in(Shot& shot);
     bool hit_base(float x, float y, int by, int power);
     void blow(int player);
@@ -215,6 +240,9 @@ private:
     void think();
     void alarm();
     void red_star_2();
+    void red_star_3();
+    void hunt();
+    bool post(int robot, Tile from, Tile to, bool send);
     void guard(int robot);
     void patrol(int robot);
     void settle();
@@ -234,18 +262,22 @@ private:
     std::vector<int> occupant_;  // per cell the robot on it, -1 without
     std::vector<Robot> robots_;
     uint32_t weapons_ = 0, legs_ = 0;  // a bit per part the mission offers
-    uint32_t random_ = 0;              // the random number of the game logic
+    std::pair<int, int> choice_{-1, -1};
+    uint32_t random_ = 0;  // the random number of the game logic
 
     struct Head {
-        int range = 0, reload = 0, turn = 10;
+        int range = 0, reload = 0, boosted = 0, turn = 10;  // boosted: the reload with the weapon bonus
     };
     struct Ammo {
         int power = 0, speed = 0;
     };
     std::array<Head, kParts> heads_{};
     std::array<int, kParts> energy_{};
-    Ammo chain_, rocket_, laser_, homing_, pulse_;
-    int damage_ = 100;  // percent of the firepower that is taken off
+    Ammo chain_, rocket_, laser_, homing_, pulse_, eraser_;
+    float eraser_speed_ = 0, eraser_small_ = 0;  // adjust.ini: eraser_start_speed, eraser_small_threshold
+    float eraser_wide_ = 0, eraser_narrow_ = 0, eraser_scale_ = 1;
+    int beam_ticks_ = 0, beam_every_ = 1;  // long_laser_duration, long_laser_hurt_every
+    int damage_ = 100;                     // percent of the firepower that is taken off
     std::vector<Shot> shots_;
     std::vector<Blast> blasts_;
     std::vector<Soul> souls_;

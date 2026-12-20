@@ -32,6 +32,7 @@ constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half t
 constexpr float kBoomRange = 1000;  // explosion_light_range
 constexpr int kShardTicks = 48;
 constexpr int kPulse = 9;                               // the weapon that shoots the pulsar
+constexpr int kEraser = 10;                             // three projectiles that light orange and leave no smoke
 constexpr float kPulsarLevel = 30, kPulsarSize = 1.5f;  // pulsar_level, pulsar_max_size (below pulsar_size_mult)
 constexpr float kRocketRange2 = 1500.0f * 1500, kRocketInner2 = 100.0f * 100;  // as the original sets them
 constexpr int kSoulDelay = 60, kSoulGrow = 14;                                 // soul_delay, ticks up to soul_max_scale
@@ -76,6 +77,10 @@ void Mission::load_effects(const PakSet& paks) {
     bolt_ = whole("txt/laser1");
     pulsar_ = whole("effect/pulsar");
     rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
+    // The bonuses on the ground; adjust.ini: spd_bst_load_scale, booster_load_scale.
+    shield_ = whole("effect/shield");
+    speed_bonus_ = load_animated(paks, "effect/aliensp", "effect/aliensp.msa", 1.2f, 15);
+    weapon_bonus_ = load_animated(paks, "effect/boost_4", "effect/boost_4.msa", 1.0f, 15);
 }
 
 // Once after every tick of the world.
@@ -104,7 +109,7 @@ void Mission::advance_effects() {
 
     const std::vector<Robot>& robots = world.robots();
     for (const Shot& shot : world.shots()) {
-        if (shot.walls || shot.delay > 0) continue;
+        if (shot.walls || shot.delay > 0 || shot.weapon == kEraser) continue;
         puffs_.push_back(
             {shot.x + random(8), shot.y + random(8), pose(robots[shot.from]).second + kRocketLevel + random(8), 0});
     }
@@ -176,7 +181,8 @@ std::vector<Flash> Mission::flashes() const {
         if (shot.delay > 0) continue;
         // A rocket flashes yellow, one in four red. ponytail: by its shooter, the original draws it at random.
         const bool blue = shot.walls && shot.weapon != kPulse;  // pulsar_flash_color is yellow
-        out.push_back({shot.x, shot.y, blue ? 0x0000FFu : !shot.walls && shot.from % 4 == 3 ? 0xFF0000u : 0xFFFF00u});
+        const uint32_t rocket = shot.weapon == kEraser ? 0xFF8000u : shot.from % 4 == 3 ? 0xFF0000u : 0xFFFF00u;
+        out.push_back({shot.x, shot.y, blue ? 0x0000FFu : shot.walls ? 0xFFFF00u : rocket});
     }
     return out;
 }
@@ -252,6 +258,25 @@ void Mission::draw_effects(const View& view) {
         quad(sprite, frame, at, times(right, half), times(up, half), light);
     };
 
+    // The bonuses lying on the map (rr_soft.exe 0x471d60); the intelligence bonus has no picture.
+    const Grid& grid = world_->grid();
+    for (size_t i = 0; i < grid.flags.size(); ++i) {
+        const int bonus = static_cast<int>((grid.flags[i] & kBonusMask) >> kBonusShift);
+        if (bonus == 0) continue;
+        const int cell = static_cast<int>(i), row = cell / grid.width;
+        const float x = static_cast<float>(cell % grid.width * 200 + 100), y = static_cast<float>(row * 200 + 100);
+        if (bonus == kSpeedBonus)
+            put(speed_bonus_, 0, x, y, kRobotZ, (frames_ * 4 & 255) * kTurn, 0x808080, true, camera_, view);
+        if (bonus == kWeaponBonus)
+            put(weapon_bonus_, 0, x, y, kRobotZ, (frames_ & 255) * kTurn, 0xFFFFFF, true, camera_, view);
+        // Three orange squares that rise and fall between the ground and 100 above it (0x4395b0).
+        for (int k = 0; bonus == kDefenseBonus && k < 3; ++k) {
+            const float swing = std::sin((frames_ * 2 + k * 0x30 & 255) * kTurn);
+            const float half = (1 - std::fabs(swing)) * 40 + 80;
+            quad(shield_, 0, {x, y, 55 + 45 * swing}, {half, 0, 0}, {0, half, 0}, 0xFF8000);
+        }
+    }
+
     const std::vector<Robot>& robots = world_->robots();
     for (const Shard& shard : shards_) {
         Scene::Batch& batch = *shard.batch;
@@ -295,6 +320,25 @@ void Mission::draw_effects(const View& view) {
 
     for (const Shot& shot : world_->shots()) {
         if (shot.delay > 0) continue;
+        // The two beams of the boosted laser, from beside the head to the spot they burn.
+        if (shot.beam) {
+            const Robot& r = robots[shot.from];
+            const float bx = shot.x - r.x, by = shot.y - r.y, far = std::max(1.0f, std::hypot(bx, by));
+            const float sx = -by / far * 60 * shot.side, sy = bx / far * 60 * shot.side;
+            quad(bolt_, 0, {r.x + (bx + sx) / 2, r.y + (by + sy) / 2, pose(r).second + kLaserLevel},
+                 {-by / far * kLaserHalf / 2, bx / far * kLaserHalf / 2, 0}, {(bx - sx) / 2, (by - sy) / 2, 0},
+                 0xFFFFFF);
+            continue;
+        }
+        // The eraser is nearly there at once: orange lights along the way flown (adjust.ini: eraser_trail_color).
+        if (shot.weapon == kEraser) {
+            const float flown = shot.length - shot.left, height = pose(robots[shot.from]).second;
+            for (int k = 1; k <= 8; ++k) {
+                const std::array<float, 2> at = eraser_at(shot, flown * k / 8);
+                board(glow_, 0, {at[0], at[1], height}, 25, 0xFF8000);
+            }
+            continue;
+        }
         const float length = std::hypot(shot.dx, shot.dy);
         if (length == 0) continue;
         const float ax = shot.dx / length, ay = shot.dy / length;
