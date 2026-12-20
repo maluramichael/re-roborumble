@@ -85,6 +85,7 @@ struct ObstacleClass {
     float level = 0, scale = 1, center_x = 0, center_y = 0, light_level = -100;
     std::array<std::array<float, 2>, 4> place{};
     bool ambient = false, switched = false;
+    int open_frame = 0, shut_frame = 0;  // of a gate: frame2 and frame1 of its .msa
 };
 
 // A main base of maps/<name>/<name>.lgd: four of them, state 0 is none, state 3 has its vortex.

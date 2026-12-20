@@ -181,6 +181,8 @@ std::map<std::string, ObstacleClass> load_obstacle_classes(const PakSet& paks) {
             if (key == "lightlevel") section->light_level = value;
             if (key == "ambient") section->ambient = value != 0;
             if (key == "active") section->switched = value != 0;
+            if (key == "frame1") section->shut_frame = static_cast<int>(value);
+            if (key == "frame2") section->open_frame = static_cast<int>(value);
             for (int turn = 0; turn < 4; ++turn) {
                 if (key == "disp_x_" + std::to_string(turn)) section->place[turn][0] = value;
                 if (key == "disp_y_" + std::to_string(turn)) section->place[turn][1] = value;

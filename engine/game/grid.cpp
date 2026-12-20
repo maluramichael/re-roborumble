@@ -67,6 +67,12 @@ char turned(const Mask& m, int turn, int i, int j) {
     }
 }
 
+// The first cell of an obstacle of width by depth cells. An object is turned about its cell, so a half turn lies to
+// the left of it and three quarters above it (rr_soft.exe 0x45e7e0).
+Tile corner(const MapObject& object, int turn, int width, int depth) {
+    return {object.x - (turn == 2 ? width - 1 : 0), object.y - (turn == 3 ? depth - 1 : 0)};
+}
+
 void mark_ground(Grid& grid, const Battlefield& field) {
     for (int y = 1; y < grid.height - 1; ++y)
         for (int x = 1; x < grid.width - 1; ++x) {
@@ -155,8 +161,9 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
         if (paks.contains(file)) {
             const Mask mask = parse_mask(paks.read(file), file);
             const int width = turn & 1 ? mask.depth : mask.width, depth = turn & 1 ? mask.width : mask.depth;
+            const Tile from = corner(object, turn, width, depth);
             for (int j = 0; j < depth; ++j)
-                for (int i = 0; i < width; ++i) add({object.x + i, object.y + j}, mask_flags(turned(mask, turn, i, j)));
+                for (int i = 0; i < width; ++i) add({from.x + i, from.y + j}, mask_flags(turned(mask, turn, i, j)));
             continue;
         }
         // Without a mask every cell of the model is taken.
@@ -167,8 +174,9 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
         foot.depth = c.depth;
         if (c.width == 0 || c.depth == 0) foot = footprint(load_model(paks, "elements/" + c.model + ".msh"), 0, 0);
         if (turn & 1) std::swap(foot.width, foot.depth);
+        const Tile from = corner(object, turn, foot.width, foot.depth);
         for (int j = 0; j < foot.depth; ++j)
-            for (int i = 0; i < foot.width; ++i) add({object.x + i, object.y + j}, kStatic | kTaken);
+            for (int i = 0; i < foot.width; ++i) add({from.x + i, from.y + j}, kStatic | kTaken);
     }
     return grid;
 }

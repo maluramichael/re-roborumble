@@ -154,6 +154,7 @@ World::World(const PakSet& paks, int side, int level) : level_(level) {
     const Map map = load_map(paks, name);
     grid_ = load_grid(paks, map, bases);
     occupant_.assign(grid_.flags.size(), -1);
+    load_gates(paks, map);
     if (level == 3)
         for (const Lying& b : kBonuses3) drop_bonus(b.bonus, b.at);
     load_combat(reflux, paks.read("adjust.ini"));
@@ -231,6 +232,7 @@ void World::tick() {
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i)
         // With the speed bonus its whole tick runs four times (0x439f80).
         for (int n = robots_[i].has(kSpeedBonus) ? 4 : 1; n > 0 && !robots_[i].dead; --n) update(i);
+    move_gates();
     fly();
     surge();
     think();

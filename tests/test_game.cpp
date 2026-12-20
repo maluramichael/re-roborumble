@@ -477,7 +477,7 @@ bool save_after_the_second_mission(const rr::PakSet& paks, rr::Renderer& rendere
     Player player{game, renderer, shots};
     if (!load_and_start(player, 2)) return false;
     player.shot(L"m2-start");
-    overrun(player, 1400);
+    overrun(player, 700);
     const rr::World& world = *game.mission()->world();
     std::printf("mission 2: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
     check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));

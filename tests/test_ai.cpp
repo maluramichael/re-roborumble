@@ -17,7 +17,25 @@ rr::Tile tile_of(const rr::Robot& r) {
     return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
 }
 
-// A cell something stands on between two free ones, with an open row beside it, far from the robots and bases of A1.
+// Whether a way of at most five steps over free cells leads from one side of the cell to the other.
+bool way_round(const rr::Grid& grid, rr::Tile wall) {
+    std::vector<rr::Tile> front{{wall.x - 1, wall.y}};
+    for (int step = 0; step < 5; ++step) {
+        std::vector<rr::Tile> next;
+        for (const rr::Tile t : front)
+            for (int dx = -1; dx <= 1; ++dx)
+                for (int dy = -1; dy <= 1; ++dy) {
+                    const rr::Tile n{t.x + dx, t.y + dy};
+                    if (n == rr::Tile{wall.x + 1, wall.y}) return true;
+                    if (grid.inside(n) && grid.free(n, rr::kTaken) && std::find(next.begin(), next.end(), n) == next.end())
+                        next.push_back(n);
+                }
+        front = next;
+    }
+    return false;
+}
+
+// A cell something stands on between two free ones, with a way round it, far from the robots and bases of A1.
 rr::Tile behind_a_wall(const rr::World& world) {
     const rr::Grid& grid = world.grid();
     const auto far = [&](rr::Tile t) {
@@ -30,8 +48,7 @@ rr::Tile behind_a_wall(const rr::World& world) {
     for (int y = 1; y < grid.height - 1; ++y)
         for (int x = 1; x < grid.width - 1; ++x)
             if (grid.free({x - 1, y}, rr::kTaken) && !grid.free({x, y}, rr::kTaken) &&
-                grid.free({x + 1, y}, rr::kTaken) && grid.free({x - 1, y - 1}, rr::kTaken) &&
-                grid.free({x, y - 1}, rr::kTaken) && grid.free({x + 1, y - 1}, rr::kTaken) && far({x, y}))
+                grid.free({x + 1, y}, rr::kTaken) && way_round(grid, {x, y}) && far({x, y}))
                 return {x, y};
     return {-1, -1};
 }
@@ -133,10 +150,10 @@ RE_TEST_DATA(the_computer_gets_the_funds_of_its_robots_back) {
     rr::World world(paks, 0, 2);
     for (int t = 0; t < 30; ++t) world.tick();
     check(world.funds(1) == 100, "the computer has 100 left");
-    const size_t other = world.place(1, 0, 0, {20, 34});
+    const size_t other = world.place(1, 0, 0, {20, 36});
     std::vector<size_t> squad;
-    for (int x = 19; x < 22; ++x)
-        if (world.grid().free({x, 36}, rr::kTaken)) squad.push_back(world.place(0, 1, 0, {x, 36}));
+    for (int x = 17; x < 24; ++x)
+        if (world.grid().free({x, 38}, rr::kTaken)) squad.push_back(world.place(0, 1, 0, {x, 38}));
     for (const size_t i : squad) world.attack(i, other);
     for (int t = 0; t < 2000 && !world.robots()[other].dead; ++t) world.tick();
     check(world.robots()[other].dead, "the robot falls");

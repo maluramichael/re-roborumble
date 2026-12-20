@@ -14,6 +14,7 @@ add_library(rr_engine STATIC
   game/effects.cpp
   game/films.cpp
   game/game.cpp
+  game/gates.cpp
   game/grid.cpp
   game/light.cpp
   game/menu.cpp

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "assets/map.h"
 #include "assets/pak.h"
 #include "game/grid.h"
 
@@ -144,6 +145,19 @@ struct Wave {
     unsigned struck = 0;  // a bit per base it has hit
 };
 
+// A gate that floor switches open. It starts shut.
+struct Gate {
+    enum State { kClosing, kShut, kOpening, kOpen };  // of the doors, numbered as in rr_soft.exe
+    Tile at{};                                         // of its obstacle on the map
+    Tile door{};                                       // the cell it shuts
+    std::vector<Tile> switches{};
+    int on = 0;       // robots on its switches at the last tick
+    int hold = 0;     // ticks it stays open without one
+    bool open = false;  // the door cell is free
+    State state = kShut;
+    int frame = 0, frames = 1, open_frame = 0, shut_frame = 0;  // of the animation of the doors
+};
+
 struct Order {
     int weapon, legs, ticks_left;
     int booster = -1;  // only the computer builds one in so far
@@ -201,6 +215,7 @@ public:
     const std::vector<Robot>& robots() const { return robots_; }
     // The cells of the map with the robots on them.
     const Grid& grid() const { return grid_; }
+    const std::vector<Gate>& gates() const { return gates_; }
 
 private:
     void add(const Robot& robot);
@@ -246,6 +261,8 @@ private:
     void guard(int robot);
     void patrol(int robot);
     void settle();
+    void load_gates(const PakSet& paks, const Map& map);
+    void move_gates();
 
     ProductionRules rules_;
     std::array<int, kPlayers> funds_{};
@@ -261,6 +278,7 @@ private:
     Grid grid_;
     std::vector<int> occupant_;  // per cell the robot on it, -1 without
     std::vector<Robot> robots_;
+    std::vector<Gate> gates_;
     uint32_t weapons_ = 0, legs_ = 0;  // a bit per part the mission offers
     std::pair<int, int> choice_{-1, -1};
     uint32_t random_ = 0;  // the random number of the game logic
