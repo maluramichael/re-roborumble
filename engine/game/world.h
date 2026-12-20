@@ -29,6 +29,9 @@ struct ProductionRules {
 // Throws std::runtime_error if a value is missing.
 ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini);
 
+// The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
+uint32_t legs_mask(int legs);
+
 struct Robot {
     int player, weapon, legs, booster;  // booster -1: none
     float x, y;                         // 200 to a cell
@@ -44,6 +47,8 @@ struct Robot {
     int waited = 0, steps = 0;  // ticks behind a walking robot, steps since the way was searched
     Tile target{};              // the cell asked for, which may be taken
     int rethink = 0;            // ticks until the way of a player's order is searched once more
+    Tile home{};                // the cell it was asked to leave
+    int back = -1;              // ticks until it walks back there, -1 if it was not asked
 
     // Fighting (engine/game/combat.cpp).
     int hp = 0, max_hp = 0;   // destroyed below 0
@@ -150,7 +155,11 @@ private:
     void mark(int robot);
     void unmark(int robot);
     void stop(int robot);
-    bool plan(int robot, Tile to, bool avoid_robots, bool may_ignore_them);
+    bool plan(int robot, Tile to, bool avoid_robots);
+    bool free_but_for_robots(Tile t, uint32_t mask) const;
+    bool ask_aside(int asker, Tile cell);
+    bool step_aside(int robot, std::vector<Tile>& asked);
+    void go_back(int robot);
     void walk(int robot);
     int step(int robot, Tile to);
     void turn(Robot& robot, float x, float y, int times) const;

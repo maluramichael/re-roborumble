@@ -49,8 +49,12 @@ Footprint footprint(const Model& model, int width, int depth);
 // Liquids, pits, obstacles, the border and the bases of a map, without robots.
 Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& bases);
 
+// The line from `from` towards `to` as far as nothing stands on a cell, `from` last. The original takes it when its
+// two searches meet but the way between them cannot be read back.
+std::vector<Tile> straight_line(const Grid& grid, Tile from, Tile to);
+
 // The way from `from` to `to` for legs that stay off every cell with a bit of `mask`: the goal first, `from` last.
-// Empty if there is none. `to` itself must be free.
+// Empty if there is none. `to` itself must be free. A way it cannot read back gives the straight line.
 std::vector<Tile> find_path(const Grid& grid, uint32_t mask, Tile from, Tile to);
 
 }  // namespace rr

@@ -20,12 +20,6 @@ constexpr double kHalfTurn = 3.14159265358979323846;
 constexpr Tile kSpawns[16] = {{-2, -2}, {-1, -2}, {0, -2}, {1, -2}, {2, -2}, {2, -1}, {2, 0},  {2, 1},
                               {2, 2},   {1, 2},   {0, 2},  {-1, 2}, {-2, 2}, {-2, 1}, {-2, 0}, {-2, -1}};
 
-// The cells two legs stay off: what is taken, acid and water deeper than the class wades.
-// ponytail: the two classes of A1 (Legs0 and Legs8); the other legs have masks of their own in the original.
-uint32_t legs_mask(int legs) {
-    return legs == 8 ? 0x1920001 : 0x1938001;
-}
-
 Tile tile_of(const Robot& robot) {
     return {static_cast<int>(robot.x) / 200, static_cast<int>(robot.y) / 200};
 }
@@ -54,6 +48,30 @@ int number(const std::map<std::string, std::string>& values, const std::string& 
 }
 
 }  // namespace
+
+// The masks the constructors of the leg classes set, in the order of the Class entries of reflux.ini.
+uint32_t legs_mask(int legs) {
+    static constexpr uint32_t kMasks[kParts] = {
+        0x1938001,  // 2 legs B
+        0x1920001,  // 4 legs: wades up to depth 2
+        0x1930021,  // kangaroo
+        0x1938001,  // caterpillar
+        0x1938001,  // 4 tires
+        0x0900001,  // amphibian: any water
+        0x2400000,  // propeller: over everything but robots
+        0x1938001,  // snail
+        0x1938001,  // 2 legs A
+        0x1938001,  // teleport
+        0xb538000,  // jet pack: over all but high obstacles
+        0x1938001,  // spider
+        0x1938001,  // jet car
+        0x0900001,  // hovercraft
+        0x2400000,  // antigrav
+        0x1938001,  // cube
+        0x1938001,  // alien
+    };
+    return kMasks[legs];
+}
 
 ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini) {
     ProductionRules rules;
@@ -142,8 +160,10 @@ void World::tick() {
         if (r.next < 0) r.rethink = 0;
         if (r.rethink > 0) {
             --r.rethink;
-            if (r.rethink == 0 && !plan(i, r.target, false, false)) stop(i);
+            if (r.rethink == 0 && !plan(i, r.target, false)) stop(i);
         }
+        // adjust.ini: initial_return_timeout 150, try_return_below 30
+        if (r.next < 0 && r.back >= 0 && --r.back < 30) go_back(i);
         fight(i);
     }
     fly();
@@ -203,45 +223,124 @@ bool World::move(size_t robot, Tile to) {
     // The search of the player's order takes no notice of robots; the walk goes round them. A second later the
     // original searches the way once more.
     robots_[robot].rethink = 60;
-    if (plan(static_cast<int>(robot), to, false, false)) return true;
+    if (plan(static_cast<int>(robot), to, false)) return true;
     stop(static_cast<int>(robot));
     return false;
 }
 
-// Searches the way to `to`, or to the free cell nearest to it. On failure the old way is left as it was.
-bool World::plan(int robot, Tile to, bool avoid_robots, bool may_ignore_them) {
+// Searches the way to `to`, or to the free cell nearest to it. Only the search for a way round the robot that blocks
+// takes notice of robots. On failure the old way is left as it was.
+bool World::plan(int robot, Tile to, bool avoid_robots) {
     Robot& r = robots_[robot];
     const uint32_t mask = legs_mask(r.legs);
     r.target = to;
+    r.back = -1;
     if (r.stepping) stop(robot);
     unmark(robot);
-    bool found = grid_.free(to, mask);
-    // Rings around the cell up to nine cells wide: the free one with the fewest steps along the axes, rows first.
-    for (int ring = 1; !found && ring < 10; ++ring) {  // adjust.ini: seek_if_occupied_range
-        const Tile aim = to;
-        int best = INT_MAX;
-        const auto take = [&](int x, int y, bool equal) {
-            const int far = std::abs(x - aim.x) + std::abs(y - aim.y);
-            if (!grid_.inside({x, y}) || !grid_.free({x, y}, mask) || far > best || (far == best && !equal)) return;
-            best = far;
-            to = {x, y};
-            found = true;
-        };
-        for (const int y : {aim.y - ring, aim.y + ring})
-            for (int x = aim.x - ring; x <= aim.x + ring; ++x) take(x, y, true);
-        for (const int x : {aim.x - ring, aim.x + ring})
-            for (int y = aim.y - ring + 1; y < aim.y + ring; ++y) take(x, y, false);
-    }
-    std::vector<Tile> route;
     const Tile here = tile_of(r);
-    if (found) route = find_path(grid_, avoid_robots ? mask | kRobot : mask & ~kTaken, here, to);
-    if (route.empty() && found && may_ignore_them) route = find_path(grid_, mask & ~kTaken, here, to);
+    std::vector<Tile> route;
+    // Without a way to the free cell found, the original looks again on wider rings only.
+    for (int first = 1; first < 10 && route.empty(); ++first) {
+        Tile goal = to;
+        bool found = grid_.free(to, mask);
+        // Rings around the cell up to nine cells wide: the free one with the fewest steps along the axes, rows first.
+        for (int ring = first; !found && ring < 10; ++ring) {  // adjust.ini: seek_if_occupied_range
+            int best = INT_MAX;
+            const auto take = [&](int x, int y, bool equal) {
+                const int far = std::abs(x - to.x) + std::abs(y - to.y);
+                if (!grid_.inside({x, y}) || !grid_.free({x, y}, mask) || far > best || (far == best && !equal)) return;
+                best = far;
+                goal = {x, y};
+                found = true;
+            };
+            for (const int y : {to.y - ring, to.y + ring})
+                for (int x = to.x - ring; x <= to.x + ring; ++x) take(x, y, true);
+            for (const int x : {to.x - ring, to.x + ring})
+                for (int y = to.y - ring + 1; y < to.y + ring; ++y) take(x, y, false);
+        }
+        if (found) route = find_path(grid_, avoid_robots ? mask | kRobot : mask & ~kTaken, here, goal);
+        if (grid_.free(to, mask)) break;  // the same search again
+    }
     mark(robot);
     if (route.empty()) return false;
     r.route = std::move(route);
     r.next = static_cast<int>(r.route.size()) - 2;
     r.steps = 0;
     return true;
+}
+
+// Free for the mask once the robot standing there is gone.
+bool World::free_but_for_robots(Tile t, uint32_t mask) const {
+    if (!grid_.inside(t)) return false;
+    const uint32_t flags = grid_.at(t);
+    const uint32_t robots = flags & kStatic ? kRobot : kRobot | kTaken;
+    return (flags & mask & ~robots) == 0;
+}
+
+// The robot on `cell` is in the way: if it stands and is one of the own, it is asked to step aside. True if it
+// does. `asked` are the cells it must not go to: the asker's, and those a diagonal step of the asker passes.
+bool World::ask_aside(int asker, Tile cell) {
+    const int there = occupant_[cell.y * grid_.width + cell.x];
+    const Robot& r = robots_[asker];
+    if (there < 0 || there == asker || robots_[there].next >= 0 || robots_[there].player != r.player) return false;
+    const Tile at = tile_of(r);
+    std::vector<Tile> asked{at};
+    if (std::abs(cell.x - at.x) == 1 && std::abs(cell.y - at.y) == 1)
+        asked.insert(asked.end(), {{at.x, cell.y}, {cell.x, at.y}});
+    return step_aside(there, asked);
+}
+
+// One cell up, down, left or right: a free one, else the cell of an own robot that makes room in turn.
+// ponytail: tries every chain of neighbours, as the original does; dozens of walled-in robots would make it slow.
+bool World::step_aside(int robot, std::vector<Tile>& asked) {
+    constexpr Tile kSides[4] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
+    Robot& r = robots_[robot];
+    const Tile at = tile_of(r);
+    const uint32_t mask = legs_mask(r.legs);
+    asked.push_back(at);
+    const auto open = [&](Tile n) {
+        return free_but_for_robots(n, mask) && std::find(asked.begin(), asked.end(), n) == asked.end();
+    };
+    Tile to = at;
+    for (const Tile d : kSides) {
+        const Tile n{at.x + d.x, at.y + d.y};
+        if (open(n) && (grid_.at(n) & kTaken) == 0) {
+            to = n;
+            break;
+        }
+    }
+    for (int i = 0; to == at && i < 4; ++i) {
+        const Tile n{at.x + kSides[i].x, at.y + kSides[i].y};
+        if (!open(n)) continue;
+        const int there = occupant_[n.y * grid_.width + n.x];
+        if (there < 0 || robots_[there].player != r.player) continue;
+        if (robots_[there].next < 0) step_aside(there, asked);
+        if (robots_[there].next >= 0) to = n;
+    }
+    asked.pop_back();
+    if (to == at) return false;
+    r.route = {to};
+    r.next = 0;
+    r.target = to;
+    r.stepping = false;
+    r.waited = r.steps = r.rethink = 0;
+    r.home = at;
+    r.back = 150;
+    return true;
+}
+
+// A robot that stepped aside goes back once its old cell is free and still next to it.
+void World::go_back(int robot) {
+    Robot& r = robots_[robot];
+    const Tile at = tile_of(r), home = r.home;
+    const uint32_t mask = legs_mask(r.legs);
+    if (std::abs(at.x - home.x) > 1 || std::abs(at.y - home.y) > 1 || !free_but_for_robots(home, mask)) return;
+    if (at.x != home.x && at.y != home.y &&
+        !(grid_.passes({at.x, home.y}, mask) && grid_.passes({home.x, at.y}, mask)))
+        return;
+    r.route = {home};
+    r.next = 0;
+    r.back = -1;
 }
 
 void World::turn(Robot& robot, float x, float y, int times) const {
@@ -317,21 +416,35 @@ void World::walk(int robot) {
     // A robot has come to stand on the goal: search again, which picks a free cell beside it.
     const int there = occupant_[r.route[0].y * grid_.width + r.route[0].x];
     if (there >= 0 && there != robot && robots_[there].next < 0) {
-        if (!plan(robot, r.route[0], true, true)) stop(robot);
+        if (!plan(robot, r.route[0], false)) stop(robot);
         if (r.next < 0) return;
     }
     const int result = step(robot, r.route[r.next]);
     if (result == 0) return;
     const std::vector<Tile> route = r.route;
     const int next = r.next;
-    // After six steps the way is searched anew, and at once when it is blocked.
-    if (result > 0 && r.steps < 6) {
-        if (--r.next < 0) stop(robot);
-    } else if (!plan(robot, r.target, true, result > 0)) {
-        // ponytail: it waits and searches again; the original also asks a standing robot to step aside.
+    if (result > 0) {
+        // After six steps the way is searched anew.
+        if (r.steps < 6) {
+            if (--r.next < 0) stop(robot);
+        } else if (!plan(robot, r.target, false)) {
+            r.route = route;
+            r.next = next - 1;
+            if (r.next < 0) stop(robot);
+        }
+        return;
+    }
+    // Blocked: a way round the robots, unless it is much longer than the rest of the old one
+    // (adjust.ini: assume_better_route_param).
+    const bool found = plan(robot, r.target, true);
+    if (found && r.next <= next + 3) return;
+    // Then the robot in the way is asked to make room, and the old way is kept.
+    if (ask_aside(robot, route[next])) {
         r.route = route;
-        r.next = result > 0 ? next - 1 : next;
-        if (r.next < 0) stop(robot);
+        r.next = next;
+        r.waited = 0;
+    } else if (!found) {
+        stop(robot);
     }
 }
 

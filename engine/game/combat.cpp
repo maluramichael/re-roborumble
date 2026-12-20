@@ -189,8 +189,9 @@ void World::fight(int robot) {
         const Robot& v = robots_[r.order];
         const Tile at = cell(r.x, r.y), goal = cell(v.x, v.y);
         const bool beside = std::abs(at.x - goal.x) <= 1 && std::abs(at.y - goal.y) <= 1;
-        if ((r.player != kHuman || r.aim != r.order) && (r.next < 0 ? !beside : r.target != goal))
-            plan(robot, goal, false, false);
+        const bool aside = r.next >= 0 && r.back >= 0;  // it is making room
+        if (!aside && (r.player != kHuman || r.aim != r.order) && (r.next < 0 ? !beside : r.target != goal))
+            plan(robot, goal, false);
     }
 
     const int turns = head.turn;

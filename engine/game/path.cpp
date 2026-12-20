@@ -127,7 +127,7 @@ struct Search {
         const bool near = far && back(n, of == kStartSide ? start : goal, of);
         std::vector<Tile> route;
         // The original goes on from the goal's side even if the second way back fails.
-        if ((of == kGoalSide || near) && !follow(goal, route)) route.clear();
+        if ((of != kGoalSide && !near) || !follow(goal, route)) return straight_line(grid, start, goal);
         return route;
     }
 
@@ -156,7 +156,6 @@ struct Search {
                 }
             }
         }
-        // ponytail: the original then walks a straight line up to the first taken cell; here there is no way.
         return {};
     }
 };
@@ -173,6 +172,25 @@ void straighten(const Grid& grid, uint32_t mask, std::vector<Tile>& route) {
 }
 
 }  // namespace
+
+// Bresenham as in the original. It asks for taken cells only: water or acid on the line stops the robot when it
+// gets there.
+std::vector<Tile> straight_line(const Grid& grid, Tile from, Tile to) {
+    const int dx = std::abs(to.x - from.x), dy = std::abs(to.y - from.y);
+    const int major = std::max(dx, dy), minor = std::min(dx, dy);
+    const int sx = to.x < from.x ? -1 : 1, sy = to.y < from.y ? -1 : 1;
+    std::vector<Tile> line;
+    Tile at = from;
+    for (int i = 0, error = 2 * minor - major; i <= major && (grid.at(at) & kTaken) == 0; ++i) {
+        line.push_back(at);
+        const bool both = error >= 0;
+        error += 2 * (both ? minor - major : minor);
+        if (both || dy <= dx) at.x += sx;
+        if (both || dy > dx) at.y += sy;
+    }
+    std::reverse(line.begin(), line.end());
+    return line;
+}
 
 std::vector<Tile> find_path(const Grid& grid, uint32_t mask, Tile from, Tile to) {
     if (from == to) return {to};

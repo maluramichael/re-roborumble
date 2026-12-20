@@ -206,6 +206,105 @@ RE_TEST_DATA(robots_block_each_other) {
     check(tile_of(world.robots()[standing]) == taken, "which stays");
 }
 
+// The masks of the other chassis, on a grid with a strip of one kind of ground between start and goal.
+RE_TEST(chassis_have_their_own_cell_masks) {
+    const auto crosses = [](uint32_t strip, int legs) {
+        rr::Grid grid{7, 5, std::vector<uint32_t>(35, 0)};
+        for (int i = 0; i < 7; ++i)
+            for (const rr::Tile t : {rr::Tile{i, 0}, rr::Tile{i, 4}}) grid.at(t) = 0x2800011;
+        for (int i = 0; i < 5; ++i)
+            for (const rr::Tile t : {rr::Tile{0, i}, rr::Tile{6, i}}) grid.at(t) = 0x2800011;
+        for (int y = 1; y < 4; ++y) grid.at({3, y}) = strip;
+        return !rr::find_path(grid, rr::legs_mask(legs) & ~rr::kTaken, {1, 2}, {5, 2}).empty();
+    };
+    const uint32_t shallow = rr::kWater | rr::kPit, deep = shallow | 0x10000 | 0x20000 | 0x1000000;
+    const uint32_t acid = rr::kAcid, high = 0x8800021, pipe = 0x800001;
+    // Which of the 17 legs get over each strip, one bit each.
+    const auto who = [&](uint32_t strip) {
+        uint32_t bits = 0;
+        for (int legs = 0; legs < rr::kParts; ++legs) bits |= crosses(strip, legs) ? 1u << legs : 0u;
+        return bits;
+    };
+    const uint32_t flyers = 1u << 6 | 1u << 14, jet = 1u << 10, swimmers = 1u << 5 | 1u << 13;
+    // Without the taken bit of the player's search, as the order of a player searches.
+    check(who(shallow) == (flyers | swimmers | 1u << 1 | 1u << 2), "four legs and the kangaroo wade");
+    check(who(deep) == (flyers | swimmers), "only they cross deep water");
+    check(who(acid) == flyers, "only what flies crosses acid");
+    check(who(high) == flyers, "a high obstacle stops the jet pack too");
+    check((who(pipe) & (flyers | jet)) == (flyers | jet), "they fly over a pipe");
+}
+
+RE_TEST(straight_line_ends_before_the_first_taken_cell) {
+    rr::Grid grid{7, 5, std::vector<uint32_t>(35, 0)};
+    const std::vector<rr::Tile> open{{5, 3}, {4, 3}, {3, 2}, {2, 2}, {1, 1}};
+    check(rr::straight_line(grid, {1, 1}, {5, 3}) == open, "goal first, start last");
+    grid.at({3, 2}) = rr::kWater;
+    check(rr::straight_line(grid, {1, 1}, {5, 3}) == open, "water is not taken");
+    grid.at({4, 3}) = rr::kTaken;
+    check(rr::straight_line(grid, {1, 1}, {5, 3}) == std::vector<rr::Tile>{{3, 2}, {2, 2}, {1, 1}}, "up to it");
+    const std::vector<rr::Tile> down = rr::straight_line(grid, {2, 4}, {1, 0});
+    check(down.front() == rr::Tile{1, 0} && down.back() == rr::Tile{2, 4} && down.size() == 5, "a steep one, backwards");
+}
+
+namespace {
+
+// Ticks until `done`, at most 4000.
+template <class Done>
+bool run_until(rr::World& world, Done done) {
+    for (int t = 0; t < 4000; ++t) {
+        world.tick();
+        if (done()) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+// Columns 8 and 9 of A1 are a corridor two cells wide between pipes, the way round it is far longer.
+RE_TEST_DATA(a_standing_robot_steps_aside_and_comes_back) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t first = world.place(0, 0, 0, {8, 18}), second = world.place(0, 0, 0, {9, 18});
+    const size_t walker = world.place(0, 0, 0, {8, 16});
+    const auto at = [&](size_t i) { return tile_of(world.robots()[i]); };
+    check(world.move(walker, {8, 21}), "has a way");
+    check(run_until(world, [&] { return world.robots()[first].next >= 0; }), "the one in the way is asked");
+    check(at(walker) == rr::Tile{8, 17}, "by the robot in front of it");
+    check(world.move(walker, {8, 16}), "which now turns back");
+    check(run_until(world, [&] { return world.robots()[first].next < 0; }) && at(first) == rr::Tile{8, 19},
+          "one cell on, away from the walker");
+    check(run_until(world, [&] { return at(first) == rr::Tile{8, 18} && world.robots()[first].next < 0; }),
+          "and back again");
+    check(at(second) == rr::Tile{9, 18}, "the other one stays");
+}
+
+RE_TEST_DATA(standing_robots_make_room_in_turn) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t first = world.place(0, 0, 0, {8, 18}), second = world.place(0, 0, 0, {9, 18});
+    const size_t behind = world.place(0, 0, 0, {8, 19});
+    const size_t walker = world.place(0, 0, 0, {8, 16});
+    const auto at = [&](size_t i) { return tile_of(world.robots()[i]); };
+    check(world.move(walker, {8, 22}), "has a way");
+    check(run_until(world, [&] { return world.robots()[behind].next >= 0 && world.robots()[first].next >= 0; }),
+          "the one behind goes first, the one in the way follows");
+    check(run_until(world, [&] { return world.robots()[walker].next < 0; }), "the walker stops");
+    check(at(walker).y >= 21 && at(walker).x >= 8 && at(walker).x <= 9, "through the corridor");
+    check(at(second) == rr::Tile{9, 18} && at(first) != rr::Tile{8, 18} && at(behind) != rr::Tile{8, 19},
+          "the two in the way have moved");
+}
+
+// A robot of another chassis walks into the corner the pipes and acid close for two legs.
+RE_TEST_DATA(propeller_legs_cross_the_closed_corner) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t robot = world.place(0, 0, 6, {35, 2});
+    check(world.move(robot, {2, 2}), "has a way");
+    check(run_until(world, [&] { return world.robots()[robot].next < 0; }) &&
+              tile_of(world.robots()[robot]) == rr::Tile{2, 2},
+          "and gets there");
+}
+
 namespace {
 
 // A robot of the player and one of the computer three cells apart on open ground, far from the robots of the map.

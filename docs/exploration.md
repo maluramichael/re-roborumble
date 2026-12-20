@@ -319,26 +319,41 @@ Noch nicht gebaut:
 
 Umgesetzt in `engine/game/grid.cpp`, `path.cpp` und `world.cpp`. Zwei Laufbefehle stimmen mit dem Original Takt für Takt überein (`docs/oracle.md`).
 
-**Zellen.** 200 x 200 Einheiten, je Zelle Flags. Zwei Beine betreten eine Zelle, wenn ihre Maske und die Flags kein Bit gemeinsam haben.
+**Zellen.** 200 x 200 Einheiten, je Zelle Flags. Beine betreten eine Zelle, wenn ihre Maske und die Flags kein Bit gemeinsam haben.
 
 - Rand der Karte: `0x2800011`.
-- Flüssigkeit: die Tiefe ist der höchste Pegel der vier Ecken. Säure setzt `0x100000`, Wasser je Tiefe `0x8000`, `0x10000`, `0x20000`, `0x1000000`. Die Maske von `Legs0` (`0x1938001`) betritt kein Wasser, die von `Legs8` (`0x1920001`) watet bis Tiefe 2.
+- Flüssigkeit: die Tiefe ist der höchste Pegel der vier Ecken. Säure setzt `0x100000`, Wasser je Tiefe `0x8000`, `0x10000`, `0x20000`, `0x1000000`.
 - Trockene Höhenstufen sperren nicht.
 - Basis: ein Kreuz aus fünf Zellen.
 - Hindernisse: `elements/<Modell>.m` gibt je Zelle ein Zeichen (`H`, `L`, `X`, `T`, `x`), mit dem Objekt gedreht. Ohne Datei ist die ganze Grundfläche besetzt.
 - Rohrbögen (`0x40`) und tieferer Boden (`0x200000`) sperren einen schrägen Schritt daran vorbei nicht.
 
+**Masken** (Konstruktoren der Beinklassen, zugeordnet über `Class=` in `reflux.ini`):
+
+| Beine | Maske | Kommt durch |
+|---|---|---|
+| `Legs0`, `3`, `4`, `7`, `8`, `9`, `11`, `12`, `15`, `16` (2 Beine, Kette, Räder und andere) | `0x1938001` | trockenen Boden |
+| `Legs1` (4 Beine) | `0x1920001` | Wasser bis Tiefe 2 |
+| `Legs2` (Känguru) | `0x1930021` | flaches Wasser |
+| `Legs5` (Amphibie), `13` (Luftkissen) | `0x900001` | jedes Wasser |
+| `Legs6` (Propeller), `14` (Antigrav) | `0x2400000` | alles außer Robos und Rand |
+| `Legs10` (Düsenrucksack) | `0xb538000` | Rohre und andere besetzte Zellen, keine hohen Hindernisse, kein Wasser, keine Säure |
+
+Nicht gebaut: Sprung, Teleport und die eigene Höhenprüfung des Düsenrucksacks, also die Sonderbewegungen dieser Klassen.
+
 **Wegsuche** (`npath.cpp`): Suche von beiden Enden, acht Richtungen, Bewertung Schritte plus Manhattan-Abstand, Halde mit höchstens 2000 Einträgen, danach werden Zickzacks begradigt. Die Reihenfolge der Richtungen und gleicher Einträge entscheidet zwischen gleich langen Wegen.
 
-**Befehl.** Ist die Zielzelle besetzt, gilt die nächste freie im Umkreis (`seek_if_occupied_range`). Die Suche des Spielerbefehls übersieht Robos, und 60 Takte später wird der Weg einmal neu gesucht.
+**Gerade** (`0x417230`). Treffen sich beide Suchen, lässt sich der Weg dazwischen aber nicht zurücklesen, läuft der Robo eine Bresenham-Gerade zum Ziel bis vor die erste besetzte Zelle. Gefragt wird nur nach dem Bit „besetzt“, nicht nach der Maske. Ist das Ziel abgeschnitten (eine Suche läuft leer), gibt es keinen Weg und auch keine Gerade.
 
-**Schritt.** Je Takt dreht der Robo um höchstens `TurnSpeed` (256 = Vollkreis), läuft erst, wenn die Richtung auf 1 stimmt, und kommt `WalkSpeed` weit, im Wasser halb so weit. Der Zielwinkel wird gerundet, mit 1/pi = 0,31831015504887655. Angekommen ist er, wenn der Abstand zum Quadrat unter 50 ist. Nach sechs Zellen wird neu gesucht.
+**Befehl.** Ist die Zielzelle besetzt, gilt die nächste freie im Umkreis (`seek_if_occupied_range`). Findet sich zu ihr kein Weg, wird nur noch in weiteren Ringen gesucht. Die Suche des Spielerbefehls übersieht Robos, und 60 Takte später wird der Weg einmal neu gesucht.
 
-**Robos im Weg.** Ein Robo besetzt beim Schritt Start, Ecke und Ziel. Hinter einem laufenden wartet er bis zu 200 Takte, sonst sucht er einen Weg um die Robos herum. Steht einer auf dem Ziel, endet der Weg daneben.
+**Schritt.** Je Takt dreht der Robo um höchstens `TurnSpeed` (256 = Vollkreis), läuft erst, wenn die Richtung auf 1 stimmt, und kommt `WalkSpeed` weit, im Wasser halb so weit. Der Zielwinkel wird gerundet, mit 1/pi = 0,31831015504887655. Angekommen ist er, wenn der Abstand zum Quadrat unter 50 ist. Nach sechs Zellen wird neu gesucht, wieder ohne Rücksicht auf Robos.
+
+**Robos im Weg.** Ein Robo besetzt beim Schritt Start, Ecke und Ziel. Hinter einem laufenden wartet er bis zu 200 Takte (`angry_when_see_moving`), sonst sucht er einen Weg um die Robos herum. Nur diese Suche beachtet Robos (am Maschinencode von `0x449940` geprüft). Steht einer auf dem Ziel, endet der Weg daneben.
+
+**Platz machen** (`0x44b910`, „Making available point“). Ist der Umweg um mehr als 3 Zellen länger als der Rest des alten Wegs (`assume_better_route_param`) oder gibt es keinen, bittet der Robo den stehenden eigenen auf der nächsten Zelle zur Seite. Der nimmt die erste freie Zelle oben, unten, links oder rechts. Nicht in Frage kommen die Zelle des Bittenden und bei schrägem Schritt die beiden Ecken. Ist keine frei, bittet er selbst einen eigenen Nachbarn und rückt nach. Macht niemand Platz und gibt es keinen Umweg, bleibt der Robo stehen. Wer Platz gemacht hat, geht nach 120 Takten im Stand zurück (`initial_return_timeout` 150, `try_return_below` 30), solange seine alte Zelle frei und benachbart ist, und gibt nach weiteren 30 Takten auf.
 
 **Fertiger Robo.** Er erscheint auf einer der 16 Zellen im Abstand zwei um die Basis, gezogen mit `z = (z * 0x33161 + 0x427) & 0xffff`, `z & 15`. Ist sie besetzt, zieht er im nächsten Takt neu. Er läuft nicht von selbst los.
-
-Offen: die Masken der übrigen Beine, die Gerade, die das Original ohne Weg bis zur ersten besetzten Zelle läuft, und dass es einen stehenden Robo bittet, Platz zu machen.
 
 ## Roboter im Bild (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
 

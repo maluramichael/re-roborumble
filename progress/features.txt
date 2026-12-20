@@ -60,6 +60,8 @@ Battle | Robots in the mission view with walk and turn animation | mission_a1_dr
 Battle | Select robots by click and frame | mission_a1_selects_and_commands
 Battle | Order robots with a click on the ground | mission_a1_selects_and_commands
 Battle | Path finding on the tile grid | path_goes_round_a_wall,world_walks_robots_in_a1,robots_block_each_other,world_walks_as_the_original
+Battle | Robots make room for each other in narrow places | a_standing_robot_steps_aside_and_comes_back,standing_robots_make_room_in_turn
+Battle | Each chassis has its own terrain it can cross | chassis_have_their_own_cell_masks,propeller_legs_cross_the_closed_corner
 Battle | Line of sight and targeting | nothing_fires_through_a_wall,weapons_of_a1_do_the_damage_of_the_original
 Battle | Damage and destruction | weapons_of_a1_do_the_damage_of_the_original,a1_is_won_and_lost
 Battle | Shots, muzzle flashes, smoke and their light | mission_a1_draws_a_fight
