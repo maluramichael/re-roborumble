@@ -68,7 +68,9 @@ struct Robot {
     int siege = -1;           // the player whose base it attacks
     std::vector<int> seen{};  // the enemies in range and in sight at the last look
 
-    int bonuses = 0;  // a bit per alien bonus picked up
+    int mine = 0;      // ticks until the mine stuck to it goes off, 0 without one
+    size_t miner = 0;  // the robot that stuck it there
+    int bonuses = 0;   // a bit per alien bonus picked up
     bool has(int bonus) const { return (bonuses >> bonus & 1) != 0; }
 
     int patrol = -1;       // of a robot of the computer: how far the mission's code has led it (engine/game/ai.cpp)
@@ -136,6 +138,7 @@ struct MainBase {
     Tile at{};
     bool standing = false;  // false too for a player without a base
     int stages = 3, energy = 0;
+    int mine = 0;  // ticks until the mine on it goes off, 0 without one
 };
 
 // The ring of pressure that leaves a base which has lost a stage (disturb.cpp of the original).
@@ -254,6 +257,9 @@ private:
     void surge();
     void fly();
     void hurt(int robot, int power, size_t by);
+    bool mine_base(float x, float y, int by);
+    bool burn_mine(int robot);
+    void burn_base_mines();
     void think();
     void alarm();
     void red_star_2();
@@ -297,8 +303,9 @@ private:
     Ammo chain_, rocket_, laser_, homing_, pulse_, eraser_;
     float eraser_speed_ = 0, eraser_small_ = 0;  // adjust.ini: eraser_start_speed, eraser_small_threshold
     float eraser_wide_ = 0, eraser_narrow_ = 0, eraser_scale_ = 1;
-    int beam_ticks_ = 0, beam_every_ = 1;  // long_laser_duration, long_laser_hurt_every
-    int damage_ = 100;                     // percent of the firepower that is taken off
+    int beam_ticks_ = 0, beam_every_ = 1;   // long_laser_duration, long_laser_hurt_every
+    int damage_ = 100;                      // percent of the firepower that is taken off
+    int mine_ticks_ = 0, mine_damage_ = 0;  // mine_timeout and mine_base_damage
     std::vector<Shot> shots_;
     std::vector<Blast> blasts_;
     std::vector<Soul> souls_;

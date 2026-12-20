@@ -1,7 +1,7 @@
 // The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage and how the mission
 // ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
-// ponytail: only six heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 8 laser, 9 pulse gun, 10 eraser)
-// and no booster works in a fight; the other parts come with the missions that need them.
+// ponytail: only seven heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 8 laser,
+// 9 pulse gun, 10 eraser) and no booster works in a fight; the other parts come with the missions that need them.
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -16,7 +16,9 @@ namespace {
 
 constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
-constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kLaser = 8, kPulse = 9, kEraser = 10;
+constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kMines = 3, kLaser = 8, kPulse = 9, kEraser = 10;
+constexpr int kMineBaseHit = 3;         // what a shot at a base with a mine takes off it (0x41e23c)
+constexpr int kMineBlast = 10000000;    // of the mine on a robot (0x439f80)
 constexpr int kFan = 40, kFanStep = 5;  // the pulses with the weapon bonus, in 256th of a turn
 constexpr int kEraserSteps = 4;         // at a near target twice as many of half the length
 constexpr float kEraserSide = 50;       // eraser_spread
@@ -108,6 +110,8 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     beam_ticks_ = std::atoi(value("long_laser_duration").c_str());
     beam_every_ = std::max(1, std::atoi(value("long_laser_hurt_every").c_str()));
     damage_ = std::atoi(value("base_damage").c_str());
+    mine_ticks_ = std::atoi(value("mine_timeout").c_str());
+    mine_damage_ = std::atoi(value("mine_base_damage").c_str());
     const auto number_of = [&](const char* key) { return std::atoi(value(key).c_str()); };
     full_energy_ = number_of("initial_base_energy");
     base_radius_ = number_of("main_base_radius");
@@ -215,8 +219,9 @@ bool World::attack(size_t robot, size_t victim) {
 }
 
 // The eraser hits only what walks, or what stands on a cell beside it (rr_soft.exe 0x445d70); with the weapon bonus
-// anything.
+// anything. The mine spreader passes over what has a mine already (0x447570).
 bool World::targets(const Robot& from, const Robot& enemy) const {
+    if (from.weapon == kMines) return enemy.mine == 0;
     if (from.weapon != kEraser || from.has(kWeaponBonus) || enemy.next >= 0) return true;
     const Tile at = cell(from.x, from.y), to = cell(enemy.x, enemy.y);
     return std::abs(at.x - to.x) <= 1 && std::abs(at.y - to.y) <= 1;
@@ -356,8 +361,8 @@ bool World::launch_homing(int robot, float to_x, float to_y, int victim) {
 
 void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
-    if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kLaser &&
-        r.weapon != kPulse && r.weapon != kEraser)
+    if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
+        r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser)
         return;
     const bool armed = r.has(kWeaponBonus);
     if (r.weapon == kHoming) {
@@ -371,10 +376,18 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         }
         if (!fired) return;
     }
+    // A mine sticks to the robot aimed at, or to the base (0x447450, 0x4473e0).
+    // ponytail: not the flying mine of the weapon bonus (0x4f3a90), no mission so far has both.
+    if (r.weapon == kMines) {
+        if (victim >= 0)
+            robots_[victim].mine = mine_ticks_, robots_[victim].miner = static_cast<size_t>(robot);
+        else if (!mine_base(to_x, to_y, r.player))
+            return;
+    }
     r.reload = armed ? heads_[r.weapon].boosted : heads_[r.weapon].reload;
     r.settle = kSettle;
     ++fired_[r.player];
-    if (r.weapon == kHoming) return;
+    if (r.weapon == kHoming || r.weapon == kMines) return;
     const size_t self = static_cast<size_t>(robot);
     // The chain gun hits at once: a robot with three times its firepower, a base with its firepower.
     if (r.weapon == kChainGun) {
@@ -557,7 +570,7 @@ void World::hurt(int robot, int power, size_t by) {
     int damage = std::max(1, static_cast<int>(std::lrint(damage_ * power * static_cast<double>(0.01f))));
     if (r.has(kDefenseBonus)) damage = std::max(1, damage / 5);  // 0x43faf0, 0x43fe20
     r.hp -= damage;
-    if (r.hp >= 0) return;
+    if (r.hp >= 0 && r.mine == 0) return;  // one with a mine is destroyed by any hit (0x43faf0)
     unmark(robot);
     r.dead = true;
     r.died = ticks_;
@@ -642,6 +655,37 @@ void World::surge() {
     }
     waves_.erase(std::remove_if(waves_.begin(), waves_.end(), [&](const Wave& w) { return w.scale > wave_end_; }),
                  waves_.end());
+}
+
+// A base takes a mine like a robot; with one on it already a shot takes a little off it instead. False if nothing was
+// fired: the original does not count the laying of the mine as a shot (0x41e23c).
+bool World::mine_base(float x, float y, int by) {
+    const float radius = static_cast<float>(base_radius_);
+    for (int i = 0; i < kPlayers; ++i) {
+        MainBase& b = bases_[i];
+        if (i == by || !b.standing || square(x, y, b.at.x * kCell + 100, b.at.y * kCell + 100) >= radius * radius)
+            continue;
+        if (b.mine > 0) return hit_base(x, y, by, kMineBaseHit);
+        b.mine = mine_ticks_;
+    }
+    return false;
+}
+
+// Once its time is up the mine takes mine_base_damage off its base (0x41e140). One on a robot destroys it.
+bool World::burn_mine(int robot) {
+    Robot& r = robots_[robot];
+    if (r.mine == 0) return false;
+    if (--r.mine > 0) return false;
+    hurt(robot, kMineBlast, r.miner);
+    return true;
+}
+
+void World::burn_base_mines() {
+    for (MainBase& b : bases_) {
+        if (b.mine == 0) continue;
+        --b.mine;
+        if (b.mine == 0 && b.standing) hit_base(b.at.x * kCell + 100, b.at.y * kCell + 100, -1, mine_damage_);
+    }
 }
 
 // The funds that come back and the end of the mission.

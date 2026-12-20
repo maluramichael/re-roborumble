@@ -234,6 +234,7 @@ void World::tick() {
         for (int n = robots_[i].has(kSpeedBonus) ? 4 : 1; n > 0 && !robots_[i].dead; --n) update(i);
     move_gates();
     fly();
+    burn_base_mines();
     surge();
     think();
     settle();
@@ -245,6 +246,7 @@ void World::drop_bonus(int bonus, Tile at) {
 }
 
 void World::update(int robot) {
+    if (burn_mine(robot)) return;
     pick_up(robot);
     walk(robot);
     Robot& r = robots_[robot];

@@ -1,4 +1,5 @@
 // What Red Star 4 brings: floor switches and gates, the convoy and the mine spreader.
+
 #include <string>
 #include <vector>
 
@@ -96,4 +97,52 @@ RE_TEST_DATA(the_convoy_of_red_star_4_reaches_the_tunnel) {
     const int left = ticks_until(world, 30000, [&] { return world.outcome() != rr::Outcome::kRunning; });
     check(left > 0 && world.outcome() == rr::Outcome::kLost, "lost");
     check(cell(carrier).y == 1, "the prototype is in the tunnel");
+}
+
+// The mine spreader of the player: a mine on a robot goes off after 900 ticks, or with the first other hit.
+RE_TEST_DATA(a_mine_destroys_a_robot_in_time_or_with_the_next_hit) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const bool shot_at : {false, true}) {
+        rr::World world(paks, 0, 4);
+        for (int t = 0; t < 4000; ++t) world.tick();    // until a laser lies in wait at (10,38)
+        world.drop_bonus(rr::kDefenseBonus, {11, 38});  // so that it outlives the laser
+        const size_t spreader = world.place(0, 3, 3, {11, 38});
+        size_t victim = 0;
+        const auto mined = [&] {
+            for (size_t i = 0; i < world.robots().size(); ++i)
+                if (world.robots()[i].mine > 0) return victim = i, true;
+            return false;
+        };
+        ticks_until(world, 600, mined);
+        const rr::Robot& v = world.robots()[victim];
+        check(v.mine >= 899 && v.player == 1, "a mine on a robot of the computer");
+        if (shot_at) {
+            world.drop_bonus(rr::kDefenseBonus, {11, 37});
+            const size_t gunner = world.place(0, 0, 3, {11, 37});
+            check(world.attack(gunner, victim), "the order to attack it");
+        }
+        const int fuse = v.mine, t = ticks_until(world, 1000, [&] { return world.robots()[victim].dead; });
+        const rr::Robot& after = world.robots()[victim];
+        std::printf("fuse %d, dead after %d, hp %d, mine %d, spreader dead %d, shots %d, reload %d\n", fuse, t,
+                    after.hp, after.mine, world.robots()[spreader].dead, world.shots_fired(0), world.reload_time(3));
+        if (shot_at)
+            check(after.dead && after.mine > 0 && after.hp >= 0, "destroyed by one hit that alone would not");
+        else
+            check(after.dead && t == fuse, "destroyed by the mine");
+    }
+}
+
+// On a base the mine takes mine_base_damage off it once its time is up.
+RE_TEST_DATA(a_mine_on_a_base_goes_off_in_time) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 4);
+    const rr::Tile base = world.base(1).at;
+    world.drop_bonus(rr::kDefenseBonus, {base.x - 2, base.y});
+    const size_t spreader = world.place(0, 3, 3, {base.x - 2, base.y});
+    check(world.move(spreader, base), "the order to attack the base");
+    ticks_until(world, 600, [&] { return world.base(1).mine > 0; });
+    const int fuse = world.base(1).mine, before = world.base(1).energy;
+    ticks_until(world, fuse, [&] { return false; });
+    check(fuse >= 899 && world.base(1).mine == 0, "the mine has gone off");
+    check(before - world.base(1).energy >= 100, "and has taken its damage");
 }
