@@ -86,9 +86,9 @@ struct Robot {
         if (booster == kDefenseBooster) return kind == kSpeedBooster || kind == kTurnBooster || kind == kShieldBooster;
         return booster == kind;
     }
-    int heading = 0;  // 256 to a turn: 0 along x, 64 along y
-    int stride = 0;   // of the legs' animation, in half frames: two a step, one a turn
-    int hop = 0;      // of a kangaroo or teleporter: the tick of its step, 0 while it stands
+    int heading = 0;      // 256 to a turn: 0 along x, 64 along y
+    int stride = 0;       // of the legs' animation, in half frames: two a step, one a turn
+    int hop = 0;          // of a kangaroo or teleporter: the tick of its step, 0 while it stands
     float hop_speed = 0;  // of a kangaroo: what it flies a tick, once the legs are off the ground
 
     // The way it walks: the goal first. `next` is the cell of it walked to, -1 while the robot stands.

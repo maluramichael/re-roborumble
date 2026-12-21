@@ -505,8 +505,8 @@ RE_TEST_DATA(the_jet_pack_has_no_limit_but_its_mask) {
     check(rr::legs_mask(10) == 0xb538000, "with its own mask");
 }
 
-// rr_soft.exe 0x44ce70: a hop of the kangaroo takes kangaroo_frame_count (129) ticks; it is in the air from tick 67 to 92
-// and flies the 400 units of a jump of two cells then.
+// rr_soft.exe 0x44ce70: a hop of the kangaroo takes kangaroo_frame_count (129) ticks; it is in the air from tick 67 to
+// 92 and flies the 400 units of a jump of two cells then.
 RE_TEST_DATA(a_kangaroo_hops_through_the_air_for_26_of_129_ticks) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 1);

@@ -289,7 +289,8 @@ void World::update(int robot) {
         self.hp = std::min(self.hp + 20, self.max_hp);
     pick_up(robot);
     // A kangaroo in the air is over the water and acid it jumps across.
-    const bool flying = self.stepping && reach_of(self.legs) == Reach::kHop && self.hop >= hop_.start && self.hop < hop_.end;
+    const bool flying =
+        self.stepping && reach_of(self.legs) == Reach::kHop && self.hop >= hop_.start && self.hop < hop_.end;
     if (!flying && soaks(self)) return hurt(robot, acid_damage_, static_cast<size_t>(-1));
     if (self.weapon == kForceField) link(robot);
     // 0x439f80: strong oil holds a robot altogether, its head spins and it takes a little damage.
@@ -435,7 +436,8 @@ bool World::plan(int robot, Tile to, bool avoid_robots) {
             for (const int x : {to.x - ring, to.x + ring})
                 for (int y = to.y - ring + 1; y < to.y + ring; ++y) take(x, y, false);
         }
-        if (found) route = find_path(grid_, avoid_robots ? mask | kRobot : mask & ~kTaken, here, goal, reach_of(r.legs));
+        if (found)
+            route = find_path(grid_, avoid_robots ? mask | kRobot : mask & ~kTaken, here, goal, reach_of(r.legs));
         if (grid_.free(to, mask)) break;  // the same search again
     }
     mark(robot);

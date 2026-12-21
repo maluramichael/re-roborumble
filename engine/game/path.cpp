@@ -11,8 +11,8 @@ namespace rr {
 namespace {
 
 // rr_soft.exe 0x530cb0 (kangaroo) and 0x530d30 (teleporter): the first eight are the steps, the rest the jumps.
-constexpr Tile kDirections[16] = {{0, -1}, {0, 1},  {-1, 0}, {1, 0}, {-1, -1}, {-1, 1}, {1, -1}, {1, 1},
-                                  {0, -2}, {0, 2},  {-2, 0}, {2, 0}, {0, -3},  {0, 3},  {-3, 0}, {3, 0}};
+constexpr Tile kDirections[16] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-1, -1}, {-1, 1}, {1, -1}, {1, 1},
+                                  {0, -2}, {0, 2}, {-2, 0}, {2, 0}, {0, -3},  {0, 3},  {-3, 0}, {3, 0}};
 constexpr int kStartSide = 1, kGoalSide = 2;
 constexpr int kQueueLimit = 2000;
 
@@ -103,7 +103,8 @@ struct Search {
                 for (int i = 0; i < directions; ++i) {
                     const Tile m{cur.x + kDirections[i].x, cur.y + kDirections[i].y};
                     if (!grid.inside(m) || side[at(m)] != of || steps[at(m)] >= best) continue;
-                    if (strict && !(grid.free(cur, mask) && corners(cur, m) && line(cur, m) && (near(cur, m) || grid.free(m, mask))))
+                    if (strict && !(grid.free(cur, mask) && corners(cur, m) && line(cur, m) &&
+                                    (near(cur, m) || grid.free(m, mask))))
                         continue;
                     next = m;
                     best = steps[at(m)];
