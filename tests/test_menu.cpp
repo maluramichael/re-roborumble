@@ -600,8 +600,8 @@ RE_TEST_DATA(briefing_keeps_the_doors_of_the_gates) {
     check(standing(false) > standing(true), "the doors are in the still scene");
 }
 
-// The pipes at the rim of the pit of B1 have a moving part: the briefing draws it as it rests, as the mission does at its
-// first tick.
+// The pipes at the rim of the pit of B1 have a moving part: the briefing draws it as it rests, as the mission does at
+// its first tick.
 RE_TEST_DATA(briefing_draws_the_resting_moving_parts) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> soft = rr::make_soft_renderer(nullptr);
