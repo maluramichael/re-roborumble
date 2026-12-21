@@ -97,12 +97,12 @@ public:
 
     void draw(int texture, const Vertex* vertices, int count) override {
         const Image& image = textures_[texture];
-        for (int i = 0; i + 2 < count; i += 3) triangle(image, vertices + i, false);
+        for (int i = 0; i + 2 < count; i += 3) triangle(image, vertices + i, false, false);
     }
 
-    void draw_glow(int texture, const Vertex* vertices, int count) override {
+    void draw_glow(int texture, const Vertex* vertices, int count, bool lit) override {
         const Image& image = textures_[texture];
-        for (int i = 0; i + 2 < count; i += 3) triangle(image, vertices + i, true);
+        for (int i = 0; i + 2 < count; i += 3) triangle(image, vertices + i, true, lit);
     }
 
     bool end_frame(Image* readback) override {
@@ -123,7 +123,7 @@ public:
     }
 
 private:
-    void triangle(const Image& image, const Vertex* in, bool glow) {
+    void triangle(const Image& image, const Vertex* in, bool glow, bool shaded) {
         Point p[3];
         for (int i = 0; i < 3; ++i) {
             const double z = in[i].depth > 0 ? 0.5 * kNearDepth / in[i].depth : 0.75;  // depth_value, in double
@@ -154,7 +154,7 @@ private:
         const int bottom = clip(std::max({p[0].y, p[1].y, p[2].y}) + kSub / 2, frame_.height);
         const int64_t b0 = bias(p[1], p[2]), b1 = bias(p[2], p[0]), b2 = bias(p[0], p[1]);
         const uint32_t all = in[0].light & in[1].light & in[2].light & 0xFFFFFF;
-        const bool lit = !glow && all != 0xFFFFFF;
+        const bool lit = (!glow || shaded) && all != 0xFFFFFF;
         const bool flat = ((in[0].light | in[1].light | in[2].light) & 0xFFFFFF) == all;
         // What the edge functions grow by from one column to the next.
         const int64_t s0 = (p[1].y - p[2].y) * kSub, s1 = (p[2].y - p[0].y) * kSub, s2 = (p[0].y - p[1].y) * kSub;

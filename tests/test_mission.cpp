@@ -825,6 +825,10 @@ RE_TEST_DATA(mission_a1_acid_waves) {
     rr::Image above = before, back = pair.at(833 + 128, "wave-961");
     above.pixels.resize(above.pixels.size() * 450 / 480);
     check(differences(above, back) == 0, "and is back after 128 pictures");
+    // The pictures of tools/oracle/scenarios/acid.txt: the counter of the original stood at 683 and 715 there, which
+    // is 811 and 843 of the same wave.
+    pair.at(811, "07-acid");
+    pair.at(843, "08-acid-later");
 }
 
 // A turret of the second mission (11ani): its moving part runs with the ticks, while the wave is the same again.

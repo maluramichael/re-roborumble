@@ -50,7 +50,9 @@ rr::Image scene(rr::Renderer& renderer, int texture, int width, int height) {
     // Glow: two triangles that share a side, one call in Direct3D 9, then one over both, which has to see them.
     const rr::Vertex glow[] = {{10, 10, 0, 0}, {60, 12, 3, 0}, {12, 60, 0, 3}, {60, 12, 3, 0}, {62, 64, 3, 3},
                                {12, 60, 0, 3}, {20, 20, 1, 0}, {70, 30, 3, 1}, {30, 70, 1, 3}};
-    renderer.draw_glow(texture, glow, 9);
+    renderer.draw_glow(texture, glow, 9, false);
+    // The liquids: the same with the light of the corners.
+    renderer.draw_glow(texture, lit, 6, true);
     renderer.end_frame(&out);
     return out;
 }

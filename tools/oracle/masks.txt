@@ -46,3 +46,15 @@ b-br-2 385 129 8 13
 10-a1-tilted 598 300 24 30  # the pointer
 06-a1-start 196 118 250 182  # the vortex of the base turns with the frame counter
 06-a1-start 270 60 105 90  # the diamond over it turns and pulses
+07-acid 8 456 34 20  # "TIP" blinks
+07-acid 56 456 250 20  # HUD: the hint line
+07-acid 396 434 228 18  # HUD: energy bar
+07-acid 526 4 96 20  # HUD: money
+07-acid 543 32 80 80  # HUD: minimap
+07-acid 598 300 24 30  # the pointer
+08-acid-later 8 456 34 20  # "TIP" blinks
+08-acid-later 56 456 250 20  # HUD: the hint line
+08-acid-later 396 434 228 18  # HUD: energy bar
+08-acid-later 526 4 96 20  # HUD: money
+08-acid-later 543 32 80 80  # HUD: minimap
+08-acid-later 598 300 24 30  # the pointer

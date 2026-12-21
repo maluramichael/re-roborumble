@@ -173,7 +173,7 @@ bool flooded(const Ground& ground, int x, int y) {
 
 // The surface of a liquid in a cell: flat, a little below the ground of level 0, waving (ice does not; a wave runs
 // through in 128 pictures) and the brighter the more light its corner gets. A corner on level 0 is the shore and gets
-// the least. The original ORs the colour onto the ground in 16 bit; Direct3D 9 cannot, so both backends add it.
+// the least. The original ORs the colour onto the ground in 16 bit.
 void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int y, int frame) {
     const auto level = [&](int cx, int cy) -> int {
         if (ground.levels.empty() || cx >= ground.width || cy >= ground.height) return 0;
@@ -430,7 +430,7 @@ std::map<uint32_t, size_t> ground_batches(Scene& scene, const Ground& ground, Re
             if (found == liquids.end()) {
                 found = liquids.emplace(ground.liquid[cell], scene.batches.size()).first;
                 Scene::Batch batch = make_batch(renderer, Image{1, 1, {0xFF000000u | ground.liquid[cell]}});
-                batch.adding = true;
+                batch.oring = true;
                 scene.batches.push_back(std::move(batch));
             }
             // ponytail: what stands in a liquid is not tinted; the original draws liquids last of all.
@@ -806,9 +806,9 @@ Built build_batch(const Scene::Batch& batch, const Camera& camera, const View& v
 }
 
 // One pass over a list of vertices of a batch.
-void submit_list(Renderer& renderer, int texture, const std::vector<Vertex>& list, bool glow) {
+void submit_list(Renderer& renderer, int texture, const std::vector<Vertex>& list, bool glow, bool lit) {
     if (glow)
-        renderer.draw_glow(texture, list.data(), static_cast<int>(list.size()));
+        renderer.draw_glow(texture, list.data(), static_cast<int>(list.size()), lit);
     else
         renderer.draw(texture, list.data(), static_cast<int>(list.size()));
 }
@@ -817,10 +817,11 @@ void submit_list(Renderer& renderer, int texture, const std::vector<Vertex>& lis
 
 void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer,
                 bool paired) {
+    glow = glow || batch.oring;
     const Built built = build_batch(batch, camera, view, glow, paired, 0, batch.points.size());
     if (batch.adding) renderer.set_adding(true);
-    submit_list(renderer, batch.texture, built.vertices, glow);
-    submit_list(renderer, batch.half, built.halves, glow);
+    submit_list(renderer, batch.texture, built.vertices, glow, batch.oring);
+    submit_list(renderer, batch.half, built.halves, glow, batch.oring);
     if (batch.adding) renderer.set_adding(false);
 }
 
@@ -834,7 +835,7 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
     for (size_t at = 0; at < count; ++at) {
         const Scene::Batch& batch = scene.batches[at];
         source[at] = &batch;
-        if (flashes.empty() || at >= scene.ground || batch.adding) continue;
+        if (flashes.empty() || at >= scene.ground || batch.adding || batch.oring) continue;
         lit[at] = batch;
         for (Scene::Point& p : lit[at].points)
             for (const Flash& flash : flashes) {
@@ -870,8 +871,9 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
     starts[count] = blocks.size();
     std::atomic<size_t> next{0};
     const auto build = [&](Block& block) {
-        const bool paired = view.pairs && block.batch < scene.ground && !scene.batches[block.batch].adding;
-        block.built = build_batch(*source[block.batch], camera, view, false, paired, block.first, block.end);
+        const Scene::Batch& batch = scene.batches[block.batch];
+        const bool paired = view.pairs && block.batch < scene.ground && !batch.adding && !batch.oring;
+        block.built = build_batch(*source[block.batch], camera, view, batch.oring, paired, block.first, block.end);
         block.ready.store(true, std::memory_order_release);
     };
     const auto work = [&] {
@@ -895,11 +897,11 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
         if (batch.adding) renderer.set_adding(true);
         // All of one texture before the other: where two surfaces lie at one depth the later one wins.
         for (size_t b = starts[at]; b < starts[at + 1]; ++b) {
-            submit_list(renderer, batch.texture, blocks[b]->built.vertices, false);
+            submit_list(renderer, batch.texture, blocks[b]->built.vertices, batch.oring, batch.oring);
             std::vector<Vertex>().swap(blocks[b]->built.vertices);
         }
         for (size_t b = starts[at]; b < starts[at + 1]; ++b) {
-            submit_list(renderer, batch.half, blocks[b]->built.halves, false);
+            submit_list(renderer, batch.half, blocks[b]->built.halves, batch.oring, batch.oring);
             std::vector<Vertex>().swap(blocks[b]->built.halves);
         }
         if (batch.adding) renderer.set_adding(false);

@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "gfx/glow_lit_ps.h"
 #include "gfx/glow_ps.h"
 #include "gfx/light_ps.h"
 #include "gfx/renderer.h"
@@ -118,6 +119,7 @@ public:
                // Shaders and the managed table survive Reset.
                SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kLightShader), shader_.put())) &&
                SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kGlowShader), glow_.put())) &&
+               SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kGlowLitShader), glow_lit_.put())) &&
                create_bits();
     }
 
@@ -202,7 +204,7 @@ public:
 
     // Direct3D 9 cannot combine bits while blending: the shader reads a copy of the frame. A copy and a call for each
     // run of triangles that share no pixel, so that each sees the ones before it as in the software renderer.
-    void draw_glow(int texture, const Vertex* vertices, int count) override {
+    void draw_glow(int texture, const Vertex* vertices, int count, bool lit) override {
         if (count < 3) return;
         const LONG width = static_cast<LONG>(params_.BackBufferWidth);
         const LONG height = static_cast<LONG>(params_.BackBufferHeight);
@@ -216,7 +218,7 @@ public:
         fill(texture, vertices, count);
         device_->SetTexture(0, textures_[texture].get());
         device_->SetTexture(2, bits_.get());
-        device_->SetPixelShader(glow_.get());
+        device_->SetPixelShader((lit ? glow_lit_ : glow_).get());
         device_->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
         const int corners = count - count % 3;
         for (int first = 0, end = 0; first < corners; first = end) {
@@ -326,7 +328,7 @@ private:
     Library library_;
     ComPtr<IDirect3D9> d3d_;
     ComPtr<IDirect3DDevice9> device_;
-    ComPtr<IDirect3DPixelShader9> shader_, glow_;
+    ComPtr<IDirect3DPixelShader9> shader_, glow_, glow_lit_;
     ComPtr<IDirect3DTexture9> bits_, below_;  // below_: a copy of the frame, for the glow
     std::vector<ComPtr<IDirect3DTexture9>> textures_;
     std::vector<std::pair<float, float>> nudges_;  // kTexelNudge in each texture's widths and heights

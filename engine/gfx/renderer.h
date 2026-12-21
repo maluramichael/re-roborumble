@@ -65,8 +65,9 @@ public:
     // Triangle list; count is a multiple of 3. A texel with alpha 0 leaves the pixel alone.
     virtual void draw(int texture, const Vertex* vertices, int count) = 0;
     // The glow of the original (the vortex of a base): as draw(), but the texel is ORed bit by bit into what is there,
-    // both in 16 bit colour, and the depth buffer is tested and left as it is. light is not used.
-    virtual void draw_glow(int texture, const Vertex* vertices, int count) = 0;
+    // both in 16 bit colour, and the depth buffer is tested and left as it is. light is not used, unless lit: then the
+    // texel is first multiplied by the light of the corners as draw() does it (the liquids).
+    virtual void draw_glow(int texture, const Vertex* vertices, int count, bool lit) = 0;
     // Shows the frame in the window and copies it to readback if given.
     virtual bool end_frame(Image* readback) = 0;
 

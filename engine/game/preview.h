@@ -50,7 +50,8 @@ struct Scene {
         // For the triangles that show the texture smaller than it is: a copy of half its size (or texture again).
         int half = 0;
         int width = 1, height = 1;  // of texture, in texels
-        bool adding = false;        // added to what lies below it (liquids)
+        bool adding = false;        // added to what lies below it
+        bool oring = false;         // ORed into what lies below it, in 16 bit colour, lit (liquids)
     };
     std::vector<Batch> batches;
     // The first `ground` batches are the ground: everything after them stands on it and is never hidden by it, as in

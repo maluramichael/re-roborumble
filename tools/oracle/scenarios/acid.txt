@@ -1,0 +1,73 @@
+# The acid pool of the first mission (camera 2000, 1250, ROB-5492): the same steps as mission.txt up to the start, then
+# a click on the mini map. peek writes the picture counter (0x535b30) to game.log, for the wave of the liquids.
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+# The mini map is turned by 180 degrees, a right click on it moves the camera.
+rclick 596 90
+frames 20
+peek 535b30 1
+shot 07-acid
+frames 32
+peek 535b30 1
+shot 08-acid-later
+quit
