@@ -90,7 +90,13 @@ int run(const rr::Options& options) {
     const bool shot = !options.shot.empty();
     double due = 0;  // frames not run yet
 
-    DWORD before = GetTickCount();
+    // One millisecond for the waits below and a clock that does not tick in steps of 15.6 ms (that made the camera
+    // move in jerks: now 0, now 2 frames at once).
+    struct Period {
+        Period() { timeBeginPeriod(1); }
+        ~Period() { timeEndPeriod(1); }
+    } period;
+    auto before = std::chrono::steady_clock::now();
     for (int frame = 1; window.pump() && !game.quit(); ++frame) {
         int width = 0, height = 0;
         window.size(width, height);
@@ -103,11 +109,10 @@ int run(const rr::Options& options) {
             game.input(event);
         }
         const auto started = std::chrono::steady_clock::now();
-        const DWORD now = GetTickCount();
         // A stall does not make the camera jump: at most a quarter of a second is caught up.
-        due =
-            std::min(due + static_cast<int>(now - before) * rr::kFramesPerSecond / 1000.0, rr::kFramesPerSecond / 4.0);
-        before = now;
+        due = std::min(due + std::chrono::duration<double>(started - before).count() * rr::kFramesPerSecond,
+                       rr::kFramesPerSecond / 4.0);
+        before = started;
         while (due >= 1) {
             if (!shot) game.frame();  // a screenshot shows the first picture
             due -= 1;
@@ -128,9 +133,12 @@ int run(const rr::Options& options) {
         }
         if (frame == options.quit_after) break;
         if (shot && frame > 100) return fail(1, "no frame to capture");
-        // A picture that already took long is followed by the next one at once: the wait may last up to 16 ms.
-        const bool late = std::chrono::steady_clock::now() - started >= std::chrono::milliseconds(10);
-        MsgWaitForMultipleObjects(0, nullptr, FALSE, late ? 0 : 10, QS_ALLINPUT);
+        // Up to one frame (16 ms) from the start of this one, less what it took. A picture that waited for the screen
+        // (Present with vertical sync) or took long is followed by the next one at once.
+        const auto spent =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
+        MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(std::max<long long>(0, 16 - spent.count())),
+                                  QS_ALLINPUT);
     }
     return 0;
 }

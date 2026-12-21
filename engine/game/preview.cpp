@@ -1,6 +1,7 @@
 #include "game/preview.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <climits>
 #include <cmath>
@@ -9,6 +10,8 @@
 #include <memory>
 #include <sstream>
 #include <stdexcept>
+#include <thread>
+#include <vector>
 
 #include "assets/map.h"
 #include "assets/mesh.h"
@@ -691,8 +694,16 @@ void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int 
     }
 }
 
-void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer,
-                bool paired) {
+namespace {
+
+// What a batch comes to on screen: its triangles, cut into rows or whole, and the ones of the half size texture.
+struct Built {
+    std::vector<Vertex> vertices, halves;
+};
+
+// Pure: it reads its arguments and nothing else, so batches may be built on several threads at once.
+Built build_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, bool paired,
+                  size_t first_point, size_t end_point) {
     const float tilt = -camera.pitch * kTurn, heading = camera.heading * kTurn, distance = -camera.z;
     const float ct = std::cos(tilt), st = std::sin(tilt), ch = std::cos(heading), sh = std::sin(heading);
     const float focal = view.width * view.scale;
@@ -702,8 +713,9 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
         float right, down, depth, u, v;
         uint32_t light;
     };
-    std::vector<Vertex> vertices, halves;
-    for (size_t i = 0; i + 2 < batch.points.size(); i += 3) {
+    Built built;
+    std::vector<Vertex>&vertices = built.vertices, &halves = built.halves;
+    for (size_t i = first_point; i + 2 < end_point; i += 3) {
         // Five sides add at most five corners to a convex polygon. 19 holds even when rounding makes it concave.
         Seen in[3], out[19], cut[19];
         for (int k = 0; k < 3; ++k) {
@@ -785,30 +797,41 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
             }
         }
     }
-    const auto draw = [&](int texture, const std::vector<Vertex>& list) {
-        if (glow)
-            renderer.draw_glow(texture, list.data(), static_cast<int>(list.size()));
-        else
-            renderer.draw(texture, list.data(), static_cast<int>(list.size()));
-    };
+    return built;
+}
+
+// One pass over a list of vertices of a batch.
+void submit_list(Renderer& renderer, int texture, const std::vector<Vertex>& list, bool glow) {
+    if (glow)
+        renderer.draw_glow(texture, list.data(), static_cast<int>(list.size()));
+    else
+        renderer.draw(texture, list.data(), static_cast<int>(list.size()));
+}
+
+}  // namespace
+
+void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer,
+                bool paired) {
+    const Built built = build_batch(batch, camera, view, glow, paired, 0, batch.points.size());
     if (batch.adding) renderer.set_adding(true);
-    draw(batch.texture, vertices);
-    draw(batch.half, halves);
+    submit_list(renderer, batch.texture, built.vertices, glow);
+    submit_list(renderer, batch.half, built.halves, glow);
     if (batch.adding) renderer.set_adding(false);
 }
 
 void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer,
                 const std::vector<Flash>& flashes) {
     constexpr float kReach = 640;
-    for (size_t at = 0; at < scene.batches.size(); ++at) {
-        if (at == scene.ground) renderer.clear_depth();
+    // What the flashes light is a copy of the batch.
+    const size_t count = scene.batches.size();
+    std::vector<Scene::Batch> lit(count);
+    std::vector<const Scene::Batch*> source(count);
+    for (size_t at = 0; at < count; ++at) {
         const Scene::Batch& batch = scene.batches[at];
-        if (flashes.empty() || at >= scene.ground || batch.adding) {
-            draw_batch(batch, camera, view, false, renderer, view.pairs && at < scene.ground && !batch.adding);
-            continue;
-        }
-        Scene::Batch lit = batch;
-        for (Scene::Point& p : lit.points)
+        source[at] = &batch;
+        if (flashes.empty() || at >= scene.ground || batch.adding) continue;
+        lit[at] = batch;
+        for (Scene::Point& p : lit[at].points)
             for (const Flash& flash : flashes) {
                 const float weight = 1 - std::hypot(p.x - flash.x, p.y - flash.y) / kReach;
                 if (weight <= 0) continue;
@@ -819,8 +842,64 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
                 }
                 p.light = light;
             }
-        draw_batch(lit, camera, view, false, renderer, view.pairs && at < scene.ground);
+        source[at] = &lit[at];
     }
+
+    // The triangles of a batch do not depend on one another, nor do the batches: the cores of the machine build the
+    // vertices in blocks while the calling thread hands the finished ones to the renderer in their order. What is
+    // drawn, and in which order, is what a single thread would draw.
+    constexpr size_t kBlock = 3 * 1024;  // points of a block
+    struct Block {
+        size_t batch, first, end;
+        Built built;
+        std::atomic<bool> ready{false};
+    };
+    std::vector<std::unique_ptr<Block>> blocks;
+    std::vector<size_t> starts(count + 1);
+    for (size_t at = 0; at < count; ++at) {
+        starts[at] = blocks.size();
+        const size_t points = source[at]->points.size();
+        for (size_t first = 0; first < points; first += kBlock)
+            blocks.push_back(std::unique_ptr<Block>(new Block{at, first, std::min(points, first + kBlock), {}}));
+    }
+    starts[count] = blocks.size();
+    std::atomic<size_t> next{0};
+    const auto build = [&](Block& block) {
+        const bool paired = view.pairs && block.batch < scene.ground && !scene.batches[block.batch].adding;
+        block.built = build_batch(*source[block.batch], camera, view, false, paired, block.first, block.end);
+        block.ready.store(true, std::memory_order_release);
+    };
+    const auto work = [&] {
+        for (size_t at; (at = next++) < blocks.size();) build(*blocks[at]);
+    };
+    const unsigned cores = std::max(1u, std::min(std::thread::hardware_concurrency(), 8u));
+    std::vector<std::thread> helpers;
+    for (unsigned i = 1; i < cores && blocks.size() > 1; ++i) helpers.emplace_back(work);
+    for (size_t at = 0; at < count; ++at) {
+        // While a block is not ready the calling thread builds the next one itself instead of waiting.
+        for (size_t b = starts[at]; b < starts[at + 1]; ++b)
+            while (!blocks[b]->ready.load(std::memory_order_acquire)) {
+                const size_t mine = next++;
+                if (mine < blocks.size())
+                    build(*blocks[mine]);
+                else
+                    std::this_thread::yield();
+            }
+        if (at == scene.ground) renderer.clear_depth();
+        const Scene::Batch& batch = scene.batches[at];
+        if (batch.adding) renderer.set_adding(true);
+        // All of one texture before the other: where two surfaces lie at one depth the later one wins.
+        for (size_t b = starts[at]; b < starts[at + 1]; ++b) {
+            submit_list(renderer, batch.texture, blocks[b]->built.vertices, false);
+            std::vector<Vertex>().swap(blocks[b]->built.vertices);
+        }
+        for (size_t b = starts[at]; b < starts[at + 1]; ++b) {
+            submit_list(renderer, batch.half, blocks[b]->built.halves, false);
+            std::vector<Vertex>().swap(blocks[b]->built.halves);
+        }
+        if (batch.adding) renderer.set_adding(false);
+    }
+    for (std::thread& helper : helpers) helper.join();
 }
 
 Image render_preview(const Scene& scene, const Camera& camera, Renderer& renderer) {

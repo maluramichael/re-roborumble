@@ -17,7 +17,11 @@ constexpr float kNearDepth = 10;
 
 // What both backends do alike, so that their pixels are the same. Corners are snapped to 1/16 pixel.
 inline float snap(float v) {
-    return std::floor(v * 16 + 0.5f) / 16;
+    const float t = v * 16 + 0.5f;
+    // floor() is a call in a 32 bit build: a whole number does it for everything a frame holds.
+    if (!(std::fabs(t) < 1e9f)) return std::floor(t) / 16;
+    const int whole = static_cast<int>(t);
+    return static_cast<float>(whole - (t < static_cast<float>(whole))) / 16;
 }
 // The depth buffer value: it grows towards the eye and is kept in 24 bits. Away from 1 a float is finer than one step
 // of that, so surfaces at the same depth get the same value in both backends and the later one wins.

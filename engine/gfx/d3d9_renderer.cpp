@@ -5,6 +5,7 @@
 #include <d3d9.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -253,18 +254,36 @@ public:
 
 private:
     void fill(int texture, const Vertex* vertices, int count) {
-        batch_.clear();
+        // Only grows: what was written before is overwritten, not cleared.
+        if (batch_.size() < static_cast<size_t>(count)) batch_.resize(count);
         const std::pair<float, float> nudge = nudges_[texture];
         const float wide = static_cast<float>(params_.BackBufferWidth);
         const float high = static_cast<float>(params_.BackBufferHeight);
         // Direct3D 9 puts pixel centres on whole coordinates, the interface on halves. rhw is 1 for every vertex: the
         // software renderer of the original maps textures without perspective correction.
-        for (int i = 0; i < count; ++i) {
+        static const std::array<float, 256> level = [] {
+            std::array<float, 256> table{};
+            for (int i = 0; i < 256; ++i) table[i] = static_cast<float>(i) / 255;
+            return table;
+        }();
+        D3dVertex* out = batch_.data();
+        for (int i = 0; i < count; ++i, ++out) {
             const Vertex& v = vertices[i];
-            const auto channel = [&](int shift) { return static_cast<float>(v.light >> shift & 255) / 255; };
-            batch_.push_back({snap(v.x) - 0.5f, snap(v.y) - 0.5f, depth_value(v.depth), 1.0f, v.u + nudge.first,
-                              v.v + nudge.second, snap(v.x) / 2, v.pair, channel(16), channel(8), channel(0),
-                              snap(v.x) / wide, snap(v.y) / high, 1.0f});
+            const float x = snap(v.x), y = snap(v.y);
+            *out = {x - 0.5f,
+                    y - 0.5f,
+                    depth_value(v.depth),
+                    1.0f,
+                    v.u + nudge.first,
+                    v.v + nudge.second,
+                    x / 2,
+                    v.pair,
+                    level[v.light >> 16 & 255],
+                    level[v.light >> 8 & 255],
+                    level[v.light & 255],
+                    x / wide,
+                    y / high,
+                    1.0f};
         }
     }
 

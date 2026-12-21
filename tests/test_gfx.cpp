@@ -125,3 +125,15 @@ RE_TEST(window_background_offscreen) {
     check(MonitorFromWindow(window.handle(), MONITOR_DEFAULTTONULL) == nullptr, "the window is on no screen");
     check(GetForegroundWindow() != window.handle(), "the window is not in the foreground");
 }
+
+// snap() takes a whole number instead of floor(), a call in a 32 bit build: it has to give what floor() gives.
+RE_TEST(snap_rounds_to_sixteenths_like_floor) {
+    size_t wrong = 0;
+    const float edges[] = {0, -0.03125f, 0.03125f, -0.0625f, 0.5f, -0.5f, 1e6f, -1e6f, 1e8f, -1e8f, 3e9f, -3e9f};
+    for (const float v : edges) wrong += rr::snap(v) != std::floor(v * 16 + 0.5f) / 16;
+    for (int i = -40000; i <= 40000; ++i) {
+        const float v = static_cast<float>(i) / 64 + (i % 7) * 0.001f;  // on and between the grid
+        wrong += rr::snap(v) != std::floor(v * 16 + 0.5f) / 16;
+    }
+    check(wrong == 0, "snap() agrees with floor() everywhere");
+}
