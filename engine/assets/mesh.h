@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -51,5 +52,13 @@ Model parse_mesh(const std::vector<uint8_t>& data, const std::vector<uint8_t>& s
 Animation parse_animation(const std::vector<uint8_t>& data);
 // path is a .msh in the archives.
 Model load_model(const PakSet& paks, const std::string& path);
+
+// u and v as the original hands them to its rasteriser, whole texels (rr_soft.exe 0x4078e4, when a model is first
+// drawn): u is cut to hundredths first, then both are rounded to the texel, counted from the tile all of the model lies
+// on. They stay fractions of the texture, now on texel borders. size is width and height of the texture of a material,
+// 0 for one that is not there; a vertex takes the size of the first face that uses it.
+void snap_to_texels(Model& model, const std::function<std::array<int, 2>(const Material&)>& size);
+// load_model, then snap_to_texels with the textures of the materials in folder ("txt/" or "elemtxt/").
+Model load_drawn_model(const PakSet& paks, const std::string& path, const std::string& folder);
 
 }  // namespace rr

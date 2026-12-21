@@ -490,10 +490,11 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         if (found == models.end()) {
             const ObstacleClass& c = type->second;
             Loaded loaded;
-            if (!c.still.empty()) loaded.parts.push_back(load_model(paks, "elements/" + c.still + ".msh"));
+            if (!c.still.empty())
+                loaded.parts.push_back(load_drawn_model(paks, "elements/" + c.still + ".msh", "elemtxt/"));
             // The moving part of an animated class is drawn below; what has nothing else stands as it rests.
             if (c.still.empty() || still_gate) {
-                loaded.parts.push_back(load_model(paks, "elements/" + c.model + ".msh"));
+                loaded.parts.push_back(load_drawn_model(paks, "elements/" + c.model + ".msh", "elemtxt/"));
                 const std::string animation = "elements/" + c.model + ".msa";
                 if (paks.contains(animation)) rest(loaded.parts.back(), parse_animation(paks.read(animation)));
             }
@@ -519,7 +520,8 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         std::shared_ptr<const Moving>& what = moving[type->first];
         if (!what)
             what = std::make_shared<Moving>(
-                Moving{load_model(paks, "elements/" + c.model + ".msh"), parse_animation(paks.read(animation))});
+                Moving{load_drawn_model(paks, "elements/" + c.model + ".msh", "elemtxt/"),
+                       parse_animation(paks.read(animation))});
         if (what->animation.frames.empty()) continue;
         Mover mover{what};
         for (const Material& material : what->model.materials) {

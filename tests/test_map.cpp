@@ -1,3 +1,4 @@
+#include <array>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -147,4 +148,20 @@ RE_TEST_DATA(mesh_reads_all_models) {
     }
     check(models == 244 && animations == 157,
           std::to_string(models) + " models, " + std::to_string(animations) + " animations");
+}
+
+// rr_soft.exe 0x4078e4: u in hundredths first, then u and v rounded to whole texels, counted from the tile of the model.
+RE_TEST(mesh_snaps_to_texels) {
+    const std::string text =
+        "Mesh: box\r\nVertices: 3\r\n"
+        " X: 0 Y: 0 Z: 0 U: 3.66826 V: 0.2 nX: 0 nY: 0 nZ: -1\r\n"
+        " X: 1 Y: 0 Z: 0 U: 3.9 V: 0.5 nX: 0 nY: 0 nZ: -1\r\n"
+        " X: 0 Y: 1 Z: 0 U: 3.7 V: 0.3 nX: 0 nY: 0 nZ: -1\r\n"
+        "Faces: 1\r\n A: 0 B: 1 C: 2 nX: 0 nY: 0 nZ: -1 Smoothing: 0 Material: RUST\r\n";
+    rr::Model m = rr::parse_mesh(bytes(text), bytes("rust,MET3\r\n"));
+    rr::snap_to_texels(m, [](const rr::Material&) { return std::array<int, 2>{256, 128}; });
+    const auto& v = m.objects[0].vertices;
+    // u 3.66826 is 3.66 in hundredths, the model lies on tile 3 of u and 0 of v: (3.66 - 3) * 256 = 168.96 -> 169.
+    check(v[0].u == 937.0f / 256 && v[1].u == 998.0f / 256 && v[2].u == 947.0f / 256, "u on whole texels");
+    check(v[0].v == 102.0f / 128 && v[1].v == 0.5f && v[2].v == 90.0f / 128, "v on whole texels");
 }

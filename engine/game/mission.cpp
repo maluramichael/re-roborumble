@@ -155,7 +155,7 @@ void Mission::sync_bases() {
 
 Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& model, const std::string& animation,
                                          float scale, int level) const {
-    const Model mesh = load_model(paks, model + ".msh");
+    const Model mesh = load_drawn_model(paks, model + ".msh", "txt/");
     const Animation moves = parse_animation(paks.read(animation));
     if (mesh.materials.empty() || moves.frames.empty()) throw std::runtime_error(model + ": nothing to draw");
 

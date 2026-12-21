@@ -1,11 +1,13 @@
 #include "assets/mesh.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
 
 #include "assets/text.h"
+#include "assets/texture.h"
 
 namespace rr {
 namespace {
@@ -220,6 +222,53 @@ std::array<float, 3> frame_vertex(const MeshObject& part, const std::array<float
 Model load_model(const PakSet& paks, const std::string& path) {
     const std::string sidecar = path.substr(0, path.rfind('.')) + ".txt";
     return parse_mesh(paks.read(path), paks.contains(sidecar) ? paks.read(sidecar) : std::vector<uint8_t>());
+}
+
+void snap_to_texels(Model& model, const std::function<std::array<int, 2>(const Material&)>& size) {
+    // u in hundredths, rounded down but for the ties (0x407aa3: round(u * 100 - 0.5) * 0.01, stored as float).
+    for (MeshObject& object : model.objects)
+        for (MeshVertex& v : object.vertices)
+            v.u = static_cast<float>(std::nearbyint(static_cast<double>(v.u) * 100.0 - 0.5) * 0.01);
+    // The tile of the whole model, when it lies on one (0x407b33): the integer part of the smallest and the largest.
+    double low_u = 1e9, low_v = 1e9, high_u = -1e9, high_v = -1e9;
+    for (const MeshObject& object : model.objects)
+        for (const MeshVertex& v : object.vertices) {
+            low_u = std::min<double>(low_u, v.u);
+            high_u = std::max<double>(high_u, v.u);
+            low_v = std::min<double>(low_v, v.v);
+            high_v = std::max<double>(high_v, v.v);
+        }
+    const auto tile = [](double x) { return std::nearbyint(x - 0.4999999); };
+    double base_u = 0, base_v = 0;
+    if (tile(low_u) == tile(high_u) && tile(low_v) == tile(high_v)) base_u = tile(low_u), base_v = tile(low_v);
+
+    for (MeshObject& object : model.objects) {
+        std::vector<bool> done(object.vertices.size());
+        for (const Face& face : object.faces) {
+            if (face.material >= model.materials.size()) continue;
+            const std::array<int, 2> texels = size(model.materials[face.material]);
+            if (texels[0] <= 0 || texels[1] <= 0) continue;
+            for (const uint16_t index : face.vertex) {
+                if (done[index]) continue;
+                done[index] = true;
+                MeshVertex& v = object.vertices[index];
+                // The texel, 0x407c41: (u - tile) * width and (v - tile) * height, rounded to even on a tie.
+                v.u = static_cast<float>((std::nearbyint((v.u - base_u) * texels[0]) + base_u * texels[0]) / texels[0]);
+                v.v = static_cast<float>((std::nearbyint((v.v - base_v) * texels[1]) + base_v * texels[1]) / texels[1]);
+            }
+        }
+    }
+}
+
+Model load_drawn_model(const PakSet& paks, const std::string& path, const std::string& folder) {
+    Model model = load_model(paks, path);
+    snap_to_texels(model, [&](const Material& material) -> std::array<int, 2> {
+        const std::string file = folder + material.texture + ".3df";
+        if (material.texture.empty() || !paks.contains(file)) return {0, 0};
+        const Image image = decode_3df(paks.read(file));
+        return {image.width, image.height};
+    });
+    return model;
 }
 
 }  // namespace rr
