@@ -45,7 +45,7 @@ I: Nuke nimmt der Basis etwa 25 % einer Energiestufe (nicht verifiziert).
 |---|---|---|---|
 | 2-Legs | langsam, schwach gepanzert | 2-Legs | etwas besser als das Gegenstück |
 | Heavy 4-Legs | stärker, watet durch Flachwasser | Spider Legs | langsamer als 2-Legs, gut gepanzert |
-| Kangaroo | kurze Sprünge, Anlaufzeit, keine Tunnel | Teleporter | kurze Sprünge, dabei kein Feuer (I: max. 2 Felder) |
+| Kangaroo | kurze Sprünge, Anlaufzeit, keine Tunnel | Teleporter | kurze Sprünge, dabei kein Feuer (I: max. 2 Felder, Exe: Sprünge von 2 und 3 Zellen) |
 | Caterpillar | sehr stark gepanzert, langsam | Jet-Pack | hüpft über Kleines, nicht über Wasser oder Säure |
 | 4-Tires | schnell, leicht gepanzert, billig | Jet-Car | sehr schnell, leicht gepanzert |
 | Amphibian | Land und Wasser | Hovercraft | Land, Wasser, Säure |

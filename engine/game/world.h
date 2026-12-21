@@ -74,6 +74,10 @@ constexpr int kForceField = 6;  // the head that fires nothing but puts up beams
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
 
+// How a class of legs gets from cell to cell: the kangaroo hops and the teleporter jumps (rr_soft.exe 0x442560, the
+// classes of reflux.ini); all others walk.
+Reach reach_of(int legs);
+
 struct Robot {
     int player, weapon, legs, booster;  // booster -1: none
     float x, y;                         // 200 to a cell
@@ -84,6 +88,8 @@ struct Robot {
     }
     int heading = 0;  // 256 to a turn: 0 along x, 64 along y
     int stride = 0;   // of the legs' animation, in half frames: two a step, one a turn
+    int hop = 0;      // of a kangaroo or teleporter: the tick of its step, 0 while it stands
+    float hop_speed = 0;  // of a kangaroo: what it flies a tick, once the legs are off the ground
 
     // The way it walks: the goal first. `next` is the cell of it walked to, -1 while the robot stands.
     std::vector<Tile> route{};
@@ -401,6 +407,10 @@ private:
     float wave_start_ = 0, wave_end_ = 0, wave_unit_ = 0;  // unit: world units of the ring per scale
     std::array<float, kParts> walk_speed_{};
     std::array<int, kParts> turn_speed_{};
+    // adjust.ini kangaroo_frame_count, kangaroo_start and kangaroo_end: the ticks of a hop, and when it is in the air.
+    struct {
+        int frames = 129, start = 67, end = 93;
+    } hop_;
     Grid grid_;
     std::vector<int> occupant_;  // per cell the robot on it, -1 without
     std::vector<Robot> robots_;

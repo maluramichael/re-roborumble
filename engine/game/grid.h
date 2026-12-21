@@ -17,6 +17,7 @@ struct Tile {
 
 // Flags of a cell, the values of the original. Legs walk on a cell if their mask and its flags share no bit.
 constexpr uint32_t kTaken = 0x1;         // something stands on it
+constexpr uint32_t kTall = 0x20;         // a wall or tunnel too tall to jump over (kangaroo)
 constexpr uint32_t kCornerPiece = 0x40;  // a pipe bend: a diagonal step past it does not go round it
 constexpr uint32_t kWater = 0x8000;      // any depth; 0x10000, 0x20000 and 0x1000000 are depth 2, 3 and more
 constexpr uint32_t kAcid = 0x100000;
@@ -57,8 +58,15 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
 // two searches meet but the way between them cannot be read back.
 std::vector<Tile> straight_line(const Grid& grid, Tile from, Tile to);
 
+// How legs get from cell to cell: by single steps, or also by jumps of two and three cells along an axis. The kangaroo
+// jumps over everything but tall walls and has to stand on a cell it jumps from, the teleporter over everything.
+enum class Reach { kWalk, kHop, kTeleport };
+
+// Whether a cell strictly between the two cells of a straight jump is a tall wall.
+bool wall_between(const Grid& grid, Tile from, Tile to);
+
 // The way from `from` to `to` for legs that stay off every cell with a bit of `mask`: the goal first, `from` last.
 // Empty if there is none. `to` itself must be free. A way it cannot read back gives the straight line.
-std::vector<Tile> find_path(const Grid& grid, uint32_t mask, Tile from, Tile to);
+std::vector<Tile> find_path(const Grid& grid, uint32_t mask, Tile from, Tile to, Reach reach = Reach::kWalk);
 
 }  // namespace rr

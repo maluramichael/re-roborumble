@@ -431,3 +431,132 @@ RE_TEST_DATA(a1_is_won_and_lost) {
         }
     }
 }
+
+namespace {
+
+// 11 by 5 with a border, a strip of `width` columns of `kind` from x = 4 and nothing else.
+rr::Grid strip_grid(uint32_t kind, int width) {
+    rr::Grid grid{11, 5, std::vector<uint32_t>(55, 0)};
+    for (int i = 0; i < 11; ++i)
+        for (const rr::Tile t : {rr::Tile{i, 0}, rr::Tile{i, 4}}) grid.at(t) = 0x2800011;
+    for (int i = 0; i < 5; ++i)
+        for (const rr::Tile t : {rr::Tile{0, i}, rr::Tile{10, i}}) grid.at(t) = 0x2800011;
+    for (int y = 1; y < 4; ++y)
+        for (int x = 4; x < 4 + width; ++x) grid.at({x, y}) = kind;
+    return grid;
+}
+
+// The longest jump of a way, 1 if it only walks.
+int longest_move(const std::vector<rr::Tile>& way) {
+    int longest = 1;
+    for (size_t i = 1; i < way.size(); ++i)
+        longest = std::max({longest, std::abs(way[i].x - way[i - 1].x), std::abs(way[i].y - way[i - 1].y)});
+    return longest;
+}
+
+}  // namespace
+
+// rr_soft.exe 0x4def00 and 0x4d7a90: the kangaroo and the teleporter search with eight more neighbours, the jumps of
+// two and three cells along an axis.
+RE_TEST(kangaroo_and_teleporter_jump_over_what_walkers_cannot) {
+    const uint32_t kangaroo = rr::legs_mask(2) & ~rr::kTaken, teleporter = rr::legs_mask(9) & ~rr::kTaken;
+    const auto find = [](const rr::Grid& grid, uint32_t mask, rr::Reach reach) {
+        return rr::find_path(grid, mask, {2, 2}, {8, 2}, reach);
+    };
+    // Acid, two cells wide: a jump of three covers it, from the cell before to the one behind.
+    const rr::Grid acid = strip_grid(rr::kAcid, 2);
+    check(find(acid, kangaroo, rr::Reach::kWalk).empty(), "the kangaroo walks no way over acid");
+    const std::vector<rr::Tile> hop = find(acid, kangaroo, rr::Reach::kHop);
+    check(!hop.empty() && hop.front() == rr::Tile{8, 2} && hop.back() == rr::Tile{2, 2}, "it jumps over acid");
+    check(longest_move(hop) == 3, "in one jump of three");
+    const std::vector<rr::Tile> beam = find(acid, teleporter, rr::Reach::kTeleport);
+    check(!beam.empty() && longest_move(beam) == 3, "and the teleporter too");
+    // Three wide is too far for both.
+    const rr::Grid wide = strip_grid(rr::kAcid, 3);
+    check(find(wide, kangaroo, rr::Reach::kHop).empty() && find(wide, teleporter, rr::Reach::kTeleport).empty(),
+          "a jump of four is too long");
+    // A tall wall stops the kangaroo, which flies over everything else, but not the teleporter.
+    const rr::Grid wall = strip_grid(0x8800021, 1);
+    check(find(wall, kangaroo, rr::Reach::kHop).empty(), "a tall wall stops the kangaroo");
+    const std::vector<rr::Tile> through = find(wall, teleporter, rr::Reach::kTeleport);
+    check(!through.empty() && longest_move(through) > 1, "the teleporter goes over it");
+    // A wall that is not tall (a pipe: taken and static, without the bit 0x20) does not stop a hop.
+    const rr::Grid pipe = strip_grid(0x800001, 1);
+    const std::vector<rr::Tile> over = find(pipe, kangaroo, rr::Reach::kHop);
+    check(!over.empty() && longest_move(over) > 1, "the kangaroo jumps over a pipe");
+    // The kangaroo must stand on a free cell to jump from it (0x4def00), the teleporter need not.
+    rr::Grid wet = strip_grid(rr::kAcid, 2);
+    for (int y = 1; y < 4; ++y) wet.at({3, y}) = rr::kAcid;
+    check(rr::find_path(wet, kangaroo, {3, 2}, {6, 2}, rr::Reach::kHop).empty(), "the kangaroo jumps from a free cell");
+    check(!rr::find_path(wet, teleporter, {3, 2}, {6, 2}, rr::Reach::kTeleport).empty(), "the teleporter from any");
+    check(rr::wall_between(wall, {3, 2}, {5, 2}) && !rr::wall_between(wall, {3, 2}, {4, 2}), "cells strictly between");
+    check(!rr::wall_between(wall, {5, 2}, {7, 2}) && !rr::wall_between(pipe, {3, 2}, {5, 2}), "only tall ones count");
+    // A walker never jumps.
+    check(longest_move(rr::find_path(strip_grid(0, 3), kangaroo, {2, 2}, {8, 2})) == 1, "walkers take single steps");
+}
+
+// rr_soft.exe 0x44e8f0: the jet pack tests the height map once more, against max_jetpack_obstacle_height, but that is
+// 0 in adjust.ini and the map never rises above 0, so the test never stops it and the mask decides alone.
+RE_TEST_DATA(the_jet_pack_has_no_limit_but_its_mask) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const auto adjust = rr::ini_values(paks.read("adjust.ini"));
+    check(std::atof(adjust.at("max_jetpack_obstacle_height").c_str()) == 0, "the limit of the height map is 0");
+    check(rr::reach_of(10) == rr::Reach::kWalk, "the jet pack walks like the others");
+    check(rr::legs_mask(10) == 0xb538000, "with its own mask");
+}
+
+// rr_soft.exe 0x44ce70: a hop of the kangaroo takes kangaroo_frame_count (129) ticks; it is in the air from tick 67 to 92
+// and flies the 400 units of a jump of two cells then.
+RE_TEST_DATA(a_kangaroo_hops_through_the_air_for_26_of_129_ticks) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t robot = world.place(0, 0, 2, {35, 2});
+    const float x0 = 35 * 200 + 100;
+    check(world.move(robot, {37, 2}), "has a way");
+    check(world.robots()[robot].route.size() == 2, "in one jump");
+    int ticks = 0;
+    float before = x0, after = x0;
+    bool held = false, released = false;
+    do {
+        world.tick();
+        ++ticks;
+        const rr::Robot& r = world.robots()[robot];
+        if (ticks == 66) before = r.x, held = (world.grid().at({35, 2}) & rr::kRobot) != 0;
+        if (ticks == 67) released = (world.grid().at({35, 2}) & rr::kRobot) == 0;
+        if (ticks == 92) after = r.x;
+    } while (world.robots()[robot].next >= 0 && ticks < 400);
+    const rr::Robot& r = world.robots()[robot];
+    check(ticks == 129, "129 ticks");
+    check(before == x0, "on the ground until tick 66");
+    check(std::fabs(after - (x0 + 400)) < 1.0f, "in the air ends with tick 92");
+    check(held && released, "the cell it left is held until tick 66 and free from tick 67");
+    check(tile_of(r) == rr::Tile{37, 2} && std::fabs(r.x - (x0 + 400)) < 1.0f, "stands on the cell it jumped to");
+    check(!r.stepping && r.hop == 0, "and ready for the next step");
+}
+
+// rr_soft.exe 0x44df00: a teleporter is gone for 90 ticks, then stands on the cell it goes to; 90 ticks later the
+// step is over. Both cells are taken all the while.
+RE_TEST_DATA(a_teleporter_goes_after_90_ticks_and_is_done_after_180) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t robot = world.place(0, 0, 9, {35, 2});
+    const float x0 = 35 * 200 + 100, y0 = 2 * 200 + 100;
+    check(world.move(robot, {37, 2}), "has a way");
+    int ticks = 0;
+    bool still = true, both = true, there = false;
+    do {
+        world.tick();
+        ++ticks;
+        const rr::Robot& r = world.robots()[robot];
+        if (ticks < 90) still &= r.x == x0 && r.y == y0;
+        if (ticks == 90) there = r.x == x0 + 400 && r.y == y0;
+        if (ticks == 50 || ticks == 150)
+            both &= (world.grid().at({35, 2}) & rr::kRobot) != 0 && (world.grid().at({37, 2}) & rr::kRobot) != 0;
+    } while (world.robots()[robot].next >= 0 && ticks < 400);
+    check(still, "it does not move for 89 ticks");
+    check(there, "tick 90 puts it on the new cell");
+    check(both, "both cells are taken");
+    check(ticks == 180, "the step takes 180 ticks");
+    check((world.grid().at({35, 2}) & rr::kRobot) == 0 && (world.grid().at({37, 2}) & rr::kRobot) != 0,
+          "only the new cell stays taken");
+}

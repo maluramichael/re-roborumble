@@ -1,6 +1,7 @@
 // The path finder of the original (npath.cpp), written anew: a best-first search from both ends over eight directions,
 // the two half ways read back over the step counts, and zigzags straightened. The order of the directions and of
-// equal entries in the queues decides between ways of the same length, so both are kept.
+// equal entries in the queues decides between ways of the same length, so both are kept. The kangaroo and the
+// teleporter have their own copies of it in the original, which add eight jumps of two and three cells.
 #include <algorithm>
 #include <cstdlib>
 
@@ -9,7 +10,9 @@
 namespace rr {
 namespace {
 
-constexpr Tile kDirections[8] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-1, -1}, {-1, 1}, {1, -1}, {1, 1}};
+// rr_soft.exe 0x530cb0 (kangaroo) and 0x530d30 (teleporter): the first eight are the steps, the rest the jumps.
+constexpr Tile kDirections[16] = {{0, -1}, {0, 1},  {-1, 0}, {1, 0}, {-1, -1}, {-1, 1}, {1, -1}, {1, 1},
+                                  {0, -2}, {0, 2},  {-2, 0}, {2, 0}, {0, -3},  {0, 3},  {-3, 0}, {3, 0}};
 constexpr int kStartSide = 1, kGoalSide = 2;
 constexpr int kQueueLimit = 2000;
 
@@ -53,18 +56,40 @@ private:
 struct Search {
     const Grid& grid;
     const uint32_t mask;
+    const Reach reach;
     const Tile start, goal;
+    const int directions;
     std::vector<int> steps;
     std::vector<uint8_t> side, way;
 
-    Search(const Grid& g, uint32_t m, Tile from, Tile to)
-        : grid(g), mask(m), start(from), goal(to), steps(g.flags.size()), side(g.flags.size()), way(g.flags.size()) {}
+    Search(const Grid& g, uint32_t m, Reach r, Tile from, Tile to)
+        : grid(g),
+          mask(m),
+          reach(r),
+          start(from),
+          goal(to),
+          directions(r == Reach::kWalk ? 8 : 16),
+          steps(g.flags.size()),
+          side(g.flags.size()),
+          way(g.flags.size()) {}
 
     int at(Tile t) const { return t.y * grid.width + t.x; }
 
     // A diagonal step must not cut through the cells at its sides.
     bool corners(Tile a, Tile b) const {
         return a.x == b.x || a.y == b.y || (grid.passes({a.x, b.y}, mask) && grid.passes({b.x, a.y}, mask));
+    }
+
+    static bool near(Tile a, Tile b) { return std::abs(a.x - b.x) < 2 && std::abs(a.y - b.y) < 2; }
+
+    // The line of a jump: the kangaroo is stopped by a tall wall between the cells, the teleporter by nothing.
+    bool line(Tile a, Tile b) const { return reach == Reach::kTeleport || near(a, b) || !wall_between(grid, a, b); }
+
+    // Whether the way from `a` to the free cell `b` is open: a step must not cut a corner. The kangaroo has to stand
+    // on a cell it jumps from, but the teleporter does not.
+    bool can(Tile a, Tile b) const {
+        if (!grid.free(b, mask) || !corners(a, b) || !line(a, b)) return false;
+        return reach != Reach::kHop || near(a, b) || grid.free(a, mask);
     }
 
     // Marks the cells from `from` back to the end of one side, always the neighbour with the fewest steps.
@@ -75,10 +100,11 @@ struct Search {
             Tile next = cur;
             for (const bool strict : {true, false}) {
                 int best = steps[at(cur)];
-                for (const Tile d : kDirections) {
-                    const Tile m{cur.x + d.x, cur.y + d.y};
+                for (int i = 0; i < directions; ++i) {
+                    const Tile m{cur.x + kDirections[i].x, cur.y + kDirections[i].y};
                     if (!grid.inside(m) || side[at(m)] != of || steps[at(m)] >= best) continue;
-                    if (strict && !(grid.free(cur, mask) && corners(cur, m))) continue;
+                    if (strict && !(grid.free(cur, mask) && corners(cur, m) && line(cur, m) && (near(cur, m) || grid.free(m, mask))))
+                        continue;
                     next = m;
                     best = steps[at(m)];
                 }
@@ -97,9 +123,10 @@ struct Search {
             way[at(cur)] = 0;
             if (cur == start) return true;
             std::vector<Tile> next;
-            for (const Tile d : kDirections) {
-                const Tile n{cur.x + d.x, cur.y + d.y};
-                if (grid.inside(n) && way[at(n)] && corners(cur, n) && (grid.free(n, mask) || grid.free(cur, mask)))
+            for (int i = 0; i < directions; ++i) {
+                const Tile n{cur.x + kDirections[i].x, cur.y + kDirections[i].y};
+                if (grid.inside(n) && way[at(n)] && corners(cur, n) && line(cur, n) &&
+                    (grid.free(n, mask) || grid.free(cur, mask)))
                     next.push_back(n);
             }
             if (next.size() == 1) {
@@ -145,9 +172,9 @@ struct Search {
                 // A cell on the border is dropped and the turn starts again at the start's side.
                 if (cur.x < 1 || cur.y < 1 || cur.x >= grid.width - 1 || cur.y >= grid.height - 1) break;
                 const Tile aim = of == kStartSide ? goal : start;
-                for (const Tile d : kDirections) {
-                    const Tile n{cur.x + d.x, cur.y + d.y};
-                    if (!grid.inside(n) || !grid.free(n, mask) || !corners(cur, n)) continue;
+                for (int i = 0; i < directions; ++i) {
+                    const Tile n{cur.x + kDirections[i].x, cur.y + kDirections[i].y};
+                    if (!grid.inside(n) || !can(cur, n)) continue;
                     if (side[at(n)] != 0 && side[at(n)] != of) return join(cur, n, of);
                     if (side[at(n)] == of && steps[at(cur)] + 1 >= steps[at(n)]) continue;
                     side[at(n)] = static_cast<uint8_t>(of);
@@ -160,14 +187,18 @@ struct Search {
     }
 };
 
-// Where the outer two of three cells share a line and the middle one leaves it, the middle one moves onto it.
-void straighten(const Grid& grid, uint32_t mask, std::vector<Tile>& route) {
+// Where the outer two of three cells share a line and the middle one leaves it, the middle one moves onto it. The
+// jumpers do so only if both of their new moves are open.
+void straighten(const Search& search, std::vector<Tile>& route) {
+    const Grid& grid = search.grid;
+    const uint32_t mask = search.mask;
     for (size_t i = 0; i + 2 < route.size(); ++i) {
         const Tile a = route[i], b = route[i + 1], c = route[i + 2];
         Tile n{-1, -1};
         if (a.x == c.x && a.x != b.x) n = {a.x, b.y};
         if (a.y == c.y && a.y != b.y) n = {b.x, a.y};
-        if (n.x >= 0 && grid.free(n, mask) && grid.free(a, mask)) route[i + 1] = n;
+        if (n.x < 0 || !grid.free(n, mask) || !grid.free(a, mask)) continue;
+        if (search.reach == Reach::kWalk || (search.can(a, n) && search.can(n, c))) route[i + 1] = n;
     }
 }
 
@@ -192,10 +223,20 @@ std::vector<Tile> straight_line(const Grid& grid, Tile from, Tile to) {
     return line;
 }
 
-std::vector<Tile> find_path(const Grid& grid, uint32_t mask, Tile from, Tile to) {
+bool wall_between(const Grid& grid, Tile from, Tile to) {
+    // The jumps run along one axis; a line that does not has no cells between.
+    if (from.x != to.x && from.y != to.y) return false;
+    const int dx = (to.x > from.x) - (to.x < from.x), dy = (to.y > from.y) - (to.y < from.y);
+    for (Tile t{from.x + dx, from.y + dy}; t != to; t = {t.x + dx, t.y + dy})
+        if (grid.inside(t) && (grid.at(t) & kTall) != 0) return true;
+    return false;
+}
+
+std::vector<Tile> find_path(const Grid& grid, uint32_t mask, Tile from, Tile to, Reach reach) {
     if (from == to) return {to};
-    std::vector<Tile> route = Search(grid, mask, from, to).run();
-    straighten(grid, mask, route);
+    Search search(grid, mask, reach, from, to);
+    std::vector<Tile> route = search.run();
+    straighten(search, route);
     return route;
 }
 

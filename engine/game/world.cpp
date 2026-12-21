@@ -16,6 +16,8 @@ namespace {
 
 constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
+// The teleporter (rr_soft.exe 0x44df00): it is gone for 90 ticks, stands on the new cell for 90 more.
+constexpr int kTeleportJump = 90, kTeleportEnd = 180;
 constexpr int kHuman = 0;
 
 // The bonuses of Red Star 3, set by its code (0x4f76d0).
@@ -115,6 +117,11 @@ uint32_t legs_mask(int legs) {
     return kMasks[legs];
 }
 
+Reach reach_of(int legs) {
+    constexpr int kKangaroo = 2, kTeleporter = 9;
+    return legs == kKangaroo ? Reach::kHop : legs == kTeleporter ? Reach::kTeleport : Reach::kWalk;
+}
+
 ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini) {
     ProductionRules rules;
     for (int i = 0; i < kParts; ++i) {
@@ -141,6 +148,10 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     legs_ = offered(setup.legs);
 
     rules_ = parse_production_rules(paks.read("reflux.ini"), paks.read("adjust.ini"));
+    const std::map<std::string, std::string> adjust_ini = ini_values(paks.read("adjust.ini"));
+    hop_.frames = number(adjust_ini, "kangaroo_frame_count", "adjust.ini");
+    hop_.start = number(adjust_ini, "kangaroo_start", "adjust.ini");
+    hop_.end = number(adjust_ini, "kangaroo_end", "adjust.ini");
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
     for (int i = 0; i < kParts; ++i) {
         const auto values = ini_values(reflux, "Legs" + std::to_string(i));
@@ -277,7 +288,9 @@ void World::update(int robot) {
     if (self.player == kHuman && invented(kSelfRepair) && ticks_ > self.hurt_at + 1800)
         self.hp = std::min(self.hp + 20, self.max_hp);
     pick_up(robot);
-    if (soaks(self)) return hurt(robot, acid_damage_, static_cast<size_t>(-1));
+    // A kangaroo in the air is over the water and acid it jumps across.
+    const bool flying = self.stepping && reach_of(self.legs) == Reach::kHop && self.hop >= hop_.start && self.hop < hop_.end;
+    if (!flying && soaks(self)) return hurt(robot, acid_damage_, static_cast<size_t>(-1));
     if (self.weapon == kForceField) link(robot);
     // 0x439f80: strong oil holds a robot altogether, its head spins and it takes a little damage.
     if (oiled(self, true)) {
@@ -289,7 +302,8 @@ void World::update(int robot) {
     Robot& r = robots_[robot];
     // The timer of an order runs only while the robot is under way.
     if (r.next < 0) r.rethink = 0;
-    if (r.rethink > 0) {
+    // A hop or a teleport is not broken off by it.
+    if (r.rethink > 0 && !(r.stepping && reach_of(r.legs) != Reach::kWalk)) {
         --r.rethink;
         if (r.rethink == 0 && !plan(robot, r.target, false)) stop(robot);
     }
@@ -356,7 +370,15 @@ void World::unmark(int robot) {
 
 // Ends the walk where the robot is.
 void World::stop(int robot) {
+    Robot& r = robots_[robot];
     unmark(robot);
+    // ponytail: the original finishes a hop or a teleport first; here it ends at once on the cell it goes to.
+    const Reach reach = reach_of(r.legs);
+    if (r.stepping && r.hop > 0 && (reach == Reach::kHop || (reach == Reach::kTeleport && r.hop >= kTeleportJump))) {
+        r.x = r.step[2].x * kCell + 100;
+        r.y = r.step[2].y * kCell + 100;
+    }
+    r.hop = 0;
     robots_[robot].stepping = false;
     robots_[robot].next = -1;
     mark(robot);
@@ -413,7 +435,7 @@ bool World::plan(int robot, Tile to, bool avoid_robots) {
             for (const int x : {to.x - ring, to.x + ring})
                 for (int y = to.y - ring + 1; y < to.y + ring; ++y) take(x, y, false);
         }
-        if (found) route = find_path(grid_, avoid_robots ? mask | kRobot : mask & ~kTaken, here, goal);
+        if (found) route = find_path(grid_, avoid_robots ? mask | kRobot : mask & ~kTaken, here, goal, reach_of(r.legs));
         if (grid_.free(to, mask)) break;  // the same search again
     }
     mark(robot);
@@ -510,6 +532,7 @@ void World::turn(Robot& robot, float x, float y, int times) const {
 int World::step(int robot, Tile to) {
     Robot& r = robots_[robot];
     const uint32_t mask = legs_mask(r.legs);
+    const Reach reach = reach_of(r.legs);
     const float x = to.x * kCell + 100, y = to.y * kCell + 100;
     const int turns = turn_speed_[r.legs] * (r.boosted(kTurnBooster) ? 3 : 1);
     const auto near = [&] { return std::fabs(x - r.x) < 30 && std::fabs(y - r.y) < 30; };
@@ -518,7 +541,10 @@ int World::step(int robot, Tile to) {
     if (!r.stepping) {
         turn(r, x, y, near() ? 0 : turns);
         const Tile from = tile_of(r);
+        const bool jump = std::abs(to.x - from.x) > 1 || std::abs(to.y - from.y) > 1;
         bool clear = grid_.free(to, mask);
+        // The kangaroo is stopped by a tall wall on the way (0x44d4b0), not by what else lies there.
+        if (clear && jump && reach == Reach::kHop) clear = !wall_between(grid_, from, to);
         if (clear && from.x != to.x && from.y != to.y) {
             clear = grid_.passes({to.x, from.y}, mask) && grid_.passes({from.x, to.y}, mask);
             // Nor across the step of a walking robot: the same one on two cells that meet at a corner of `to`.
@@ -537,15 +563,50 @@ int World::step(int robot, Tile to) {
         unmark(robot);
         const Tile corner{to.x, from.y};
         r.step = {from, grid_.at(corner) & kCornerPiece ? to : corner, to};
+        // A hop or a teleport holds the cell left and the one it goes to, nothing in between.
+        if (jump || reach == Reach::kTeleport) r.step = {from, to, to};
         r.stepping = true;
         r.waited = 0;
+        r.hop = 0;
+        r.hop_speed = std::hypot(x - r.x, y - r.y) / static_cast<float>(hop_.end - hop_.start);
         ++r.steps;
         mark(robot);
     }
 
+    const auto land = [&] {
+        unmark(robot);
+        r.stepping = false;
+        r.hop = 0;
+        mark(robot);
+        return 1;
+    };
     const int times = near() ? 0 : turns;
     turn(r, x, y, times);
-    if (times == 0 || angle_between(r.heading, angle(x - r.x, y - r.y)) < 2) {
+    if (reach == Reach::kTeleport) {
+        for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
+            if (++r.hop == kTeleportJump) r.x = x, r.y = y;
+            if (r.hop >= kTeleportEnd) return land();
+        }
+        return 0;
+    }
+    if (times == 0 || angle_between(r.heading, angle(x - r.x, y - r.y)) < 2 || (reach == Reach::kHop && r.hop > 0)) {
+        if (reach == Reach::kHop) {
+            // The legs are off the ground from tick `start` to `end` of the hop (0x44ce70).
+            for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
+                if (++r.hop >= hop_.frames) return land();
+                if (r.hop == hop_.start && r.step[0] != r.step[2]) {
+                    unmark(robot);
+                    r.step = {r.step[2], r.step[2], r.step[2]};
+                    mark(robot);
+                }
+                if (r.hop >= hop_.start && r.hop < hop_.end) {
+                    r.x += r.hop_speed * static_cast<float>(std::cos(r.heading * kHalfTurn / 128));
+                    r.y += r.hop_speed * static_cast<float>(std::sin(r.heading * kHalfTurn / 128));
+                }
+            }
+            r.stride += 2;
+            return 0;
+        }
         const bool wet = (grid_.at(tile_of(r)) & kWater) != 0;
         // In oil of others it creeps (0x449820).
         const float speed = walk_speed_[r.legs] * (oiled(r, false) ? 0.01f : wet ? 0.5f : 1);
