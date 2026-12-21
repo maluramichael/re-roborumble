@@ -113,6 +113,7 @@
   "shop_slot_machine_changes_the_price",
   "shop_upgrade_and_invention_are_bought_by_input_and_survive_the_saved_game",
   "slot_machine_counts_alike_and_runs_twice",
+  "snap_rounds_to_sixteenths_like_floor",
   "standing_robots_make_room_in_turn",
   "straight_line_ends_before_the_first_taken_cell",
   "texture_decodes_all",
