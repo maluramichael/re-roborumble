@@ -519,9 +519,8 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
             continue;
         std::shared_ptr<const Moving>& what = moving[type->first];
         if (!what)
-            what = std::make_shared<Moving>(
-                Moving{load_drawn_model(paks, "elements/" + c.model + ".msh", "elemtxt/"),
-                       parse_animation(paks.read(animation))});
+            what = std::make_shared<Moving>(Moving{load_drawn_model(paks, "elements/" + c.model + ".msh", "elemtxt/"),
+                                                   parse_animation(paks.read(animation))});
         if (what->animation.frames.empty()) continue;
         Mover mover{what};
         for (const Material& material : what->model.materials) {

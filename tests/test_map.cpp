@@ -150,7 +150,8 @@ RE_TEST_DATA(mesh_reads_all_models) {
           std::to_string(models) + " models, " + std::to_string(animations) + " animations");
 }
 
-// rr_soft.exe 0x4078e4: u in hundredths first, then u and v rounded to whole texels, counted from the tile of the model.
+// rr_soft.exe 0x4078e4: u in hundredths first, then u and v rounded to whole texels, counted from the tile of the
+// model.
 RE_TEST(mesh_snaps_to_texels) {
     const std::string text =
         "Mesh: box\r\nVertices: 3\r\n"
