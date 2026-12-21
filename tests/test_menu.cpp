@@ -599,3 +599,20 @@ RE_TEST_DATA(briefing_keeps_the_doors_of_the_gates) {
     };
     check(standing(false) > standing(true), "the doors are in the still scene");
 }
+
+// The pipes at the rim of the pit of B1 have a moving part: the briefing draws it as it rests, as the mission does at its
+// first tick.
+RE_TEST_DATA(briefing_draws_the_resting_moving_parts) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const std::unique_ptr<rr::Renderer> soft = rr::make_soft_renderer(nullptr);
+    const auto points = [](const rr::Scene& scene) {
+        size_t sum = 0;
+        for (const auto& batch : scene.batches) sum += batch.points.size();
+        return sum;
+    };
+    rr::Scene mission = rr::load_scene(paks, "b-01", *soft, true);
+    const size_t before = points(mission);
+    rr::animate(mission, 0, 0);
+    check(points(mission) > before, "the mission adds its moving parts in animate()");
+    check(points(rr::load_scene(paks, "b-01", *soft, false)) == points(mission), "the briefing has them already");
+}

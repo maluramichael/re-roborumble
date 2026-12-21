@@ -575,6 +575,10 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         motion->moving.push_back(scene.batches.size());
         scene.batches.push_back(std::move(batch));
     }
+    // The briefing never calls animate(): the moving parts of the animated obstacles stand in it as they rest (the
+    // original draws them from the first picture on, rr_soft.exe 0x4a7cb0).
+    if (!gates_move)
+        for (const Mover& mover : motion->movers) add_mover(scene.batches, mover, 0, {});
     scene.light = ground.light;
     scene.heights = ground.heights;
     ground.textures.clear();
