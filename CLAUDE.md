@@ -9,6 +9,7 @@ Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie
 - `origin` hat zwei Push-Adressen: den eigenen Server und das öffentliche GitHub-Repo, ein `git push origin` geht an beide. Immer `git push origin`, also auf beide (seit 20.12.2026, Playbook Abschnitt 15).
 - Bauen und testen nur über `pwsh -File tools/build.ps1`, prüfen über `pwsh -File tools/check.ps1`. Spieldaten unter `.local/game/` (CD oder installiert), GOG-Fassung unter `.local/game-gog/`.
 - Spiel- und Testläufe nur im Hintergrundmodus (`ROBORUMBLE_BACKGROUND=1`).
+- Vor jeder Vermutung, wie das Original etwas macht, im Ghidra-Projekt nachsehen (`../re-roborumble-ghidra`, eigenes privates Repo, vorher `git pull`): `uv run tools/ghidra.py find <Adresse|Name>`. Neue Funde sofort zurückschreiben (`tools/ghidra.py name`, `comment`, Strukturen in `types/`), Vermutungen mit `assumption:` markieren. Nichts daraus kommt in dieses Repo außer der eigenen Beschreibung mit Adresse in `docs/`.
 - Nie einchecken: Spieldateien, entpackte Archive, Exes, DLLs, Speicherabbilder.
 - `docs/` auf Deutsch mit echten Umlauten, ohne Em-Dashes. README, LICENSE und THIRD_PARTY.md englisch. Belegt und vermutet trennen.
 - Python nur über `uv run --no-project python -I`.
@@ -23,6 +24,7 @@ Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie
 | Funktionen und Fortschritt | `progress/features.txt`, `tools/progress.py --record` nach einem vollen Testlauf |
 | Plan, Meilenstein 1 | `docs/plan.md` |
 | Formate, Fassungen, Exe | `docs/exploration.md` |
+| Funktionen, Globale und Strukturen der Original-Exe | `../re-roborumble-ghidra` (privat, nie öffentlich) |
 | Missionen, Teile, Regeln | `docs/spielwissen.md` |
 | Fremdprojekte und Lizenzen | `docs/quellen.md` |
 | PAK lesen und entpacken | `tools/pak.py` |

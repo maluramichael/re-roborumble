@@ -35,6 +35,7 @@ Verglichen wurden die CD-Installation und die GOG-Fassung 1.08 (deutsch).
 | Importe | DDRAW, DSOUND, WINMM, WSOCK32, AVIFIL32, MSVFW32, KERNEL32, USER32, ole32 |
 | Varianten | `rr_dx5.exe` (DirectDraw/Direct3D), `rr_glide.exe` (Glide) |
 
+- **Ghidra-Projekt** (ROB-5664): eigenes privates Repo `re-roborumble-ghidra` neben diesem, mit der GOG-Fassung von `rr_soft.exe`. Die Adressen dieser Datei stehen dort mit Namen und Kommentaren (`uv run tools/ghidra.py find Robot::hurtByShot`). Die Namen sind eigene, die Exe liefert keine.
 - Die Runtime-Meldung nennt Microsoft Visual C++. Die zusätzlichen Abschnitte `.data1`, `DATA`, `CONST`, `_data` stammen **vermutlich** aus Objektdateien eines anderen Übersetzers oder Assemblers.
 - Die Exe enthält 88 Namen von Quelldateien (Assert-Texte). Sie zeigen den Aufbau: eigene 3D-Engine (`bbengine.cpp`), Dateisystem (`cvfs.cpp`), Ton (`fmod.c`), Wegfindung (`npath.cpp`), Roboter (`robot.cpp`, `head.cpp`, `legs.h`), Waffen (`laser.cpp`, `buzzer.cpp`, `nuke.cpp` und weitere), Basis (`mainbase.cpp`), Spielautomat (`bandit.cpp`), Editor (`editor.cpp`), Netz (`mplayer.cpp`, `winsock.cpp`).
 - **Die Missions-KI ist fest einprogrammiert**, nicht in den Daten: `ai_a2`, `a3`, `a5`, `a8`, `a9`, `a10`, `a11`, `a13`, `a14`, `a15`, `ai_alien`, `ai_b2`, `b4`, `b5`, `b7`, `b9`, `b10`, `b12`, `b15` (je `.cpp`), dazu `ai.cpp` und `strategy.cpp`. Jede dieser Missionen braucht Arbeit an der Exe.
