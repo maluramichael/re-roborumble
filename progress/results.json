@@ -75,6 +75,7 @@
   "mesh_binary_takes_textures_from_the_txt",
   "mesh_reads_all_models",
   "mesh_reads_the_text_form",
+  "mesh_shares_material_names",
   "mesh_snaps_to_texels",
   "mission_10_draws_a_force_field_and_what_floats",
   "mission_3_draws_a_robot_with_both_bonuses",
