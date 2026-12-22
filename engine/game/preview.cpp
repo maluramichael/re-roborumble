@@ -270,7 +270,7 @@ void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, std::vecto
             // The smoke of AIR-SMOK is an effect the original does not paint as a face.
             // ponytail: left out; draw it see-through when the mission shows effects
             if (face.material >= model.materials.size() || model.materials[face.material].name != "ANI-SMOKE") {
-                std::vector<Scene::Point>& out = textures.points("elemtxt/" + texture + ".3df");
+                std::vector<Scene::Point>& out = textures.points(texture + ".3df");
                 for (const uint16_t index : face.vertex) {
                     const Position& at = corners[index];
                     const MeshVertex& v = part.vertices[index];
@@ -476,6 +476,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     };
     std::map<std::string, Loaded> models;
     Welds welds;
+    const MaterialTable names = material_table(paks);
     std::vector<Corner> lit;
     const auto motion = std::make_shared<Motion>();
     std::map<std::string, std::shared_ptr<const Moving>> moving;
@@ -491,10 +492,10 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
             const ObstacleClass& c = type->second;
             Loaded loaded;
             if (!c.still.empty())
-                loaded.parts.push_back(load_drawn_model(paks, "elements/" + c.still + ".msh", "elemtxt/"));
+                loaded.parts.push_back(load_drawn_model(paks, "elements/" + c.still + ".msh", "elemtxt/", names));
             // The moving part of an animated class is drawn below; what has nothing else stands as it rests.
             if (c.still.empty() || still_gate) {
-                loaded.parts.push_back(load_drawn_model(paks, "elements/" + c.model + ".msh", "elemtxt/"));
+                loaded.parts.push_back(load_drawn_model(paks, "elements/" + c.model + ".msh", "elemtxt/", names));
                 const std::string animation = "elements/" + c.model + ".msa";
                 if (paks.contains(animation)) rest(loaded.parts.back(), parse_animation(paks.read(animation)));
             }
@@ -519,8 +520,9 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
             continue;
         std::shared_ptr<const Moving>& what = moving[type->first];
         if (!what)
-            what = std::make_shared<Moving>(Moving{load_drawn_model(paks, "elements/" + c.model + ".msh", "elemtxt/"),
-                                                   parse_animation(paks.read(animation))});
+            what = std::make_shared<Moving>(
+                Moving{load_drawn_model(paks, "elements/" + c.model + ".msh", "elemtxt/", names),
+                       parse_animation(paks.read(animation))});
         if (what->animation.frames.empty()) continue;
         Mover mover{what};
         for (const Material& material : what->model.materials) {
@@ -528,7 +530,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
                 mover.batches.push_back(kNotDrawn);
                 continue;
             }
-            const std::vector<Scene::Point>* points = &moving_textures.points("elemtxt/" + material.texture + ".3df");
+            const std::vector<Scene::Point>* points = &moving_textures.points(material.texture + ".3df");
             size_t at = 0;
             while (&parts.batches[at].points != points) ++at;
             mover.batches.push_back(at);

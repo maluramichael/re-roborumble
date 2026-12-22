@@ -16,6 +16,7 @@
 
 #include "assets/font.h"
 #include "assets/map.h"
+#include "assets/mesh.h"
 #include "assets/pak.h"
 #include "game/preview.h"
 #include "game/world.h"
@@ -233,6 +234,7 @@ private:
     const std::array<int, 5>& glyph(Letters& letters, uint8_t c);
 
     Renderer& renderer_;
+    const MaterialTable names_;  // of the models
     CameraRules rules_{};
     Scene scene_;
     int width_ = 0, height_ = 0;  // of the map, in cells

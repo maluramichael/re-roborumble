@@ -155,13 +155,13 @@ void Mission::sync_bases() {
 
 Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& model, const std::string& animation,
                                          float scale, int level) const {
-    const Model mesh = load_drawn_model(paks, model + ".msh", "txt/");
+    const Model mesh = load_drawn_model(paks, model + ".msh", "txt/", names_);
     const Animation moves = parse_animation(paks.read(animation));
     if (mesh.materials.empty() || moves.frames.empty()) throw std::runtime_error(model + ": nothing to draw");
 
     Animated out;
     for (const Material& material : mesh.materials) {
-        const Image image = decode_3df(paks.read("txt/" + material.texture + ".3df"));
+        const Image image = decode_3df(paks.read(material.texture + ".3df"));
         out.batches.push_back(make_batch(renderer_, darkened(image, level)));
     }
 
@@ -221,8 +221,8 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>&
     Part part;
     // The defaults of the original.
     part.model = load_animated(paks, model, model + ".msa", number("LoadScale", 0.6f), 15);
-    for (const Material& material : load_model(paks, model + ".msh").materials) {
-        const Image image = decode_3df(paks.read("txt/" + material.texture + ".3df"));
+    for (const Material& material : load_drawn_model(paks, model + ".msh", "txt/", names_).materials) {
+        const Image image = decode_3df(paks.read(material.texture + ".3df"));
         for (const int level : {1, 2, 3, 12, 13, 14, 15})
             part.glows[level].push_back(make_batch(renderer_, darkened(image, level)));
     }
@@ -233,7 +233,7 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>&
 }
 
 Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, const Purchases& bought)
-    : renderer_(renderer), owned_(bought.boosters) {
+    : renderer_(renderer), names_(material_table(paks)), owned_(bought.boosters) {
     const std::string letter = side == 0 ? "a" : "b";
     const std::string name = letter + (level < 10 ? "-0" : "-") + std::to_string(level);
     const std::map<std::string, std::string> v = ini_values(paks.read("adjust.ini"));

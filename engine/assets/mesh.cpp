@@ -106,9 +106,7 @@ std::vector<Material> sidecar_materials(const std::vector<uint8_t>& sidecar) {
 
 // rr_soft.exe 0x407450: the textures of the materials come from the .txt, also for a binary model, whose header can
 // name another one (LASDZIA of robots/laser.msh is REDBRON). "ANI..." names a sequence and "ice_texture" a texture
-// made by the game, neither a .3df.
-// ponytail: the .txt of this model only. The original keeps one table for all models, where the first line of a name
-// counts; MAT0 and a few others differ between models.
+// made by the game, neither a .3df. This is the .txt of the model alone, material_table is that of the original.
 void apply_sidecar(Model& model, const std::vector<uint8_t>& sidecar) {
     for (const Material& named : sidecar_materials(sidecar)) {
         if (named.texture.empty() || named.texture == "ice_texture" || lower(named.name).rfind("ani", 0) == 0) continue;
@@ -260,10 +258,69 @@ void snap_to_texels(Model& model, const std::function<std::array<int, 2>(const M
     }
 }
 
-Model load_drawn_model(const PakSet& paks, const std::string& path, const std::string& folder) {
+MaterialTable material_table(const PakSet& paks) {
+    MaterialTable table;
+    const auto add = [&](const std::string& model, const char* folder) {
+        const std::string file = model + ".txt";
+        if (!paks.contains(file)) return;
+        // ANI names stand for sequences and stay with the model; an ice_texture name keeps its place without one.
+        for (const Material& m : sidecar_materials(paks.read(file))) {
+            if (lower(m.name).rfind("ani", 0) == 0) continue;
+            table.emplace(m.name, m.texture.empty() || m.texture == "ice_texture" ? std::string() : folder + m.texture);
+        }
+    };
+    // The order of rr_soft.exe 0x4abf74, once when the program starts: the obstacle classes of obstcls.dat (0x4583d0,
+    // the moving model of an animated one before its still one), the heads and then the legs of reflux.ini (0x443c80),
+    // then the effects (0x477950, 0x40df00).
+    for (const std::string& line : text_lines(paks.read("obstcls.dat"))) {
+        const std::vector<std::string> f = split(line, ',');
+        if (f.size() < 2) continue;
+        add("elements/" + f[1], "elemtxt/");
+        if (f.size() > 4 && paks.contains("elements/" + f[1] + ".msa")) add("elements/" + f[4], "elemtxt/");
+    }
+    const std::vector<uint8_t> reflux = paks.read("reflux.ini");
+    for (const auto& [kind, count] : {std::pair{"Head", "HeadCount"}, std::pair{"Legs", "LegCount"}}) {
+        const int parts = std::stoi(ini_values(reflux, "Parts").at(count));
+        for (int i = 0; i < parts; ++i)
+            add("robots/" + ini_values(reflux, kind + std::to_string(i)).at("PartFile"), "txt/");
+    }
+    for (const char* name :
+         {"speed", "turnspd", "firepwr", "range", "b-ffreq", "b-shield", "b-cloak", "b-maxwep", "b-maxdef"})
+        add(std::string("effect/") + name, "txt/");
+    for (const char* model : {"robots/cube",        "effect/jetflame",
+                              "effect/boost_1",     "effect/boost_2",
+                              "effect/boost_3",     "effect/boost_4",
+                              "effect/rocket",      "effect/bullet",
+                              "effect/grenade",     "effect/xplode",
+                              "effect/xplode3",     "effect/teleport",
+                              "effect/disturb",     "effect/nuke",
+                              "effect/kometa05",    "effect/sw_glow",
+                              "effect/tornado",     "effect/chaingun",
+                              "effect/granat",      "effect/pipe",
+                              "effect/cl",          "effect/qlka",
+                              "effect/aliensp",     "robots/bigt",
+                              "robots/eyes",        "effect/shot",
+                              "effect/base/baza_g", "effect/base/baza_y",
+                              "effect/base/baza_r", "effect/romb/romb-1",
+                              "effect/romb/romb-2", "effect/romb/romb-3",
+                              "effect/romb/romb-4", "lev_01",
+                              "effect/taran"})
+        add(model, "txt/");
+    return table;
+}
+
+Model load_drawn_model(const PakSet& paks, const std::string& path, const std::string& folder,
+                       const MaterialTable& names) {
     Model model = load_model(paks, path);
+    for (Material& material : model.materials) {
+        const auto named = names.find(material.name);
+        if (named != names.end() && !named->second.empty())
+            material.texture = named->second;
+        else if (!material.texture.empty())
+            material.texture = folder + material.texture;
+    }
     snap_to_texels(model, [&](const Material& material) -> std::array<int, 2> {
-        const std::string file = folder + material.texture + ".3df";
+        const std::string file = material.texture + ".3df";
         if (material.texture.empty() || !paks.contains(file)) return {0, 0};
         const Image image = decode_3df(paks.read(file));
         return {image.width, image.height};

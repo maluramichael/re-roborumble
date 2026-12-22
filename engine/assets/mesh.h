@@ -1,9 +1,11 @@
 // Models (.msh) and their animations (.msa). A model is binary ("BMSH") or, for 80 of them, the text export of the
-// modelling tool. The textures of its materials are named in the .txt next to it.
+// modelling tool. The textures of its materials are named in the .txt next to it; the original reads all of them into
+// one table by material name.
 #pragma once
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -12,7 +14,9 @@
 namespace rr {
 
 struct Material {
-    std::string name, texture;  // texture without folder and extension, empty if none is named
+    // texture without extension, empty if none is named. load_model: without folder, as the .txt of the model or its
+    // header names it. load_drawn_model: with folder, as the original resolves it ("txt/MET3").
+    std::string name, texture;
 };
 
 struct MeshVertex {
@@ -58,7 +62,13 @@ Model load_model(const PakSet& paks, const std::string& path);
 // on. They stay fractions of the texture, now on texel borders. size is width and height of the texture of a material,
 // 0 for one that is not there; a vertex takes the size of the first face that uses it.
 void snap_to_texels(Model& model, const std::function<std::array<int, 2>(const Material&)>& size);
-// load_model, then snap_to_texels with the textures of the materials in folder ("txt/" or "elemtxt/").
-Model load_drawn_model(const PakSet& paks, const std::string& path, const std::string& folder);
+// Material name to texture with its folder, the one table rr_soft.exe keeps for all models (0x407450): the first line
+// of a name counts, in the order in which the original loads the models. An empty texture keeps that of the model.
+using MaterialTable = std::map<std::string, std::string>;
+MaterialTable material_table(const PakSet& paks);
+// load_model, then the textures out of names, then snap_to_texels with them. folder ("txt/" or "elemtxt/") is where
+// the texture of a material is that names does not have.
+Model load_drawn_model(const PakSet& paks, const std::string& path, const std::string& folder,
+                       const MaterialTable& names);
 
 }  // namespace rr

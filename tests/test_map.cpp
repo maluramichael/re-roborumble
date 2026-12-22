@@ -2,6 +2,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/map.h"
@@ -104,6 +105,7 @@ RE_TEST_DATA(map_reads_all_maps) {
     check(objects == 13490, std::to_string(objects) + " placed objects");
 
     // Every obstacle that stands on a map has its model, and the model its textures.
+    const rr::MaterialTable table = rr::material_table(paks);
     std::set<std::string> missing;
     for (const std::string& kind : kinds) {
         const auto found = classes.find(kind);
@@ -111,8 +113,9 @@ RE_TEST_DATA(map_reads_all_maps) {
         for (const std::string& part : {found->second.model, found->second.still}) {
             if (part.empty()) continue;
             try {
-                for (const rr::Material& material : rr::load_model(paks, "elements/" + part + ".msh").materials) {
-                    const std::string file = "elemtxt/" + material.texture + ".3df";
+                const rr::Model drawn = rr::load_drawn_model(paks, "elements/" + part + ".msh", "elemtxt/", table);
+                for (const rr::Material& material : drawn.materials) {
+                    const std::string file = material.texture + ".3df";
                     if (material.texture.empty()) continue;
                     if (paks.contains(file))
                         rr::decode_3df(paks.read(file));
@@ -125,9 +128,24 @@ RE_TEST_DATA(map_reads_all_maps) {
         }
     }
     // The floor switch names a texture the game does not ship.
-    check(missing == std::set<std::string>{"switch"},
+    check(missing == std::set<std::string>{"elemtxt/switch"},
           std::to_string(missing.size()) + " obstacle textures are missing");
     re::test::progress("maps", loaded, static_cast<int>(names.size()));
+}
+
+// The first line of a material name counts for every model (rr_soft.exe 0x407450): MAT0 is that of con_arm, the first
+// obstacle class, and the heads take the names of the heads before them.
+RE_TEST_DATA(mesh_shares_material_names) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::MaterialTable table = rr::material_table(paks);
+    for (const auto& [name, texture] : {std::pair{"MAT0", "elemtxt/REMIE3"}, std::pair{"00", "elemtxt/SPOT"},
+                                        std::pair{"0NITY", "txt/NITY"}, std::pair{"0WEAPON", "txt/REDBRON"}})
+        check(table.count(name) && table.at(name) == texture, std::string(name) + " is not " + texture);
+    const rr::Model eraser = rr::load_drawn_model(paks, "robots/eraser.msh", "txt/", table);
+    bool found = false;
+    for (const rr::Material& material : eraser.materials)
+        if (material.name == "0WEAPON") found = material.texture == "txt/REDBRON";
+    check(found, "the eraser does not take the texture of the heat guided rocket");
 }
 
 RE_TEST_DATA(mesh_reads_all_models) {
