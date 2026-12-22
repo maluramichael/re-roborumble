@@ -162,3 +162,26 @@ RE_TEST_DATA(the_computer_gets_the_funds_of_its_robots_back) {
     for (int t = 0; t < 3; ++t) world.tick();
     check(world.funds(1) == 100 + 200 - 250, "its 200 are back and go into the next robot");
 }
+
+// What the player has to see of an attack: the head of the enemy fires (its animation and sound hang on that), its
+// bolt takes hit points and bursts on the robot.
+RE_TEST_DATA(an_enemy_in_range_attacks_and_its_hit_bursts) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const rr::Robot enemy = world.robots().front();
+    check(enemy.player == 1 && enemy.weapon == 8, "the computer of A1 has lasers");
+    const rr::Tile at = tile_of(enemy);
+    rr::Tile spot{-1, -1};
+    for (int dx = 3; dx < 8 && spot.x < 0; ++dx)
+        if (world.grid().free({at.x - dx, at.y}, rr::kTaken)) spot = {at.x - dx, at.y};
+    const size_t mine = world.place(0, 0, 0, spot);
+    bool fired = false, burst = false;
+    while (!burst && world.ticks() < 1500 && !world.robots()[mine].dead) {
+        world.tick();
+        for (const rr::Robot& r : world.robots()) fired |= r.player == 1 && r.shot_at == world.ticks();
+        for (const rr::Blast& b : world.blasts()) burst |= b.hit && b.robot == mine;
+    }
+    check(fired, "a head of the computer fires");
+    check(lost(world, mine) > 0, "and hurts");
+    check(burst, "the hit bursts on the robot");
+}

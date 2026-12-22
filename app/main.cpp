@@ -22,6 +22,7 @@
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "options.h"
+#include "platform/sound.h"
 #include "platform/window.h"
 #include "re/log.h"
 #include "re/scale.h"
@@ -49,13 +50,17 @@ int fail(int code, const std::string& what) {
     return code;
 }
 
-// The last sound stays playing until the next one. Silent in background mode.
+// Sounds play over each other. Silent in background mode.
 void play(const rr::PakSet& paks, const std::vector<std::string>& sounds) {
-    static std::map<std::string, std::vector<uint8_t>> loaded;  // PlaySound reads the memory while it plays
-    if (sounds.empty() || rr::background_mode() || !paks.contains(sounds.back())) return;
-    std::vector<uint8_t>& data = loaded[sounds.back()];
-    if (data.empty()) data = paks.read(sounds.back());
-    PlaySoundA(reinterpret_cast<LPCSTR>(data.data()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
+    static std::map<std::string, std::vector<uint8_t>> loaded;  // a voice reads the memory while it plays
+    static rr::Voices voices;                                   // after the samples: it closes first
+    if (rr::background_mode()) return;
+    for (const std::string& name : sounds) {
+        if (!paks.contains(name)) continue;
+        std::vector<uint8_t>& data = loaded[name];
+        if (data.empty()) data = paks.read(name);
+        voices.play(data);
+    }
 }
 
 // The sound of a film, in place of whatever plays; an empty one stops it. Silent in background mode.

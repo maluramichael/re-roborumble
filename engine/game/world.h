@@ -137,6 +137,7 @@ struct Robot {
     // For the picture only.
     int fired = -1;       // ticks since the chain gun fired, as long as its flash shows, else -1
     bool struck = false;  // the chain gun hit it in the last tick
+    int shot_at = -1000;  // the tick its head last fired: its animation and its sound
 };
 
 // A shot under way: a rocket or a bolt of the laser.
@@ -172,11 +173,12 @@ struct Shot {
 // Where a projectile of the eraser is after flying `flown` world units.
 std::array<float, 2> eraser_at(const Shot& shot, float flown);
 
-// What a tick has to show and nothing else keeps: a rocket that burst or a robot that was destroyed.
+// What a tick has to show and nothing else keeps: a rocket that burst, a shot that hit or a robot that was destroyed.
 struct Blast {
     float x, y;
-    size_t robot;  // the destroyed one, or the one that fired the rocket
+    size_t robot;  // the destroyed one, the one hit, or the one that fired the shot
     bool death;
+    bool hit = false;  // a bolt, pulse or projectile of the eraser on a robot; a rocket bursts where it ends
 };
 
 // The soul of a destroyed robot: it rises, flies to the base and brings the funds there.

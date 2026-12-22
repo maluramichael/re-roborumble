@@ -20,6 +20,7 @@
   "a_teleporter_goes_after_90_ticks_and_is_done_after_180",
   "a_tunnel_of_red_star_8_is_walked_through_between_its_walls",
   "a_turned_obstacle_lies_left_of_or_above_its_cell",
+  "an_enemy_in_range_attacks_and_its_hit_bursts",
   "an_eraser_hits_what_walks_or_stands_beside_it",
   "an_eraser_shoots_through_a_wall_near_its_target",
   "app_clicks_to_quit",
@@ -85,6 +86,7 @@
   "mission_a1_acid_waves",
   "mission_a1_builds_a_robot",
   "mission_a1_draws_a_fight",
+  "mission_a1_draws_an_enemy_attack",
   "mission_a1_draws_its_boosters",
   "mission_a1_draws_its_robots",
   "mission_a1_map_display",
@@ -165,6 +167,8 @@
   "upgrade_wider_explosion_reaches_farther",
   "video_films_as_ffmpeg_decodes_them",
   "video_rejects_broken_data",
+  "wav_chunks",
+  "weapon_sounds_parse",
   "weapons_of_a1_do_the_damage_of_the_original",
   "window_background_offscreen",
   "world_builds_robots_in_a1",
@@ -269,6 +273,10 @@
    1
   ],
   "camera build-ready h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera enemy-hit h 128.000000 p -35.000000 x 5900.000000 y 6200.000000 z -1484.333374": [
    1,
    1
   ],

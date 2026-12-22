@@ -430,6 +430,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     r.reload = armed ? base_reload_ * heads_[r.weapon].boosted * 2 / 100 : reload_time(r.weapon, r.booster);
     r.cloaked = false;
     r.settle = kSettle;
+    r.shot_at = ticks_;
     ++fired_[r.player];
     if (r.weapon == kHoming || r.weapon == kMines) return;
     if (r.weapon == kOiler) return lob(robot, to_x, to_y);
@@ -625,10 +626,19 @@ void World::fly() {
             // A pulse goes through the robots, hitting each once.
             const int hit = nearest();
             const bool pulse = shot.weapon == kPulse;
-            if (hit >= 0 && !(pulse && hit == shot.through)) hurt(hit, shot.power, shot.from);
+            if (hit >= 0 && !(pulse && hit == shot.through)) {
+                hurt(hit, shot.power, shot.from);
+                // What hits a robot bursts on it (0x489fa0); a rocket does so where it ends, below.
+                if (shot.walls || shot.weapon == kEraser)
+                    blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
+            }
             shot.through = hit;
-            if ((hit >= 0 && !pulse) || (shot.walls && shot.age >= kWallAge && wall(at) && !base_cell(at)))
+            if (hit >= 0 && !pulse) shot.left = -1;
+            // A bolt or pulse bursts on what stands in its way, too (0x48919e).
+            if (shot.left >= 0 && shot.walls && shot.age >= kWallAge && wall(at) && !base_cell(at)) {
                 shot.left = -1;
+                blasts_.push_back({shot.x, shot.y, shot.from, false});
+            }
         }
         // A rocket bursts where it ends, on a robot or on the ground; a bolt just goes out.
         if (shot.left < 0 && !shot.walls && shot.weapon != kEraser && grid_.inside(cell(shot.x, shot.y)))

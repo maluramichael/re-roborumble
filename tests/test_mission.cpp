@@ -925,3 +925,30 @@ RE_TEST_DATA(mission_a2_draws_the_jet_car) {
     pair.run({}, 60);
     pair.shot("m2-jetcar");
 }
+
+// An enemy laser hits a robot of the player: the burst on the target, the head of the shooter and the sound.
+RE_TEST_DATA(mission_a1_draws_an_enemy_attack) {
+    Pair pair(game_dir);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    std::vector<size_t> mine;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        // A chain gun robot: it hardly lives long enough to matter.
+        mine = {m->world()->place(0, 0, 0, {29, 31})};
+        rr::Camera camera = m->camera();
+        camera.x = 5900, camera.y = 6200;
+        m->look(camera);
+    }
+    const rr::World& world = *pair.software->world();
+    const rr::Robot& target = world.robots()[mine[0]];
+    pair.software->take_sounds();
+    std::set<std::string> heard;
+    for (int frame = 0; target.hp == target.max_hp && frame < 1500; ++frame) {
+        pair.run({}, 1);
+        for (const std::string& sound : pair.software->take_sounds()) heard.insert(sound);
+    }
+    check(target.hp < target.max_hp, "an enemy hit");
+    check(heard.count("wav/wb-laser.wav") == 1, "its laser is heard");
+    pair.run({}, 4);
+    pair.shot("enemy-hit");
+}

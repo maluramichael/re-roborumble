@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 
@@ -22,9 +23,17 @@ constexpr int kFlashTicks = 35;                                   // shooting_fr
 constexpr float kSparkHeight = 140, kSparkHalf = 25;              // spark_pos_z, spark_scale
 constexpr float kGlowBehind = 70, kGlowHalf = 50;                 // trailed_rocket_glow_displacement, _size
 constexpr int kPuffTicks = 24;
-constexpr float kLaserHalf = 50, kLaserSlope = 60;                        // laser_len and laser_width, laser_slope
-constexpr int kBursts = 10, kBurstDelay = 30;                             // explosion_no, explosion_delay
-constexpr float kBurstSpread = 200, kBurstHeight = 100, kBurstHalf = 80;  // explosion_spread / 2, explosion_level
+constexpr float kLaserHalf = 50, kLaserSlope = 60;       // laser_len and laser_width, laser_slope
+constexpr int kBursts = 10, kBurstDelay = 30;            // explosion_no, explosion_delay
+constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2, explosion_level
+// A sprite of size 60 (0x4620b4), it reaches 1000 / 640 of that to each side (0x460820).
+constexpr float kBurstHalf = 60 * 1000 / 640.0f;
+constexpr float kHitSpread = 100;  // how far beside the robot hit its burst may be (0x489fa0)
+// What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
+constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
+                                       nullptr,    nullptr,    "wb-laser", "wb-pulse", "wb-erasr", "buzzer"};
+// ponytail: heard or not, the original turns the sound down with the distance; this far from the camera it is silent.
+constexpr float kEarshot = 3000;
 constexpr int kBurstFrameTicks = 3;
 constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
 constexpr float kBoomRange = 1000;  // explosion_light_range
@@ -121,6 +130,12 @@ void Mission::advance_effects() {
     }
 
     const std::vector<Robot>& robots = world.robots();
+    for (const Robot& r : robots) {
+        if (r.shot_at != world.ticks() || std::hypot(r.x - camera_.x, r.y - camera_.y) > kEarshot) continue;
+        if (r.weapon >= static_cast<int>(std::size(kShotSounds)) || !kShotSounds[r.weapon]) continue;
+        const std::string name = std::string("wav/") + kShotSounds[r.weapon] + ".wav";
+        if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(name);
+    }
     for (const Shot& shot : world.shots()) {
         if (shot.walls || shot.delay > 0 || shot.weapon == kEraser || shot.weapon == kBuzzer || shot.weapon == kOiler)
             continue;
@@ -141,6 +156,11 @@ void Mission::advance_effects() {
     }
     for (const Blast& blast : world.blasts()) {
         const Robot& robot = robots[blast.robot];
+        if (blast.hit) {
+            bursts_.push_back(
+                {blast.x + random(kHitSpread), blast.y + random(kHitSpread), stand(robot) + kBurstHeight, 0});
+            continue;
+        }
         if (!blast.death) {
             bursts_.push_back({blast.x, blast.y, pose(robot).second + kRocketLevel, 0});
             continue;

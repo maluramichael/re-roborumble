@@ -633,7 +633,13 @@ Umgesetzt in `engine/game/effects.cpp`, das Bodenlicht in `preview.cpp`. Die Zah
 
 **Rakete.** Netz `effect/rocket`, 70 dahinter ein Schein (`effect/flara3a`), eine Spur aus Rauchwolken (`effect/SMOKE1/smokea`), 100 über dem Sitz der Waffe (`guided_rocket_level`; Schein und Blitz nimmt das Original aus den Werten `trailed_rocket_*`). Laserbolzen: ein geneigtes Quadrat von 100 (`txt/laser1`), 37 über dem Sitz.
 
-**Einschlag und Zerstörung.** Eine Rakete platzt, wo sie endet, als Feuerball (`effect/bigjebut`, 14 Bilder zu je 3 Takten). Ein zerstörter Robo gibt 10 Feuerbälle (`explosion_no`) im Umkreis von 200, bis 30 Takte verzögert, und zerfällt in die Objekte der Netze seiner Beine und Waffe, die fliegen, fallen und liegen bleiben (48 Takte).
+**Einschlag und Zerstörung.** Eine Rakete platzt, wo sie endet, als Feuerball (`effect/bigjebut`, 14 Bilder zu je 3 Takten). Auch Laserbolzen, Puls und Eraser-Geschoss platzen so auf jedem Robo, den sie treffen (`0x489fa0`: Schaden, dann `0x45fdac`, Explosion Typ 7, Größe 60): am Robo, bis 99 zur Seite, 100 über ihm (`explosion_level`). Bolzen und Puls platzen ebenso am Hindernis (`0x48919e`, Methode `0x489f50`). Ohne diesen Feuerball sieht man die Laser des Rechners kaum (ROB-5581). Die Basis-Treffer (`0x488f7c`) rufen keine Explosion auf, der Strahl des verstärkten Lasers ist **nicht untersucht**.
+
+**Schuss des Kopfs.** Jeder Schuss lässt die Animation des Kopfs einmal ablaufen, ein Bild je Takt (`0x444700` setzt den Zähler, `0x444440` zählt bis zur Bildzahl). `laser.msa` hat 16 gleiche Bilder, der Laserkopf rührt sich also nicht; Chain Gun, Rakete, Puls, Eraser und Heatguided bewegen sich. Der Buzzer hält im Original ein Bild, die Engine behandelt ihn wie die anderen.
+
+**Ton (aus der Exe).** Die Köpfe spielen beim Schuss (`0x51b860`): Chain Gun `wa-chain`, Rakete `wa-rockt`, Heatguided `wa-heat`, Minenleger `wa-mine2`, Oiler `wa-oiler`, Magnet `magnetic`, Laser `wb-laser`, Puls `wb-pulse`, Eraser `wb-erasr`, Buzzer `buzzer`. `engine/platform/sound.cpp` mischt bis zu 8 Klänge (je ein `waveOut`). **Vereinfacht:** das Original dämpft nach der Entfernung im Raum, die Engine spielt voll bis 3000 Einheiten von der Kamera und darüber gar nicht. Aufrufstellen in der Reihenfolge der Liste: `0x444e85`, `0x47f84c`, `0x47d1ac`, `0x4474df`, `0x494182`, `0x4469db`, `0x491ed1`, `0x49304b`, `0x4a2e98`, `0x49ffb2`. Die Tests prüfen Dateien, Parser und die Liste der Klänge; angehört ist es **nicht**, die Testläufe sind stumm.
+
+Ein zerstörter Robo gibt 10 Feuerbälle (`explosion_no`) im Umkreis von 200, bis 30 Takte verzögert, und zerfällt in die Objekte der Netze seiner Beine und Waffe, die fliegen, fallen und liegen bleiben (48 Takte).
 
 **Seele.** Eigene Robos: nach `soul_delay` (60 Takte) die beiden Netze grau und addiert, in 14 Takten auf das Fünffache, dann schrumpfend zur Basis. Bei der Ankunft kommen die Robo Funds zurück, nach derselben Zahl von Takten wie vorher als Rechnung.
 
@@ -645,14 +651,14 @@ Umgesetzt in `engine/game/effects.cpp`, das Bodenlicht in `preview.cpp`. Die Zah
 
 Unterschiede und Vermutetes:
 
-- Welches Bild ein Feuerball zeigt, zieht das Original aus dem Zufall; die Engine nimmt immer `bigjebut`. Seine Größe ist nach Augenmaß gesetzt (**angepasst**).
+- Welches Bild ein Feuerball zeigt, zieht das Original aus dem Zufall; die Engine nimmt immer `bigjebut`.
 - Tempo und Schwerkraft der fliegenden Teile sind nach Augenmaß gesetzt. Ihnen fehlen die Feuerspuren, und das Modell `effect/xplode` wird nicht gezeichnet.
 - Länge, Größe und Helligkeit der Rauchspur sind nach Augenmaß gesetzt; die Spur im Original ist heller und unregelmäßiger.
 - Das Original hat für den Schein und die Farbe des Bodenlichts einer Rakete den Zufall, die Engine die Nummer des Schützen.
 - Die Winkel des Mündungsfeuers wandern im Original in kleinen Schritten, in der Engine springen sie.
 - Die Seele schwillt im Original zusätzlich seitlich (`soul_xamp`, `soul_yamp`).
 - Die Geschosse haben keine Höhe über dem Gelände: sie fliegen in der Höhe des Robos, der sie abgefeuert hat.
-- Ton fehlt.
+- Es fehlen die Klänge der Einschläge; Explosionen zerstörter Robos sind stumm.
 
 **Puls im Bild** (`0x4928a0`, Texturwerte `0x492d50`, Licht `0x492bf0`; aus der Exe). Eine flache Fläche mit `effect/pulsar`, 30 über dem Boden (`pulsar_level`), quer 150 zu jeder Seite (`pulsar_max_size` mal 100), längs 1,5 mal (100 + 40 · Sinus), der Winkel wächst je Bild um 16 von 256. Die Helligkeit läuft von 128 bis 255 (Bild mal 8). Auf den Boden wirft er gelbes Licht (`pulsar_flash_color`). Am Orakel gesehen (`scenarios/mission2.txt`, weitergeführt bis zum Kampf): ein schmaler gelber Ring mit heller Vorderkante. **Vermutet:** dass der Zähler der Schwingung der Bildzähler ist.
 

@@ -1,10 +1,13 @@
 #include <windows.h>
 
+#include <mmsystem.h>
+
 #include <string>
 #include <vector>
 
 #include "assets/pak.h"
 #include "options.h"
+#include "platform/sound.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -31,6 +34,36 @@ int run_game(const std::wstring& args) {
 }
 
 }  // namespace
+
+RE_TEST(wav_chunks) {
+    const auto file = [](const std::string& text) { return std::vector<uint8_t>(text.begin(), text.end()); };
+    const std::string format("fmt \x10\0\0\0\x01\0\x01\0\x22\x56\0\0\x44\xac\0\0\x02\0\x10\0", 24);
+    const std::vector<uint8_t> wav =
+        file(std::string("RIFF\0\0\0\0WAVE", 12) + "LIST" + std::string("\x01\0\0\0x\0", 6) + format + "data" +
+             std::string("\x02\0\0\0ab", 6));
+    const rr::Sample sample = rr::parse_wav(wav);
+    check(sample.format_size == 16 && sample.size == 2 && sample.data && *sample.data == 'a', "format and samples");
+    check(rr::parse_wav(std::vector<uint8_t>(wav.begin(), wav.end() - 1)).data == nullptr, "cut short");
+    check(rr::parse_wav(file("no wave")).data == nullptr, "no wave");
+    // Two samples of silence, more often than there are voices. A machine without sound has nothing to open.
+    std::vector<uint8_t> silence = wav;
+    silence[silence.size() - 2] = silence.back() = 0;
+    rr::Voices voices;
+    bool played = true;
+    for (int n = 0; n < 10; ++n) played &= voices.play(silence);
+    check(played || waveOutGetNumDevs() == 0, "ten sounds on eight voices");
+    check(!voices.play(file("no wave")), "what is no wave is not played");
+}
+
+// Nothing is played here: the voices are only fed what the parser accepts.
+RE_TEST_DATA(weapon_sounds_parse) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const char* name : {"wa-chain", "wa-rockt", "wa-heat", "wa-mine2", "wa-oiler", "magnetic", "wb-laser",
+                             "wb-pulse", "wb-erasr", "buzzer"}) {
+        const std::vector<uint8_t> data = paks.read(std::string("wav/") + name + ".wav");
+        check(rr::parse_wav(data).size > 0, name);
+    }
+}
 
 RE_TEST(app_options) {
     rr::Options options;

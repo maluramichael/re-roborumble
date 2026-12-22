@@ -433,6 +433,9 @@ void Mission::draw_robots(const World& world, const View& view) {
         const float z = stand(robot);
         const float turn = (robot.heading + 128) * kTurn;
         const float aim = turn + robot.turret * kTurn;
+        // rr_soft.exe 0x444700: a shot runs the animation of the head once, a picture a tick.
+        const int since = world.ticks() - robot.shot_at + 1;
+        const int swing = since < static_cast<int>(weapon.model.frames.size()) ? since : 0;
         // rr_soft.exe 0x43d853: for its first 768 ms a built robot is a glow, ORed into the picture at one of the 16
         // palette levels. It fades in; then the texture of the last face of its weapon comes over all of it; then that
         // alone fades out. The original counts steps of 8 ms.
@@ -466,7 +469,7 @@ void Mission::draw_robots(const World& world, const View& view) {
             light = std::min(255u, (light >> 16 & 255) + 128) << 16 | std::min(255u, (light >> 8 & 255) + 64) << 8 |
                     (light & 255);
         put(legs.model, frame, robot.x, robot.y, z, turn, light, false, camera_, view);
-        put(weapon.model, 0, robot.x, robot.y, height, aim, light, false, camera_, view);
+        put(weapon.model, swing, robot.x, robot.y, height, aim, light, false, camera_, view);
     }
 }
 
