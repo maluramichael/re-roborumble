@@ -112,7 +112,7 @@ Image Menu::load(const std::string& name) const {
     return name.compare(name.size() - 4, 4, ".tga") == 0 ? decode_tga(data) : decode_pcx(data);
 }
 
-Menu::Menu(const PakSet& paks, std::wstring save_folder)
+Menu::Menu(const PakSet& paks, std::wstring save_folder, int last_side)
     : paks_(paks),
       text_(paks.read("eusml1.pcx"), paks.read("eusml1.fnt")),
       bright_(paks.read("eusml2.pcx"), paks.read("eusml2.fnt")),
@@ -129,8 +129,15 @@ Menu::Menu(const PakSet& paks, std::wstring save_folder)
     lang_ = "\n" + text_of(paks.read("lang.ini"));
     intro_ = parse_intro(text_of(paks.read("intro.scr")));
     if (intro_.empty()) throw std::runtime_error("intro.scr: nothing is said");
-    load_side(0);
+    last_side_ = last_side == 1 || last_side == 2 ? last_side : 0;
+    load_side(last_side_ == 2 ? 1 : 0);
     new_campaign();
+    if (last_side_) {
+        // As the original: straight to the answers of the robot, without its greeting.
+        screen_ = Screen::kTalk;
+        character_ = kRobo;
+        say("do_menu");
+    }
 }
 
 void Menu::load_side(int side) {
@@ -179,6 +186,7 @@ void Menu::next_intro_line() {
 
 void Menu::choose_side(int side) {
     load_side(side);
+    last_side_ = side + 1;
     screen_ = Screen::kTalk;
     talk_to(0);  // the president's representative speaks first
 }
@@ -324,6 +332,8 @@ void Menu::say(std::string label) {
         quit_ = true;
     } else if (talk.missing == "do_newgame") {
         new_campaign();
+        last_side_ = 0;
+        restarted_ = true;
     } else if (talk.missing == "play_level") {
         start_ = variables_["CURRENT_LEVEL"];
     } else if (talk.missing == "do_save") {
@@ -504,6 +514,7 @@ void Menu::load_game(int slot) {
     if (!save) return notice("Spielstand nicht lesbar");
     new_campaign();
     load_side(save->side);
+    last_side_ = side_ + 1;
     variables_ = save->variables;
     money_ = save->money;
     screen_ = Screen::kTalk;

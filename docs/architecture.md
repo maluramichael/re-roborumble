@@ -32,7 +32,7 @@ Fighting, the computer of a mission and its end are in `engine/game/combat.cpp`;
 
 1. `find_pak_folder` looks for the archives below the game folder (installed, GOG or CD layout).
 2. `PakSet` indexes all archives once and reads entries on demand.
-3. `Films` decodes the film on screen into the same kind of `Image`; its sound goes to `app` as a WAV file in memory. `Game` runs it before the menu unless the player skips films (`skip_intro` in `roborumble.ini`, `-skipintro`).
+3. `Films` decodes the film on screen into the same kind of `Image`; its sound goes to `app` as a WAV file in memory. `Game` runs them before the menu and before a new campaign unless the player skips films (`skip_intro` in `roborumble.ini`, `-skipintro`). With a side chosen before (`last_side` in the same file, read and written by `app`) only the logos run, then the doors open on the main menu.
 4. `Menu` turns mouse and key events into the next label of a talk and paints the result into an `Image` (0xAARRGGBB) in software, as the original does.
 The preview inside it is drawn through the same `Renderer` interface by a second, off screen software renderer that `Menu` owns.
 5. `Game` puts that image into a texture or draws the running `Mission`; `app` hands it the window events, asks for 60 frames a second and presents what it draws.

@@ -25,14 +25,17 @@ std::vector<Subtitle> parse_subtitles(const std::string& dsc);
 
 class Films {
 public:
-    // folder holds the .avi files. A film that is missing or broken is left out. paks outlives this.
-    Films(const PakSet& paks, std::wstring folder);
+    static constexpr int kIntro = 3, kShows = 6;  // three logos, then the intro in three films
+
+    // folder holds the .avi files. Shows the films from first up to, not including, end: all of them, the logos (0 to
+    // kIntro) or the intro. A film that is missing or broken is left out. paks outlives this.
+    Films(const PakSet& paks, std::wstring folder, int first = 0, int end = kShows);
 
     // 1/60 s passes.
     void tick();
     // Esc or a click: the logos, or the intro, end here.
     void skip();
-    bool done() const { return show_ >= kShows; }
+    bool done() const { return show_ >= end_; }
     // Which film is on screen ("intro0"), empty once done.
     std::string name() const;
 
@@ -43,8 +46,6 @@ public:
     std::optional<std::vector<uint8_t>> take_sound() { return std::exchange(sound_, std::nullopt); }
 
 private:
-    static constexpr int kShows = 6;
-
     void load(int show);  // or the next one that can be shown
     int frame() const;    // of the film on screen
     int key() const { return done() ? -1 : show_ * 100000 + frame(); }
@@ -59,6 +60,7 @@ private:
     Image picture_;
     std::optional<std::vector<uint8_t>> sound_;
     int show_ = 0;
+    int end_;
     int ticks_ = 0;     // of the film on screen
     int painted_ = -2;  // key() of picture_
     int fed_ = -1;      // last frame given to the decoder

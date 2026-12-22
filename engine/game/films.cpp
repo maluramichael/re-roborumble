@@ -82,13 +82,14 @@ std::vector<Subtitle> parse_subtitles(const std::string& dsc) {
     return out;
 }
 
-Films::Films(const PakSet& paks, std::wstring folder)
+Films::Films(const PakSet& paks, std::wstring folder, int first, int end)
     : paks_(paks),
       folder_(std::move(folder)),
       font_(paks.read("eusml1.pcx"), paks.read("eusml1.fnt")),
-      picture_{kWidth, kHeight, std::vector<uint32_t>(kWidth * kHeight, 0xFF000000u), {}} {
+      picture_{kWidth, kHeight, std::vector<uint32_t>(kWidth * kHeight, 0xFF000000u), {}},
+      end_(end) {
     static_assert(std::size(kShow) == kShows);
-    load(0);
+    load(first);
 }
 
 std::string Films::name() const {
@@ -139,7 +140,7 @@ void Films::tick() {
 void Films::skip() {
     if (done()) return;
     int next = show_;
-    while (next < kShows && kShow[next].group == kShow[show_].group) ++next;
+    while (next < end_ && kShow[next].group == kShow[show_].group) ++next;
     load(next);
 }
 

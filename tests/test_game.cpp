@@ -1202,3 +1202,82 @@ RE_TEST_DATA(campaign_booster_is_bought_saved_loaded_and_built) {
     for (int i = 0; i < 3000 && !boosted(); ++i) player.frames(1);
     check(boosted(), "built with it");
 }
+
+// The start of the original as the videos and rr_soft.exe show it (docs/exploration.md): logos, on the first start the
+// intro, the president and the choice of the side; later the doors open on the main menu. The pictures go to
+// start-shots.
+RE_TEST_DATA(startup_runs_as_the_original) {
+    const std::wstring data = rr::find_pak_folder(rr::test::widen(game_dir));
+    const rr::PakSet paks(data);
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::wstring folder = no_saves(L"rr-start");
+    const std::wstring shots = rr::test::exe_folder() + L"\\start-shots";
+    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring films = data + L"/../PAK2";
+    const bool filmed = GetFileAttributesW((films + L"/topware.avi").c_str()) != INVALID_FILE_ATTRIBUTES;
+
+    rr::Game first(paks, *renderer, folder, films);
+    Player player{first, *renderer, shots};
+    check(first.menu().last_side() == 0 && !first.doors(), "the first start has no side and no doors");
+    if (filmed) {
+        // topware 3 s, logo 3 s, then the title film of 15 s.
+        const std::array<std::pair<const wchar_t*, const char*>, 3> logos = {
+            {{L"1-topware", "topware"}, {L"2-metropolis", "logo"}, {L"3-title", "rr-logo"}}};
+        for (const auto& [name, film] : logos) {
+            while (first.films() && first.films()->name() != film) player.frames(1);
+            player.frames(name[0] == L'3' ? 11 * rr::kFramesPerSecond : 2 * rr::kFramesPerSecond);
+            player.shot(name);
+        }
+        player.press(re::kVkEscape);
+        check(first.films() && first.films()->name() == "intro0", "then the intro");
+        player.press(re::kVkEscape);
+        check(!first.films(), "over");
+    }
+    player.shot(L"4-president");
+    for (int i = 0; i < 8; ++i) player.click(320, 440);
+    check(first.menu().screen() == rr::Menu::Screen::kChoose && first.menu().last_side() == 0, "the choice");
+    player.shot(L"5-choose");
+    player.click(530, 370);  // Terraflux
+    check(first.menu().last_side() == 2, "chosen and to be remembered");
+    player.shot(L"6-representative");
+
+    for (int side = 1; side <= 2; ++side) {
+        rr::Game later(paks, *renderer, folder, {}, side);
+        Player back{later, *renderer, shots};
+        check(later.doors() && later.menu().screen() == rr::Menu::Screen::kTalk && later.menu().side() == side - 1 &&
+                  later.menu().talk().choices.size() == 5,
+              "a later start: the main menu of the side behind the doors");
+        back.shot(L"7-doors-shut");
+        back.frames(8);
+        back.shot(L"8-doors-opening");
+        back.doors();
+        back.shot(side == 1 ? L"9-main-menu-red-star" : L"9-main-menu-terraflux");
+    }
+
+    // "New campaign", "yes": the doors shut, darken, and the intro and the president follow.
+    rr::Game again(paks, *renderer, folder, films, 1);
+    Player restart{again, *renderer, shots};
+    if (filmed) {
+        check(again.films() && again.films()->name() == "topware", "a later start shows the logos");
+        restart.press(re::kVkEscape);
+    }
+    check(!again.films(), "and no intro");
+    restart.doors();
+    restart.click(300, 70);
+    check(restart.says("neues Spiel"), "new campaign asks");
+    restart.click(200, 250);
+    restart.click(300, 145);
+    check(again.doors() && again.menu().last_side() == 0, "the doors shut, the side is forgotten");
+    restart.frames(70);
+    restart.shot(L"10-doors-darkening");
+    check(again.doors() && !again.films(), "still dark doors");
+    restart.doors();
+    if (filmed) {
+        check(again.films() && again.films()->name() == "intro0", "the intro, without the logos");
+        restart.frames(5 * rr::kFramesPerSecond);
+        restart.shot(L"11-intro");
+        restart.press(re::kVkEscape);
+        check(!again.films(), "over");
+    }
+    check(again.menu().screen() == rr::Menu::Screen::kIntro, "the president");
+}

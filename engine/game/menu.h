@@ -26,9 +26,10 @@ public:
     static constexpr int kWidth = 640, kHeight = 480;
     enum class Screen { kIntro, kChoose, kTalk };
 
-    // Starts with the talk of the president. Saved games lie in save_folder; without one there are none. Throws if a
-    // file of the menu is missing.
-    explicit Menu(const PakSet& paks, std::wstring save_folder = {});
+    // last_side is what the original keeps as LastSidePlayed: 0 on the first start, which begins with the talk of the
+    // president, 1 (Red Star) or 2 (Terraflux) afterwards, which begins in the room with the main menu. Saved games lie
+    // in save_folder; without one there are none. Throws if a file of the menu is missing.
+    explicit Menu(const PakSet& paks, std::wstring save_folder = {}, int last_side = 0);
 
     void move(int x, int y);
     void click(int x, int y);
@@ -48,6 +49,10 @@ public:
     bool quit() const { return quit_; }
     Screen screen() const { return screen_; }
     int side() const { return side_; }  // 0 Red Star, 1 Terraflux
+    // To remember for the next start: 0 none chosen, else side() + 1.
+    int last_side() const { return last_side_; }
+    // The player has asked for a new campaign, once.
+    bool take_new_campaign() { return std::exchange(restarted_, false); }
     // The view of the mission preview on screen, 1 for the first; 0 while there is none.
     int preview() const { return view_; }
     // Sounds asked for since the last call, as names in the archives ("wav/menu1.wav").
@@ -124,6 +129,8 @@ private:
     std::vector<IntroLine> intro_;
     Screen screen_ = Screen::kIntro;
     int side_ = 0;
+    int last_side_ = 0;
+    bool restarted_ = false;
     size_t intro_line_ = 0;
     int view_ = 0;
     std::string map_;                          // of the scene loaded, empty before the first preview

@@ -1,4 +1,5 @@
 // roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-shot <png>] [-quit <frames>] [-background] [-skipintro]
+//            [-ini <file>]
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
 // 3 no game data. Errors also go to roborumble.log next to the program.
 #include <windows.h>
@@ -83,10 +84,14 @@ int run(const rr::Options& options) {
     }
     re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
     std::srand(GetTickCount());  // the fact the advisor tells
-    // Unattended runs take the films as the original does and read no settings.
-    const bool skip = options.skip_intro ||
-                      (!rr::background_mode() && rr::skip_intro_setting(program_folder() + L"\\roborumble.ini"));
-    rr::Game game(paks, *renderer, program_folder(), skip ? std::wstring() : folder + L"/../PAK2");
+    // Unattended runs take the films as the original does, start as the first time and read no settings, unless
+    // -ini names a file.
+    const std::wstring ini = !options.ini.empty()    ? options.ini
+                             : rr::background_mode() ? std::wstring()
+                                                     : program_folder() + L"\\roborumble.ini";
+    const bool skip = options.skip_intro || (!ini.empty() && rr::skip_intro_setting(ini));
+    int last_side = ini.empty() ? 0 : rr::ini_number(ini, "last_side").value_or(0);
+    rr::Game game(paks, *renderer, program_folder(), skip ? std::wstring() : folder + L"/../PAK2", last_side);
     const bool shot = !options.shot.empty();
     double due = 0;  // frames not run yet
 
@@ -116,6 +121,10 @@ int run(const rr::Options& options) {
         while (due >= 1) {
             if (!shot) game.frame();  // a screenshot shows the first picture
             due -= 1;
+        }
+        if (!ini.empty() && game.menu().last_side() != last_side) {
+            last_side = game.menu().last_side();
+            rr::set_ini_number(ini, "last_side", last_side);
         }
         window.show_pointer(game.system_pointer());
         play(paks, game.take_sounds());

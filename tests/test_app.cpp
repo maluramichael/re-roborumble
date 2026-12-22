@@ -60,6 +60,11 @@ RE_TEST(app_setting_skip_intro) {
     rr::test::write_file(ini, {without.begin(), without.end()});
     check(rr::skip_intro_setting(ini) && text().rfind("other=7", 0) == 0, "other lines stay");
     check(rr::skip_intro_setting(ini), "and what was added is read back");
+    rr::set_ini_number(ini, "last_side", 2);
+    rr::set_ini_number(ini, "last_side", 1);
+    check(rr::ini_number(ini, "last_side") == 1 && text() == "other=7\nskip_intro = 1\nlast_side = 1\n",
+          "a number is replaced in place");
+    check(!rr::ini_number(ini, "last"), "half a key is no key");
 }
 
 RE_TEST(app_reports_missing_data) {
@@ -84,19 +89,20 @@ RE_TEST_DATA(app_shot_same_in_both_renderers) {
     }
 }
 
-// Clicks sent to the hidden window, through to "Spiel verlassen".
-RE_TEST_DATA(app_clicks_to_quit) {
+// Starts the game hidden, sends it the clicks once its window has been up for wait milliseconds, and returns its exit
+// code; -1 if it did not end by itself.
+int click_to_quit(const std::wstring& args, const std::vector<POINT>& clicks, DWORD wait) {
     // As aware of the DPI as the game: otherwise Windows rescales the positions on their way to it.
     if (const auto aware = GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware"))
         reinterpret_cast<BOOL(WINAPI*)()>(aware)();
     const std::wstring exe = rr::test::exe_folder() + L"\\roborumble.exe";
-    std::wstring command = L"\"" + exe + L"\" -background -data \"" + rr::test::widen(game_dir) + L"\"";
+    std::wstring command = L"\"" + exe + L"\" -background " + args;
     STARTUPINFOW startup = {sizeof(startup)};
     PROCESS_INFORMATION process = {};
     if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup,
                         &process)) {
         check(false, "the game starts");
-        return;
+        return -1;
     }
     HWND window = nullptr;
     for (int i = 0; i < 1000 && !window; ++i) {
@@ -108,14 +114,7 @@ RE_TEST_DATA(app_clicks_to_quit) {
         Sleep(10);
     }
     check(window != nullptr, "its window");
-    // A click each ends the logos and the intro (without films in the game's folder there is nothing to end). Then the
-    // eight sentences of the president, the Red Star leader, the button of Zuom IV; then greeting, "Spiel
-    // verlassen", the question, "Ja.", goodbye.
-    const std::wstring film = rr::find_pak_folder(rr::test::widen(game_dir)) + L"/../PAK2/topware.avi";
-    const bool films = GetFileAttributesW(film.c_str()) != INVALID_FILE_ATTRIBUTES;
-    std::vector<POINT> clicks(films ? 10 : 8, {320, 440});
-    for (const POINT& at : {POINT{530, 130}, {360, 435}, {200, 250}, {300, 171}, {200, 250}, {300, 145}, {200, 250}})
-        clicks.push_back(at);
+    Sleep(wait);
     for (const POINT& at : clicks)
         if (window) PostMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(at.x, at.y));
     DWORD code = static_cast<DWORD>(-1);
@@ -125,7 +124,41 @@ RE_TEST_DATA(app_clicks_to_quit) {
         TerminateProcess(process.hProcess, 1);  // our own child
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
-    check(code == 0, "the game ends itself with 0, got " + std::to_string(static_cast<int>(code)));
+    return static_cast<int>(code);
+}
+
+// From the main menu: "Spiel verlassen", the question, "Ja.", goodbye.
+const std::vector<POINT> kQuit = {{300, 171}, {200, 250}, {300, 145}, {200, 250}};
+
+// The clicks of a first start up to the main menu: a click each ends the logos and the intro (without films there is
+// nothing to end), the eight sentences of the president, the Red Star leader, the button of Zuom IV, the greeting.
+std::vector<POINT> first_start(bool films) {
+    std::vector<POINT> clicks(films ? 10 : 8, {320, 440});
+    for (const POINT& at : {POINT{530, 130}, {360, 435}, {200, 250}}) clicks.push_back(at);
+    return clicks;
+}
+
+RE_TEST_DATA(app_clicks_to_quit) {
+    const std::wstring film = rr::find_pak_folder(rr::test::widen(game_dir)) + L"/../PAK2/topware.avi";
+    std::vector<POINT> clicks = first_start(GetFileAttributesW(film.c_str()) != INVALID_FILE_ATTRIBUTES);
+    clicks.insert(clicks.end(), kQuit.begin(), kQuit.end());
+    const int code = click_to_quit(L"-data \"" + rr::test::widen(game_dir) + L"\"", clicks, 0);
+    check(code == 0, "the game ends itself with 0, got " + std::to_string(code));
+}
+
+// The first start asks for a side and remembers it; every later one opens the doors on the main menu.
+RE_TEST_DATA(app_normal_launch_lands_on_the_main_menu) {
+    const std::wstring ini = rr::test::temp_folder(L"launch") + L"\\roborumble.ini";
+    DeleteFileW(ini.c_str());
+    const std::wstring args = L"-data \"" + rr::test::widen(game_dir) + L"\" -skipintro -ini \"" + ini + L"\"";
+    std::vector<POINT> clicks = first_start(false);
+    clicks.insert(clicks.end(), kQuit.begin(), kQuit.end());
+    int code = click_to_quit(args, clicks, 0);
+    check(code == 0, "the first start, got " + std::to_string(code));
+    check(rr::ini_number(ini, "last_side") == 1, "Red Star is remembered");
+    // The doors take a quarter of a second and take no clicks.
+    code = click_to_quit(args, kQuit, 1500);
+    check(code == 0, "the second start is in the main menu, got " + std::to_string(code));
 }
 
 RE_TEST_DATA(app_starts_and_quits) {

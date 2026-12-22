@@ -12,19 +12,34 @@ namespace {
 
 constexpr const char* kDoorSound = "wav/door.wav";
 constexpr int kLevelBaseline = 110;  // of "LEVEL %d" on the door
+constexpr int kShutStep = 30;        // the step_ at which closing doors have met
+// Before the intro of a new campaign the original darkens the shut doors in 22 steps of at least 60 ms.
+constexpr int kFadeFrames = 80;
 
 }  // namespace
 
-Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, const std::wstring& films_folder)
+Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std::wstring films_folder, int last_side)
     : paks_(paks),
       renderer_(renderer),
-      menu_(paks, std::move(save_folder)),
-      big_(paks.read("bigfont.pcx"), paks.read("bigfont.fnt")) {
+      menu_(paks, std::move(save_folder), last_side),
+      big_(paks.read("bigfont.pcx"), paks.read("bigfont.fnt")),
+      films_folder_(std::move(films_folder)) {
     menu_texture_ = renderer_.add_texture(menu_.picture());
     door_texture_ = renderer_.add_texture(menu_.picture());  // same size, painted when the doors are needed
-    if (films_folder.empty()) return;
-    films_ = std::make_unique<Films>(paks_, films_folder);
     film_texture_ = renderer_.add_texture(menu_.picture());
+    if (menu_.last_side()) {
+        // The original opens the doors on the main menu. Shut until the films are over; the next frame opens them.
+        shut_doors(menu_.level(), Behind::kOpen);
+        sounds_.clear();
+        step_ = kShutStep;
+    }
+    // With a side the original shows the logos alone: the intro belongs to a new campaign.
+    start_films(0, menu_.last_side() ? Films::kIntro : Films::kShows);
+}
+
+void Game::start_films(int first, int end) {
+    if (films_folder_.empty()) return;
+    films_ = std::make_unique<Films>(paks_, films_folder_, first, end);
     end_films();
 }
 
@@ -77,6 +92,7 @@ void Game::input(const Event& event) {
     if (event.type == Event::Type::kKey) menu_.key(event.key);
     if (event.type == Event::Type::kChar) menu_.type(static_cast<char>(event.key));
     if (const int level = menu_.take_loaded()) shut_doors(level, Behind::kOpen);
+    if (menu_.take_new_campaign()) shut_doors(1, Behind::kIntro);
 }
 
 void Game::start_mission(int level) {
@@ -94,6 +110,7 @@ void Game::shut_doors(int level, Behind behind) {
     big_.draw(door, 320 - big_.width(text) / 2, kLevelBaseline, text);
     renderer_.update_texture(door_texture_, door);
     step_ = 0;
+    faded_ = 0;
     closing_ = true;
     behind_ = behind;
     sounds_.emplace_back(kDoorSound);
@@ -113,7 +130,13 @@ void Game::frame() {
     }
     if (doors()) {
         ++step_;
-        if (closing_ && covered() >= 320) {
+        if (closing_ && covered() >= 320 && behind_ == Behind::kIntro) {
+            // They do not open again: the films, or the president, follow in their place.
+            if (++faded_ == kFadeFrames) {
+                step_ = -1;
+                start_films(Films::kIntro);
+            }
+        } else if (closing_ && covered() >= 320) {
             if (behind_ == Behind::kRestart) {
                 start_mission(level_);
             } else if (behind_ == Behind::kDebriefing) {
@@ -151,8 +174,8 @@ void Game::draw(float x, float y, float scale) {
     if (mission_) {
         mission_->draw(x, y, scale);
     } else {
-        // While the doors shut on a game just loaded, the room as it was stays behind them.
-        if (!(doors() && closing_ && behind_ == Behind::kOpen) && menu_.changed())
+        // While the doors shut on a game just loaded or a new one, the room as it was stays behind them.
+        if (!(doors() && closing_ && (behind_ == Behind::kOpen || behind_ == Behind::kIntro)) && menu_.changed())
             renderer_.update_texture(menu_texture_, menu_.picture());
         renderer_.draw_quad(menu_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
     }
@@ -166,8 +189,10 @@ void Game::draw_doors(float x, float y, float scale) {
     renderer_.clear_depth();
     const auto strip = [&](int left, float u0, float u1) {
         const float a = x + left * scale, b = a + in * scale, down = y + 480 * scale;
-        const Vertex quad[] = {{a, y, u0, 0}, {b, y, u1, 0},    {b, down, u1, 1},
-                               {a, y, u0, 0}, {b, down, u1, 1}, {a, down, u0, 1}};
+        Vertex quad[] = {{a, y, u0, 0}, {b, y, u1, 0},    {b, down, u1, 1},
+                         {a, y, u0, 0}, {b, down, u1, 1}, {a, down, u0, 1}};
+        const uint32_t grey = static_cast<uint32_t>(255 - 255 * faded_ / kFadeFrames) * 0x010101u;
+        for (Vertex& corner : quad) corner.light = grey;
         renderer_.draw(door_texture_, quad, 6);
     };
     strip(0, (320 - in) / 640.0f, 0.5f);

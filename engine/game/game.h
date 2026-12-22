@@ -15,9 +15,11 @@ namespace rr {
 
 class Game {
 public:
-    // Saved games lie in save_folder. With a folder of films they run before the menu, as in the original. paks and
-    // renderer outlive the game. Throws std::runtime_error.
-    Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, const std::wstring& films_folder = {});
+    // Saved games lie in save_folder. With a folder of films they run before the menu and before a new campaign, as in
+    // the original. last_side: see Menu; with one the doors open on the main menu. paks and renderer outlive the game.
+    // Throws std::runtime_error.
+    Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std::wstring films_folder = {},
+         int last_side = 0);
 
     // One event of the mouse or keyboard, x and y in the 640x480 picture; a pointer that left is at -1, -1. While the
     // doors move only the keys held are noted.
@@ -41,8 +43,9 @@ public:
 
 private:
     // What lies behind the doors once they are shut.
-    enum class Behind { kRestart, kDebriefing, kOpen };
+    enum class Behind { kRestart, kDebriefing, kOpen, kIntro };
     void start_mission(int level);
+    void start_films(int first, int end = Films::kShows);
     void end_films();  // once they are done
     void shut_doors(int level, Behind behind);
     int covered() const;  // how far each half of the door is in, 0 to 320
@@ -52,6 +55,7 @@ private:
     Renderer& renderer_;
     Menu menu_;
     Font big_;
+    std::wstring films_folder_;
     std::unique_ptr<Films> films_;
     std::optional<std::vector<uint8_t>> film_sound_;
     std::unique_ptr<Mission> mission_;
@@ -62,6 +66,7 @@ private:
     int menu_texture_ = 0, door_texture_ = 0, film_texture_ = 0;
     int clock_ = 0;  // sixtieths of a millisecond
     int step_ = -1;  // frames the doors have moved, -1 without doors
+    int faded_ = 0;  // frames the shut doors have darkened, before the intro
     bool closing_ = false;
     Behind behind_ = Behind::kOpen;
     std::vector<std::string> sounds_;

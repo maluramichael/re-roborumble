@@ -136,6 +136,22 @@ Alle Maße in Pixeln bei 640x480, umgesetzt in `engine/game/menu.cpp`.
 - Name eines Knopfs nach `talker_desc_timeout` (800 ms) an der Mausposition, Schrift `eusml2`.
 - Klickton `wav/menu1.wav`: **vermutet** aus den Aufrufstellen in der Exe, nicht gehört (das Orakel läuft stumm).
 
+## Startablauf (belegt an Videos und Exe)
+
+Die Zustände heißen in `rr_soft.exe` `GUI_MODE_*`, die Sprungtabelle liegt bei `0x4aabe0`.
+
+| Start | Ablauf |
+|---|---|
+| erster (`LastSidePlayed=0` in `rrumble.ini`) | Logos, Ladebild, Intro-Filme, Präsident, Wahl der Seite, Briefingraum mit der Vertreterin |
+| jeder spätere (`LastSidePlayed=1` oder `2`) | Logos, Ladebild, Tore gehen auf, Hauptmenü (Antworten von Zuom IV, ohne Begrüßung) |
+| „Neue Kampagne starten“ | Tore schließen, werden schwarz (22 Schritte zu mindestens 60 ms), Intro-Filme, Präsident, Wahl der Seite |
+
+- `GUI_MODE_INTRO` (`0x4e3600`) kehrt sofort zurück, wenn `LastSidePlayed` nicht 0 ist; `GUI_MODE_SELECT_SIDE` (`0x4e4b60`) wählt dann die gespeicherte Seite ohne Bild.
+- „Ja“ auf die Frage nach einem neuen Spiel setzt `LastSidePlayed=0` (`0x4cc255`); die Wahl der Seite setzt 1 oder 2.
+- Videos (Anfang von [1LJczjHetI0](https://www.youtube.com/watch?v=1LJczjHetI0), [2e0Oc1vEpac](https://www.youtube.com/watch?v=2e0Oc1vEpac), [oLS3Bld2FcE](https://www.youtube.com/watch?v=oLS3Bld2FcE)) zeigen den späteren Start; das Orakel läuft mit `LastSidePlayed=0` und zeigt darum den ersten.
+- Das Abschalten wie bei einer Bildröhre am Ende der Logos steckt in `rr-logo.avi` selbst.
+- Die Engine merkt die Seite als `last_side` in `roborumble.ini`. Das Ladebild (`loading.tga` mit Balken) zeigt sie nicht: ihr Laden dauert unter einer halben Sekunde und liegt vor dem ersten Logo.
+
 ## Filme vor dem Menü (belegt aus der Exe)
 
 Umgesetzt in `engine/game/films.cpp`, gelesen aus `rr_soft.exe` (Start `0x51d9e0`, Intro `0x4e3600`, Wiedergabe `0x4ebfb0`, Überblenden `0x4eb8d8`). Das Orakel kann keine Filme zeigen (sie scheitern dort absichtlich), Bildvergleiche gibt es deshalb nicht.
@@ -164,7 +180,7 @@ Umgesetzt in `engine/game/films.cpp`, gelesen aus `rr_soft.exe` (Start `0x51d9e0
 
 Umgesetzt in `engine/game/menu.cpp`.
 
-- Das Programm beginnt mit dem Gespräch des Präsidenten: acht Sätze aus `intro.scr` (`president_text`, `side_a_text`, `side_b_text`, ein `\` am Zeilenende setzt den Satz fort) vor `intro/prestalk.tga`, weiter mit der linken Maustaste. „Neue Kampagne starten“ führt wieder hierher.
+- Beim ersten Start beginnt das Programm (nach den Filmen) mit dem Gespräch des Präsidenten: acht Sätze aus `intro.scr` (`president_text`, `side_a_text`, `side_b_text`, ein `\` am Zeilenende setzt den Satz fort) vor `intro/prestalk.tga`, weiter mit der linken Maustaste. „Neue Kampagne starten“ führt wieder hierher.
 - Sprechblasen des Vorspanns: breiteste Zeile + 41 breit, 20 je Zeile + 21 hoch (die des Gesprächs sind 36 und 18). Präsident: linke obere Ecke (190, 260), Zipfel links. Anführer a: rechte obere Ecke (451, 130); Anführer b: rechte untere Ecke (431, 441).
 - Danach `intro/cyl.tga` mit „Wählen Sie einen Anführer“ (`lang.ini` 0 bis 2, `bigfont`); unter der Maus der Name der Seite (506 Firepower, 507 Brainpower). Oben Red Star, unten Terraflux. Die genauen Klickflächen des Originals sind nicht gemessen, die Rechtecke in `menu.cpp` sind **vermutet**.
 - Terraflux nutzt `briefing/b/` (`leader.tga` hat grünen Hintergrund), die Namen 310 bis 314 und `b-*.dlg`.
