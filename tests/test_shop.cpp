@@ -20,7 +20,7 @@ using re::test::check;
 
 namespace {
 
-constexpr int kOther = 1, kRockets = 1, kNoHead = 16;  // the alien head, which the engine never fires
+constexpr int kOther = 1, kRockets = 1, kNoHead = 16;  // the alien head: it fires, nothing here depends on it
 constexpr int kTough = 11;                             // the spider, the walking chassis that takes most
 constexpr rr::Tile kHere{17, 12};                      // open ground to the east
 constexpr int kQuiet = 8;  // a mission whose computer has no robots of its own to get in the way
