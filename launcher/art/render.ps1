@@ -1,13 +1,13 @@
-# Renders the two drawings of the launcher's box (title.svg, lettering.svg) to the PNG files the launcher embeds, with
+# Renders the lettering of the launcher's box (lettering.svg) to the PNG file the launcher embeds, with
 # a headless Edge, and takes the icon from app/roborumble.ico. Run after a change:
 #   pwsh -File launcher/art/render.ps1
-# The drawings are our own (design study of the shared launcher look); nothing comes from the game.
+# title.png is a screenshot of the game, a crop of docs/images/army.jpg.
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
 $profileDir = Join-Path $PSScriptRoot "../../.local/edge-render"
 $png = [System.Drawing.Imaging.ImageFormat]::Png
-foreach ($art in @(@("title", 960, 1120), @("lettering", 960, 390))) {
+foreach ($art in @(, @("lettering", 960, 390))) {
 	$name, $width, $height = $art
 	$shot = Join-Path $profileDir "$name-shot.png"
 	$null = New-Item -ItemType Directory -Force $profileDir

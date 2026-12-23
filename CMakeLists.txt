@@ -27,7 +27,7 @@ endif()
 
 # Shared code of the re-* projects, always a fixed tag.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.8.3)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.8.9)
 set(ANVIL_BUILD_TESTS OFF)
 if(NOT WIN32)
   set(ANVIL_SDL ON)

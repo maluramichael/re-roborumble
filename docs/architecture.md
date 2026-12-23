@@ -22,7 +22,7 @@ app        command line, wiring, main loop, sound
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
 | `engine/platform` | window, sounds, files: one implementation for Windows, one for macOS (`docs/macos.md`) | anvil |
 | `app` | switches and `roborumble.ini` (`options.cpp`), main loop (`main.cpp`) | everything above |
-| `launcher` | `re-roborumble-launcher`: the launcher of anvil (`anvil::launcher`, `anvil::launcher_ui`) with the settings, switches, game folder check and box of this game; our own drawings in `art/` | app (`options.cpp`), assets, anvil |
+| `launcher` | `re-roborumble-launcher`: the launcher of anvil (`anvil::launcher`, `anvil::launcher_ui`) with the settings, switches, game folder check and box of this game; screenshot, lettering and icon in `art/` | app (`options.cpp`), assets, anvil |
 | `tests` | one program; cases with game data are skipped without it | everything |
 
 `tools/oracle` is not part of the engine: it runs the original with a stand-in `DDRAW.dll` that records its pictures (`docs/oracle.md`, German). Only there is anything hooked.

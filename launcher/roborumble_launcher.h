@@ -11,7 +11,7 @@
 namespace rr::launcher {
 
 re::launcher::Info info();
-// Our own drawings and the colours of the design. `main` follows the side that is chosen.
+// A screenshot, the lettering and the colours of the design. `main` follows the side that is chosen.
 re::launcher::ui::Theme theme();
 
 class Launcher : public re::launcher::Launcher {

@@ -30,7 +30,7 @@ The first mission of Red Star can be played to its end. The first start begins w
 
 ## Running it
 
-![The launcher: the box of the game with our own drawing, Play on it, and the settings beside it](docs/images/launcher.png)
+![The launcher: the box with a screenshot of the game, Play on it, and the settings beside it](docs/images/launcher.png)
 
 Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble folder and start the launcher. It finds the game, keeps the settings in `roborumble.ini` (films, side, renderer) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
 
