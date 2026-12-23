@@ -22,6 +22,7 @@ constexpr float kTurn = 6.2831853f / 256;
 constexpr float kGunLevel = 55, kRocketLevel = 100, kLaserLevel = 37;
 constexpr float kGunAhead = 103, kGunSide = 112, kGunSize = 120;  // chain_gun_displacement, _width, _size
 constexpr int kFlashTicks = 35;                                   // shooting_frames_no
+constexpr float kBigAhead = 97, kBigSide = 112, kBigLevel = 30;   // chaingun_big_displacement, _width, _level
 constexpr float kSparkHeight = 140, kSparkHalf = 25;              // spark_pos_z, spark_scale
 constexpr float kGlowBehind = 70, kGlowHalf = 50;                 // trailed_rocket_glow_displacement, _size
 constexpr int kPuffTicks = 24;
@@ -108,6 +109,8 @@ void Mission::load_effects(const PakSet& paks) {
     aura_ = whole("effect/robot");
     speed_bonus_ = load_animated(paks, "effect/aliensp", "effect/aliensp.msa", 1.2f, 15);
     weapon_bonus_ = load_animated(paks, "effect/boost_4", "effect/boost_4.msa", 1.0f, 15);
+    // adjust.ini: chaingun_load_scale
+    big_flash_ = load_part(paks, "effect/chaingun", "effect/chaingun.msa", 1.0f);
 }
 
 // Once after every tick of the world, behind announce().
@@ -141,6 +144,16 @@ void Mission::advance_effects() {
         if (r.weapon >= static_cast<int>(std::size(kShotSounds)) || !kShotSounds[r.weapon]) continue;
         const std::string name = std::string("wav/") + kShotSounds[r.weapon] + ".wav";
         if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(name);
+    }
+    past_.resize(robots.size());
+    for (size_t i = 0; i < robots.size(); ++i) {
+        const Robot& r = robots[i];
+        if (r.dead || !r.has(kSpeedBonus)) {
+            past_[i].clear();
+            continue;
+        }
+        past_[i].push_front(stance(world, r));
+        if (past_[i].size() > 6) past_[i].pop_back();
     }
     for (const Shot& shot : world.shots()) {
         if (shot.walls || shot.delay > 0 || shot.weapon == kEraser || shot.weapon == kBuzzer || shot.weapon == kOiler)
@@ -423,6 +436,18 @@ void Mission::draw_effects(const View& view) {
                   kSparkHalf, 0xFFFFFF);
         // Every other picture, two muzzles with two crossed squares each, growing and fading with the shooting.
         if (r.fired < 0 || (frames_ & 1) == 0) continue;
+        // With the weapon bonus a flame of its own comes out of each on top (0x43e7c0, adjust.ini chaingun_big_*),
+        // ORed in at the level of its alpha, which fades in and out over four ticks.
+        if (r.has(kWeaponBonus)) {
+            const int alpha = 128 >> (4 - std::min({r.fired, kFlashTicks - r.fired, 4}));
+            const int level = alpha >> 5 | (alpha >> 4 & 8);
+            const float aim = (r.heading + r.turret) * kTurn, ax = std::cos(aim), ay = std::sin(aim);
+            if (level > 0)
+                for (const float side : {-kBigSide, kBigSide})
+                    put(big_flash_.model, r.fired, r.x + kBigAhead * ax - side * ay, r.y + kBigAhead * ay + side * ax,
+                        pose(r).second + kBigLevel, aim + 128 * kTurn, 0, true, camera_, view, false,
+                        &big_flash_.glows[level]);
+        }
         const uint32_t flicker = noise(static_cast<uint32_t>(frames_ * 31 + i));
         const int n = std::min(r.fired, kFlashTicks - r.fired) - static_cast<int>(flicker & 1);
         const float size = kGunSize * std::min(n * 0.25f, 1.0f);

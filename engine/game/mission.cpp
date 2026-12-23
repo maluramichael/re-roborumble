@@ -463,21 +463,26 @@ float Mission::stand(const Robot& robot) const {
     return z;
 }
 
+Mission::Stance Mission::stance(const World& world, const Robot& robot) {
+    const auto [legs, frame] = legs_of(robot);
+    // rr_soft.exe 0x444700: a shot runs the animation of the head once, a picture a tick.
+    const int since = world.ticks() - robot.shot_at + 1;
+    const int swing = since < static_cast<int>(weapons_.at(robot.weapon).model.frames.size()) ? since : 0;
+    const float turn = (robot.heading + 128) * kTurn;
+    const float size = robot.legs == kCubeLegs ? 1 - static_cast<float>(robot.morph) / kFolded : 1;
+    return {robot.x, robot.y, stand(robot), pose(robot).second, turn, turn + robot.turret * kTurn, size,
+            legs,    frame,   swing};
+}
+
 // The legs, and the weapon on their highest vertex. The original casts no shadow of them. The weapon of a cube grows
 // out of it as it unfolds (rr_soft.exe 0x43dde0).
 void Mission::draw_robots(const World& world, const View& view) {
-    for (const Robot& robot : world.robots()) {
+    for (size_t i = 0; i < world.robots().size(); ++i) {
+        const Robot& robot = world.robots()[i];
         if (robot.dead) continue;
-        const auto [legs, frame] = legs_of(robot);
+        const Stance now = stance(world, robot);
+        const auto [x, y, z, height, turn, aim, size, legs, frame, swing] = now;
         Part& weapon = weapons_.at(robot.weapon);
-        const float height = pose(robot).second;
-        const float size = robot.legs == kCubeLegs ? 1 - static_cast<float>(robot.morph) / kFolded : 1;
-        const float z = stand(robot);
-        const float turn = (robot.heading + 128) * kTurn;
-        const float aim = turn + robot.turret * kTurn;
-        // rr_soft.exe 0x444700: a shot runs the animation of the head once, a picture a tick.
-        const int since = world.ticks() - robot.shot_at + 1;
-        const int swing = since < static_cast<int>(weapon.model.frames.size()) ? since : 0;
         // rr_soft.exe 0x43d853: for its first 768 ms a built robot is a glow, ORed into the picture at one of the 16
         // palette levels. It fades in; then the texture of the last face of its weapon comes over all of it; then that
         // alone fades out. The original counts steps of 8 ms.
@@ -517,6 +522,20 @@ void Mission::draw_robots(const World& world, const View& view) {
         legs->model.show(0);  // the shop and the parts of a destroyed robot take the first picture
         if (size > 0)
             put(weapon.model, swing, robot.x, robot.y, height, aim, light, false, camera_, view, false, nullptr, size);
+        // rr_soft.exe 0x43e7c0: a robot with the speed bonus shows where it was 3 and 5 ticks ago, ORed into the
+        // picture at alpha 128 and 64 (adjust.ini: robot_blur_len 2, _delay 2, _alpha 128), palette levels 12 and 2.
+        // One that has not moved by more than 5 since shows nothing.
+        if (!robot.has(kSpeedBonus) || i >= past_.size()) continue;
+        for (const auto [ticks, level] : {std::pair<size_t, int>{3, 12}, {5, 2}}) {
+            if (ticks >= past_[i].size()) break;
+            const Stance& was = past_[i][ticks];
+            if (std::fabs(was.x - x) <= 5 && std::fabs(was.y - y) <= 5 && std::fabs(was.z - z) <= 5) continue;
+            put(was.legs->model, was.frame, was.x, was.y, was.z, was.turn, 0, true, camera_, view, false,
+                &was.legs->glows[level]);
+            if (was.size > 0)
+                put(weapon.model, was.swing, was.x, was.y, was.height, was.aim, 0, true, camera_, view, false,
+                    &weapon.glows[level], was.size);
+        }
     }
 }
 

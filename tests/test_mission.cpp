@@ -556,6 +556,72 @@ RE_TEST_DATA(mission_3_draws_a_robot_with_both_bonuses) {
     pair.shot("m3-boosted");
 }
 
+// rr_soft.exe 0x43e7c0: the two afterimages of a robot with the speed bonus, and the flames on top of the muzzle flash
+// of a chain gun with the weapon bonus.
+RE_TEST_DATA(mission_a1_draws_what_the_bonuses_add) {
+    Pair pair(game_dir);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    constexpr rr::Tile kHere{17, 12};
+    size_t fast = 0, gunner = 0;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        rr::World& world = *m->world();
+        world.drop_bonus(rr::kSpeedBonus, kHere);
+        world.drop_bonus(rr::kWeaponBonus, {kHere.x, kHere.y + 4});
+        fast = world.place(0, 0, 0, kHere);
+        gunner = world.place(2, 0, 0, {kHere.x, kHere.y + 4});
+    }
+    // Changes a robot of both missions for the next picture, without a tick.
+    const auto set = [&](size_t robot, int bonuses, int fired) {
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+            rr::Robot& r = const_cast<rr::Robot&>(m->world()->robots()[robot]);
+            r.bonuses = bonuses;
+            r.fired = fired;
+        }
+    };
+    const rr::World& world = *pair.software->world();
+    const auto here = [&](size_t i) { look_at(pair, world.robots()[i].x, world.robots()[i].y); };
+
+    here(fast);
+    pair.run({}, 130);
+    const int speed = 1 << rr::kSpeedBonus;
+    rr::Image with = pair.at(1001, "speed-standing");
+    set(fast, 0, -1);
+    rr::Image without = pair.at(1001, "speed-standing-without");
+    check(differences(with, without) == 0, "a robot that stands leaves none");
+    set(fast, speed, -1);
+
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->world()->move(fast, {kHere.x + 6, kHere.y});
+    pair.run({}, 10);
+    with = pair.at(1001, "speed-walking");
+    set(fast, 0, -1);
+    without = pair.at(1001, "speed-walking-without");
+    check(differences(with, without) > 200, "afterimages: " + std::to_string(differences(with, without)));
+    set(fast, speed, -1);
+
+    here(gunner);
+    pair.run({}, 130);
+    const int weapon = 1 << rr::kWeaponBonus;
+    // The glow over a robot with the weapon bonus (0x43f594).
+    set(gunner, weapon, -1);
+    with = pair.at(1001, "glow");
+    set(gunner, 0, -1);
+    without = pair.at(1001, "glow-without");
+    check(differences(with, without) > 5000, "the glow: " + std::to_string(differences(with, without)) + " pixels");
+    // What the flash of 16 ticks ago adds to the picture, with and without the bonus.
+    size_t added[2];
+    for (const bool armed : {false, true}) {
+        const std::string name = armed ? "flash-big" : "flash-plain";
+        set(gunner, armed ? weapon : 0, 16);
+        with = pair.at(1001, name);
+        set(gunner, armed ? weapon : 0, -1);
+        without = pair.at(1001, name + "-without");
+        added[armed] = differences(with, without);
+    }
+    check(added[0] > 0 && added[1] > added[0] + 200,
+          "a flame on top: " + std::to_string(added[1]) + " against " + std::to_string(added[0]) + " pixels");
+}
+
 // A fight as the player sees it: rocket and chain gun robots come up to the enemy's, which turn their heads and shoot
 // back. Pictures of the shots, the muzzle flash, an explosion and a soul on its way home.
 RE_TEST_DATA(mission_a1_draws_a_fight) {

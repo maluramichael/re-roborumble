@@ -1,0 +1,344 @@
+# The alien bonuses at work (ROB-5505): A1 builds three robots with a chain gun, the newest gets the speed and the
+# weapon bonus by poke (robot list 0xc234d0; +0x484 defense, +0x488 speed, +0x48a weapon). Pictures of it walking,
+# with its afterimages, and fighting, with the flames of the boosted chain gun. The same as fight.txt up to the start.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+key 32
+frames 100
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+key 32
+frames 2000
+move 600 300
+frames 10
+poke c234d0*484 1
+poke c234d0*488 65537
+peek c234d0*488 1
+frames 30
+trace
+frames 2
+peek 535b30 1
+shot 01-standing
+move 20 20
+ldown
+frames 4
+move 600 440
+frames 10
+lup
+frames 20
+# A walk within the view: the afterimages.
+click 100 150
+move 320 470
+frames 5
+shot w01
+frames 3
+shot w02
+frames 3
+shot w03
+frames 3
+shot w04
+frames 3
+shot w05
+frames 3
+shot w06
+frames 3
+shot w07
+frames 3
+shot w08
+frames 3
+shot w09
+frames 3
+shot w10
+frames 3
+shot w11
+frames 3
+shot w12
+frames 3
+shot w13
+frames 3
+shot w14
+frames 3
+shot w15
+frames 3
+shot w16
+frames 3
+shot w17
+frames 3
+shot w18
+frames 3
+shot w19
+frames 3
+shot w20
+frames 3
+frames 300
+# To the robots of the computer by the small map, the camera after them: the flames of the chain gun.
+click 590 58
+frames 30
+rclick 590 58
+move 320 470
+frames 600
+shot f001
+frames 11
+shot f002
+frames 11
+shot f003
+frames 11
+shot f004
+frames 11
+shot f005
+frames 11
+shot f006
+frames 11
+shot f007
+frames 11
+shot f008
+frames 11
+shot f009
+frames 11
+shot f010
+frames 11
+shot f011
+frames 11
+shot f012
+frames 11
+shot f013
+frames 11
+shot f014
+frames 11
+shot f015
+frames 11
+shot f016
+frames 11
+shot f017
+frames 11
+shot f018
+frames 11
+shot f019
+frames 11
+shot f020
+frames 11
+shot f021
+frames 11
+shot f022
+frames 11
+shot f023
+frames 11
+shot f024
+frames 11
+shot f025
+frames 11
+shot f026
+frames 11
+shot f027
+frames 11
+shot f028
+frames 11
+shot f029
+frames 11
+shot f030
+frames 11
+shot f031
+frames 11
+shot f032
+frames 11
+shot f033
+frames 11
+shot f034
+frames 11
+shot f035
+frames 11
+shot f036
+frames 11
+shot f037
+frames 11
+shot f038
+frames 11
+shot f039
+frames 11
+shot f040
+frames 11
+shot f041
+frames 11
+shot f042
+frames 11
+shot f043
+frames 11
+shot f044
+frames 11
+shot f045
+frames 11
+shot f046
+frames 11
+shot f047
+frames 11
+shot f048
+frames 11
+shot f049
+frames 11
+shot f050
+frames 11
+shot f051
+frames 11
+shot f052
+frames 11
+shot f053
+frames 11
+shot f054
+frames 11
+shot f055
+frames 11
+shot f056
+frames 11
+shot f057
+frames 11
+shot f058
+frames 11
+shot f059
+frames 11
+shot f060
+frames 11
+shot f061
+frames 11
+shot f062
+frames 11
+shot f063
+frames 11
+shot f064
+frames 11
+shot f065
+frames 11
+shot f066
+frames 11
+shot f067
+frames 11
+shot f068
+frames 11
+shot f069
+frames 11
+shot f070
+frames 11
+shot f071
+frames 11
+shot f072
+frames 11
+shot f073
+frames 11
+shot f074
+frames 11
+shot f075
+frames 11
+shot f076
+frames 11
+shot f077
+frames 11
+shot f078
+frames 11
+shot f079
+frames 11
+shot f080
+frames 11
+shot f081
+frames 11
+shot f082
+frames 11
+shot f083
+frames 11
+shot f084
+frames 11
+shot f085
+frames 11
+shot f086
+frames 11
+shot f087
+frames 11
+shot f088
+frames 11
+shot f089
+frames 11
+shot f090
+frames 11
+shot f091
+frames 11
+shot f092
+frames 11
+shot f093
+frames 11
+shot f094
+frames 11
+shot f095
+frames 11
+shot f096
+frames 11
+shot f097
+frames 11
+shot f098
+frames 11
+shot f099
+frames 11
+peek c234d0*488 1
+quit

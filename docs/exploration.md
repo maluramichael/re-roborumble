@@ -772,7 +772,7 @@ Am Orakel gesehen: die beiden Wachen stehen nebeneinander in der Mitte, das Geld
 
 ## Alien-Boni, Eraser und Caterpillar (aus `rr_soft.exe` GOG 1.08 gelesen)
 
-Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
+Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp`, `mission.cpp` (ROB-5458, ROB-5505).
 
 **Ablage.** Ein Bonus steht als Zahl in den Zellbits `0x380` (Zellen ab `0x89df8c`): Speed 1, Defense 2, Weapon 3, Intelligence 4. Mission 3 legt Defense auf (7, 7), (20, 6), (17, 6), (7, 14) und Weapon auf (35, 2), (33, 28), (27, 28), (33, 22), (27, 22).
 
@@ -791,7 +791,13 @@ Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
 
 **Boni im Bild** (`0x471d60`). Speed: das Netz `effect/aliensp`, 1,2fach, dreht sich um 4 von 256 je Bild. Weapon: `effect/boost_4`, dreht sich um 1 je Bild. Defense: drei Quadrate mit `effect/shield` (`0x4395b0`), Halbseite 80 bis 120, sie schwingen zwischen Boden und 100 darüber, die Phase läuft um 2 je Bild, versetzt um 48. Intelligence: kein Bild.
 
-**Boni am Robo** (`0x43e7c0`). Mit Defense schwingen dieselben drei Quadrate zwischen Boden und höchstem Punkt des Robos (`0x43f6a4`; den Punkt schreibt `0x433cd0` beim Zeichnen). Mit Weapon liegt ein pulsierendes Leuchten `effect/robot` über ihm (`0x43f594`): 70 über dem Robo, um 15 % zum Auge verschoben, Größe 160 ± 15, Periode 32 Bilder (`robot_glow_*` in `adjust.ini`). Ein Bild von `0x460820` reicht nach jeder Seite Größe * 1000 / 640, hier also 250. Am Orakel an Mission 7 nachgemessen (ROB-5465).
+**Boni am Robo** (`0x43e7c0`). Mit Defense schwingen dieselben drei Quadrate zwischen Boden und höchstem Punkt des Robos (`0x43f6a4`; den Punkt schreibt `0x433cd0` beim Zeichnen). Mit Weapon liegt ein pulsierendes Leuchten `effect/robot` über ihm (`0x43f594`): 70 über dem Robo, um 15 % zum Auge verschoben, Größe 160 ± 15, Periode 32 Bilder (`robot_glow_*` in `adjust.ini`). Ein Bild von `0x460820` reicht nach jeder Seite Größe * 1000 / 640, hier also 250. Am Orakel an Mission 7 nachgemessen (ROB-5465) und in A1 neben die Engine gelegt: gleiche Orte und gleicher Bildzähler, der Schein weicht daneben um wenige von 255 Stufen ab (`scenarios/bonus.txt`, ROB-5505).
+
+Klänge und Meldungen beim Aufnehmen stehen unter den Statusmeldungen.
+
+**Nachbilder** (`0x43e7c0`, Liste von 32 Ständen ab Robo+0x4b8, geschrieben in `0x439f80`). Ein Speed-Robo zeigt Beine und Kopf, wo er vor 3 und vor 5 Takten war (`robot_blur_len` 2, `robot_blur_delay` 2), mit dem Bild verodert, Alpha `robot_blur_alpha` 128 und dann halb, also Palettenstufe 12 und 2. Ein Stand, der in x, y und Höhe um höchstens 5 vom jetzigen abweicht, fehlt. Am Orakel im selben Moment eines Laufs deckungsgleich gesehen.
+
+**Mündungsfeuer mit Weapon** (`0x43e7c0`). Zusätzlich zu den gekreuzten Quadraten steht an jeder Mündung das Netz `effect/chaingun.msh` (`chaingun_big_displacement` 97 voraus, `_width` 112 zur Seite, `_level` 30 über dem Sitz des Kopfs), gedreht wie der Kopf, Bild = Takte seit dem Schuss, verodert, Alpha 128 mit Anlauf und Auslauf über vier Takte.
 
 **Eraser** (`Head10`: `ShootRange` 1399, `ReloadTime` 150, Munition `fp:27`; Schuss `0x4a2fa0`, Flug `0x4a21a0`).
 
@@ -802,8 +808,6 @@ Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
 **Caterpillar** (`Legs3` in `reflux.ini`): Tempo 3, Drehung 1, 190 Energie, 200 Metall, Wassertiefe 1, Laufmaske `0x1938001`. Laden und Animieren wie die anderen Beine.
 
 **Ketten** (aus der Exe, ROB-5502). Die Materialien `ani_0` und `ani_1` von `robots/caterpil.txt` nennen Bildfolgen: `txt/cat/cat0`, `cat1` (Seite) und `cater0` bis `cater3` (Lauffläche). `0x407450` legt für jeden Materialnamen, der mit `ani` beginnt, eine Folge an (`0x4615a0`: lädt `<Name><n>.3df` oder `<Name><nn>.3df` für n bis 99). Ein Dreieck mit so einem Material zeigt das Bild `Zähler % Anzahl` (`Model::drawLit` `0x4224f0`). Den Zähler setzt `0x43cc10` je Robo: 0, und nur beim Caterpillar (Beinnummer `0xcb`), solange ein Zellschritt läuft, Bildzähler / 4 (`0x43cc7b`). Die `.ini` neben den Bildern nennt nur Ausschnitte (mit Zählfehler, `cat1`/`cat2` statt `cat0`/`cat1`), für Modelle wirkt sie nicht. Die Meshanimation selbst bleibt stehen (`ShopLoopBegin` = `ShopLoopEnd` = 0). Am Orakel bestätigt (`scenarios/caterpillar.txt`, Texturnummer je Dreieck mit `tris`): stehend Bild 0, laufend durch 2 bzw. 4 Bilder, eines je 4 Spielbilder, aufsteigend.
-
-**Nicht nachgebaut:** die Nachbilder eines Speed-Robos und das größere Mündungsfeuer der Chain Gun mit Weapon-Bonus (`chaingun_big_*`).
 
 ## Missionsende, Bericht und Spielstände (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gesehen)
 

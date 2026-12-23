@@ -156,6 +156,14 @@ private:
         Scene::Batch batch;
         int columns = 1, rows = 1, count = 1;
     };
+    // How a robot stands in the world: what draws it, and draws it again where it was.
+    struct Stance {
+        float x, y, z, height;  // its feet and the seat of its weapon
+        float turn, aim;        // of the legs and of the weapon
+        float size;             // of the weapon: it grows out of an unfolding cube
+        Part* legs;
+        int frame, swing;  // the pictures of the legs and of the head
+    };
     // Something in the world that ages with the ticks: a fire, a puff of smoke, the light of an explosion.
     struct Spot {
         float x, y, z;
@@ -195,6 +203,7 @@ private:
     uint32_t light_at(float x, float y, float mult, float add) const;
     uint32_t robot_light(float x, float y) const;
     void draw_robots(const World& world, const View& view);
+    Stance stance(const World& world, const Robot& robot);
     float height_at(float x, float y) const;
     float stand(float x, float y) const;    // the z of a robot there
     float stand(const Robot& robot) const;  // the same, hovering or swimming
@@ -270,6 +279,9 @@ private:
     // The fighting in the picture.
     Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_, field_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
+    Part big_flash_;  // effect/chaingun.msh, the muzzle flash of the chain gun with the weapon bonus
+    // Per robot with the speed bonus how it stood after the last ticks, the newest first: its afterimages.
+    std::vector<std::deque<Stance>> past_;
     std::vector<Spot> bursts_, puffs_, booms_;
     // The ring of a shockwave: its mesh, and its texture at the palette levels a glow of 0 to 255 alpha can have.
     Animated wave_;
