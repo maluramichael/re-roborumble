@@ -705,13 +705,13 @@ void World::fly() {
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.left < 0; }), shots_.end());
 }
 
-void World::hurt(int robot, int power, size_t by, bool mined) {
+void World::hurt(int robot, int power, size_t by, bool crushing) {
     Robot& r = robots_[robot];
     if (r.dead || r.legs == kAlienLegs) return;  // nothing harms the alien chassis (0x43faf0, 0x43fe20)
     r.hurt_at = ticks_;
     if (r.shield > 0) return;
-    // 0x43faf0: nothing but its mine (0x43fe20) harms a cube that is folded up.
-    if (!mined && r.legs == kCubeLegs && r.morph == kFolded) return;
+    // 0x43faf0: nothing but its mine and a closing gate (0x43fe20) harm a cube that is folded up.
+    if (!crushing && r.legs == kCubeLegs && r.morph == kFolded) return;
     // 0x43faf0: any hit brings down a propeller that is under way, through shield booster and defense bonus as well.
     if (r.legs == kPropellerLegs && (r.next >= 0 || r.stepping)) power = kPropellerHit;
     // The boosters of shooter and target, 1.3 and 0.7 as doubles in the exe: a half goes up there, down here.
@@ -886,7 +886,7 @@ void World::surge() {
             }
             // With the upgrade a wave leaves a robot of the player 10 points and takes those at its next tick: the
             // ring covers a robot for several.
-            if (r.player == kHuman && owns(kSparingBlast) && r.hp > 10 && !(r.legs == kCubeLegs && r.morph == kFolded))
+            if (r.player == kHuman && owns(kSparingBlast) && r.hp > 10)
                 r.hp = 10;
             else
                 hurt(static_cast<int>(i), own && owns(kStrongerBlast) ? wave_power_ * 130 / 100 : wave_power_,
