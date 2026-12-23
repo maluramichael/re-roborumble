@@ -107,8 +107,8 @@ RE_TEST_DATA(the_fan_switch_glows) {
     check(fading > 3 && fading < 100, "gone after " + std::to_string(fading) + " ticks");
 }
 
-// rr_soft.exe 0x49c86b: the gate hurts as a mine does (0x43fe20), which a folded cube does not withstand.
-RE_TEST_DATA(a_closing_gate_crushes_a_folded_cube_but_not_the_alien_chassis) {
+// rr_soft.exe 0x4a96b1: the gate hurts as a shot does (0x43faf0), which a folded cube and the alien chassis ignore.
+RE_TEST_DATA(a_closing_gate_spares_a_folded_cube_and_the_alien_chassis) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     for (const int legs : {rr::kCubeLegs, rr::kAlienLegs}) {
         rr::World world(paks, 0, 4);
@@ -120,7 +120,7 @@ RE_TEST_DATA(a_closing_gate_crushes_a_folded_cube_but_not_the_alien_chassis) {
         ticks_until(world, 600, [&] { return !gate.open; });
         const rr::Robot& r = world.robots()[victim];
         check(!gate.open && r.morph == rr::kFolded, "shut, the cube still folded");
-        check(r.dead == (legs == rr::kCubeLegs), legs == rr::kCubeLegs ? "the cube is crushed" : "the alien is not");
+        check(!r.dead && r.hp == r.max_hp, legs == rr::kCubeLegs ? "the cube is unharmed" : "so is the alien");
     }
 }
 

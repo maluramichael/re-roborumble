@@ -236,7 +236,7 @@ RE_TEST_DATA(invention_weakest_first_aims_at_the_weakest_enemy) {
         rr::World world(paks, 0, 1, bought ? invention(rr::kWeakestFirst) : rr::Purchases{});
         const size_t own = world.place(0, 0, 0, kHere);
         const size_t closer = world.place(kOther, kNoHead, 0, east(kHere, 2));
-        const size_t weak = world.place(kOther, kNoHead, 6, east(kHere, 4));  // half the points of two legs
+        const size_t weak = world.place(kOther, kNoHead, 4, east(kHere, 4));  // fewer points than two legs
         run(world, 40);
         check(world.robots()[own].aim == static_cast<int>(bought ? weak : closer),
               bought ? "the weak" : "the near one");

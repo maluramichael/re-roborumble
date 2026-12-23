@@ -433,7 +433,7 @@ private:
     void drive_cars();
     void red_star_13();
     void red_star_14();
-    void hurt(int robot, int power, size_t by, bool crushing = false);
+    void hurt(int robot, int power, size_t by, bool mined = false);
     bool mine_base(float x, float y, int by);
     bool burn_mine(int robot);
     void transform(int robot);
