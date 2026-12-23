@@ -189,6 +189,8 @@ struct Shot {
     // A whirlwind: the robot it holds and the one it was fired at and follows. It starts at (from_x, from_y).
     int carried = -1, chased = -1;
     uint32_t id = 0;  // its own, from its first tick on: for what the picture keeps of a shot
+    // A rocket fired with the weapon bonus: the ticks until two more leave it, 0 once they have or without the bonus.
+    int split = 0;
 };
 
 // Where a projectile of the eraser is after flying `flown` world units.
@@ -437,6 +439,7 @@ private:
     bool hit_base(float x, float y, int by, int power, size_t from = Blast::kNobody, bool field = false);
     void blow(int player);
     void surge();
+    void split(Shot& shot, float x, float y, std::vector<Shot>& parts);
     void fly();
     void detonate(int robot);
     void disturb(int robot);
