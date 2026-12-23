@@ -408,6 +408,8 @@ public:
     const std::vector<Tile>& fans() const { return fans_; }
     // The laser shield about the first switches of mission A16.
     bool shield() const { return shield_; }
+    // Its last rows are shown once a group of switches has opened its gates.
+    bool map_opened() const { return alien_open_[0] || alien_open_[1]; }
     int wind() const { return wind_; }
     int fan_frame() const { return fan_frame_; }
     // How far the ground under a point lies below the level ground.

@@ -30,14 +30,25 @@ std::array<int, 2> centre(int width, int height) {
 
 }  // namespace
 
-// Once, at the start of the mission: the ground, a frame and what stands on the cells.
+// At the start of the mission: the ground, a frame and what stands on the cells. A cut map (rr_soft.exe 0x4730e0)
+// shows no frame and only the ground of its cells, what stands on them up to the rows that are shown.
 void Mission::load_minimap() {
-    Image image{kTexture, kTexture, std::vector<uint32_t>(kTexture * kTexture, kGround)};
+    map_texture_ = renderer_.add_texture(minimap_image());
+}
+
+Image Mission::minimap_image() const {
+    Image image{kTexture, kTexture, std::vector<uint32_t>(kTexture * kTexture, cut_ ? 0xFF000000u : kGround)};
     const auto set = [&](int column, int row, uint32_t colour) {
         if (column < kTexture && row < kTexture) image.pixels[row * kTexture + column] = colour;
     };
-    for (int i = 0; i < width_; ++i) set(kEdge + i, kEdge, kFrame), set(kEdge + i, kEdge + height_ - 1, kFrame);
-    for (int i = 0; i < height_; ++i) set(kEdge, kEdge + i, kFrame), set(kEdge + width_ - 1, kEdge + i, kFrame);
+    const int rows = cut_ ? std::min(height_, scene_.cut_row) : height_;
+    for (int i = 0; !cut_ && i < width_; ++i)
+        set(kEdge + i, kEdge, kFrame), set(kEdge + i, kEdge + height_ - 1, kFrame);
+    for (int i = 0; !cut_ && i < height_; ++i)
+        set(kEdge, kEdge + i, kFrame), set(kEdge + width_ - 1, kEdge + i, kFrame);
+    for (int row = 0; cut_ && row < std::min(rows, height_ - 2); ++row)
+        for (int column = 0; column < width_ - 2; ++column)
+            if (!scene_.hidden[static_cast<size_t>(row) * width_ + column]) set(kEdge + column, kEdge + row, kGround);
     // The cross of five cells a base stands on is taken too, but stays empty on the map.
     const auto under_base = [&](int column, int row) {
         return std::any_of(bases_.begin(), bases_.end(), [&](const Base& base) {
@@ -46,14 +57,14 @@ void Mission::load_minimap() {
                                           1;
         });
     };
-    if (!world_) return;
+    if (!world_) return image;
     const Grid& grid = world_->grid();
-    for (int row = 0; row < grid.height; ++row)
+    for (int row = 0; row < std::min(grid.height, rows); ++row)
         for (int column = 0; column < grid.width; ++column)
             // Taken and nothing else of the lowest bits: not the border, which the frame shows.
             if ((grid.at({column, row}) & (0x13 | kRobot)) == kTaken && !under_base(column, row))
                 set(kEdge + column, kEdge + row, kWall);
-    map_texture_ = renderer_.add_texture(image);
+    return image;
 }
 
 std::optional<std::array<float, 2>> Mission::on_minimap(int x, int y) const {

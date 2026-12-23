@@ -246,6 +246,8 @@ private:
 
     // The map display of the view.
     void load_minimap();
+    // The map display's picture as the map is shown now.
+    Image minimap_image() const;
     // The point of the world under a point of the picture on the map display.
     std::optional<std::array<float, 2>> on_minimap(int x, int y) const;
     void draw_minimap(float x, float y, float scale);
@@ -363,6 +365,11 @@ private:
     Camera camera_{}, from_{}, to_{};
     float flight_ = 0;  // 0 to 1
     int frames_ = 0;
+    // The cut map of the last mission: the pictures since the last rows came up, -1 while they are cut away.
+    static constexpr int kCutRow = 63;
+    bool cut_ = false;
+    int opened_ = -1;
+    void cut_map();  // once a frame: opens the map and holds the camera inside it
     bool ended_ = false;
 
     // The commands of the player.

@@ -1234,13 +1234,14 @@ void strike_first(Player& player) {
     }
 }
 
-// Mission 16: nothing hurts the three aliens, and they open the way themselves. Eight hover robots wait in the lower
-// left, out of the way, until the first gates open, then five stand on the second switches and the others walk in.
+// Mission 16: nothing hurts the three aliens, and they open the way themselves. Eight hover robots wait below the first
+// gates, out of the aliens' way and on the part of the map that is shown, until they open, then five stand on the
+// second switches and the others walk in.
 void open_the_way(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kRobots = 8;
-    constexpr rr::Tile kWait{14, 73}, kGoal{40, 87}, kSwitches[] = {{40, 73}, {39, 74}, {40, 74}, {41, 74}, {40, 75}};
+    constexpr rr::Tile kWait{24, 60}, kGoal{40, 87}, kSwitches[] = {{40, 73}, {39, 74}, {40, 74}, {41, 74}, {40, 75}};
     player.press(kSpaceKey);
     player.click(72, 64);    // the chain gun
     player.click(481, 247);  // the third chassis
@@ -1256,7 +1257,7 @@ void open_the_way(Player& player) {
             if (r.next >= 0) continue;
             const rr::Tile at{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
             if (!open) {
-                if (at.y < 70) idle.push_back(mine[k]);
+                if (std::abs(at.x - kWait.x) + std::abs(at.y - kWait.y) > 4) idle.push_back(mine[k]);
                 continue;
             }
             const rr::Tile to = k < std::size(kSwitches) ? kSwitches[k] : kGoal;

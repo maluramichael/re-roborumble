@@ -67,6 +67,12 @@ struct Scene {
     std::vector<float> heights;  // of the same corners, z growing upwards
     int width = 0, height = 0;   // of the map, in cells
     size_t ground = 0;
+    // The last mission cuts its map (rr_soft.exe 0x40cbd0): the ground of the hidden cells is not drawn, and from
+    // cut_row on it is lit by cut_share only, 0 until the last rows are shown.
+    std::vector<uint8_t> hidden;  // a byte a cell, empty without
+    int cut_row = 0x7FFF;
+    float cut_share = 0;
+
     // What moves while a mission runs, for animate(). The batches of the obstacles that move are empty until then.
     std::shared_ptr<const struct Motion> motion;
 };

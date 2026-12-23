@@ -262,6 +262,13 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
     bases_ = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
     scene_ = load_scene(paks, name, renderer, true);
     if (side < 0 || side >= kBases) throw std::runtime_error(name + ": no such side");
+    if (level == 16) {
+        // rr_soft.exe 0x4725b0: the cells of the first texture are no part of the map, and the rows from 63 on are not
+        // shown before the first gates open (0x40cbd0).
+        cut_ = true;
+        for (const Cell& cell : map.field.cells) scene_.hidden.push_back(cell.texture == 0);
+        scene_.cut_row = kCutRow;
+    }
 
     ring_x_ = value(v, "main_base_displacement_x");
     ring_y_ = value(v, "main_base_displacement_y");
@@ -393,6 +400,7 @@ void Mission::frame(const Controls& controls) {
     }
     if (!flying()) {
         if (!building_) steer(camera_, controls, rules_, width_, height_);
+        if (cut_) cut_map();
         return;
     }
     flight_ = std::min(flight_ + rules_.camera_move_speed, 1.0f);
@@ -402,6 +410,27 @@ void Mission::frame(const Controls& controls) {
     const float turn = std::remainder(to_.heading - from_.heading, 256.0f);
     camera_ = {heading_of(from_.heading + turn * t), std::nearbyint(between(from_.pitch, to_.pitch)),
                between(from_.x, to_.x), between(from_.y, to_.y), between(from_.z, to_.z)};
+}
+
+// rr_soft.exe 0x513ce0 and 0x4766a0 open the map, 0x476760 fades the last rows in over 256 pictures, 0x409d10 holds
+// the camera: within the columns of the map in its row, and short of the last rows of it.
+void Mission::cut_map() {
+    if (opened_ < 0 && world_ && world_->map_opened()) {
+        opened_ = 0;
+        scene_.cut_row = height_;
+        renderer_.update_texture(map_texture_, minimap_image());
+        scene_.cut_row = kCutRow;
+    }
+    if (opened_ >= 0 && opened_ < 256) scene_.cut_share = static_cast<float>(++opened_) / 256;
+    const int column = static_cast<int>(camera_.x / kCell);
+    const int row = std::clamp(static_cast<int>(camera_.y / kCell), 0, height_ - 1);
+    const bool further = opened_ >= 0 && column >= 22 && column <= 55;
+    camera_.y = std::min(camera_.y, (further ? 83 : 59) * kCell);
+    int first = 0, last = width_ - 4;
+    const auto shown = [&](int x) { return !scene_.hidden[static_cast<size_t>(row) * width_ + x]; };
+    while (first < width_ - 1 && !shown(first)) ++first;
+    while (last > 0 && !shown(last)) --last;
+    camera_.x = std::min(std::max(camera_.x, first * kCell), std::max(last, 0) * kCell);
 }
 
 void Mission::put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,

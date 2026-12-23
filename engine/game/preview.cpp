@@ -1083,6 +1083,35 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
     for (size_t at = 0; at < count; ++at) {
         const Scene::Batch& batch = scene.batches[at];
         source[at] = &batch;
+        if (at < scene.ground && !scene.hidden.empty()) {
+            // By the cell the middle of a triangle lies in; the rows not yet shown are left out or dimmed.
+            lit[at] = batch;
+            std::vector<Scene::Point>& points = lit[at].points;
+            size_t kept = 0;
+            for (size_t i = 0; i + 2 < points.size(); i += 3) {
+                const int column = static_cast<int>((points[i].x + points[i + 1].x + points[i + 2].x) / 600);
+                const int row = static_cast<int>((points[i].y + points[i + 1].y + points[i + 2].y) / 600);
+                const size_t cell = static_cast<size_t>(row) * scene.width + column;
+                if (cell < scene.hidden.size() && scene.hidden[cell]) continue;
+                const float share = row < scene.cut_row ? 1 : scene.cut_share;
+                if (share <= 0) continue;
+                for (size_t k = i; k < i + 3; ++k) {
+                    Scene::Point point = points[k];
+                    if (share < 1) {
+                        uint32_t dimmed = 0;
+                        for (int shift = 16; shift >= 0; shift -= 8)
+                            dimmed = dimmed << 8 | static_cast<uint32_t>((point.light >> shift & 255) * share);
+                        point.light = dimmed;
+                    }
+                    if (!flashes.empty() && share >= 1)
+                        point.light = flashed(point.light, point.x, point.y, scene.width, scene.height, flashes);
+                    points[kept++] = point;
+                }
+            }
+            points.resize(kept);
+            source[at] = &lit[at];
+            continue;
+        }
         if (batch.adding || batch.oring || (at < scene.ground ? flashes.empty() : lamps.empty())) continue;
         lit[at] = batch;
         source[at] = &lit[at];

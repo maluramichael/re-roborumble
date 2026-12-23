@@ -1125,6 +1125,8 @@ Umgesetzt in `engine/game/ai.cpp`, `gates.cpp`, `combat.cpp`, `world.cpp`, `effe
 
 **Schild** (`0x513b70`, `0x48e310`): sechs Strahlen in drei Höhen um und über das Quadrat x 47 bis 51, y 54 bis 58, das um die ersten Schalter liegt. Wer darin steht, verbrennt in jedem Takt. Er fällt, wenn ein Alien die erste Gruppe öffnet oder kein Alien mehr steht.
 
+**Ausschnitt** (`0x40c350`: nur `A-16` und `B-16`; `0x40cbd0`, `0x4725b0`): Zellen mit der ersten Bodentextur gehören nicht zur Karte, und vor dem ersten Tor ist ab Zeile 63 nichts vom Boden zu sehen. Die kleine Karte zeigt dann ohne Rahmen nur den Boden dieser Zellen und die Wände bis Zeile 62 (`0x4730e0`). Die Kamera bleibt in den Spalten der Karte ihrer Zeile und bei Zeile 59 stehen (`0x409d10`, `0x52b634`). Öffnet die erste Gruppe (`0x513ce0`, `0x4766a0`), kommen die letzten Zeilen in 256 Bildern aus dem Schwarz (`0x476760`), die Kamera darf zwischen Spalte 22 und 55 bis Zeile 83. Start und Kartenmitte am Orakel verglichen (`scenarios/mission16.txt`): 5 % und 1 % der Bildpunkte weichen um mehr als 24 Stufen ab, am Start der Strudel.
+
 **Alien-Kopf** (`0x4478e0`): zwei zielsuchende Raketen an den Seiten (`alien_rocket_spread`) und ein Fächer aus 17 Laserschüssen (`alien_laser_*`), einer nach dem anderen. Sie fliegen und sehen aus wie die der anderen Köpfe (**Vereinfachung**).
 
 **Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign`): acht Maschinengewehre auf dem dritten Fahrwerk warten links unten, bis die Aliens die ersten Tore geöffnet haben, dann besetzen fünf die zweiten Schalter und die übrigen gehen durch.

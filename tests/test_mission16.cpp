@@ -6,7 +6,9 @@
 #include <vector>
 
 #include "assets/pak.h"
+#include "game/mission.h"
 #include "game/world.h"
+#include "gfx/renderer.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -157,4 +159,28 @@ RE_TEST_DATA(the_aliens_open_the_gates_themselves_and_reach_the_goal) {
     std::printf("     %s\n", where.c_str());
     check(down > 0 && first > 0 && last > first, where);
     check(world.outcome() == rr::Outcome::kLost, where);
+}
+
+// rr_soft.exe 0x40cbd0, 0x409d10, 0x4766a0: the map is cut at first, the camera stays short of its last rows, and the
+// first group of switches that opens its gates shows them.
+RE_TEST_DATA(mission_16_cuts_its_map_until_its_first_gates_open) {
+    const rr::PakSet paks = paks_of(game_dir);
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    rr::Mission mission(paks, 0, 16, *renderer);
+    const auto held = [&mission](float x, float y) {
+        rr::Camera camera = mission.camera();
+        camera.x = x, camera.y = y;
+        mission.look(camera);
+        mission.frame({});
+        return std::array<float, 2>{mission.camera().x, mission.camera().y};
+    };
+    check(!mission.world()->map_opened(), "cut");
+    check(held(9100, 17000)[1] == 59 * 200, "short of the last rows");
+    check(held(17000, 5000)[0] == 79 * 200, "not past the map in its row");
+    for (const rr::Tile by : kPlus)
+        mission.world()->place(kHuman, kRockets, rr::kSnailLegs, {kLast.x + by.x, kLast.y + by.y});
+    for (int i = 0; i < 60; ++i) mission.frame({});
+    check(mission.world()->map_opened(), "open");
+    check(held(9100, 17000)[1] == 83 * 200, "the last rows between columns 22 and 55");
+    check(held(3000, 17000)[1] == 59 * 200, "beside them as before");
 }
