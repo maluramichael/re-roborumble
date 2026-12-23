@@ -586,11 +586,13 @@ void Mission::draw(float x, float y, float scale) {
     draw_waves(view);
     draw_effects(view);
     lamps_.clear();
-    draw_selection(x, y, scale);
-    draw_minimap(x, y, scale);
-    draw_hud(x, y, scale);
-    draw_tooltip(x, y, scale);
-    draw_end(x, y, scale);
+    if (hud_) {
+        draw_selection(x, y, scale);
+        draw_minimap(x, y, scale);
+        draw_hud(x, y, scale);
+        draw_tooltip(x, y, scale);
+        draw_end(x, y, scale);
+    }
     const float left = x + 2 * scale, top = y + 2 * scale, right = x + 637 * scale, bottom = y + 477 * scale;
     constexpr float kFar = 4096;
     renderer_.draw_quad(black_, left - kFar, top - kFar, kFar, 2 * kFar);

@@ -22,6 +22,7 @@ Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie
 |---|---|
 | Aufbau der Engine | `docs/architecture.md`, Code in `engine/`, `app/`, `tests/` |
 | macOS-Build, Grenzen | `docs/macos.md`, `tools/build-mac.sh` |
+| Galerie im README | `tools/shots.ps1` nach `tools/build.ps1`, Liste `docs/images/shots.txt`, Szenen in `tests/test_gallery.cpp`; nach sichtbaren Änderungen neu aufnehmen und die Bilder ansehen |
 | Funktionen und Fortschritt | `progress/features.txt`, `tools/progress.py --record` nach einem vollen Testlauf |
 | Plan, Meilenstein 1 | `docs/plan.md` |
 | Formate, Fassungen, Exe | `docs/exploration.md` |

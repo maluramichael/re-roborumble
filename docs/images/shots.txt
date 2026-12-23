@@ -1,0 +1,9 @@
+# The gallery of the README, best picture first: name | caption
+# tools/shots.ps1 takes them: each name is a scene of tests/test_gallery.cpp, drawn by the engine itself.
+# battle is the cover: 16:9, without the HUD, no text in the picture.
+battle    | Rocket fire between two lines of robots in mission 5, set up for the picture
+army      | A selected army with its life bars beside the own base in mission 4
+build     | The build screen: weapons left, legs right, the values of the part under the pointer
+crossfire | A fight in mission 9 with the small map, money and base energy
+water     | A fight at the own base among the water and pipes of mission 6
+menu      | The main menu in the briefing room

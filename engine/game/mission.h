@@ -97,6 +97,8 @@ public:
     void look(const Camera& camera);
     // No shake from a blown base: for the autopilot of the tests, whose strategies any turn of the camera upsets.
     void hold_still() { shakes_ = false; }
+    // The map alone, without brackets, small map, money, bars and lines of text: for a picture to show around.
+    void hide_hud() { hud_ = false; }
     // The build screen is open instead of the map; the game goes on behind it.
     bool building() const { return building_; }
     // Won or lost and the message put away with Enter.
@@ -288,6 +290,7 @@ private:
     std::array<Scene::Batch, 16> wave_glows_{};
     int shake_ = 0;  // pictures the camera still shakes
     bool shakes_ = true;
+    bool hud_ = true;
     std::array<int, kPlayers> shown_stages_{3, 3, 3, 3};
     std::vector<Shard> shards_;
     std::vector<Lamp> lamps_;        // only while the robots are drawn
