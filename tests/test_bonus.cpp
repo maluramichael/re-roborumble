@@ -121,7 +121,7 @@ RE_TEST_DATA(the_weapon_bonus_changes_what_a_head_fires) {
     }
 }
 
-// Read from rr_soft.exe GOG 1.08 (0x47c080, 0x47cac4), not yet measured on the oracle.
+// rr_soft.exe GOG 1.08 (0x47c080, 0x47cac4), measured on the oracle with tools/oracle/scenarios/split.txt.
 RE_TEST_DATA(rockets_split_with_the_weapon_bonus) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const auto turned = [](const rr::Shot& shot) {
@@ -143,6 +143,14 @@ RE_TEST_DATA(rockets_split_with_the_weapon_bonus) {
         }
         check(world.shots().size() == 6, "four more with the tenth, " + std::to_string(world.shots().size()));
         const std::vector<rr::Shot> then = world.shots();
+        // As measured on the original: ten ticks after the launch the first two are 700 ahead and 36.955 outside the
+        // lines they started on, 70 to either side of the robot.
+        const rr::Robot& shooter = world.robots()[0];
+        for (size_t i = 0; i < 2; ++i) {
+            const float aside = then[i].x - shooter.x - static_cast<float>(then[i].side) * 106.955f;
+            check(std::fabs(aside) < 0.01f && std::fabs(then[i].y - shooter.y - 700) < 0.01f,
+                  "where the original splits them, off by " + std::to_string(aside));
+        }
         for (size_t i = 2; i < then.size(); ++i) {
             const rr::Shot& parent = then[(i - 2) / 2];
             check(then[i].x == parent.x && then[i].y == parent.y, "from where the first one is");

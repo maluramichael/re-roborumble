@@ -678,7 +678,7 @@ Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 
 **Pendeln der Raketen** (ROB-5500, `0x47c930`, Vtable-Platz 13 der Klasse `0x52f660`). In den ersten 16 Takten ab Abschuss kommt zum Schritt von 70 ein seitlicher Versatz: `x -= sin(Kurs) * 40 * s * cos(Takt * 22,5°)`, `y += cos(Kurs) * 40 * s * sin(Takt * 22,5°)`. 40 ist `guided_rocket_amplitude`, `s` ist -1 bei der Rakete, die auf der Seite Kurs + 90° startet, und +1 bei der anderen. Danach fliegt sie gerade. Der Versatz ist nicht in beide Achsen gleich phasig, darum hängt die Bahn vom Kurs ab: bei Flug entlang y pendelt eine Rakete von 120 Einheiten auf der einen bis 80 auf der anderen Seite ihrer Startlinie, bei Flug entlang x nur nach einer Seite (bis 201). Der letzte Schritt über die Reichweite hinaus pendelt nicht. Am Orakel nachgemessen: 72 Raketen aus `scenarios/fight.txt` mit `trace`, Abweichung höchstens 0,004 Einheiten (Takte, die das Original in ein Bild rechnet, fehlen im Protokoll).
 
-**Raketen mit Waffenbonus spalten sich** (ROB-6011, aus der Exe gelesen, am Orakel noch nicht nachgemessen). `0x47c080` gibt jeder der beiden Raketen einen Zähler von 10 mit (`+0x84`), `0x47c930` zählt ihn nach jedem Schritt herunter, bei 0 ruft es `0x47cac4` auf. Dort entstehen zwei weitere Raketen am Ort der ersten, die selbst weiterfliegt:
+**Raketen mit Waffenbonus spalten sich** (ROB-6011, aus der Exe gelesen, am Orakel nachgemessen). `0x47c080` gibt jeder der beiden Raketen einen Zähler von 10 mit (`+0x84`), `0x47c930` zählt ihn nach jedem Schritt herunter, bei 0 ruft es `0x47cac4` auf. Dort entstehen zwei weitere Raketen am Ort der ersten, die selbst weiterfliegt. Gemessen mit `tools/oracle/scenarios/split.txt` (Flug entlang +y): nach dem 10. Takt stehen die beiden ersten 700 voraus und 36,955 außerhalb ihrer Startlinie, die vier neuen beginnen genau dort (Kurse 42 und 79 sowie 24 und 97 bei Kurs 64) und fliegen ab dem nächsten Takt 70 je Takt. Ihre Höhe bleibt die beim Spalten. Die Spaltung am Robo (unten) ist nur gelesen:
 
 - Kurs: der der ersten Rakete plus bzw. minus `15 + (Zufall & 31)`, in 256steln einer Drehung. Der Zufall ist der der Spiellogik (`0x537a4c`), zwei Ziehungen je Spaltung.
 - Ziel: 1000 voraus (`0xe51224`), mit dem Zuschlag von einem Zehntel also 1100 Reichweite. Liegt das Ziel links oder oberhalb der Karte, entfällt die Rakete, gezogen wird trotzdem.
@@ -688,8 +688,6 @@ Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 - Mit `super_booster` ungleich 0 (`0xb9ab70`) erben die neuen den halben Zähler und spalten sich erneut. In der `adjust.ini` steht 0, die Engine baut das nicht nach.
 
 **Treffer am pendelnden Ort (belegt, aus der Exe gelesen):** `Shot::tick` (`0x488e70`) ruft zuerst `0x47c930` auf und prüft danach Basen und Robos (Radius 150, `0x48a550`, Vergleich mit 22500) an genau diesem Ort.
-
-**Nicht nachgebaut:** mit dem Weapon-Bonus teilt sich jede Rakete nach 10 Takten in zwei weitere ohne Pendeln (`0x47cac4`).
 
 **Sehen.** Alle 20 bis 39 Takte (Spielzufall) prüft jeder Kopf die Gegner in Reichweite. Die Sichtlinie läuft über Viertelzellen; sie bricht an Zellen, die belegt sind und auf denen kein Robo steht, die Zellen der beiden Enden zählen nicht.
 

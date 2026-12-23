@@ -1,0 +1,299 @@
+# The rockets of the weapon bonus that split (ROB-6011): A1 builds three robots with a rocket launcher, gives them the
+# weapon bonus by poke (robot list 0xc234d0, +0x48a) and sends them to the robots of the computer over the small map.
+# `trace` logs every rocket each frame with heading, side and split counter. The same as fight.txt up to the start.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+key 32
+frames 100
+click 80 160
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+key 32
+frames 2000
+move 600 300
+frames 10
+poke c234d0*488 65536
+poke c234d0*8*488 65536
+poke c234d0*8*8*488 65536
+peek c234d0*488 1
+trace
+frames 2
+shot 01-built
+move 20 20
+ldown
+frames 4
+move 600 440
+frames 10
+lup
+frames 20
+click 590 58
+frames 30
+rclick 590 58
+move 320 470
+frames 20
+shot f001
+frames 20
+shot f002
+frames 20
+shot f003
+frames 20
+shot f004
+frames 20
+shot f005
+frames 20
+shot f006
+frames 20
+shot f007
+frames 20
+shot f008
+frames 20
+shot f009
+frames 20
+shot f010
+frames 20
+shot f011
+frames 20
+shot f012
+frames 20
+shot f013
+frames 20
+shot f014
+frames 20
+shot f015
+frames 20
+shot f016
+frames 20
+shot f017
+frames 20
+shot f018
+frames 20
+shot f019
+frames 20
+shot f020
+frames 20
+shot f021
+frames 20
+shot f022
+frames 20
+shot f023
+frames 20
+shot f024
+frames 20
+shot f025
+frames 20
+shot f026
+frames 20
+shot f027
+frames 20
+shot f028
+frames 20
+shot f029
+frames 20
+shot f030
+frames 20
+shot f031
+frames 20
+shot f032
+frames 20
+shot f033
+frames 20
+shot f034
+frames 20
+shot f035
+frames 20
+shot f036
+frames 20
+shot f037
+frames 20
+shot f038
+frames 20
+shot f039
+frames 20
+shot f040
+frames 20
+shot f041
+frames 20
+shot f042
+frames 20
+shot f043
+frames 20
+shot f044
+frames 20
+shot f045
+frames 20
+shot f046
+frames 20
+shot f047
+frames 20
+shot f048
+frames 20
+shot f049
+frames 20
+shot f050
+frames 20
+shot f051
+frames 20
+shot f052
+frames 20
+shot f053
+frames 20
+shot f054
+frames 20
+shot f055
+frames 20
+shot f056
+frames 20
+shot f057
+frames 20
+shot f058
+frames 20
+shot f059
+frames 20
+shot f060
+frames 20
+shot f061
+frames 20
+shot f062
+frames 20
+shot f063
+frames 20
+shot f064
+frames 20
+shot f065
+frames 20
+shot f066
+frames 20
+shot f067
+frames 20
+shot f068
+frames 20
+shot f069
+frames 20
+shot f070
+frames 20
+shot f071
+frames 20
+shot f072
+frames 20
+shot f073
+frames 20
+shot f074
+frames 20
+shot f075
+frames 20
+shot f076
+frames 20
+shot f077
+frames 20
+shot f078
+frames 20
+shot f079
+frames 20
+shot f080
+frames 20
+shot f081
+frames 20
+shot f082
+frames 20
+shot f083
+frames 20
+shot f084
+frames 20
+shot f085
+frames 20
+shot f086
+frames 20
+shot f087
+frames 20
+shot f088
+frames 20
+shot f089
+frames 20
+shot f090
+frames 20
+shot f091
+frames 20
+shot f092
+frames 20
+shot f093
+frames 20
+shot f094
+frames 20
+shot f095
+frames 20
+shot f096
+frames 20
+shot f097
+frames 20
+shot f098
+frames 20
+shot f099
+frames 20
+shot f100
+quit
