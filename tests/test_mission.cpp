@@ -1285,6 +1285,11 @@ RE_TEST_DATA(mission_a2_draws_missiles_and_pulses) {
     }
     check(missile, "a homing missile flies");
     check(pulse, "a pulse flies");
+    // The ribbon stays behind for a moment when its rocket is gone, then it has drawn itself in.
+    for (int frame = 0; frame < 1000 && flies(2); ++frame) pair.run({}, 1);
+    check(!flies(2) && pair.software->ribbons() > 0, "the ribbon outlives its missile");
+    for (int frame = 0; frame < 100 && pair.software->ribbons() > 0; ++frame) pair.run({}, 1);
+    check(pair.software->ribbons() == 0, "and is gone after its 20 places");
 }
 
 // The jet car legs the computer of mission 2 builds, at the base of the player.

@@ -716,9 +716,9 @@ Ein zerstörter Robo gibt 10 Feuerbälle (`explosion_no`) im Umkreis von 200, bi
 
 **Seele.** Eigene Robos: nach `soul_delay` (60 Takte) die beiden Netze grau und addiert, in 14 Takten auf das Fünffache, dann schrumpfend zur Basis. Bei der Ankunft kommen die Robo Funds zurück, nach derselben Zahl von Takten wie vorher als Rechnung.
 
-**Licht auf den Boden (aus der Exe).** Nur Schüsse: jede Ecke des Bodens bekommt die Farbe mal (1 - Abstand / 640) dazu. Rakete gelb, jede vierte rot, Laser blau (`laser_flash_color`). Explosionen werfen kein Licht auf den Boden.
+**Licht auf den Boden (aus der Exe).** Nur Schüsse: jede Ecke des Bodens bekommt die Farbe mal (1 - Abstand / 640) dazu. Rakete des Werfers gelb, jede vierte rot, die zielsuchende blau (`guided_rocket_flash_color`), Laser blau (`laser_flash_color`). Die Flecken beider Raketen liegen 60 hinter ihnen (`*_flash_displacement`, `0x47c8c0`, `0x47d4c0`). Explosionen werfen kein Licht auf den Boden.
 
-**Licht auf Robos.** Rakete (255, 180, 0), voll bis 100, null ab 1500. Explosion weiß, ihr Umkreis schwillt in 32 Takten bis 1000 an und wieder ab. Gewichtet wird mit dem Winkel der Fläche zum Licht. Das Original sammelt je Robo in sechs Würfelseiten, die Engine rechnet je Dreieck: **angenähert**.
+**Licht auf Robos.** Rakete (255, 180, 0), voll bis 100, null ab 1500. Die zielsuchende Rakete (60, 60, 255) aus `guided_rocket_light_color`, Reichweite 1500 (`guided_rocket_light_range` ist das Quadrat), voll bis 1125 (`0x47ce44`). Explosion weiß, ihr Umkreis schwillt in 32 Takten bis 1000 an und wieder ab. Gewichtet wird mit dem Winkel der Fläche zum Licht. Das Original sammelt je Robo in sechs Würfelseiten, die Engine rechnet je Dreieck: **angenähert**.
 
 **Vergleich** (`scenarios/fight.txt`, Aufnahmen `f001` bis `f200`; gegen `fight-*` aus `tests/test_mission.cpp`): Der Kampf im Original läuft nicht Takt für Takt wie der in der Engine (Spielzufall, andere Aufstellung), verglichen ist darum nach Augenmaß und nicht Pixel für Pixel. Laserbolzen mit blauem Bodenlicht, gelbes Bodenlicht unter Raketen, die Größe der Feuerbälle und die Balken stimmen sichtbar überein. Beide Renderer liefern dieselben Bilder.
 
@@ -742,7 +742,17 @@ Unterschiede und Vermutetes:
 
 Höhe der Scheine über dem Netz der Rakete (das Netz liegt 25 über ihrem Ort): Werfer 40, zielsuchend 30. Der Schein des Erasers liegt 20 über seinem Geschoss, 25 voraus und 25 zur Seite.
 
-**Rauchspur** (`0x48b5e0` Konstruktor, `0x48b910` Takt, `0x48b690` Zeichnen). Die Spur hält die letzten 8 Orte der Rakete (am Anfang achtmal den Startort). Jeder Ort steigt je Takt um einen eigenen Wert von 0 bis 3. Gezeichnet wird ab dem dritten Ort (die zwei neuesten fehlen), je Ort zwei Sprites: auf halbem Weg zum neueren Nachbarn und am Ort, Bild 2i und 2i + 1 modulo 4. Die Größe ist 75 * 0,75^i, also 42,2 bis 10,0; genau diese Werte stehen in den Dreiecken des Originals. Ist die Rakete fort, löst sich die Spur von ihr (`0x419f50`), nimmt je Takt den letzten Ort noch einmal auf und lässt einen Ort mehr weg, bis keiner bleibt (`0x48a920`). Die zielsuchende Rakete und der Eraser ziehen statt dessen ein Band (`0x48a950`, `0x48aa80`); die Engine nimmt dafür weiter ihre Wolken beziehungsweise Lichter (**vereinfacht**).
+**Rauchspur** (`0x48b5e0` Konstruktor, `0x48b910` Takt, `0x48b690` Zeichnen). Die Spur hält die letzten 8 Orte der Rakete (am Anfang achtmal den Startort). Jeder Ort steigt je Takt um einen eigenen Wert von 0 bis 3. Gezeichnet wird ab dem dritten Ort (die zwei neuesten fehlen), je Ort zwei Sprites: auf halbem Weg zum neueren Nachbarn und am Ort, Bild 2i und 2i + 1 modulo 4. Die Größe ist 75 * 0,75^i, also 42,2 bis 10,0; genau diese Werte stehen in den Dreiecken des Originals. Ist die Rakete fort, löst sich die Spur von ihr (`0x419f50`), nimmt je Takt den letzten Ort noch einmal auf und lässt einen Ort mehr weg, bis keiner bleibt (`0x48a920`). Die zielsuchende Rakete und der Eraser ziehen statt dessen ein Band.
+
+**Band** (`0x48a950` Konstruktor, `0x48aa10` neuer Ort, `0x48b5a0` Takt ohne Rakete, `0x48aa80` Zeichnen; Textur `effect/bluetr`; aus der Exe und mit `tris` am Orakel verglichen, ROB-5612). Die zielsuchende Rakete (`0x47ce44`) hat 20 Orte, Breite 50, Verblassen 0,8.
+
+- Je Takt ein Ort (`0x47d540`): `trailed_rocket_trail_delay` (60) hinter der Rakete, 50 über ihrem Ort und auf einem Kreis mit Radius 20, der in 16 Bildern herumläuft. Jeder zweite Ort kommt neu hinzu, die übrigen überschreiben den vordersten.
+- Gezeichnet als Streifen quer zum Blick, jedes Stück mit der ganzen Textur. Am Ort k ist es 50 * 0,9^max(k, 1) breit und die Ecken haben Alpha 255 * 0,8^k.
+- Ist die Rakete fort, wiederholt es den letzten Ort und lässt bei jedem zweiten Takt ein Stück mehr vom Kopf her weg.
+- Der Software-Renderer verodert die Texel, grau beleuchtet nach dem Alpha (höchstens Stufe 14 von 15). Die blaue Farbe, die die Exe setzt (`0xff0000ff`), sieht man dort nicht: das Band ist weißlich. In Aufnahmen mit 3D-Beschleunigung ist es blau (**vermutet**: `rr_dx5`/`rr_glide` nehmen die Farbe). Die Engine folgt wie überall `rr_soft`.
+- Die Engine interpoliert das Licht stufenlos statt in den 15 Stufen und ist bei einem quer liegenden Band 6 % schmaler (**angenähert**).
+
+Das Band des Erasers (15 Orte, Breite 25, Verblassen 0,86) baut die Engine noch nicht nach, sie nimmt dafür Lichter (**vereinfacht**).
 
 **`draw_glow` mit beliebigen Dreiecken** (ROB-5532): Direct3D und Software-Renderer zeigen auch bei überlappenden Fächern dasselbe. Einzelne Pixel weichen ab, wenn eine affine Texturkoordinate genau auf der Kante eines Texels liegt; dasselbe Dreieck weicht dann auch mit `draw` ab (an zufälligen Fächern nachgestellt). Das deckt `renderer_slack` in den Tests ab, es sind also nicht nur Vierecke sicher.
 

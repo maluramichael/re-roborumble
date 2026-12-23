@@ -90,6 +90,7 @@ public:
 
     // The robots and their rules; null in a mission without rules yet, which shows none.
     World* world() { return world_ ? &*world_ : nullptr; }
+    size_t ribbons() const { return ribbons_.size(); }  // behind heat guided rockets, for the tests
 
     const Camera& camera() const { return camera_; }
     bool flying() const { return flight_ < 1; }
@@ -293,11 +294,23 @@ private:
         int skip;                                // the newest places that are not drawn
     };
     std::vector<Trail> trails_;
+    // The ribbon behind a heat guided rocket, effect/bluetr: a ring of places, the newest at head. It too outlives its
+    // rocket.
+    struct Ribbon {
+        static constexpr int kPlaces = 20;
+        uint32_t shot;
+        std::array<std::array<float, 3>, kPlaces> at;
+        std::array<float, 3> last;  // the place last taken up
+        unsigned pushed = 0;
+        int head = 0, skip = 0;  // the newest pieces that are not drawn
+    };
+    std::vector<Ribbon> ribbons_;
+    Sprite ribbon_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
     Part big_flash_;  // effect/chaingun.msh, the muzzle flash of the chain gun with the weapon bonus
     // Per robot with the speed bonus how it stood after the last ticks, the newest first: its afterimages.
     std::vector<std::deque<Stance>> past_;
-    std::vector<Spot> bursts_, puffs_, booms_;
+    std::vector<Spot> bursts_, booms_;
     // The ring of a shockwave: its mesh, and its texture at the palette levels a glow of 0 to 255 alpha can have.
     Animated wave_;
     Part switch_glow_;  // effect/sw-glow.msh

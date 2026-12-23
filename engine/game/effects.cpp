@@ -40,7 +40,14 @@ constexpr int kRocketShines[] = {4, 2, 3, 6}, kHeatShines[] = {0, 1, 7, 8, 9}, k
 // before, two sprites a place, the newest two left out.
 constexpr float kTrailSize = 75, kTrailShrink = 0.75f;
 constexpr int kTrailSkip = 2;
-constexpr int kPuffTicks = 24;
+// The ribbon behind the heat guided rocket (0x48aa80): where a place lies from the rocket (trailed_rocket_trail_delay
+// behind, on a circle of 20 that goes round in 16 pictures, 50 up), its width and light, both less from place to place.
+constexpr float kRibbonBehind = 60, kRibbonSwing = 20, kRibbonUp = 50;
+constexpr float kRibbonWidth = 50, kRibbonNarrow = 0.9f, kRibbonAlpha = 255, kRibbonFade = 0.8f;
+// guided_rocket_flash_displacement and trailed_rocket_flash_displacement: a rocket lights the ground behind itself.
+constexpr float kFlashBehind = 60;
+// guided_rocket_light_range, already squared, and the inner range as the original derives it.
+constexpr float kHeatRange2 = 2250000, kHeatInner2 = 0.5625f * kHeatRange2;
 constexpr float kLaserHalf = 50, kLaserSlope = 60;  // laser_len and laser_width, laser_slope
 constexpr int kBursts = 10, kBurstDelay = 30;       // explosion_no, explosion_delay
 // ponytail: the cloud of a base that falls is five explosions of particles in the original (0x48c2c0, explode.cpp);
@@ -119,6 +126,9 @@ void Mission::load_effects(const PakSet& paks) {
     };
     muzzle_ = whole("effect/gunfire/crossf01");
     bolt_ = whole("txt/laser1");
+    // Drawn like a glow, its texels lit by the grey of the corners (0x48aa80 with the light byte 0xc42f58 set).
+    ribbon_ = whole("effect/bluetr");
+    ribbon_.batch.adding = false, ribbon_.batch.oring = true;
     pulsar_ = whole("effect/pulsar");
     zap_ = whole("effect/buzzer");
     field_ = whole("effect/force");
@@ -146,7 +156,6 @@ void Mission::advance_effects() {
                    list.end());
     };
     age(bursts_, fire_.count * kBurstFrameTicks);
-    age(puffs_, kPuffTicks);
     age(booms_, kBoomTicks);
     age(shards_, kShardTicks);
     for (Shard& s : shards_) {
@@ -184,16 +193,32 @@ void Mission::advance_effects() {
         trail.at[0] = {trail.last[0], trail.last[1], trail.last[2], static_cast<float>(noise(++seed_) % 4)};
         for (std::array<float, 4>& place : trail.at) place[2] += place[3];
     };
+    // The ribbon of the heat guided rocket: a new place every second tick, the newest one kept up to date in between
+    // (0x48aa10). Without its rocket it takes up the last place again and hides one more of the newest (0x48b5a0).
+    const auto push = [](Ribbon& ribbon, const std::array<float, 3>& place) {
+        const int count = static_cast<int>(ribbon.at.size());
+        if (!(ribbon.pushed++ & 1)) ribbon.head = (ribbon.head + count - 1) % count;
+        ribbon.at[ribbon.head] = ribbon.last = place;
+    };
     std::vector<uint32_t> flying;
     for (const Shot& shot : world.shots()) {
         if (shot.delay > 0 || (shot.weapon != kRockets && shot.weapon != kHoming)) continue;
         const float z = pose(robots[shot.from]).second + kRocketLevel;
-        // ponytail: the smoke of the heat guided head is a ribbon in the original (0x48aa80), here still puffs.
+        flying.push_back(shot.id);
         if (shot.weapon == kHoming) {
-            puffs_.push_back({shot.x + random(8), shot.y + random(8), z + random(8), 0});
+            const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy));
+            const float x = shot.x - kRibbonBehind * shot.dx / way, y = shot.y - kRibbonBehind * shot.dy / way;
+            const float up = z - rocket_.top[0] / 2 - 25 + kRibbonUp, turn = (frames_ & 15) * 16 * kTurn;
+            auto ribbon =
+                std::find_if(ribbons_.begin(), ribbons_.end(), [&](const Ribbon& r) { return r.shot == shot.id; });
+            if (ribbon == ribbons_.end()) {
+                Ribbon fresh{shot.id, {}, {}};
+                fresh.at.fill({x, y, up});
+                ribbon = ribbons_.insert(ribbons_.end(), fresh);
+            }
+            push(*ribbon, {x + kRibbonSwing * std::cos(turn), y + kRibbonSwing * std::sin(turn), up});
             continue;
         }
-        flying.push_back(shot.id);
         auto trail = std::find_if(trails_.begin(), trails_.end(), [&](const Trail& t) { return t.shot == shot.id; });
         if (trail == trails_.end()) {
             Trail fresh{shot.id, {}, {}, kTrailSkip};
@@ -212,6 +237,14 @@ void Mission::advance_effects() {
     trails_.erase(std::remove_if(trails_.begin(), trails_.end(),
                                  [](const Trail& t) { return t.skip >= static_cast<int>(t.at.size()); }),
                   trails_.end());
+    for (Ribbon& ribbon : ribbons_) {
+        if (std::find(flying.begin(), flying.end(), ribbon.shot) != flying.end()) continue;
+        if (!(ribbon.pushed & 1)) ++ribbon.skip;
+        push(ribbon, ribbon.last);
+    }
+    ribbons_.erase(std::remove_if(ribbons_.begin(), ribbons_.end(),
+                                  [](const Ribbon& r) { return r.skip >= static_cast<int>(r.at.size()); }),
+                   ribbons_.end());
     // A base that loses a stage sends out its rings (world.waves()) with a bang and shakes the camera; one that falls
     // bangs twice and goes up in fire (rr_soft.exe 0x41e23c). The player hears of his own.
     for (int i = 0; i < kPlayers; ++i) {
@@ -295,10 +328,16 @@ std::vector<Flash> Mission::flashes() const {
     for (const Shot& shot : world_->shots()) {
         // The buzzer lights no ground: rr_soft.exe loads buzzer_light_* and never reads them.
         if (shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler) continue;
-        // A rocket flashes yellow, one in four red. ponytail: by its number, the original draws it at random.
-        const bool blue = shot.walls && shot.weapon != kPulse;  // pulsar_flash_color is yellow
+        // A rocket of the launcher flashes yellow, one in four red (ponytail: by its number, the original draws it at
+        // random), the heat guided one blue (guided_rocket_flash_color). Both light the ground behind themselves.
+        const bool blue = shot.weapon == kHoming || (shot.walls && shot.weapon != kPulse);  // pulsar: yellow
         const uint32_t rocket = shot.weapon == kEraser ? 0xFF8000u : shot.id % 4 == 0 ? 0xFF0000u : 0xFFFF00u;
-        out.push_back({shot.x, shot.y, blue ? 0x0000FFu : shot.walls ? 0xFFFF00u : rocket});
+        const float way = std::hypot(shot.dx, shot.dy);
+        const float behind = (shot.weapon == kRockets || shot.weapon == kHoming) && way > 0 ? kFlashBehind / way : 0;
+        out.push_back({shot.x - behind * shot.dx, shot.y - behind * shot.dy,
+                       blue         ? 0x0000FFu
+                       : shot.walls ? 0xFFFF00u
+                                    : rocket});
     }
     // A force field lights the ground blue at its middle (force_field_light_color, rr_soft.exe 0x4a39a0).
     // ponytail: it reaches as far as the light of a shot, force_field_light_range is not applied.
@@ -313,10 +352,15 @@ std::vector<Flash> Mission::flashes() const {
 std::vector<Lamp> Mission::lamps() const {
     std::vector<Lamp> out;
     if (!world_) return out;
-    for (const Shot& shot : world_->shots())
-        if (!shot.walls && shot.delay == 0 && shot.weapon != kBuzzer && shot.weapon != kOiler)
-            out.push_back({shot.x, shot.y, pose(world_->robots()[shot.from]).second + kRocketLevel, 255, 180, 0,
-                           kRocketRange2, kRocketInner2});
+    for (const Shot& shot : world_->shots()) {
+        if (shot.walls || shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler) continue;
+        const float z = pose(world_->robots()[shot.from]).second + kRocketLevel;
+        // guided_rocket_light_color and guided_rocket_light_range for the heat guided one.
+        if (shot.weapon == kHoming)
+            out.push_back({shot.x, shot.y, z, 60, 60, 255, kHeatRange2, kHeatInner2});
+        else
+            out.push_back({shot.x, shot.y, z, 255, 180, 0, kRocketRange2, kRocketInner2});
+    }
     for (const Spot& boom : booms_) {
         const float range = kBoomRange * std::sin(boom.age * 4 * kTurn);
         out.push_back({boom.x, boom.y, boom.z, 255, 255, 255, range * range, range * range});
@@ -677,9 +721,44 @@ void Mission::draw_effects(const View& view) {
         }
     }
 
-    for (const Spot& puff : puffs_)
-        board(smoke_, puff.age * smoke_.count / kPuffTicks, {puff.x, puff.y, puff.z}, 14.0f + puff.age,
-              grey(255 - 220 * puff.age / kPuffTicks));
+    // The ribbons: a strip across the view, the whole texture on every piece, grey by the alpha of its places
+    // (0x48aa80: at most 14 of the 15 steps of light). The joints take the edge of the newer piece.
+    const std::array<float, 3> eye = ray_through(camera_, view, 0, 0).from;
+    for (const Ribbon& ribbon : ribbons_) {
+        constexpr int kCount = Ribbon::kPlaces;
+        std::array<std::array<Scene::Point, 2>, kCount> edge{};
+        const auto place = [&](int k) { return ribbon.at[(ribbon.head + k) % kCount]; };
+        const auto joint = [&](int k, const std::array<float, 3>& across) {
+            const std::array<float, 3> p = place(k);
+            // The original is as wide across the picture as downwards, the view here is not. ponytail: right for a
+            // ribbon that runs up or down the picture, 6 % narrow for one across.
+            const float half =
+                kRibbonWidth * std::pow(kRibbonNarrow, static_cast<float>(std::max(k, 1))) / 2 * view.tall;
+            const float alpha = kRibbonAlpha * std::pow(kRibbonFade, static_cast<float>(k));
+            const uint32_t light = grey(static_cast<int>(std::min(alpha / 17, 14.0f) * 17));
+            for (int side = 0; side < 2; ++side) {
+                const float f = side ? -half : half;
+                edge[k][side] = {p[0] + f * across[0],     p[1] + f * across[1],
+                                 p[2] + f * across[2],     0,
+                                 static_cast<float>(side), light};
+            }
+        };
+        for (int k = 0; k + 1 < kCount; ++k) {
+            const std::array<float, 3> a = place(k), b = place(k + 1);
+            const float sx = b[0] - a[0], sy = b[1] - a[1], sz = b[2] - a[2];
+            const float ex = eye[0] - a[0], ey = eye[1] - a[1], ez = eye[2] - a[2];
+            std::array<float, 3> across{sy * ez - sz * ey, sz * ex - sx * ez, sx * ey - sy * ex};
+            const float length = std::hypot(across[0], across[1], across[2]);
+            for (float& v : across) v = length > 0 ? v / length : 0;
+            if (k == 0) joint(0, across);
+            joint(k + 1, across);
+            if (k < ribbon.skip) continue;
+            Scene::Point newer = edge[k][0], far = edge[k + 1][0], far_side = edge[k + 1][1], side = edge[k][1];
+            newer.u = side.u = 0;
+            far.u = far_side.u = 1;
+            ribbon_.batch.points.insert(ribbon_.batch.points.end(), {newer, far_side, side, newer, far, far_side});
+        }
+    }
     for (const Spot& burst : bursts_)
         if (burst.age >= 0)
             board(fire_, burst.age / kBurstFrameTicks, {burst.x, burst.y, burst.z}, kBurstHalf, 0xFFFFFF);
@@ -722,7 +801,7 @@ void Mission::draw_effects(const View& view) {
         sprite.batch.points.clear();
     };
     for (Sprite* sprite :
-         {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &smoke_, &fire_, &shield_, &aura_, &oil_, &field_})
+         {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &ribbon_, &smoke_, &fire_, &shield_, &aura_, &oil_, &field_})
         flush(*sprite);
     for (Sprite& sprite : shines_) flush(sprite);
 }
