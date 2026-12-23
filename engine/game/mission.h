@@ -186,7 +186,7 @@ private:
     // The light of the shockwaves of the bases, on robots and obstacles.
     std::vector<Lamp> wave_lamps() const;
     void draw_waves(const View& view);
-    void draw_cars(const View& view);
+    void draw_cars(const World& world, const View& view);
     // The green glows over pressed floor switches: their light, and their mesh.
     void light_switches(std::vector<Flash>& floor, std::vector<Lamp>& lamps) const;
     void draw_switches(const View& view);

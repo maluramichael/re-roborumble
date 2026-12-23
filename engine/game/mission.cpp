@@ -491,8 +491,8 @@ Mission::Stance Mission::stance(const World& world, const Robot& robot) {
 
 // rr_soft.exe 0x4ee2f0: effect/taran at taran_level over the level ground, lit like the robots.
 // ponytail: without its shadow.
-void Mission::draw_cars(const View& view) {
-    for (const Car& car : world_->cars())
+void Mission::draw_cars(const World& world, const View& view) {
+    for (const Car& car : world.cars())
         put(car_.model, 0, car.x, car.y, 30, car.heading * kTurn, robot_light(car.x, car.y), false, camera_, view);
 }
 
@@ -585,7 +585,7 @@ void Mission::draw(float x, float y, float scale) {
     lamps_.insert(lamps_.end(), spot_side.begin(), spot_side.end());
     draw_puddles(view);
     if (world_) draw_robots(*world_, view);
-    if (world_) draw_cars(view);
+    if (world_) draw_cars(*world_, view);
     for (int i = 0; i < kBases; ++i) {
         const Base& base = bases_[i];
         if (base.state == 0) continue;
