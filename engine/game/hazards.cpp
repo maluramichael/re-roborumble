@@ -23,7 +23,6 @@ constexpr int kKill = 10000000;                                     // of a thro
 constexpr float kLobTicks = 0.05f, kLobShortest = 15, kLobSpeed = 20, kLobShare = 0.8f, kFall = 3;
 constexpr float kBounce = 0.25f, kLies = 10, kPassed = 100;
 constexpr int kOilHit = 50, kStrongOilHit = 250;  // of a grenade on a robot it passes
-constexpr float kThrowUnder = 0.001f;             // a throw slower than this is over
 constexpr int kHovercraft = 13;                   // legs that float over water
 // A beam of a force field has its full power below kFieldFull and then less, by the distance (0x4a39a0).
 constexpr float kFieldFull = 400;
@@ -78,6 +77,12 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
     throw_speed_ = value("small_magnet_hspeed");
     throw_slows_ = value("small_magnet_hdecel");
     throw_radius_ = value("illegal_pos_radius");
+    throw_climb_ = value("small_magnet_vspeed");
+    throw_falls_ = value("small_magnet_vdecel");
+    throw_bounce_ = value("small_magnet_bounce");
+    throw_stops_ = value("small_magnet_stop_level");
+    throw_spin_ = static_cast<int>(value("small_magnet_rot_speed"));
+    throw_spin_decay_ = static_cast<int>(value("small_magnet_rot_decel"));
     zap_damage_ = static_cast<int>(value("buzzer_damage"));
     zap_water_ = static_cast<int>(value("buzzer_water_damage"));
     zap_ticks_ = static_cast<int>(value("buzzer_shoot_timeout"));
@@ -157,32 +162,54 @@ bool World::room(float x, float y, size_t robot, float radius) const {
     });
 }
 
-// rr_soft.exe 0x497080: a robot the magnetic head has hit flies away from it, slower each tick. What it runs into
-// hurts it once more, with the weapon bonus of the thrower it is destroyed by that.
-// ponytail: the hop and the spin are not drawn; the bounces never end a flight earlier than its speed does.
+// rr_soft.exe 0x497080: a robot the magnetic head has hit flies away from it, spinning, slower each tick, until it lies
+// still or runs into something, which hurts it once more (with the weapon bonus of the thrower that destroys it). Its
+// walk ends each tick. Its own tick has just put it back on its stance (0x4498f0), so the climb of the throw does not
+// add up: it starts 20 high, sinks in a line and hops where it meets the ground.
 void World::fling() {
     for (size_t i = 0; i < throws_.size(); ++i) {
         Throw& t = throws_[i];
         Robot& r = robots_[t.victim];
-        const float x = r.x + t.dx * t.speed, y = r.y + t.dy * t.speed;
         bool over = r.dead;
         if (!over) {
+            stop(static_cast<int>(t.victim));
+            const float x = r.x + t.dx * t.speed, y = r.y + t.dy * t.speed;
+            float z = depth(r.x, r.y) - kRobotZ + t.climb;  // downwards, as in the original
             const bool thrower = !robots_[t.from].dead;
             if (thrower) unmark(static_cast<int>(t.from));
             unmark(static_cast<int>(t.victim));
-            bool clear = x >= 0 && y >= 0 && x <= (grid_.width - 1) * kCell && y < (grid_.height - 1) * kCell;
+            // The first column and row of cells count as a wall, the last ones do not exist.
+            bool clear = x >= kCell && y >= kCell && x <= (grid_.width - 1) * kCell && y < (grid_.height - 1) * kCell;
             for (const Tile o : {Tile{0, 0}, Tile{-1, 0}, Tile{1, 0}, Tile{0, -1}, Tile{0, 1}}) {
                 const Tile at = cell(x + o.x * throw_radius_, y + o.y * throw_radius_);
                 clear = clear && grid_.inside(at) && (grid_.at(at) & kTaken) == 0;
             }
-            if (clear) r.x = x, r.y = y, r.stepping = false, r.next = -1;
+            if (clear) r.x = x, r.y = y, r.heading = (r.heading + t.spin) & 255;
             mark(static_cast<int>(t.victim));
             if (thrower) mark(static_cast<int>(t.from));
-            if (!clear) hurt(static_cast<int>(t.victim), t.kill ? kKill : crash_damage_, t.from);
+            if (!clear) {
+                hurt(static_cast<int>(t.victim), t.kill ? kKill : crash_damage_, t.from);
+                blasts_.push_back({r.x, r.y, t.victim, false, true});
+            }
+            const float ground = depth(r.x, r.y);
+            if (z > 0 && ground < z) {
+                z = ground;
+                t.climb = -t.climb * throw_bounce_;
+                if (std::fabs(t.climb) <= throw_stops_) t.climb = 0, t.landed = true;
+                ++t.bounces;
+            }
+            r.lift = ground - kRobotZ - z;
             t.speed += throw_slows_;
-            over = !clear || t.speed < kThrowUnder;
+            t.climb += throw_falls_;
+            t.spin = t.spin * throw_spin_decay_ >> 8;
+            // Lying still it goes on hopping until the hop has died or it has made five.
+            if (t.speed <= 0) t.speed = 0, over = t.landed || t.bounces > 4;
+            over = over || !clear;
         }
-        if (over) throws_.erase(throws_.begin() + i--);
+        if (over) {
+            r.lift = 0;
+            throws_.erase(throws_.begin() + i--);
+        }
     }
 }
 

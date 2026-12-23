@@ -120,14 +120,14 @@ Firepower weapons | Swing of the rockets | rockets_swing_as_in_the_original
 Firepower weapons | Homing Missile | a_homing_missile_flies_round_a_wall,mission_a2_draws_missiles_and_pulses
 Firepower weapons | Mine Spreader | a_mine_destroys_a_robot_in_time_or_with_the_next_hit,a_mine_on_a_base_goes_off_in_time,mission_4_draws_a_mine
 Firepower weapons | Oiler | oil_lands_on_the_enemy_and_stops_its_fire_and_its_walk,own_oil_takes_the_effect_away,the_oil_of_the_weapon_bonus_holds_and_burns,mission_8_draws_oil
-Firepower weapons | Magneton | a_magnet_throws_what_it_hits
+Firepower weapons | Magneton | a_magnet_throws_what_it_hits,a_thrown_robot_hops_and_spins_as_in_the_original,mission_5_draws_a_discharge_and_a_thrown_robot
 Firepower weapons | Force Field | two_standing_force_fields_hold_a_beam_that_burns_what_stands_in_it,a_longer_force_field_is_weaker,a_force_field_with_the_weapon_bonus_holds_on_the_walk,mission_10_draws_a_force_field_and_what_floats
 Firepower weapons | Nuke | -
 
 Brainpower weapons | Laser | weapons_of_a1_do_the_damage_of_the_original
 Brainpower weapons | Pulse Gun | a_pulse_goes_through_the_robots,mission_a2_draws_missiles_and_pulses
 Brainpower weapons | Eraser | an_eraser_hits_what_walks_or_stands_beside_it,an_eraser_shoots_through_a_wall_near_its_target
-Brainpower weapons | Buzzer | a_buzzer_discharges_over_several_ticks_and_through_water,the_weapon_bonus_lengthens_the_buzzer
+Brainpower weapons | Buzzer | a_buzzer_discharges_over_several_ticks_and_through_water,the_weapon_bonus_lengthens_the_buzzer,mission_5_draws_a_discharge_and_a_thrown_robot
 Brainpower weapons | Nitrogrenade | -
 Brainpower weapons | Disrupter | -
 Brainpower weapons | Whirlwind | -

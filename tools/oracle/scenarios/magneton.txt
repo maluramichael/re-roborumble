@@ -1,0 +1,497 @@
+# The throw of the magnetic head (ROB-5517). No robot of A1 has it, so before the order the head type of part 0 (the
+# table of pointers at 0xa876ac) is replaced by that of part 5, Head_Magneton. Three such robots walk to the computer's
+# robots; "trace" writes the place, the height (z) and the heading of every robot a picture.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+# Three robots with a magnetic head.
+copy a876c0 a876ac
+key 32
+frames 100
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+key 32
+frames 1800
+move 600 300
+frames 10
+shot 07-built
+
+# A frame over the whole view selects all; a click on the small map sends them to the computer's robots.
+move 20 20
+ldown
+frames 4
+move 600 440
+frames 10
+lup
+frames 20
+trace
+click 590 58
+frames 30
+rclick 590 58
+move 320 470
+frames 12
+shot f001
+frames 12
+shot f002
+frames 12
+shot f003
+frames 12
+shot f004
+frames 12
+shot f005
+frames 12
+shot f006
+frames 12
+shot f007
+frames 12
+shot f008
+frames 12
+shot f009
+frames 12
+shot f010
+frames 12
+shot f011
+frames 12
+shot f012
+frames 12
+shot f013
+frames 12
+shot f014
+frames 12
+shot f015
+frames 12
+shot f016
+frames 12
+shot f017
+frames 12
+shot f018
+frames 12
+shot f019
+frames 12
+shot f020
+frames 12
+shot f021
+frames 12
+shot f022
+frames 12
+shot f023
+frames 12
+shot f024
+frames 12
+shot f025
+frames 12
+shot f026
+frames 12
+shot f027
+frames 12
+shot f028
+frames 12
+shot f029
+frames 12
+shot f030
+frames 12
+shot f031
+frames 12
+shot f032
+frames 12
+shot f033
+frames 12
+shot f034
+frames 12
+shot f035
+frames 12
+shot f036
+frames 12
+shot f037
+frames 12
+shot f038
+frames 12
+shot f039
+frames 12
+shot f040
+frames 12
+shot f041
+frames 12
+shot f042
+frames 12
+shot f043
+frames 12
+shot f044
+frames 12
+shot f045
+frames 12
+shot f046
+frames 12
+shot f047
+frames 12
+shot f048
+frames 12
+shot f049
+frames 12
+shot f050
+frames 12
+shot f051
+frames 12
+shot f052
+frames 12
+shot f053
+frames 12
+shot f054
+frames 12
+shot f055
+frames 12
+shot f056
+frames 12
+shot f057
+frames 12
+shot f058
+frames 12
+shot f059
+frames 12
+shot f060
+frames 12
+shot f061
+frames 12
+shot f062
+frames 12
+shot f063
+frames 12
+shot f064
+frames 12
+shot f065
+frames 12
+shot f066
+frames 12
+shot f067
+frames 12
+shot f068
+frames 12
+shot f069
+frames 12
+shot f070
+frames 12
+shot f071
+frames 12
+shot f072
+frames 12
+shot f073
+frames 12
+shot f074
+frames 12
+shot f075
+frames 12
+shot f076
+frames 12
+shot f077
+frames 12
+shot f078
+frames 12
+shot f079
+frames 12
+shot f080
+frames 12
+shot f081
+frames 12
+shot f082
+frames 12
+shot f083
+frames 12
+shot f084
+frames 12
+shot f085
+frames 12
+shot f086
+frames 12
+shot f087
+frames 12
+shot f088
+frames 12
+shot f089
+frames 12
+shot f090
+frames 12
+shot f091
+frames 12
+shot f092
+frames 12
+shot f093
+frames 12
+shot f094
+frames 12
+shot f095
+frames 12
+shot f096
+frames 12
+shot f097
+frames 12
+shot f098
+frames 12
+shot f099
+frames 12
+shot f100
+frames 12
+shot f101
+frames 12
+shot f102
+frames 12
+shot f103
+frames 12
+shot f104
+frames 12
+shot f105
+frames 12
+shot f106
+frames 12
+shot f107
+frames 12
+shot f108
+frames 12
+shot f109
+frames 12
+shot f110
+frames 12
+shot f111
+frames 12
+shot f112
+frames 12
+shot f113
+frames 12
+shot f114
+frames 12
+shot f115
+frames 12
+shot f116
+frames 12
+shot f117
+frames 12
+shot f118
+frames 12
+shot f119
+frames 12
+shot f120
+frames 12
+shot f121
+frames 12
+shot f122
+frames 12
+shot f123
+frames 12
+shot f124
+frames 12
+shot f125
+frames 12
+shot f126
+frames 12
+shot f127
+frames 12
+shot f128
+frames 12
+shot f129
+frames 12
+shot f130
+frames 12
+shot f131
+frames 12
+shot f132
+frames 12
+shot f133
+frames 12
+shot f134
+frames 12
+shot f135
+frames 12
+shot f136
+frames 12
+shot f137
+frames 12
+shot f138
+frames 12
+shot f139
+frames 12
+shot f140
+frames 12
+shot f141
+frames 12
+shot f142
+frames 12
+shot f143
+frames 12
+shot f144
+frames 12
+shot f145
+frames 12
+shot f146
+frames 12
+shot f147
+frames 12
+shot f148
+frames 12
+shot f149
+frames 12
+shot f150
+frames 12
+shot f151
+frames 12
+shot f152
+frames 12
+shot f153
+frames 12
+shot f154
+frames 12
+shot f155
+frames 12
+shot f156
+frames 12
+shot f157
+frames 12
+shot f158
+frames 12
+shot f159
+frames 12
+shot f160
+frames 12
+shot f161
+frames 12
+shot f162
+frames 12
+shot f163
+frames 12
+shot f164
+frames 12
+shot f165
+frames 12
+shot f166
+frames 12
+shot f167
+frames 12
+shot f168
+frames 12
+shot f169
+frames 12
+shot f170
+frames 12
+shot f171
+frames 12
+shot f172
+frames 12
+shot f173
+frames 12
+shot f174
+frames 12
+shot f175
+frames 12
+shot f176
+frames 12
+shot f177
+frames 12
+shot f178
+frames 12
+shot f179
+frames 12
+shot f180
+frames 12
+shot f181
+frames 12
+shot f182
+frames 12
+shot f183
+frames 12
+shot f184
+frames 12
+shot f185
+frames 12
+shot f186
+frames 12
+shot f187
+frames 12
+shot f188
+frames 12
+shot f189
+frames 12
+shot f190
+frames 12
+shot f191
+frames 12
+shot f192
+frames 12
+shot f193
+frames 12
+shot f194
+frames 12
+shot f195
+frames 12
+shot f196
+frames 12
+shot f197
+frames 12
+shot f198
+frames 12
+shot f199
+frames 12
+shot f200
+frames 1500
+quit

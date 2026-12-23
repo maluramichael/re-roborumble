@@ -84,6 +84,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/mission9.txt` gewinnt die Missionen 1 bis 8 per Cheat und hält in den Missionen 9 und 10 den Start und später die Basis des Rechners fest, in Mission 10 dazu zwei Kraftfelder mit ihrem Strahl (Testfälle `missions_9_and_10_draw_their_views` und `mission_10_draws_a_force_field_and_what_floats`, `-Seconds 900 -Fps 200`).
 
+`scenarios/magneton.txt` und `buzzer.txt` bauen in A1 Robos mit dem Magneton- oder Buzzer-Kopf (`copy` auf die Tabelle der Köpfe bei `0xa876ac`). Das erste schreibt mit `trace` Höhe und Richtung der geworfenen Robos, das zweite verlängert per `poke` die Reichweite (Float bei `0x80` des Kopftyps) und hält das Band in Bildern und Dreiecken fest (`-Seconds 450 -Fps 200`).
+
 `scenarios/messages.txt` löst in A1 jede Statusmeldung aus, indem es in den Speicher des Spiels schreibt (Ergebnis in `exploration.md`, Abschnitt „Statusmeldungen“).
 
 `scenarios/build.txt` hält den Baubildschirm fest (mehrere Bilder nach dem Öffnen, Wahl eines Teils, Bestellen, ohne Geld) und die Fertigung in der Missionsansicht. Der Testfall `mission_a1_builds_a_robot` rendert die passenden Zustände nach `.local/bin/mission-shots/build-*.png`.

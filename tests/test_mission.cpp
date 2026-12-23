@@ -216,6 +216,57 @@ RE_TEST_DATA(mission_3_draws_its_bonuses) {
     pair.shot("m3-erasers");
 }
 
+// The discharge of a buzzer and a robot in the hop of the magnetic head, in both renderers.
+RE_TEST_DATA(mission_5_draws_a_discharge_and_a_thrown_robot) {
+    Pair pair(game_dir, 5);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    const rr::World& world = *pair.software->world();
+    // Two times six free cells in a row, three rows apart, with nobody near.
+    rr::Tile at{-1, -1};
+    const rr::Grid& grid = world.grid();
+    for (int y = 8; at.x < 0 && y < grid.height - 8; ++y)
+        for (int x = 4; at.x < 0 && x < grid.width - 10; ++x) {
+            bool fits = true;
+            for (int i = 0; i < 6; ++i)
+                fits &= grid.free({x + i, y}, rr::legs_mask(0)) && grid.free({x + i, y + 3}, rr::legs_mask(0));
+            for (const rr::Robot& r : world.robots()) fits &= std::abs(static_cast<int>(r.y) / 200 - y) >= 8;
+            if (fits) at = {x, y};
+        }
+    if (at.x < 0) return check(false, "A5 has such a place");
+    size_t victim = 0;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        m->world()->place(0, 11, 0, at);
+        m->world()->place(2, 0, 0, {at.x + 1, at.y});
+        m->world()->place(0, 5, 0, {at.x, at.y + 3});
+        victim = m->world()->place(2, 0, 0, {at.x + 1, at.y + 3});
+    }
+    look_at(pair, (at.x + 1) * 200.0f, (at.y + 2) * 200.0f);
+    const auto pink = [&] {
+        const rr::Image seen = Pair::picture(*pair.software, *pair.soft);
+        return std::count_if(seen.pixels.begin(), seen.pixels.end(), [](uint32_t p) {
+            return (p >> 16 & 255) > 120 && (p & 255) > 60 && (p >> 16 & 255) > (p >> 8 & 255) + 50;
+        });
+    };
+    const auto calm = pink();
+    const auto discharging = [&] {
+        return std::any_of(world.shots().begin(), world.shots().end(),
+                           [](const rr::Shot& shot) { return shot.weapon == 11 && shot.delay == 0; });
+    };
+    bool hopped = false, zapped = false;
+    for (int frame = 0; frame < 1200 && !(hopped && zapped); ++frame) {
+        pair.run({}, 1);
+        if (!hopped && world.robots()[victim].lift > 10) pair.shot("magnet-thrown"), hopped = true;
+        if (!zapped && discharging()) {
+            pair.run({}, 4);
+            check(pink() > calm + 100, "the ribbon is pink: " + std::to_string(pink()) + " after " + std::to_string(calm));
+            pair.shot("buzzer");
+            zapped = true;
+        }
+    }
+    check(hopped && zapped, "both happened");
+}
+
 // As tools/oracle/scenarios/mission4.txt: the start, and the own base behind its gates.
 RE_TEST_DATA(mission_4_draws_its_gates) {
     Pair pair(game_dir, 4);

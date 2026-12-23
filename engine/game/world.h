@@ -141,6 +141,7 @@ struct Robot {
     int hurt_at = 0;     // the tick of the last hit, for the self repair
 
     // For the picture only.
+    float lift = 0;       // what a throw holds it above its stance, below it if negative
     int fired = -1;       // ticks since the chain gun fired, as long as its flash shows, else -1
     bool struck = false;  // the chain gun hit it in the last tick
     int shot_at = -1000;  // the tick its head last fired: its animation and its sound
@@ -252,6 +253,10 @@ struct Throw {
     size_t victim, from;
     float dx, dy, speed;  // the direction and what it does of it in a tick
     bool kill;            // the thrower has the weapon bonus
+    float climb;          // what the next tick adds to its height, which counts downwards
+    int spin;             // and to its heading
+    int bounces = 0;
+    bool landed = false;  // its hop has grown too small to go on
 };
 
 // The beam of a force field, from the head that put it up to another one.
@@ -474,6 +479,8 @@ private:
     std::vector<Throw> throws_;
     int throw_damage_ = 0, crash_damage_ = 0, magnet_base_ = 0;
     float throw_speed_ = 0, throw_slows_ = 0, throw_radius_ = 0;
+    float throw_climb_ = 0, throw_falls_ = 0, throw_bounce_ = 0, throw_stops_ = 0;
+    int throw_spin_ = 0, throw_spin_decay_ = 0;
     int zap_damage_ = 0, zap_water_ = 0, zap_ticks_ = 0, zap_delay_ = 0, zap_range_ = 0;
     std::vector<Field> fields_;
     int field_wait_max_ = 15, field_power_ = 0, field_base_damage_ = 0;  // adjust.ini

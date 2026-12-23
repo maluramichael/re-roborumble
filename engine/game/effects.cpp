@@ -54,7 +54,10 @@ constexpr int kOiler = 4;    // its grenade and the puddles
 constexpr int kRim = 16, kSpreadTicks = 20;
 constexpr float kSpread = 14, kWander = 0.05f;
 // buzzer_level over the weapon's ends (both ways), buzzer_width, buzzer_texture_len, buzzer_level_amplitude.
-constexpr float kZapHeight = 60, kZapHalf = 50, kZapTexture = 0.0016f, kZapJitter = 45;
+// adjust.ini: buzzer_level over the ends, half of buzzer_width, buzzer_texture_len * 0.002, buzzer_level_amplitude *
+// buzzer_amplitude * 0.00625; the rest are constants of the code (rr_soft.exe 0x4a0250).
+constexpr float kZapHeight = 60, kZapHalf = 50, kZapTexture = 0.0016f, kZapShake = 0.00625f, kZapJitter = 5.625f;
+constexpr float kZapWobble = 30;
 constexpr int kZapPieces = 5;
 constexpr float kPulsarLevel = 30, kPulsarSize = 1.5f;  // pulsar_level, pulsar_max_size (below pulsar_size_mult)
 constexpr float kRocketRange2 = 1500.0f * 1500, kRocketInner2 = 100.0f * 100;  // as the original sets them
@@ -242,7 +245,7 @@ std::vector<Flash> Mission::flashes() const {
     std::vector<Flash> out;
     if (!world_) return out;
     for (const Shot& shot : world_->shots()) {
-        // ponytail: the buzzer lights no ground, the original's buzzer_light_* is not read yet.
+        // The buzzer lights no ground: rr_soft.exe loads buzzer_light_* and never reads them.
         if (shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler) continue;
         // A rocket flashes yellow, one in four red. ponytail: by its shooter, the original draws it at random.
         const bool blue = shot.walls && shot.weapon != kPulse;  // pulsar_flash_color is yellow
@@ -487,38 +490,45 @@ void Mission::draw_effects(const View& view) {
             board(oil_, 0, {shot.x, shot.y, height}, 25, 0xFFFFFF);
             continue;
         }
-        // rr_soft.exe 0x4a0250: a flickering ribbon in pieces, new with every picture.
+        // rr_soft.exe 0x4a0250: a ribbon of five pieces that faces the camera, from 60 over the weapon to 60 over the
+        // spot aimed at. That end wobbles, the joints between are thrown to both sides in turn, all anew with every
+        // picture, and it is half as wide in every second one.
         if (shot.weapon == kBuzzer) {
             const Robot& r = robots[shot.from];
-            const std::array<float, 3> from{r.x, r.y, stand(r) + kZapHeight},
-                to{shot.x, shot.y, stand(shot.x, shot.y) + kZapHeight};
-            const float bx = to[0] - from[0], by = to[1] - from[1], far = std::max(1.0f, std::hypot(bx, by));
-            const float ax = -by / far, ay = bx / far;
+            const float quick = (frames_ & 15) * 16 * kTurn, slow = (frames_ & 63) * 4 * kTurn;
+            const std::array<float, 3> from{r.x, r.y, pose(r).second + kZapHeight},
+                to{shot.x + kZapWobble * std::cos(quick), shot.y + kZapWobble * std::sin(slow),
+                   stand(shot.x, shot.y) + kZapHeight - kZapWobble * std::sin(quick)};
+            const int jolt = static_cast<int>(noise(static_cast<uint32_t>(frames_)) & 15) - 8;
+            std::array<std::array<float, 3>, kZapPieces + 1> joint{from};
+            for (int k = 1; k < kZapPieces; ++k) {
+                const float t = static_cast<float>(k) / kZapPieces, side = (k % 2 ? 1 : -1) * jolt * kZapShake;
+                joint[k] = {from[0] + (to[0] - from[0]) * t - (to[1] - from[1]) * side,
+                            from[1] + (to[1] - from[1]) * t + (to[0] - from[0]) * side,
+                            from[2] + (to[2] - from[2]) * t - jolt * kZapJitter};
+            }
+            joint[kZapPieces] = to;
+            const std::array<float, 3> eye = ray_through(camera_, view, 0, 0).from;
+            const float half = frames_ & 1 ? kZapHalf / 2 : kZapHalf;
+            const float u = std::hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) * kZapTexture;
+            const float begin = frames_ & 1 ? 1.5f : 1.0f, top = frames_ & 2 ? 1.0f : 0.0f;
             const uint32_t light = grey(192 + static_cast<int>(63 * std::sin((frames_ * 64 & 255) * kTurn)));
-            std::array<float, 3> last = from;
-            for (int k = 1; k <= kZapPieces; ++k) {
-                const float t = static_cast<float>(k) / kZapPieces;
-                std::array<float, 3> at{from[0] + bx * t, from[1] + by * t, from[2] + (to[2] - from[2]) * t};
-                if (k < kZapPieces) {
-                    const uint32_t shake = noise(static_cast<uint32_t>(frames_ * 16 + k));
-                    const float aside = (static_cast<int>(shake & 15) - 8) * 0.00625f * far;
-                    at[0] += ax * aside, at[1] += ay * aside;
-                    at[2] += (static_cast<int>(shake >> 4 & 15) - 8) / 8.0f * kZapJitter;
-                }
-                const float u = far * kZapTexture, shift = (frames_ * 32 & 255) / 256.0f;
-                const float begin = shift + u * (k - 1), end = shift + u * k;
-                const auto corner = [&](const std::array<float, 3>& p, float side, float along) {
-                    return Scene::Point{p[0] + ax * side * kZapHalf,
-                                        p[1] + ay * side * kZapHalf,
-                                        p[2],
-                                        along,
-                                        (1 - side) * 0.5f,
-                                        light};
-                };
-                const Scene::Point a = corner(last, 1, begin), b = corner(at, 1, end), c = corner(at, -1, end),
-                                   d = corner(last, -1, begin);
+            std::array<std::array<Scene::Point, 2>, kZapPieces + 1> edge{};
+            for (int k = 0; k <= kZapPieces; ++k) {
+                // Across the piece that begins here, the last joint across the last piece.
+                const int piece = std::min(k, kZapPieces - 1);
+                const std::array<float, 3>&a = joint[piece], &b = joint[piece + 1], &p = joint[k];
+                const float sx = b[0] - a[0], sy = b[1] - a[1], sz = b[2] - a[2];
+                const float ex = eye[0] - a[0], ey = eye[1] - a[1], ez = eye[2] - a[2];
+                float x = sy * ez - sz * ey, y = sz * ex - sx * ez, z = sx * ey - sy * ex;
+                const float wide = half / std::max(1e-3f, std::hypot(x, y, z));
+                x *= wide, y *= wide, z *= wide;
+                edge[k] = {Scene::Point{p[0] + x, p[1] + y, p[2] + z, begin + u * k, top, light},
+                           Scene::Point{p[0] - x, p[1] - y, p[2] - z, begin + u * k, 1 - top, light}};
+            }
+            for (int k = 0; k < kZapPieces; ++k) {
+                const Scene::Point a = edge[k][0], b = edge[k + 1][0], c = edge[k + 1][1], d = edge[k][1];
                 zap_.batch.points.insert(zap_.batch.points.end(), {a, b, c, a, c, d});
-                last = at;
             }
             continue;
         }

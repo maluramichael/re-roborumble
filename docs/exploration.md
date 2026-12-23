@@ -892,7 +892,16 @@ Geschoben wird nur auf eine freie Zelle ohne anderen Robo im Umkreis `robot_radi
 - Wasser: ebenso, wenn die Zelle tiefer ist als `MaxWaterLevel` seiner Beine (`reflux.ini`: 2-Legs 1, 4-Legs 3, Amphibie 10).
 - Flache Flüssigkeit ist nur Farbe: ohne Höhenstufe setzt das Original kein Säurebit (im laufenden Original gelesen, Mission A3, Zelle (11,9): Flags 0, die Nachbarn mit Stufe 1: `0x100000`). Die Engine hatte die Zellen gesperrt.
 
-**Magneton** (`Head5`, Vtable `0x52cad0`). Auf eine Basis (`0x446980`): `magnetic_damage` (50). Auf einen Robo (`0x446a20`, `0x496e90`): sofort `magneton_damage` (120), dann fliegt er vom Schützen weg, je Takt `small_magnet_hspeed` (13), verlangsamt um `small_magnet_hdecel` (-0,1) (`0x497080`). Ist vor ihm eine besetzte Zelle oder der Kartenrand (Punkt und `illegal_pos_radius` 90 in x und y), nimmt er `magneton_jebut_damage` (50), mit Waffenbonus beim Schützen 10000000, und bleibt liegen. Nicht nachgebaut: die Höhe des Flugs (Wurf mit `vspeed` -20, Aufprallen) und die Drehung. Die Schlüssel `magnet_attract_range`, `magnet_attract_angle` und `magnetic_throw_range` werden geladen und nie gelesen.
+**Magneton** (`Head5`, Vtable `0x52cad0`). Auf eine Basis (`0x446980`): `magnetic_damage` (50). Auf einen Robo (`0x446a20`, `0x496e90`): sofort `magneton_damage` (120), dann fliegt er vom Schützen weg, je Takt `small_magnet_hspeed` (13), verlangsamt um `small_magnet_hdecel` (-0,1) (`0x497080`). Ist vor ihm eine besetzte Zelle (Punkt und `illegal_pos_radius` 90 in x und y) oder der Kartenrand (die erste Zeile und Spalte zählen als Wand), nimmt er `magneton_jebut_damage` (50), mit Waffenbonus beim Schützen 10000000, und bleibt liegen. Die Schlüssel `magnet_attract_range`, `magnet_attract_angle` und `magnetic_throw_range` werden geladen und nie gelesen.
+
+**Flugbahn** (`0x497080`, Konstanten aus `0x497440`; am Orakel belegt, `scenarios/magneton.txt`):
+
+- Jeder Takt des Robos setzt ihn zuerst auf seine Standhöhe (z = Boden - 10, `0x4498f0`, z zählt nach unten). Der Wurf addiert darauf seine Steiggeschwindigkeit: `small_magnet_vspeed` (-20), je Takt `small_magnet_vdecel` (1) mehr. Es summiert sich also nichts auf: er springt 20 hoch, sinkt gleichmäßig und unter den Stand bis auf den Boden.
+- Trifft er den Boden unter der Nulllinie, liegt er auf dem Boden, die Geschwindigkeit kehrt sich um und wird mit `small_magnet_bounce` (0,7) kleiner. Ab `small_magnet_stop_level` (6) gilt er als gelandet. Auf ebenem Boden bleibt der Hüpfer über 6, er hüpft also bis zum Ende.
+- Die Richtung dreht sich je Takt um `small_magnet_rot_speed` (30 von 256), der Wert wird danach mit `small_magnet_rot_decel` (250/256) kleiner: 30, 29, 28 bis 0.
+- Der Flug endet, wenn das Tempo 0 ist (nach 130 Takten, 851,5 weit) und er gelandet ist oder fünfmal aufgesetzt hat, oder beim Aufprall (mit Explosion, `0x45fe30`).
+- Sein Gehen bricht je Takt ab (`0x44fbb0`). Säure und Wasser rechnen mit der Standhöhe, wirken also auch während des Flugs.
+- **Nicht nachgebaut:** der Ton `0x68` beim Aufprall. **Angenommen:** der erste Schritt fällt in den Takt des Treffers (im Orakel einen Takt später).
 
 **Buzzer** (`Head11`, Vtable `0x52cb40`, `0x49fca0`, `0x49fe70`). Nach `buzzer_const_frame` (7) Takten entlädt er sich `buzzer_shoot_timeout` + 1 (21) Takte lang und lädt erst danach wieder.
 
@@ -900,7 +909,8 @@ Geschoben wird nur auf eine freie Zelle ohne anderen Robo im Umkreis `robot_radi
 - Steht er im Wasser, breitet sich die Entladung über alle zusammenhängenden Wasserzellen (acht Nachbarn) aus: jeder Robo darin, auch ein eigener, nimmt `buzzer_water_damage` (15) (`0x49f638`).
 - Zuletzt trifft sie eine Basis am Ziel (`0x41e230`).
 - Mit Waffenbonus reicht er `boostered_buzzer_range` (2000) weit, mit den Boostern 3 oder 8 noch 400 weiter (`0x446cc0`; 8 ist der Verteidigungs-Booster, vermutlich ein Fehler des Originals).
-- Gezeichnet (`0x4a0250`) als flackerndes Band in fünf Stücken mit `effect/buzzer`, `buzzer_width` 100. Die Werte für Zittern und Höhe sind nachempfunden, das Bodenlicht (`buzzer_light_*`) fehlt.
+- Gezeichnet (`0x4a0250`, am Orakel belegt, `scenarios/buzzer.txt`) als Band aus fünf Stücken mit `effect/buzzer`, zur Kamera gedreht, von 60 über der Waffenhalterung des Schützen (`buzzer_level`) zu 60 über dem gezielten Punkt. Je Bild: das Ende wackelt um 30 (x mit Periode 16, y mit 64, Höhe mit 16 Bildern), die vier Zwischenpunkte weichen abwechselnd nach beiden Seiten um r * 0,00625 der Länge aus und alle um r * 5,625 in der Höhe (ein r von -8 bis 7 je Bild; `buzzer_amplitude`, `buzzer_level_amplitude`). Breite `buzzer_width` (100), in jedem zweiten Bild die Hälfte, die Textur alle zwei Bilder gespiegelt, je Stück Länge * 0,0016 Texturbreiten weiter.
+- **Kein Bodenlicht:** `buzzer_light_*` werden geladen (`0x4a0c10`) und nirgends gelesen, die Licht-Methode des Buzzers ist der leere Standard (`0x41e090`). Auch im laufenden Original bleibt der Boden unter dem Band unverändert.
 
 **Aufbau Mission 6** (`0x4f9d20`): Geld 550 gegen 3000, beide Basen mit einer Stufe, ein Verteidigungsbonus bei (9,3), ein Waffenbonus bei (42,30). Der Rechner hat eigenen Code, auch wenn es keine eigene Quelldatei gibt.
 

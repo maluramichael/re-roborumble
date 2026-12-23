@@ -141,6 +141,49 @@ RE_TEST_DATA(a_magnet_throws_what_it_hits) {
     }
 }
 
+// The heights of rr_soft.exe 1.08 on the oracle (scenarios/magneton.txt): the robot's own tick puts it back on its stance
+// before every step of the throw, which adds the climb to that, so it sinks in a line and hops three times.
+RE_TEST_DATA(a_thrown_robot_hops_and_spins_as_in_the_original) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const rr::Grid& grid = world.grid();
+    rr::Tile at{-1, -1};  // nine flat and free cells in a row, far from everyone
+    for (int y = 2; at.x < 0 && y < grid.height - 2; ++y)
+        for (int x = 3; at.x < 0 && x < grid.width - 10; ++x) {
+            bool fits = true;
+            for (int i = 0; i < 9; ++i)
+                fits &= grid.free({x + i, y}, rr::legs_mask(0)) && world.depth((x + i) * 200 + 100.0f, y * 200 + 100.0f) == 0;
+            for (const rr::Robot& r : world.robots()) fits &= std::abs(tile_of(r).y - y) >= 12;
+            for (int p = 0; p < 2; ++p) fits &= std::abs(world.base(p).at.y - y) >= 8;
+            if (fits) at = {x, y};
+        }
+    check(at.x >= 0, "A1 has such a place");
+    world.place(kHuman, kMagneton, 0, at);
+    const size_t victim = world.place(kOther, 0, 3, {at.x + 1, at.y});
+    const rr::Robot& r = world.robots()[victim];
+    int heading = r.heading;
+    for (int t = 0; t < 100 && lost(world, victim) == 0; ++t) heading = r.heading, world.tick();
+    // z of the original, down positive: its stance is -10.
+    const auto height = [&] { return -10 - r.lift; };
+    const auto near = [](float a, float b) { return std::abs(a - b) < 0.002f; };
+    std::vector<float> z{height()};
+    std::vector<int> turned{(r.heading - heading) & 255};
+    while (z.size() < 52) {
+        heading = r.heading;
+        world.tick();
+        z.push_back(height());
+        turned.push_back((r.heading - heading) & 255);
+    }
+    check(near(z[0], -30) && near(z[1], -29) && near(z[30], 0) && near(z[31], 0), "20 up, then down to the ground");
+    check(near(z[32], -16.7f) && near(z[48], -0.7f) && near(z[49], 0) && near(z[50], -16.21f), "the hops after it");
+    check(turned[0] == 30 && turned[1] == 29 && turned[29] == 1 && turned[30] == 0, "spins, slower each tick");
+    // 13 a tick, 0.1 less each: it lies still after 130 ticks, 851.5 further.
+    const float started = at.x * 200 + 300.0f;
+    ticks(world, 90);
+    check(std::abs(r.x - started - 851.5f) < 2, "flown: " + std::to_string(r.x - started));
+    check(r.lift == 0 && lost(world, victim) == 84, "down again, hit once");
+}
+
 RE_TEST_DATA(a_buzzer_discharges_over_several_ticks_and_through_water) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 5);

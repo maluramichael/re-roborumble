@@ -453,6 +453,7 @@ float Mission::stand(float x, float y) const {
 // there, rising and falling (0x44c400). The rules of the game do not look at either.
 // ponytail: the hovercraft is up at once, the original lifts it 5 a tick.
 float Mission::stand(const Robot& robot) const {
+    if (robot.lift != 0) return stand(robot.x, robot.y) + robot.lift;  // thrown by the magnetic head
     const float z = stand(robot.x, robot.y);
     if (!world_) return z;
     const Grid& grid = world_->grid();

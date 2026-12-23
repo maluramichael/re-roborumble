@@ -453,10 +453,14 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
             hit_base(to_x, to_y, r.player, magnet_base_);
             return;
         }
-        const float x = robots_[victim].x - r.x, y = robots_[victim].y - r.y, far = std::max(std::hypot(x, y), 1.0f);
+        const float x = robots_[victim].x - r.x, y = robots_[victim].y - r.y;
+        // The direction is that of the line between the two, their heights in it (0x496f64).
+        const float down = depth(robots_[victim].x, robots_[victim].y) - depth(r.x, r.y);
+        const float far = std::max(std::sqrt(x * x + y * y + down * down), 1.0f);
         hurt(victim, throw_damage_, self);
         if (!robots_[victim].dead)
-            throws_.push_back({static_cast<size_t>(victim), self, x / far, y / far, throw_speed_, armed});
+            throws_.push_back(
+                {static_cast<size_t>(victim), self, x / far, y / far, throw_speed_, armed, throw_climb_, throw_spin_});
         return;
     }
     // The buzzer's discharge starts a moment later and lasts; the head loads only once it is over (0x49fca0, 0x444440).
