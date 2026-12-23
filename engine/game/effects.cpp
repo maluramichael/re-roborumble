@@ -23,8 +23,22 @@ constexpr float kGunLevel = 55, kRocketLevel = 100, kLaserLevel = 37;
 constexpr float kGunAhead = 103, kGunSide = 112, kGunSize = 120;  // chain_gun_displacement, _width, _size
 constexpr int kFlashTicks = 35;                                   // shooting_frames_no
 constexpr float kBigAhead = 97, kBigSide = 112, kBigLevel = 30;   // chaingun_big_displacement, _width, _level
-constexpr float kSparkHeight = 140, kSparkHalf = 25;              // spark_pos_z, spark_scale
-constexpr float kGlowBehind = 70, kGlowHalf = 50;                 // trailed_rocket_glow_displacement, _size
+// A sprite of rr_soft.exe 0x460820 reaches its size times 1000 / 640 to each side.
+constexpr float kReach = 1000 / 640.0f;
+constexpr float kSparkHeight = 140, kSparkHalf = 50 * kReach;  // spark_pos_z, spark_scale
+// The glows of the projectiles (adjust.ini): trailed_rocket_glow_* for the rocket launcher (0x47c6c0),
+// guided_rocket_glow_* for the heat guided head (0x47d2b0), eraser_glow_* (0x4a1f70); how high each is over the model,
+// which the original draws 25 up, and how far behind the projectile.
+constexpr float kGlowBehind = 70, kRocketGlow = 100 * kReach, kRocketGlowUp = 65 - 25;
+constexpr float kHeatGlow = 50 * kReach, kHeatGlowUp = 55 - 25;
+constexpr float kEraserGlow = 120 * kReach, kEraserGlowUp = 20, kEraserGlowAhead = 25, kEraserGlowSide = 25;
+constexpr int kEraserAlpha = 12 * 255 / 15;  // eraser_glow_alpha 128 is level 12 of the palette
+// Which of shines_ a projectile takes, the original draws it at random: here by its number.
+constexpr int kRocketShines[] = {4, 2, 3, 6}, kHeatShines[] = {0, 1, 7, 8, 9}, kEraserShines[] = {5, 2, 3};
+// The smoke of a rocket of the launcher (0x48b690): fire_trail_size, shrinking by a quarter from each place to the one
+// before, two sprites a place, the newest two left out.
+constexpr float kTrailSize = 75, kTrailShrink = 0.75f;
+constexpr int kTrailSkip = 2;
 constexpr int kPuffTicks = 24;
 constexpr float kLaserHalf = 50, kLaserSlope = 60;  // laser_len and laser_width, laser_slope
 constexpr int kBursts = 10, kBurstDelay = 30;       // explosion_no, explosion_delay
@@ -35,9 +49,8 @@ constexpr int kShakePictures = 30;                       // after a lost stage (
 constexpr int kShake = 2;                                // earthquake_delta, in 256ths of a turn
 constexpr float kWaveLight = 35;                         // disturber_light_scale: the reach of the light per scale
 constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2, explosion_level
-// A sprite of size 60 (0x4620b4), it reaches 1000 / 640 of that to each side (0x460820).
-constexpr float kBurstHalf = 60 * 1000 / 640.0f;
-constexpr float kHitSpread = 100;  // how far beside the robot hit its burst may be (0x489fa0)
+constexpr float kBurstHalf = 60 * kReach;                // a fire ball of size 60 (0x4620b4)
+constexpr float kHitSpread = 100;                        // how far beside the robot hit its burst may be (0x489fa0)
 // What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
 constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
                                        nullptr,    nullptr,    "wb-laser", "wb-pulse", "wb-erasr", "buzzer"};
@@ -45,10 +58,11 @@ constexpr int kBurstFrameTicks = 3;
 constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
 constexpr float kBoomRange = 1000;  // explosion_light_range
 constexpr int kShardTicks = 48;
-constexpr int kPulse = 9;    // the weapon that shoots the pulsar
-constexpr int kEraser = 10;  // three projectiles that light orange and leave no smoke
-constexpr int kBuzzer = 11;  // a discharge from the head to the spot it was aimed at
-constexpr int kOiler = 4;    // its grenade and the puddles
+constexpr int kRockets = 1, kHoming = 2;  // the rocket launcher and the heat guided head
+constexpr int kPulse = 9;                 // the weapon that shoots the pulsar
+constexpr int kEraser = 10;               // three projectiles that light orange and leave no smoke
+constexpr int kBuzzer = 11;               // a discharge from the head to the spot it was aimed at
+constexpr int kOiler = 4;                 // its grenade and the puddles
 // A puddle: sixteen points around its middle, that far out per tick while it spreads (oil_scale, oil_max_frame), each
 // wandering by oil_grow_scale.
 constexpr int kRim = 16, kSpreadTicks = 20;
@@ -87,13 +101,16 @@ void Mission::load_effects(const PakSet& paks) {
             throw std::runtime_error(name + ".bmd: no sprite");
         Sprite out{make_batch(renderer_, decode_3df(paks.read(name + ".3df"))), width / cell_width,
                    height / cell_height, count};
-        out.batch.adding = true;
+        // What the original draws as a sprite (0x460820) is ORed into the picture.
+        out.batch.oring = true;
         return out;
     };
     fire_ = sprite("effect/bigjebut");
     smoke_ = sprite("effect/SMOKE1/smokea");
     spark_ = sprite("effect/spark");
-    glow_ = sprite("effect/flara3a");
+    constexpr const char* kShines[] = {"flara1a", "flara2a", "flara3a", "flara4a", "flara5a",
+                                       "flara6a", "blast1",  "blast3",  "blast5",  "blast6"};
+    for (size_t i = 0; i < shines_.size(); ++i) shines_[i] = sprite(std::string("effect/") + kShines[i]);
     const auto whole = [&](const std::string& name) {
         Sprite out{make_batch(renderer_, decode_3df(paks.read(name + ".3df")))};
         out.batch.adding = true;
@@ -110,6 +127,7 @@ void Mission::load_effects(const PakSet& paks) {
     // The bonuses on the ground; adjust.ini: spd_bst_load_scale, booster_load_scale.
     shield_ = whole("effect/shield");
     aura_ = whole("effect/robot");
+    aura_.batch.adding = false, aura_.batch.oring = true;
     speed_bonus_ = load_animated(paks, "effect/aliensp", "effect/aliensp.msa", 1.2f, 15);
     weapon_bonus_ = load_animated(paks, "effect/boost_4", "effect/boost_4.msa", 1.0f, 15);
     // adjust.ini: chaingun_load_scale
@@ -158,12 +176,41 @@ void Mission::advance_effects() {
         past_[i].push_front(stance(world, r));
         if (past_[i].size() > 6) past_[i].pop_back();
     }
+    // The smoke behind the rockets: each takes up the place of its rocket, or once that is gone the last one again and
+    // leaves out one more (0x48a920). Every place rises by its own 0 to 3 a tick (0x48b910).
+    const auto take_up = [&](Trail& trail) {
+        std::rotate(trail.at.rbegin(), trail.at.rbegin() + 1, trail.at.rend());
+        trail.at[0] = {trail.last[0], trail.last[1], trail.last[2], static_cast<float>(noise(++seed_) % 4)};
+        for (std::array<float, 4>& place : trail.at) place[2] += place[3];
+    };
+    std::vector<uint32_t> flying;
     for (const Shot& shot : world.shots()) {
-        if (shot.walls || shot.delay > 0 || shot.weapon == kEraser || shot.weapon == kBuzzer || shot.weapon == kOiler)
+        if (shot.delay > 0 || (shot.weapon != kRockets && shot.weapon != kHoming)) continue;
+        const float z = pose(robots[shot.from]).second + kRocketLevel;
+        // ponytail: the smoke of the heat guided head is a ribbon in the original (0x48aa80), here still puffs.
+        if (shot.weapon == kHoming) {
+            puffs_.push_back({shot.x + random(8), shot.y + random(8), z + random(8), 0});
             continue;
-        puffs_.push_back(
-            {shot.x + random(8), shot.y + random(8), pose(robots[shot.from]).second + kRocketLevel + random(8), 0});
+        }
+        flying.push_back(shot.id);
+        auto trail = std::find_if(trails_.begin(), trails_.end(), [&](const Trail& t) { return t.shot == shot.id; });
+        if (trail == trails_.end()) {
+            Trail fresh{shot.id, {}, {}, kTrailSkip};
+            const float low = z - rocket_.top[0] / 2;
+            fresh.at.fill({shot.x - shot.dx, shot.y - shot.dy, low, 0});
+            trail = trails_.insert(trails_.end(), fresh);
+        }
+        trail->last = {shot.x, shot.y, z - rocket_.top[0] / 2};
+        take_up(*trail);
     }
+    for (Trail& trail : trails_) {
+        if (std::find(flying.begin(), flying.end(), trail.shot) != flying.end()) continue;
+        ++trail.skip;
+        take_up(trail);
+    }
+    trails_.erase(std::remove_if(trails_.begin(), trails_.end(),
+                                 [](const Trail& t) { return t.skip >= static_cast<int>(t.at.size()); }),
+                  trails_.end());
     // A base that loses a stage sends out its rings (world.waves()) with a bang and shakes the camera; one that falls
     // bangs twice and goes up in fire (rr_soft.exe 0x41e23c). The player hears of his own.
     for (int i = 0; i < kPlayers; ++i) {
@@ -247,9 +294,9 @@ std::vector<Flash> Mission::flashes() const {
     for (const Shot& shot : world_->shots()) {
         // The buzzer lights no ground: rr_soft.exe loads buzzer_light_* and never reads them.
         if (shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler) continue;
-        // A rocket flashes yellow, one in four red. ponytail: by its shooter, the original draws it at random.
+        // A rocket flashes yellow, one in four red. ponytail: by its number, the original draws it at random.
         const bool blue = shot.walls && shot.weapon != kPulse;  // pulsar_flash_color is yellow
-        const uint32_t rocket = shot.weapon == kEraser ? 0xFF8000u : shot.from % 4 == 3 ? 0xFF0000u : 0xFFFF00u;
+        const uint32_t rocket = shot.weapon == kEraser ? 0xFF8000u : shot.id % 4 == 0 ? 0xFF0000u : 0xFFFF00u;
         out.push_back({shot.x, shot.y, blue ? 0x0000FFu : shot.walls ? 0xFFFF00u : rocket});
     }
     // A force field lights the ground blue at its middle (force_field_light_color, rr_soft.exe 0x4a39a0).
@@ -358,14 +405,15 @@ void Mission::draw_effects(const View& view) {
     const std::array<float, 3> right{ch, -sh, 0}, up{-ct * sh, -ct * ch, st};
 
     const auto quad = [](Sprite& sprite, int frame, std::array<float, 3> at, std::array<float, 3> across,
-                         std::array<float, 3> high, uint32_t light) {
-        const float u = static_cast<float>(frame % sprite.columns) / sprite.columns;
+                         std::array<float, 3> high, uint32_t light, float inset = 0) {
+        const float u = static_cast<float>(frame % sprite.columns) / sprite.columns + inset;
         const int line = frame / sprite.columns;
-        const float v = static_cast<float>(line) / sprite.rows;
+        const float v = static_cast<float>(line) / sprite.rows + inset;
+        const float wide = 1.0f / sprite.columns - 2 * inset, tall = 1.0f / sprite.rows - 2 * inset;
         const auto corner = [&](int x, int y) {
             return Scene::Point{at[0] + x * across[0] + y * high[0], at[1] + x * across[1] + y * high[1],
-                                at[2] + x * across[2] + y * high[2], u + (x + 1) * 0.5f / sprite.columns,
-                                v + (1 - y) * 0.5f / sprite.rows,    light};
+                                at[2] + x * across[2] + y * high[2], u + (x + 1) * 0.5f * wide,
+                                v + (1 - y) * 0.5f * tall,           light};
         };
         const Scene::Point a = corner(-1, 1), b = corner(1, 1), c = corner(1, -1), d = corner(-1, -1);
         sprite.batch.points.insert(sprite.batch.points.end(), {a, b, c, a, c, d});
@@ -374,7 +422,8 @@ void Mission::draw_effects(const View& view) {
         return std::array<float, 3>{v[0] * f, v[1] * f, v[2] * f};
     };
     const auto board = [&](Sprite& sprite, int frame, std::array<float, 3> at, float half, uint32_t light) {
-        quad(sprite, frame, at, times(right, half), times(up, half), light);
+        // The original keeps a thousandth of the texture off every edge of a sprite (0x460404).
+        quad(sprite, frame, at, times(right, half), times(up, half), light, 0.001f);
     };
 
     // Three squares with an orange ring that rise and fall between the ground and a height (0x4395b0): around the
@@ -542,13 +591,20 @@ void Mission::draw_effects(const View& view) {
                  0xFFFFFF);
             continue;
         }
-        // The eraser is nearly there at once: orange lights along the way flown (adjust.ini: eraser_trail_color).
+        // The eraser is nearly there at once: orange lights along the way flown (adjust.ini: eraser_trail_color), a
+        // stand-in for its ribbon, and its glow at the head.
         if (shot.weapon == kEraser) {
             const float flown = shot.length - shot.left, height = pose(robots[shot.from]).second;
             for (int k = 1; k <= 8; ++k) {
                 const std::array<float, 2> at = eraser_at(shot, flown * k / 8);
-                board(glow_, 0, {at[0], at[1], height}, 25, 0xFF8000);
+                board(shines_[2], 0, {at[0], at[1], height}, 25, 0xFF8000);
             }
+            const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy));
+            const float ax = shot.dx / way, ay = shot.dy / way;
+            board(shines_[kEraserShines[shot.id % std::size(kEraserShines)]], 0,
+                  {shot.x + kEraserGlowAhead * ax + kEraserGlowSide * ay,
+                   shot.y + kEraserGlowAhead * ay - kEraserGlowSide * ax, height + kEraserGlowUp},
+                  kEraserGlow, grey(kEraserAlpha));
             continue;
         }
         const float length = std::hypot(shot.dx, shot.dy);
@@ -573,7 +629,25 @@ void Mission::draw_effects(const View& view) {
         const float height = seat + kRocketLevel;
         put(rocket_, 0, shot.x, shot.y, height - rocket_.top[0] / 2, std::atan2(ay, ax) + 128 * kTurn,
             robot_light(shot.x, shot.y), false, camera_, view);
-        board(glow_, 0, {shot.x - kGlowBehind * ax, shot.y - kGlowBehind * ay, height}, kGlowHalf, 0xFFFFFF);
+        const bool heat = shot.weapon == kHoming;
+        const int shine =
+            heat ? kHeatShines[shot.id % std::size(kHeatShines)] : kRocketShines[shot.id % std::size(kRocketShines)];
+        board(shines_[shine], 0,
+              {shot.x - kGlowBehind * ax, shot.y - kGlowBehind * ay,
+               height - rocket_.top[0] / 2 + (heat ? kHeatGlowUp : kRocketGlowUp)},
+              heat ? kHeatGlow : kRocketGlow, 0xFFFFFF);
+    }
+
+    for (const Trail& trail : trails_) {
+        float half = kTrailSize * kReach;
+        for (size_t i = 0; i < trail.at.size(); ++i, half *= kTrailShrink) {
+            if (static_cast<int>(i) < trail.skip) continue;
+            const std::array<float, 4>&a = trail.at[i - 1], &b = trail.at[i];
+            const int frame = static_cast<int>(i) * 2;
+            board(smoke_, frame % smoke_.count, {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2}, half,
+                  0xFFFFFF);
+            board(smoke_, (frame + 1) % smoke_.count, {b[0], b[1], b[2]}, half, 0xFFFFFF);
+        }
     }
 
     for (const Spot& puff : puffs_)
@@ -616,11 +690,14 @@ void Mission::draw_effects(const View& view) {
         ghost(weapons_.at(r.weapon).model, 0, height, turn + r.turret * kTurn);
     }
 
+    const auto flush = [&](Sprite& sprite) {
+        draw_batch(sprite.batch, camera_, view, false, renderer_);
+        sprite.batch.points.clear();
+    };
     for (Sprite* sprite :
-         {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &smoke_, &glow_, &fire_, &shield_, &aura_, &oil_, &field_}) {
-        draw_batch(sprite->batch, camera_, view, false, renderer_);
-        sprite->batch.points.clear();
-    }
+         {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &smoke_, &fire_, &shield_, &aura_, &oil_, &field_})
+        flush(*sprite);
+    for (Sprite& sprite : shines_) flush(sprite);
 }
 
 }  // namespace rr

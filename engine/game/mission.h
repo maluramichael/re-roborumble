@@ -277,7 +277,17 @@ private:
     int ticks_due_ = 0;                   // eighths of a tick
 
     // The fighting in the picture.
-    Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_, field_;
+    Sprite fire_, smoke_, spark_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_, field_;
+    // What glows about a projectile: effect/flara1a to 6a, blast1, 3, 5 and 6.
+    std::array<Sprite, 10> shines_;
+    // The smoke behind a rocket of the launcher, the newest place first. It outlives its rocket for a few ticks.
+    struct Trail {
+        uint32_t shot;
+        std::array<std::array<float, 4>, 8> at;  // x, y, z and how far it rises a tick
+        std::array<float, 3> last;               // the place last taken up
+        int skip;                                // the newest places that are not drawn
+    };
+    std::vector<Trail> trails_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
     Part big_flash_;  // effect/chaingun.msh, the muzzle flash of the chain gun with the weapon bonus
     // Per robot with the speed bonus how it stood after the last ticks, the newest first: its afterimages.

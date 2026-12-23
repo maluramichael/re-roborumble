@@ -585,6 +585,7 @@ void World::home_in(Shot& shot) {
 void World::fly() {
     for (size_t s = 0; s < shots_.size(); ++s) {
         Shot& shot = shots_[s];
+        if (shot.id == 0) shot.id = ++shot_ids_;
         if (shot.delay > 0) {
             --shot.delay;
             continue;

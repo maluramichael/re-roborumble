@@ -175,6 +175,7 @@ struct Shot {
     // ticks until it spills.
     float z = 0, vz = 0;
     int rest = -1;
+    uint32_t id = 0;  // its own, from its first tick on: for what the picture keeps of a shot
 };
 
 // Where a projectile of the eraser is after flying `flown` world units.
@@ -486,6 +487,7 @@ private:
     int field_wait_max_ = 15, field_power_ = 0, field_base_damage_ = 0;  // adjust.ini
     float field_low_ = 0, field_high_ = 0;                               // the two tolerances of the distance
     std::vector<Shot> shots_;
+    uint32_t shot_ids_ = 0;
     std::vector<Blast> blasts_;
     std::vector<Pickup> pickups_;
     std::vector<Soul> souls_;

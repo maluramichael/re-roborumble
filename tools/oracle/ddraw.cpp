@@ -223,8 +223,9 @@ unsigned g_triangles_at = 0xFFFFFFFF;  // the picture whose triangles are logged
 void __cdecl log_triangle(const float* a, const float* b, const float* c) {
     if (g_frame == g_triangles_at) {
         const auto word = [](uintptr_t at) { return peek<uint32_t>(reinterpret_cast<const char*>(at)); };
-        say("tri texture %u flags %x  %.4f %.4f %.3f %.3f  %.4f %.4f %.3f %.3f  %.4f %.4f %.3f %.3f", word(0x00530630),
-            word(0x00c42f68), a[0], a[1], a[9], a[10], b[0], b[1], b[9], b[10], c[0], c[1], c[9], c[10]);
+        say("tri texture %u flags %x  %.4f %.4f %.3f %.3f  %.4f %.4f %.3f %.3f  %.4f %.4f %.3f %.3f  z %.6f color %08x",
+            word(0x00530630), word(0x00c42f68), a[0], a[1], a[9], a[10], b[0], b[1], b[9], b[10], c[0], c[1], c[9],
+            c[10], a[8], word(0x00c42f5c));
     }
     g_triangle(a, b, c);
 }

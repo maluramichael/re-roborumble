@@ -61,7 +61,7 @@ Eine Anweisung je Zeile, `#` leitet einen Kommentar ein.
 | `peek adresse n` | n Wörter des Spielspeichers ab der Adresse (hex) in `game.log` schreiben, als hex und als Float; `a*b` folgt dem Zeiger bei a und addiert b (`ac3c00*30*70`) |
 | `poke adresse wert` | ein Wort (dezimal) an die Adresse (wie bei `peek`) schreiben, für Proben, die keine Mission hergibt, etwa mehr Geld (`scenarios/limit.txt`) |
 | `copy von nach` | ein Wort von einer Adresse an eine andere kopieren (beide wie bei `peek`), etwa einen Zeiger (`scenarios/cube.txt`) |
-| `tris` | jedes Dreieck des nächsten Bildes mit Ecken und Texturkoordinaten in `game.log` schreiben (hängt sich dazu im Speicher in `rr_soft.exe` 0x4c1060 ein) |
+| `tris` | jedes Dreieck des nächsten Bildes mit Ecken, Texturkoordinaten, Tiefe (`z` = 12 / Abstand) und Farbe in `game.log` schreiben (hängt sich dazu im Speicher in `rr_soft.exe` 0x4c1060 ein) |
 | `quit` | Spiel beenden |
 
 Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel ohne neues Bild (etwa bis eine Taste losgelassen wird), zählen je 20000 Abfragen als ein Bild. So hängt kein Szenario an der Geschwindigkeit des Rechners.
@@ -69,6 +69,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 `scenarios/end-won.txt` und `end-lost.txt` gewinnen und verlieren die erste Mission mit den Cheats und halten Meldung, Türen, Speichern und Bericht fest; verglichen wird mit `.local/bin/end-shots/` aus `tests/test_game.cpp`.
 
 `scenarios/caterpillar.txt` baut in A1 einen Caterpillar (Beine 3 statt 0) und schreibt stehend und laufend je Bild die Texturen aller Dreiecke, zusammen mit Bildzähler und Schrittmerker.
+
+`scenarios/sprites.txt` misst in A1 die Größe der Sprites im Kampf (Ergebnis in `exploration.md`, Abschnitt „Sprites“): aus den Dreiecken folgt die Größe als halbe Kante in Pixeln * (12 / z) / 1000 (`-Seconds 420 -Fps 200`).
 
 `scenarios/mission2.txt` führt aus einer neuen Kampagne in Mission 2 (Mission 1 per Cheat gewonnen, ohne zu speichern, Bericht, Auftrag, Start) und hält Start, Bauschirm mit der zielsuchenden Rakete, den gebauten Robo und die beiden Wachen des Rechners fest; verglichen wird mit dem Testfall `mission_a2_runs_as_the_original`.
 
