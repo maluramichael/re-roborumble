@@ -1118,19 +1118,25 @@ RE_TEST_DATA(mission_a1_draws_its_boosters) {
     all.shot("booster-all");
 }
 
-// The acid of the first mission waves with the pictures, once in 128.
+// The acid of the first mission waves with the pictures, once in 128, and the floor of its pit sways, once in 96.
 RE_TEST_DATA(mission_a1_acid_waves) {
     Pair pair(game_dir);
     if (!pair.d3d9) return check(false, "Direct3D 9 device");
     pair.run({}, 600);
     look_at(pair, 2000, 1250);
     const rr::Image before = pair.at(833, "wave-833");
-    const size_t moved = differences(before, pair.at(865, "wave-865"));
+    const rr::Image later = pair.at(865, "wave-865");
+    const size_t moved = differences(before, later);
     check(moved > 20000, "the wave moves: " + std::to_string(moved) + " pixels");
+    // The acid adds no red: what differs in it is the floor below.
+    size_t floor = 0;
+    for (size_t i = 640 * 250; i < 640 * 340; ++i)
+        floor += (before.pixels[i] >> 16 & 255) != (later.pixels[i] >> 16 & 255);
+    check(floor > 5000, "the floor of the pit sways: " + std::to_string(floor) + " pixels");
     // Without the tip line at the bottom: its "TIP" blinks to another beat.
-    rr::Image above = before, back = pair.at(833 + 128, "wave-961");
+    rr::Image above = before, back = pair.at(833 + 384, "wave-1217");
     above.pixels.resize(above.pixels.size() * 450 / 480);
-    check(differences(above, back) == 0, "and is back after 128 pictures");
+    check(differences(above, back) == 0, "and all is back after 384 pictures");
     // The pictures of tools/oracle/scenarios/acid.txt: the counter of the original stood at 683 and 715 there, which
     // is 811 and 843 of the same wave.
     pair.at(811, "07-acid");

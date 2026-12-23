@@ -119,8 +119,29 @@ bool split_backwards(const Ground& ground, int x, int y) {
     return bit / 8 < ground.diagonals.size() && (ground.diagonals[bit / 8] >> bit % 8 & 1) != 0;
 }
 
+// The liquids of the original (adjust.ini: wuc_water_color, wuc_acid_color, wuc_ice_color), by the name of the second
+// layer of a cell. It paints no texture of theirs.
+constexpr uint32_t kIce = 0x808080;
+
+// Where a corner is drawn in a picture. A corner in a pit whose cell holds water or acid sways a little, and the floor
+// of the pit with it: the original moves it through a triangle wave of 48 steps of a quarter unit, 3 units to either
+// side, and takes a step in half of the pictures, each axis by the dice (rr_soft.exe 0x464b30).
+// ponytail: every second picture and a phase per corner instead of its rand(), whose sequence cannot be had.
+std::array<float, 2> swayed_corner(const Ground& ground, int x, int y, int frame) {
+    std::array<float, 2> at = ground_corner(ground, x, y);
+    if (x >= ground.width || y >= ground.height || ground.liquid.empty() || ground.levels.empty()) return at;
+    const size_t cell = static_cast<size_t>(y) * ground.width + x;
+    if (!ground.levels[cell] || !ground.liquid[cell] || ground.liquid[cell] == kIce) return at;
+    for (int axis = 0; axis < 2; ++axis) {
+        const uint32_t phase = static_cast<uint32_t>(2 * cell + axis) * 2654435761u >> 16;
+        const int step = static_cast<int>((frame / 2 + phase) % 48);
+        at[axis] += 0.25f * (step <= 12 ? step : step <= 36 ? 24 - step : step - 48);
+    }
+    return at;
+}
+
 // The corners of a cell are those of the cells around it: one height per point of the grid.
-void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y) {
+void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y, int frame) {
     const size_t cell = static_cast<size_t>(y) * ground.width + x;
     const uint8_t turn = ground.turns.empty() ? 0 : ground.turns[cell];
     const auto corner = [&](int dx, int dy) {
@@ -128,7 +149,7 @@ void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y
         float z = 0;
         if (cx < ground.width && cy < ground.height && !ground.levels.empty())
             z = -kLevel * ground.levels[static_cast<size_t>(cy) * ground.width + cx];
-        const std::array<float, 2> at = ground_corner(ground, cx, cy);
+        const std::array<float, 2> at = swayed_corner(ground, cx, cy, frame);
         const uint32_t light =
             ground.light.empty() ? 0xFFFFFF : ground.light[static_cast<size_t>(cy) * (ground.width + 1) + cx];
         const std::array<float, 2> uv = ground_uv(turn, dx, dy);
@@ -140,10 +161,6 @@ void add_cell(std::vector<Scene::Point>& out, const Ground& ground, int x, int y
     else
         out.insert(out.end(), {a, b, c, a, c, d});
 }
-
-// The liquids of the original (adjust.ini: wuc_water_color, wuc_acid_color, wuc_ice_color), by the name of the second
-// layer of a cell. It paints no texture of theirs.
-constexpr uint32_t kIce = 0x808080;
 
 uint32_t liquid_colour(const std::string& texture) {
     if (texture.empty()) return 0;
@@ -188,7 +205,7 @@ void add_liquid(std::vector<Scene::Point>& out, const Ground& ground, int x, int
         // Of 16 steps, 1 to 14; the colour table of the original has 256 entries, one sixteenth of a step each.
         const int entry = static_cast<int>(std::clamp(factor * grey * 1.2f / 17, 1.0f, 14.0f) * 16);
         const uint32_t shine = static_cast<uint32_t>((entry * 255 + 128) / 256) * 0x010101u;
-        const std::array<float, 2> at = ground_corner(ground, cx, cy);
+        const std::array<float, 2> at = swayed_corner(ground, cx, cy, frame);
         // Half a unit lower than the original: exactly at 60 the line where the surface cuts a slope is a tie in the
         // depth test of some pixels, which the two backends break differently.
         return Scene::Point{at[0], at[1], -(60.5f + 10 * wave), 0.5f, 0.5f, shine};
@@ -432,6 +449,7 @@ void add_mover(std::vector<Scene::Batch>& batches, const Mover& mover, int tick,
 struct Motion {
     Ground ground;                       // without its textures
     std::map<uint32_t, size_t> liquids;  // batch of each colour
+    size_t floors = 0;                   // the batches of the ground textures, the first of the scene
     std::vector<size_t> moving;          // batches of the movers
     std::vector<Mover> movers;
     std::vector<Spot> spots;
@@ -443,12 +461,16 @@ void animate(Scene& scene, int frame, int tick, const std::vector<Posed>& posed)
     const Motion& motion = *scene.motion;
     for (const auto& liquid : motion.liquids) scene.batches[liquid.second].points.clear();
     const Ground& ground = motion.ground;
+    // The ground is laid anew where a liquid lets it sway.
+    const size_t floors = motion.liquids.empty() ? 0 : motion.floors;
+    for (size_t i = 0; i < floors; ++i) scene.batches[i].points.clear();
     for (int y = 0; y < ground.height; ++y)
-        for (int x = 0; x < ground.width; ++x)
+        for (int x = 0; x < ground.width; ++x) {
+            const size_t cell = static_cast<size_t>(y) * ground.width + x;
+            if (ground.cells[cell] < floors) add_cell(scene.batches[ground.cells[cell]].points, ground, x, y, frame);
             if (flooded(ground, x, y))
-                add_liquid(
-                    scene.batches[motion.liquids.at(ground.liquid[static_cast<size_t>(y) * ground.width + x])].points,
-                    ground, x, y, frame);
+                add_liquid(scene.batches[motion.liquids.at(ground.liquid[cell])].points, ground, x, y, frame);
+        }
     for (const size_t batch : motion.moving) scene.batches[batch].points.clear();
     for (const Mover& mover : motion.movers) add_mover(scene.batches, mover, tick, posed);
 }
@@ -565,7 +587,7 @@ std::map<uint32_t, size_t> ground_batches(Scene& scene, const Ground& ground, Re
         for (int x = 0; x < ground.width; ++x) {
             const size_t cell = static_cast<size_t>(y) * ground.width + x;
             const size_t index = ground.cells[cell];
-            if (index < ground.textures.size()) add_cell(scene.batches[first + index].points, ground, x, y);
+            if (index < ground.textures.size()) add_cell(scene.batches[first + index].points, ground, x, y, 0);
             if (!flooded(ground, x, y)) continue;
             auto found = liquids.find(ground.liquid[cell]);
             if (found == liquids.end()) {
@@ -738,6 +760,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
 
     Scene scene;
     motion->liquids = ground_batches(scene, ground, renderer);
+    motion->floors = ground.textures.size();
     for (Scene::Batch& batch : objects.batches) scene.batches.push_back(std::move(batch));
     scene.centres = std::move(objects.centres);
     const size_t first = scene.batches.size();
