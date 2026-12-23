@@ -335,7 +335,7 @@ private:
     int* since_warning_ = &own_since_warning_;  // ticks since "base under attack"
     int warning_pause_ = 0, alarm_delay_ = 0;   // bua_timeout, alarm_sound_delay
     int alarm_ = 0;                             // ticks until the alarm sounds again
-    int progress_ = 0;        // of the robot being built, 0 to 50
+    int progress_ = 0;                          // of the robot being built, 0 to 50
     std::vector<std::string> sounds_;
 };
 

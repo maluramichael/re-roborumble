@@ -192,8 +192,9 @@ RE_TEST_DATA(every_head_shoots_at_a_base_past_a_wall_beside_it) {
 RE_TEST_DATA(the_view_tells_what_happens_to_the_own_side) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const auto renderer = rr::make_soft_renderer(nullptr);
-    const std::string attacked = "Basis wird angegriffen!", overloaded = "Basis ist \xFC"
-                                                                        "berlastet!";
+    const std::string attacked = "Basis wird angegriffen!", overloaded =
+                                                                "Basis ist \xFC"
+                                                                "berlastet!";
     const std::string gone = "Basis zerst\xF6rt", robot_gone = "Robo zerst\xF6rt";
     const std::string speed = "Alien-Geschwindigkeitsbooster genommen", wits = "Alien Intelligenzbooster genommen";
     std::vector<std::string> sounds;
@@ -264,7 +265,8 @@ RE_TEST_DATA(the_view_tells_what_happens_to_the_own_side) {
     for (const size_t hunter : hunters) calm.world()->attack(hunter, killed);
     for (int i = 0; i < 20000 && !calm.world()->robots()[killed].dead; ++i) calm.frame({});
     for (int i = 0; i < 2; ++i) calm.frame({});
-    check(calm.world()->robots()[killed].dead && alive(*calm.world(), hunters) == hunters.size(), "an enemy is destroyed");
+    check(calm.world()->robots()[killed].dead && alive(*calm.world(), hunters) == hunters.size(),
+          "an enemy is destroyed");
     check(calm.messages().empty(), "and not told");
 
     // The ticks since the last warning go on from mission to mission, so a later one warns at once.

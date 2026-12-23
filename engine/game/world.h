@@ -306,7 +306,7 @@ public:
     // The energy of a full stage.
     int full_energy(int player = 0) const { return bases_.at(player).full; }
     const std::vector<Shot>& shots() const { return shots_; }
-    const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
+    const std::vector<Blast>& blasts() const { return blasts_; }     // of the last tick
     const std::vector<Pickup>& pickups() const { return pickups_; }  // of the last tick
     const std::vector<Soul>& souls() const { return souls_; }
     const std::vector<Puddle>& puddles() const { return puddles_; }
