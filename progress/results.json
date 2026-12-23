@@ -22,6 +22,7 @@
   "a_magnet_throws_what_it_hits",
   "a_mine_destroys_a_robot_in_time_or_with_the_next_hit",
   "a_mine_on_a_base_goes_off_in_time",
+  "a_mine_spreader_mines_a_robot_behind_a_wall",
   "a_nuke_goes_off_after_its_fuse_and_takes_what_is_near",
   "a_nuke_takes_a_folded_cube_but_not_the_alien_chassis",
   "a_pressed_floor_switch_glows",
