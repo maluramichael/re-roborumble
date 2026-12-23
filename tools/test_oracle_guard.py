@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
@@ -20,12 +21,16 @@ with tempfile.TemporaryDirectory(dir=root / ".local") as folder:
         ("window", 1, "window on the visible desktop"),
         ("sound", 1, "module loaded"),
     ):
+        started = time.monotonic()
+        # On a loaded machine a start can take more than 80 s. The runner ends the probe at its own limit; the limit
+        # here is longer, and the job object of the runner takes the probe with it.
         run = subprocess.run(
-            [built / "oracle_runner.exe", folder, "20"],
+            [built / "oracle_runner.exe", folder, "300"],
             env={**os.environ, "ORACLE_PROBE": mode},
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=330,
         )
+        print(f"{mode}: exit code {run.returncode} after {time.monotonic() - started:.1f} s")
         assert run.returncode == code and words in run.stdout, (mode, run.returncode, run.stdout)
 print("ok")

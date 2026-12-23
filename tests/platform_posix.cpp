@@ -5,6 +5,7 @@
 #include <unistd.h>
 
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -45,19 +46,32 @@ int run_program(const std::wstring& name, const std::vector<std::wstring>& args)
     argv.reserve(words.size() + 1);
     for (std::string& word : words) argv.push_back(word.data());
     argv.push_back(nullptr);
+    // A group of its own, so that what it starts (the launcher the game) can be ended with it.
+    posix_spawnattr_t attributes;
+    posix_spawnattr_init(&attributes);
+    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP);
     pid_t process = 0;
-    if (posix_spawn(&process, argv[0], nullptr, nullptr, argv.data(), environ) != 0) return -1;
+    const auto started = std::chrono::steady_clock::now();
+    const int failed = posix_spawn(&process, argv[0], nullptr, &attributes, argv.data(), environ);
+    posix_spawnattr_destroy(&attributes);
+    if (failed != 0) return -1;
     int status = 0;
-    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    bool ended = true;
+    // A test runs next to builds and games: a start of a second has taken more than 80 s.
     while (waitpid(process, &status, WNOHANG) == 0) {
-        if (std::chrono::steady_clock::now() >= end) {
-            kill(process, SIGKILL);  // our own child
+        if (std::chrono::steady_clock::now() - started >= std::chrono::minutes(5)) {
+            kill(-process, SIGKILL);  // our own child and its group
             waitpid(process, &status, 0);
-            return -1;
+            ended = false;
+            break;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
-    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+    const int code = ended && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+    const std::chrono::duration<double> took = std::chrono::steady_clock::now() - started;
+    std::printf("     %ls (PID %d): %s %d after %.1f s\n", name.c_str(), static_cast<int>(process),
+                ended ? "exit code" : "did not end, stopped by the test:", code, took.count());
+    return code;
 }
 
 int run_game(const std::vector<std::wstring>& args) {
