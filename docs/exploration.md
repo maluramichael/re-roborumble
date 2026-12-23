@@ -1039,6 +1039,30 @@ Umgesetzt in `engine/game/ai.cpp` und `mission.cpp`, geprüft in `tests/test_mis
 
 **Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_twelfth_missions`): In Mission 11 stellen sich sechs MG neben die Stellen, an denen die Würfel stehen bleiben, so dass diese nicht aufklappen können (nur mit vier freien Nachbarzellen) und nicht schießen; Raketenwerfer nehmen die Basen, danach lässt er die Würfel einzeln aufklappen. In Mission 12 steht ein Düsenwagen still, solange kein Robo näher als `min_escape_dist` ist: die beiden Kraftfeld-Köpfe stellen sich weit außen so auf, dass ihr Strahl durch ihn läuft, und wo keine solche Linie frei ist, treibt ein Raketenwerfer ihn weiter. Beides gewinnt nicht jedes Mal, deshalb lädt er den Spielstand neu und beginnt etwas später, höchstens acht Mal.
 
+## Missionen 13 und 14: Schienenwagen, Nuke, Disturber, Snail (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/taran.cpp`, `ai.cpp`, `combat.cpp`, `world.cpp`, `hazards.cpp` und `mission.cpp`, geprüft in `tests/test_mission1314.cpp`. Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
+
+**Aufbau Mission 13** (`0x4fef10`): Geld 3900 gegen 5000. Karte `a-13` mit zwei Basen, einer Gleisschleife um die Basis des Rechners (`tr_tor`, `tor2`, `tr_rite`), vier Kreisschaltern (26,14), (26,24), (21,19), (31,19), auf denen je ein Eraser-Robo des Rechners mit Reichweiten-Booster steht. Die Funktion setzt vier Schienenwagen auf die Stücke unter (17,19), (35,19), (26,10) und (26,28).
+
+**Schienenwagen** (`0x4ecf10` bis `0x4ee934`, Bild `effect/taran`): ein gerades Stück ist vier Zellen lang, `tor2` eine Zelle und wird viermal so schnell durchfahren, eine Kurve ist ein Viertelkreis mit `taran_radius` (500). Stücke mit gemeinsamen Enden hängen zusammen, ohne Nachbarn kehrt der Wagen um. Er rückt je Takt um `Tempo` Stücklängen vor (`0x4ee0a0`). Solange die Basis des Menschen steht, ist das Tempo `a13_taran_min_speed + besetzte Schalter * (a13_taran_max_speed - min) * 0,2` (`0x4fd610`, `0x4fedd0`), wer auf dem Schalter steht ist gleich. Ein fahrender Wagen zerstört je Takt den nächsten Robo innerhalb von 150, egal wessen. Stehen alle Schalter leer, stehen die Wagen und tun nichts. Das Original nimmt auch Basen mit (100000 Schaden innerhalb 50), auf `a-13` kommt kein Wagen so nahe, deshalb fehlt das. Nicht nachgebaut ist der Schatten der Wagen (`taran_shadow_*`); ihre Höhe und Drehung im Bild sind **angenommen**.
+
+**Rechner Mission 13** (`0x4fd610`, `World::red_star_13`): hält vier Disturber auf Zwei Beinen auf je einer Rundstrecke um die Basis und vier Eraser auf Spinnen auf den Schaltern (höchstens eine Bestellung je 50 Denkschritte, mit Waffen- und Verteidigungsbonus). Stehen beide Vierergruppen, bestellt er Teleporter mit gewürfeltem Kopf, die sich in Vierergruppen an festen Punkten sammeln und dann angreifen. Ohne Basis des Menschen greifen alle an.
+
+**Aufbau Mission 14** (`0x4ffef0`): Geld 3000 gegen 15000, keine Startroboter, vier Tempoboni auf (15,10), (34,10), (15,13), (34,13). Die Basis des Rechners erholt sich nach `recharger_timeout` wieder (`0x41e194` prüft die Missionsvariable auf 13, das ist Mission 14), und er baut mit 6/10 der Bauzeit. Die Funktion schaltet außerdem Schnee ein (`enable_snow`, Code bei `0x4f2d70`), der fehlt noch.
+
+**Rechner Mission 14** (`0x4ff1c0`, `World::red_star_14`): vier Pulsgeschütze und zwei Eraser auf Zwei Beinen halten den unteren Rand, danach bis 14 Robos Spinnen mit Laser, Buzzer oder Disturber und gewürfeltem Booster. Die Wachen schießen auf den gemeinsamen Feind, sobald sie in Zeile 41 oder darunter stehen; die Spinnen sammeln sich links oder rechts und greifen zu viert an. Dass der Booster zwischen zwei Bestellungen stehen bleibt und vorher der Tempobooster ist, ist **angenommen**.
+
+**Nuke** (`Head7`, `0x4467e0`, `0x446890`, `0x49c220`, `0x49c3c0`): schießt wie jeder Kopf ab Reichweite 400, dann läuft ein Zünder von 90 Takten, in denen der Robo nichts anderes tut. Die Explosion nimmt jeder fremden Basis innerhalb `nuke_range` (1000) `nuke_base_damage` (300, mit dem Basisschutz 210), zerstört jeden fremden Robo darin und den Träger selbst. Ein Ring wächst je Takt um 3,3 bis 80, die Kamera wackelt. Nicht nachgebaut: die 150 Krater und die vier Bomben des Waffenbonus, den in diesen Missionen kein Nuke-Träger bekommt.
+
+**Disturber** (`Head13`, `0x446d10`, `0x446dd0`, `0x446e90`, `0x49dbf0`, `0x49e350`, `0x49f330`): ohne Waffenbonus Reichweite 600, nicht `ShootRange`. Ein Schuss schickt vier Ringe im Abstand von 10 Takten, jeder um `disturb_ring_scale` langsamer, die bis `disturber_end_scale` (40) wachsen. Am Ende nimmt ein Ring jeder fremden Basis innerhalb 600 fünf Energie. Liegt keine Basis darin, stehen die fremden Robos innerhalb 600 und zwei Zellen für 60 Takte (`initial_malfunction_timeout`): sie laufen und schießen nicht, der Kopf zeigt irgendwohin. Die Farbe ist gelb mit fremder Basis in Reichweite, sonst türkis. Nicht nachgebaut ist der Waffenbonus (Berserker statt Stillstand), auf der Karte liegt in Mission 13 keiner.
+
+**Snail** (`Legs7`, `0x44c4a0`): kommt nur in den Bildern `snail_walk_start` (32) bis `snail_walk_end` (54) ihrer 87 Bilder voran.
+
+**Propeller** (`Legs6`): fliegt über Wasser und Säure, sein Rotor läuft mit dem Bildzähler. **Angenommen**: die Flughöhe von 50 über Boden oder Wasser; über Hindernisse hebt er noch nicht ab.
+
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_fourteenth_missions`): Geld gibt es in beiden Missionen nur als Rückerstattung für verlorene Robos. In Mission 13 warten Raketenwerfer auf Kängurus südlich der Gleise und gehen zu sechst hinüber, kurz nachdem ein Wagen vorbei ist; wer noch wartet, schießt auf Angreifer nahe der eigenen Basis. In Mission 14 laufen Nukes auf Kängurus einzeln zur Basis des Rechners, zwei Kraftfelder bleiben zu Hause.
+
 ## Scheinwerfer (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen, ROB-5531)
 
 Umgesetzt in `engine/game/preview.cpp` (`spot_lights`, `flashed`), geprüft in `tests/test_mission.cpp` (`spotlights_light_the_floor`). Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
