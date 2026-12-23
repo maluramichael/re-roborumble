@@ -116,8 +116,15 @@ struct Flash {
     float x, y;
     uint32_t colour;
 };
+// A light on the side of what faces it, full within the inner range, gone beyond the outer one (both squared).
+struct Lamp {
+    float x, y, z, r, g, b, range2, inner2;
+};
+// Each triangle by how much it is turned to a lamp.
+void light_up(std::vector<Scene::Point>& points, const std::vector<Lamp>& lamps);
+// The lamps light the obstacles, the flashes the ground.
 void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer,
-                const std::vector<Flash>& flashes = {});
+                const std::vector<Flash>& flashes = {}, const std::vector<Lamp>& lamps = {});
 
 constexpr int kPreviewWidth = 180, kPreviewHeight = 135;
 // Black where there is nothing, and as a whole while the renderer cannot draw.

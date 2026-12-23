@@ -75,6 +75,7 @@ Battle | Damage and destruction | weapons_of_a1_do_the_damage_of_the_original,a1
 Battle | Shots, muzzle flashes, smoke and their light | mission_a1_draws_a_fight
 Battle | Explosions | mission_a1_draws_a_fight
 Battle | Base with three energy stages | a_base_is_shot_through_its_stages,the_own_base_is_lost
+Battle | Shockwave rings, light and camera shake of a blown base | a_blown_base_draws_its_rings
 Battle | Alien defense near bases | -
 Battle | Mission goals and defeat conditions | -
 Battle | Cheats to win or lose a mission | campaign_wins_reports_saves_and_loads,campaign_defeat_restarts_the_mission

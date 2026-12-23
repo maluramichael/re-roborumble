@@ -9,12 +9,14 @@
 #include <string>
 
 #include "assets/mesh.h"
+#include "assets/text.h"
 #include "assets/texture.h"
 #include "game/mission.h"
 
 namespace rr {
 namespace {
 
+constexpr int kHuman = 0;
 constexpr float kTurn = 6.2831853f / 256;
 // Heights over the seat of the weapon, where shots leave it (chain_gun_level, guided_rocket_level, laser_level).
 constexpr float kGunLevel = 55, kRocketLevel = 100, kLaserLevel = 37;
@@ -23,8 +25,14 @@ constexpr int kFlashTicks = 35;                                   // shooting_fr
 constexpr float kSparkHeight = 140, kSparkHalf = 25;              // spark_pos_z, spark_scale
 constexpr float kGlowBehind = 70, kGlowHalf = 50;                 // trailed_rocket_glow_displacement, _size
 constexpr int kPuffTicks = 24;
-constexpr float kLaserHalf = 50, kLaserSlope = 60;       // laser_len and laser_width, laser_slope
-constexpr int kBursts = 10, kBurstDelay = 30;            // explosion_no, explosion_delay
+constexpr float kLaserHalf = 50, kLaserSlope = 60;  // laser_len and laser_width, laser_slope
+constexpr int kBursts = 10, kBurstDelay = 30;       // explosion_no, explosion_delay
+// ponytail: the cloud of a base that falls is five explosions of particles in the original (0x48c2c0, explode.cpp);
+// here as many fire balls as a robot gives, spread as wide as the cloud looks on the oracle.
+constexpr float kRuinSpread = 130;
+constexpr int kShakePictures = 30;                       // after a lost stage (0x41e54e)
+constexpr int kShake = 2;                                // earthquake_delta, in 256ths of a turn
+constexpr float kWaveLight = 35;                         // disturber_light_scale: the reach of the light per scale
 constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2, explosion_level
 // A sprite of size 60 (0x4620b4), it reaches 1000 / 640 of that to each side (0x460820).
 constexpr float kBurstHalf = 60 * 1000 / 640.0f;
@@ -142,17 +150,24 @@ void Mission::advance_effects() {
         puffs_.push_back(
             {shot.x + random(8), shot.y + random(8), pose(robots[shot.from]).second + kRocketLevel + random(8), 0});
     }
-    // A base that loses a stage goes up in fire.
+    // A base that loses a stage sends out its rings (world.waves()) with a bang and shakes the camera; one that falls
+    // bangs twice and goes up in fire (rr_soft.exe 0x41e23c). The player hears of his own.
     for (int i = 0; i < kPlayers; ++i) {
         const MainBase& b = world.base(i);
         if (b.stages >= shown_stages_[i]) continue;
         shown_stages_[i] = b.stages;
+        sounds_.push_back("wav/expl_bas.wav");
+        if (i == kHuman) say(lang_text(lang_, b.standing ? 16 : 17));
+        if (b.standing) {
+            shake_ = kShakePictures;
+            continue;
+        }
+        sounds_.push_back("wav/expl_bas.wav");
         const float x = b.at.x * 200.0f + 100, y = b.at.y * 200.0f + 100;  // 200 to a cell
         for (int n = 0; n < kBursts; ++n)
-            bursts_.push_back({x + random(kBurstSpread), y + random(kBurstSpread), stand(x, y) + kBurstHeight,
-                               -static_cast<int>(noise(++seed_) % kBurstDelay)});
+            bursts_.push_back({x + random(kRuinSpread), y + random(kRuinSpread), stand(x, y) + kBurstHeight,
+                               -static_cast<int>(noise(++seed_) % (kBurstDelay / 2))});
         booms_.push_back({x, y, stand(x, y) + 60, 0});
-        sounds_.push_back("wav/expl_bas.wav");
     }
     for (const Blast& blast : world.blasts()) {
         const Robot& robot = robots[blast.robot];
@@ -233,7 +248,7 @@ std::vector<Flash> Mission::flashes() const {
 }
 
 // What lights the robots from a side: rockets and explosions.
-std::vector<Mission::Lamp> Mission::lamps() const {
+std::vector<Lamp> Mission::lamps() const {
     std::vector<Lamp> out;
     if (!world_) return out;
     for (const Shot& shot : world_->shots())
@@ -244,36 +259,46 @@ std::vector<Mission::Lamp> Mission::lamps() const {
         const float range = kBoomRange * std::sin(boom.age * 4 * kTurn);
         out.push_back({boom.x, boom.y, boom.z, 255, 255, 255, range * range, range * range});
     }
+    const std::vector<Lamp> waves = wave_lamps();
+    out.insert(out.end(), waves.begin(), waves.end());
     return out;
 }
 
-// Each face by how much it is turned to a lamp, less from the inner range on and nothing beyond the outer one.
-void Mission::light_up(std::vector<Scene::Point>& points) const {
-    for (size_t t = 0; t + 2 < points.size(); t += 3) {
-        const Scene::Point &a = points[t], &b = points[t + 1], &c = points[t + 2];
-        const float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
-        const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        const float length = std::hypot(nx, ny, nz);
-        if (length == 0) continue;
-        for (size_t i = t; i < t + 3; ++i) {
-            Scene::Point& p = points[i];
-            for (const Lamp& lamp : lamps_) {
-                const float dx = lamp.x - p.x, dy = lamp.y - p.y, dz = lamp.z - p.z;
-                const float far = dx * dx + dy * dy + dz * dz;
-                if (far >= lamp.range2 || far == 0) continue;
-                const float facing = (nx * dx + ny * dy + nz * dz) / (length * std::sqrt(far));
-                if (facing <= 0) continue;
-                const float weight =
-                    facing * (far < lamp.inner2 ? 1 : 1 - (far - lamp.inner2) / (lamp.range2 - lamp.inner2));
-                uint32_t light = 0;
-                const float colour[3] = {lamp.b, lamp.g, lamp.r};
-                for (int k = 0; k < 3; ++k)
-                    light |= std::min(255u, (p.light >> 8 * k & 255) + static_cast<uint32_t>(colour[k] * weight))
-                             << 8 * k;
-                p.light = light;
-            }
-        }
+// mega_disturb_color, full within three quarters of its reach (0x49e870).
+std::vector<Lamp> Mission::wave_lamps() const {
+    std::vector<Lamp> out;
+    if (!world_) return out;
+    for (const Wave& wave : world_->waves()) {
+        const float range = wave.scale * kWaveLight;
+        out.push_back({wave.x, wave.y, wave.height, 255, 0, 0, range * range, 0.5625f * range * range});
     }
+    return out;
+}
+
+// rr_soft.exe 0x49ec50: a flat ring about the base, as wide as the reach of the wave, ORed into the picture and fading
+// with it. The ground takes none of its light.
+void Mission::draw_waves(const View& view) {
+    if (!world_) return;
+    for (const Wave& wave : world_->waves()) {
+        const int alpha = static_cast<int>(std::nearbyint(255 * world_->left_of(wave)));
+        const int level = alpha >> 5 | (alpha >> 4 & 8);  // of the palette, as for every glow with an alpha
+        if (level == 0) continue;
+        Scene::Batch& batch = wave_glows_[level];
+        batch.points = wave_.frames[0][0];
+        for (Scene::Point& p : batch.points)
+            p = {wave.x + p.x * wave.scale, wave.y + p.y * wave.scale, wave.height, p.u, p.v};
+        draw_batch(batch, camera_, view, true, renderer_);
+    }
+}
+
+// rr_soft.exe 0x40b7c4: in each of those pictures the heading goes a step one way, the other or stays. It does not come
+// back to where it was.
+void Mission::shake_camera() {
+    if (shake_ <= 0) return;
+    --shake_;
+    const int way = static_cast<int>(noise(++seed_) % 3);
+    const int heading = static_cast<int>(camera_.heading) + (way == 0 ? -kShake : way == 1 ? kShake : 0);
+    camera_.heading = static_cast<float>(heading & 255);
 }
 
 // rr_soft.exe 0x4945c0: a fan on the ground that spreads in its first ticks and draws back in its last. Opaque, each
@@ -376,7 +401,7 @@ void Mission::draw_effects(const View& view) {
             p.z += shard.z;
             p.light = robot_light(shard.x, shard.y);
         }
-        light_up(batch.points);
+        light_up(batch.points, lamps_);
         draw_batch(batch, camera_, view, false, renderer_);
     }
 

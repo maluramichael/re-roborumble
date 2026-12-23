@@ -213,7 +213,8 @@ struct MainBase {
 struct Wave {
     int owner;  // whose robots and base it spares
     float x, y, speed;
-    bool bases;  // one wave of a blow hits the other bases
+    bool bases;    // one wave of a blow hits the other bases
+    float height;  // of the ring over the ground of level 0 (mega_disturber_level and 10 to 25 more)
     float scale;
     unsigned struck = 0;  // a bit per base it has hit
 };
@@ -302,6 +303,11 @@ public:
     const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
     const std::vector<Soul>& souls() const { return souls_; }
     const std::vector<Puddle>& puddles() const { return puddles_; }
+    const std::vector<Wave>& waves() const { return waves_; }
+    // What is left of a wave, 1 as it starts and 0 at its end (the alpha of rr_soft.exe 0x49e870).
+    float left_of(const Wave& wave) const {
+        return std::max(0.0f, (wave_end(wave.owner) - wave.scale) / (wave_end(wave.owner) - wave_start_));
+    }
     const std::vector<Field>& fields() const { return fields_; }
     // The ticks the head of a weapon needs between two shots.
     int reload_time(int weapon, int booster = -1) const;
@@ -411,6 +417,7 @@ private:
     std::array<int, 8> squads_{0, 1, 2, 3, 4, 5, 6, 7};  // mission A8: the order its squads attack in
     int level_;
     std::vector<Wave> waves_;
+    float wave_end(int owner) const;
     int recharge_speed_ = 0, recharge_timeout_ = 0;  // of a base left alone
     int full_energy_ = 0, base_radius_ = 0, blow_power_ = 0, wave_power_ = 0, wave_width_ = 0;
     float wave_start_ = 0, wave_end_ = 0, wave_unit_ = 0;  // unit: world units of the ring per scale

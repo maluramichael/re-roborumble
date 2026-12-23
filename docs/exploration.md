@@ -603,7 +603,14 @@ Umgesetzt in `engine/game/combat.cpp` und `world.cpp` (ROB-5456). Alles **aus de
 
 **Ende der Mission.** Siehe „Der Computergegner“: eine Basis zu verlieren beendet die Mission noch nicht, solange der Spieler Robos hat.
 
-**Nicht nachgebaut:** die Ringe werden nicht gezeichnet (beim Verlust einer Stufe gibt es Feuer und `wav/expl_bas.wav`, beides nach Augenmaß), die Warnung beim Beschuss der eigenen Basis, die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6. Der Rechnergegner greift bisher nur in den Missionen 2 und 3 Basen an.
+**Bild und Ton der Sprengung** (ROB-5501, aus der Exe gelesen und am Orakel verglichen, Mission 2, Energie der eigenen Basis per `poke a7dd4c 0`):
+
+- Ring (`0x49ec50`): das flache Netz `effect/disturb.msh`, mit dem Maßstab der Welle vergrößert, 50, 55, 60 und 65 über dem Boden (`mega_disturber_level` -40 und je 10 bis 25 dazu, die Höhen des Originals zählen nach unten). Textur `txt/disturb3.3df` (nicht die der `.txt`), verodert, ohne den Tiefenpuffer zu beschreiben. Alpha `disturber_alpha` (255) mal (1 - zurückgelegter Teil des Wegs von Start bis Ende), Stufe wie beim Erscheinen der Robos.
+- Licht: `mega_disturb_color` (rot), Reichweite Maßstab mal `disturber_light_scale` (35), voll bis drei Viertel davon. Es färbt Hindernisse und Robos nach der Richtung ihrer Flächen, den Boden nicht (Orakel: Bildmittel am Boden unverändert).
+- Stufe verloren: `wav/expl_bas.wav` (Klang 0x33), drei Ringe, kein Feuer. Die Kamera wackelt 30 Bilder lang: je Bild `earthquake_delta` (2) nach links, rechts oder gar nicht, ohne zurückzukehren (`0x40b7c4`). Bei der eigenen Basis die Meldung 16 aus `lang.ini`.
+- Basis zerstört: der Klang zweimal, vier Ringe, fünf Partikelexplosionen bis 50 neben der Mitte (`0x48c2c0`), kein Wackeln, Meldung 17. **Vereinfacht:** die Engine zeigt statt der Partikel zehn Feuerbälle, so breit wie die Wolke am Orakel.
+
+**Nicht nachgebaut:** die Warnung beim Beschuss der eigenen Basis (Meldung 18), die Feuerbälle der Geschosse, die eine Basis treffen (am Orakel an Laserbolzen gesehen), die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6, der halbe Radius in den Missionen B5 und B7. Der Rechnergegner greift bisher nur in den Missionen 2 und 3 Basen an.
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 
@@ -665,7 +672,7 @@ Umgesetzt in `engine/game/effects.cpp`, das Bodenlicht in `preview.cpp`. Die Zah
 
 **Rakete.** Netz `effect/rocket`, 70 dahinter ein Schein (`effect/flara3a`), eine Spur aus Rauchwolken (`effect/SMOKE1/smokea`), 100 über dem Sitz der Waffe (`guided_rocket_level`; Schein und Blitz nimmt das Original aus den Werten `trailed_rocket_*`). Laserbolzen: ein geneigtes Quadrat von 100 (`txt/laser1`), 37 über dem Sitz.
 
-**Einschlag und Zerstörung.** Eine Rakete platzt, wo sie endet, als Feuerball (`effect/bigjebut`, 14 Bilder zu je 3 Takten). Auch Laserbolzen, Puls und Eraser-Geschoss platzen so auf jedem Robo, den sie treffen (`0x489fa0`: Schaden, dann `0x45fdac`, Explosion Typ 7, Größe 60): am Robo, bis 99 zur Seite, 100 über ihm (`explosion_level`). Bolzen und Puls platzen ebenso am Hindernis (`0x48919e`, Methode `0x489f50`). Ohne diesen Feuerball sieht man die Laser des Rechners kaum (ROB-5581). Die Basis-Treffer (`0x488f7c`) rufen keine Explosion auf, der Strahl des verstärkten Lasers ist **nicht untersucht**.
+**Einschlag und Zerstörung.** Eine Rakete platzt, wo sie endet, als Feuerball (`effect/bigjebut`, 14 Bilder zu je 3 Takten). Auch Laserbolzen, Puls und Eraser-Geschoss platzen so auf jedem Robo, den sie treffen (`0x489fa0`: Schaden, dann `0x45fdac`, Explosion Typ 7, Größe 60): am Robo, bis 99 zur Seite, 100 über ihm (`explosion_level`). Bolzen und Puls platzen ebenso am Hindernis (`0x48919e`, Methode `0x489f50`). Ohne diesen Feuerball sieht man die Laser des Rechners kaum (ROB-5581). Ob Geschosse auf einer Basis platzen, siehe „Hauptbasen“ (am Orakel ja, in der Engine noch nicht), der Strahl des verstärkten Lasers ist **nicht untersucht**.
 
 **Schuss des Kopfs.** Jeder Schuss lässt die Animation des Kopfs einmal ablaufen, ein Bild je Takt (`0x444700` setzt den Zähler, `0x444440` zählt bis zur Bildzahl). `laser.msa` hat 16 gleiche Bilder, der Laserkopf rührt sich also nicht; Chain Gun, Rakete, Puls, Eraser und Heatguided bewegen sich. Der Buzzer hält im Original ein Bild, die Engine behandelt ihn wie die anderen.
 

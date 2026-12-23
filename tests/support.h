@@ -1,9 +1,12 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "game/world.h"
 #include "gfx/renderer.h"
 
 namespace rr::test {
@@ -33,5 +36,19 @@ struct Click {
 int run_game(const std::vector<std::wstring>& args);
 // Starts it hidden, sends it the clicks once its window has been up for wait milliseconds, and returns its exit code.
 int click_to_quit(const std::vector<std::wstring>& args, const std::vector<Click>& clicks, int wait);
+
+// Robots of a player on free cells of the rings three to five cells about a cell.
+inline std::vector<size_t> gather(rr::World& world, int player, int weapon, rr::Tile about, size_t count) {
+    std::vector<size_t> out;
+    for (int ring = 3; ring <= 5; ++ring)
+        for (int y = about.y - ring; y <= about.y + ring && out.size() < count; ++y)
+            for (int x = about.x - ring; x <= about.x + ring && out.size() < count; ++x) {
+                const rr::Tile at{x, y};
+                const bool on_ring = std::max(std::abs(x - about.x), std::abs(y - about.y)) == ring;
+                if (on_ring && world.grid().inside(at) && world.grid().free(at, rr::legs_mask(0) | rr::kTaken))
+                    out.push_back(world.place(player, weapon, 0, at));
+            }
+    return out;
+}
 
 }  // namespace rr::test

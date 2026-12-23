@@ -161,15 +161,14 @@ private:
         float x, y, z, dx, dy, dz, turn, spin;
         int age;
     };
-    // A light on the side of the robots that face it, full within the inner range, gone beyond the outer one.
-    struct Lamp {
-        float x, y, z, r, g, b, range2, inner2;
-    };
     void load_effects(const PakSet& paks);
     void advance_effects();
     std::vector<Flash> flashes() const;
     std::vector<Lamp> lamps() const;
-    void light_up(std::vector<Scene::Point>& points) const;
+    // The light of the shockwaves of the bases, on robots and obstacles.
+    std::vector<Lamp> wave_lamps() const;
+    void draw_waves(const View& view);
+    void shake_camera();
     void draw_effects(const View& view);
     void draw_puddles(const View& view);
     Animated load_animated(const PakSet& paks, const std::string& model, const std::string& animation, float scale,
@@ -262,6 +261,10 @@ private:
     Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_, field_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
     std::vector<Spot> bursts_, puffs_, booms_;
+    // The ring of a shockwave: its mesh, and its texture at the palette levels a glow of 0 to 255 alpha can have.
+    Animated wave_;
+    std::array<Scene::Batch, 16> wave_glows_{};
+    int shake_ = 0;  // pictures the camera still shakes
     std::array<int, kPlayers> shown_stages_{3, 3, 3, 3};
     std::vector<Shard> shards_;
     std::vector<Lamp> lamps_;  // only while the robots are drawn

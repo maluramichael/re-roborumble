@@ -254,6 +254,43 @@ RE_TEST_DATA(missions_5_and_6_draw_their_views) {
     }
 }
 
+// The computer's base of mission A2 is shot down: a lost stage sends out three red rings without fire of its own and
+// shakes the camera; the third one takes the base, which goes up in fire.
+RE_TEST_DATA(a_blown_base_draws_its_rings) {
+    Pair pair(game_dir, 2);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    const rr::World& world = *pair.software->world();
+    const rr::Tile base = world.base(1).at;
+    look_at(pair, base.x * 200.0f + 100, base.y * 200.0f + 100);
+    pair.run({}, 1);
+    const auto red = [&] {
+        const rr::Image seen = Pair::picture(*pair.software, *pair.soft);
+        return std::count_if(seen.pixels.begin(), seen.pixels.end(),
+                             [](uint32_t p) { return (p >> 16 & 255) > 150 && (p >> 8 & 255) < 60 && (p & 255) < 60; });
+    };
+    for (int stage = 3; stage >= 1; --stage) {
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+            for (const size_t i : rr::test::gather(*m->world(), 0, 1, base, 12))
+                m->world()->move(i, {base.x + 1, base.y});
+        const float heading = pair.software->camera().heading;
+        const auto calm = red();
+        for (int frame = 0; frame < 4000 && world.base(1).stages == stage; ++frame) pair.run({}, 1);
+        check(world.base(1).stages == stage - 1, "stage " + std::to_string(stage) + " blows up");
+        check(world.waves().size() == (stage > 1 ? 3u : 4u), "its rings start");
+        const std::string name = stage > 1 ? "wave-stage" + std::to_string(stage) : "wave-fall";
+        pair.run({}, 20);
+        pair.shot(name + "-a");
+        pair.run({}, 30);
+        check(red() > calm + 5000, "the rings are red: " + std::to_string(red()) + " after " + std::to_string(calm));
+        pair.shot(name + "-b");
+        pair.run({}, 200);
+        check(world.waves().empty(), "and are gone");
+        check(red() < calm + 5000, "with their light: " + std::to_string(red()));
+        if (stage == 3) check(pair.software->camera().heading != heading, "the camera has shaken");
+    }
+}
+
 // As tools/oracle/scenarios/mission7.txt: the start of missions 7 and 8 and one later view of each.
 RE_TEST_DATA(missions_7_and_8_draw_their_views) {
     for (const auto& [level, x, y, name] : {std::tuple{7, 565, 57, "m7-gate"}, std::tuple{8, 570, 49, "m8-squad"}}) {

@@ -307,6 +307,12 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         load_commands(paks);
         load_shop(paks);
         load_effects(paks);
+        // The original loads the ring at a tenth and draws it with the texture it has bound, the third one (0x49ec50).
+        wave_ = load_animated(paks, "effect/disturb", "effect/disturb.msa", 0.1f, 15);
+        const Image ring = decode_3df(paks.read("txt/disturb3.3df"));
+        for (int i = 1; i < 16; ++i) wave_glows_[i] = make_batch(renderer_, darkened(ring, i));
+        // A mission may take stages of a base before it starts.
+        for (int i = 0; i < kPlayers; ++i) shown_stages_[i] = world_->base(i).stages;
     }
 
     // Above the own base (without one, as in Red Star 12, above the first own robot), turned as adjust.ini says: not as
@@ -349,6 +355,7 @@ void Mission::frame(const Controls& controls) {
             sync_bases();
         }
         advance_hud(*world_, before);
+        shake_camera();
         const std::optional<size_t> under =
             building_ || pointer_x_ < 0 ? std::nullopt : robot_at(*world_, pointer_x_, pointer_y_);
         if (under != hover_) hover_ = under, hover_since_ = frames_;
@@ -386,7 +393,7 @@ void Mission::put(Animated& model, int frame, float x, float y, float z, float t
         }
         if (shaded) shade(batch.points);
         if (skin) cull(batch.points, {eye[0] - x, eye[1] - y, eye[2] - z});
-        if (!glow) light_up(batch.points);
+        if (!glow) light_up(batch.points, lamps_);
         draw_batch(batch, camera, view, glow, renderer_);
     }
 }
@@ -519,7 +526,7 @@ void Mission::draw(float x, float y, float scale) {
     if (world_)
         for (const Tile fan : world_->fans()) doors.push_back({fan.x, fan.y, world_->fan_frame()});
     animate(scene_, frames_, frames_ * 5 / 8, doors);
-    draw_scene(scene_, camera_, view, renderer_, flashes());
+    draw_scene(scene_, camera_, view, renderer_, flashes(), wave_lamps());
     draw_mark(view);
     lamps_ = lamps();
     draw_puddles(view);
@@ -537,6 +544,7 @@ void Mission::draw(float x, float y, float scale) {
         const float turn = heading_of(frames_ * diamond_speed_) * kTurn;
         put(diamonds_[i], frames_, base.x, base.y, -diamond_z_, turn, 0xFFFFFF, true, camera_, view);
     }
+    draw_waves(view);
     draw_effects(view);
     lamps_.clear();
     draw_selection(x, y, scale);

@@ -827,8 +827,37 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
     if (batch.adding) renderer.set_adding(false);
 }
 
+// Each face by how much it is turned to a lamp, less from the inner range on and nothing beyond the outer one.
+void light_up(std::vector<Scene::Point>& points, const std::vector<Lamp>& lamps) {
+    for (size_t t = 0; t + 2 < points.size(); t += 3) {
+        const Scene::Point &a = points[t], &b = points[t + 1], &c = points[t + 2];
+        const float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
+        const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const float length = std::hypot(nx, ny, nz);
+        if (length == 0) continue;
+        for (size_t i = t; i < t + 3; ++i) {
+            Scene::Point& p = points[i];
+            for (const Lamp& lamp : lamps) {
+                const float dx = lamp.x - p.x, dy = lamp.y - p.y, dz = lamp.z - p.z;
+                const float far = dx * dx + dy * dy + dz * dz;
+                if (far >= lamp.range2 || far == 0) continue;
+                const float facing = (nx * dx + ny * dy + nz * dz) / (length * std::sqrt(far));
+                if (facing <= 0) continue;
+                const float weight =
+                    facing * (far < lamp.inner2 ? 1 : 1 - (far - lamp.inner2) / (lamp.range2 - lamp.inner2));
+                uint32_t light = 0;
+                const float colour[3] = {lamp.b, lamp.g, lamp.r};
+                for (int k = 0; k < 3; ++k)
+                    light |= std::min(255u, (p.light >> 8 * k & 255) + static_cast<uint32_t>(colour[k] * weight))
+                             << 8 * k;
+                p.light = light;
+            }
+        }
+    }
+}
+
 void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer,
-                const std::vector<Flash>& flashes) {
+                const std::vector<Flash>& flashes, const std::vector<Lamp>& lamps) {
     constexpr float kReach = 640;
     // What the flashes light is a copy of the batch.
     const size_t count = scene.batches.size();
@@ -837,8 +866,13 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
     for (size_t at = 0; at < count; ++at) {
         const Scene::Batch& batch = scene.batches[at];
         source[at] = &batch;
-        if (flashes.empty() || at >= scene.ground || batch.adding || batch.oring) continue;
+        if (batch.adding || batch.oring || (at < scene.ground ? flashes.empty() : lamps.empty())) continue;
         lit[at] = batch;
+        source[at] = &lit[at];
+        if (at >= scene.ground) {
+            light_up(lit[at].points, lamps);
+            continue;
+        }
         for (Scene::Point& p : lit[at].points)
             for (const Flash& flash : flashes) {
                 const float weight = 1 - std::hypot(p.x - flash.x, p.y - flash.y) / kReach;
@@ -850,7 +884,6 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
                 }
                 p.light = light;
             }
-        source[at] = &lit[at];
     }
 
     // The triangles of a batch do not depend on one another, nor do the batches: the cores of the machine build the

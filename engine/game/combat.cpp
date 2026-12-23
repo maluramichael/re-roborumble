@@ -750,8 +750,12 @@ void World::blow(int player) {
     const int owner = level_ == 15 ? kPlayers : level_ == 7 && player == 2 ? 1 : player;
     const float x = b.at.x * kCell + 100, y = b.at.y * kCell + 100;
     const int waves = falls ? 4 : 3, hitting = falls ? 3 : 0;
-    // ponytail: the rings are not drawn.
-    for (int i = 0; i < waves; ++i) waves_.push_back({owner, x, y, 2.0f - 0.2f * i, i == hitting, wave_start_});
+    for (int i = 0; i < waves; ++i)
+        waves_.push_back({owner, x, y, 2.0f - 0.2f * i, i == hitting, 50.0f + 5 * i, wave_start_});
+}
+
+float World::wave_end(int owner) const {
+    return owner == kHuman && owns(kWiderBlast) ? wave_end_ * 1.3f : wave_end_;
 }
 
 // rr_soft.exe 0x49e870: a tick of every wave. What lies in its ring is hit once a tick.
@@ -788,10 +792,9 @@ void World::surge() {
         }
         waves_[w] = wave;
     }
-    const float wide = owns(kWiderBlast) ? wave_end_ * 1.3f : wave_end_;
-    waves_.erase(std::remove_if(waves_.begin(), waves_.end(),
-                                [&](const Wave& w) { return w.scale > (w.owner == kHuman ? wide : wave_end_); }),
-                 waves_.end());
+    waves_.erase(
+        std::remove_if(waves_.begin(), waves_.end(), [&](const Wave& w) { return w.scale > wave_end(w.owner); }),
+        waves_.end());
 }
 
 // A base takes a mine like a robot; with one on it already a shot takes a little off it instead. False if nothing was
