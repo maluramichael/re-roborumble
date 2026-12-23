@@ -361,7 +361,7 @@ private:
     void blow(int player);
     void surge();
     void fly();
-    void hurt(int robot, int power, size_t by, bool mined = false);
+    void hurt(int robot, int power, size_t by, bool crushing = false);
     bool mine_base(float x, float y, int by);
     bool burn_mine(int robot);
     void transform(int robot);

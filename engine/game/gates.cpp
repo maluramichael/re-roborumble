@@ -62,7 +62,7 @@ void World::move_gates() {
                 grid_.at(gate.door) &= ~kClosed;
             } else {
                 const int there = occupant_[gate.door.y * grid_.width + gate.door.x];
-                if (there >= 0) hurt(there, 10000, robots_.size());  // crushed: nobody's kill
+                if (there >= 0) hurt(there, 10000, robots_.size(), true);  // crushed: nobody's kill
                 grid_.at(gate.door) |= kClosed;
             }
         }

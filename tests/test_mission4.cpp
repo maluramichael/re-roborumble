@@ -76,6 +76,23 @@ RE_TEST_DATA(a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes) {
     check(gate.state == rr::Gate::kShut && gate.frame == 0, "the doors are shut again");
 }
 
+// rr_soft.exe 0x49c86b: the gate hurts as a mine does (0x43fe20), which a folded cube does not withstand.
+RE_TEST_DATA(a_closing_gate_crushes_a_folded_cube_but_not_the_alien_chassis) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const int legs : {rr::kCubeLegs, rr::kAlienLegs}) {
+        rr::World world(paks, 0, 4);
+        const rr::Gate& gate = *gate_at(world, {7, 26});
+        const size_t holder = world.place(0, 0, 0, {7, 25});
+        ticks_until(world, 100, [&] { return gate.state == rr::Gate::kOpen; });
+        const size_t victim = world.place(0, 0, legs, {7, 26});
+        check(world.move(holder, {7, 23}), "the holder walks off");
+        ticks_until(world, 600, [&] { return !gate.open; });
+        const rr::Robot& r = world.robots()[victim];
+        check(!gate.open && r.morph == rr::kFolded, "shut, the cube still folded");
+        check(r.dead == (legs == rr::kCubeLegs), legs == rr::kCubeLegs ? "the cube is crushed" : "the alien is not");
+    }
+}
+
 // Nobody of the player fights: the lasers of the escort lie in wait south of the walls, and the convoy drives from the
 // start to the tunnel.
 RE_TEST_DATA(the_convoy_of_red_star_4_reaches_the_tunnel) {
