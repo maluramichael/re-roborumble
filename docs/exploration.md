@@ -174,7 +174,7 @@ Umgesetzt in `engine/game/films.cpp`, gelesen aus `rr_soft.exe` (Start `0x51d9e0
 - Welche Schrift das Original nimmt, ist nicht bestimmt: die Engine nimmt `eusml1` (**vermutet**).
 - Die Farbumrechnung macht im Original die Intel-DLL: die Engine rechnet BT.601 mit Schwarz bei 16 (**vermutet**).
 - Alle neun Filme bestehen nur aus Schlüsselbildern (ein Band je Ebene, eine Kachel). Der eigene Decoder liefert alle 3845 Bilder und den Ton bitgleich mit ffmpeg 7.1.1 (`tests/test_video.cpp`).
-- `outro.avi`, `outro2.avi` und `aliens.avi` gehören in die Kampagne und werden noch nicht gezeigt.
+- `outro.avi`, `outro2.avi` und `aliens.avi` gehören in die Kampagne, siehe „Ende der Kampagne“.
 - Die GOG-Fassung hat keine Filme (kein `PAK2`): dann beginnt das Programm mit dem Präsidenten.
 
 ## Vorspann und Anführerwahl (belegt am Bild des Originals)
@@ -1091,7 +1091,7 @@ Umgesetzt in `engine/game/taran.cpp`, `ai.cpp`, `combat.cpp`, `world.cpp`, `haza
 
 **Propeller** (`Legs6`): fliegt über Wasser und Säure, sein Rotor läuft mit dem Bildzähler. **Angenommen**: die Flughöhe von 50 über Boden oder Wasser; über Hindernisse hebt er noch nicht ab.
 
-**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_fifteenth_missions`): Geld gibt es in beiden Missionen nur als Rückerstattung für verlorene Robos. In Mission 13 warten Raketenwerfer auf Kängurus südlich der Gleise und gehen zu sechst hinüber, kurz nachdem ein Wagen vorbei ist; wer noch wartet, schießt auf Angreifer nahe der eigenen Basis. In Mission 14 laufen Nukes auf Kängurus einzeln zur Basis des Rechners, zwei Kraftfelder bleiben zu Hause.
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign`): Geld gibt es in beiden Missionen nur als Rückerstattung für verlorene Robos. In Mission 13 warten Raketenwerfer auf Kängurus südlich der Gleise und gehen zu sechst hinüber, kurz nachdem ein Wagen vorbei ist; wer noch wartet, schießt auf Angreifer nahe der eigenen Basis. In Mission 14 laufen Nukes auf Kängurus einzeln zur Basis des Rechners, zwei Kraftfelder bleiben zu Hause.
 
 ## Mission 15: Wirbelsturm, Infector, Alien-Waffen (aus `rr_soft.exe` GOG 1.08 gelesen)
 
@@ -1111,7 +1111,33 @@ Umgesetzt in `engine/game/combat.cpp`, `ai.cpp`, `hazards.cpp`, `world.cpp`, `ef
 
 **Tarnung** verkauft der Professor ab dieser Mission, wenn genau ein Maximum-Booster vorhanden ist. Ein getarnter Robo wird weder gesehen noch beschossen, bis er selbst schießt (`0x4453f0`, `0x4448e0`). Ein eigenes Bild dafür hat das Original nach bisherigem Lesen nicht.
 
-**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_fifteenth_missions`): zehn Raketenwerfer auf Vier Beinen gehen sofort zur Basis des Rechners, danach halten sechs Ölwerfer auf Vier Reifen die eigene und Raketenwerfer gehen zu viert nach Norden. Gekauft wird nichts. Die Mission ist knapp: nicht jeder Versuch gelingt, ein verlorener wird neu geladen.
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign`): zehn Raketenwerfer auf Vier Beinen gehen sofort zur Basis des Rechners, danach halten sechs Ölwerfer auf Vier Reifen die eigene und Raketenwerfer gehen zu viert nach Norden. Gekauft wird nichts. Die Mission ist knapp: nicht jeder Versuch gelingt, ein verlorener wird neu geladen.
+
+## Mission 16: die Alien-Mission (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/ai.cpp`, `gates.cpp`, `combat.cpp`, `world.cpp`, `effects.cpp` und `mission.cpp`, geprüft in `tests/test_mission16.cpp`. Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
+
+**Aufbau** (`0x5166b0`): Geld 5000, keine Startroboter, die Basis des Rechners ist aus. Drei Alien-Robos (Kopf 16 auf Alien-Beinen, Tempobooster) starten auf (66,3), (68,12) und (76,12). Der Oststreifen der Karte (Spalte 78) ist gesperrt, das Feld vor der Superwaffe (x 39 bis 41, y 85 bis 88) frei.
+
+**Aliens** (`0x513ee0`, `ai_alien.cpp` nach dem Namen **angenommen**, `World::red_star_16`): nichts zerstört sie. Sie gehen feste Wege: das erste stört erst die Basis des Menschen (mit einem Wurf zwischen zwei Stellen) und schließt sich dann dem Weg der anderen an, das zweite schaltet den Schild ab und geht zu den ersten Schaltern, die übrigen zu den zweiten. Wer als erster auf x 39 bis 41, y 87 bis 88 steht, gewinnt, sobald das letzte Tor offen ist.
+
+**Schalter und Tore** (`0x513ce0`, `0x515ec0`, `0x513c50`, `0x5176f0`): zwei Gruppen aus je fünf Schaltern im Kreuz, um (49,56) und (40,74). Das Leuchten einer Zelle steigt, solange ein Robo darauf steht, und fällt danach. Leuchten alle fünf zugleich, öffnet die Gruppe ihre Tore für immer: die erste vier Tore bei Zeile 59 bis 62, die zweite das letzte bei Zeile 84. Steht ein Alien auf der Mitte, hält es alle fünf. Ein Tor ist ab Bild 15 von 30 begehbar, bis dahin zerdrückt es, was in der Türzelle steht.
+
+**Schild** (`0x513b70`, `0x48e310`): sechs Strahlen in drei Höhen um und über das Quadrat x 47 bis 51, y 54 bis 58, das um die ersten Schalter liegt. Wer darin steht, verbrennt in jedem Takt. Er fällt, wenn ein Alien die erste Gruppe öffnet oder kein Alien mehr steht.
+
+**Alien-Kopf** (`0x4478e0`): zwei zielsuchende Raketen an den Seiten (`alien_rocket_spread`) und ein Fächer aus 17 Laserschüssen (`alien_laser_*`), einer nach dem anderen. Sie fliegen und sehen aus wie die der anderen Köpfe (**Vereinfachung**).
+
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign`): acht Maschinengewehre auf dem dritten Fahrwerk warten links unten, bis die Aliens die ersten Tore geöffnet haben, dann besetzen fünf die zweiten Schalter und die übrigen gehen durch.
+
+## Ende der Kampagne (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/game.cpp`, `films.cpp`, `credits.cpp` und `menu.cpp`, geprüft in `tests/test_credits.cpp` und `tests/test_game.cpp`.
+
+- `aliens.avi` läuft vor der Einweisung in Mission 16 (`0x404580`, `0x4e40e0`), jede zweite Zeile ab y 60, Untertitel wie beim Vorspann.
+- Die Türen nennen Mission 16 und das Ende mit eigenen Texten (`lang.ini` 508 und 509, `0x4113a0`).
+- Ist Mission 16 gewonnen, folgen hinter den Türen `outro.avi` (`0x4e4460`) und dann der Abspann (`0x411230`), danach das Versteck mit eigenen Gesprächen (`pres_ending`, `advisor_ending`, `robo_ending`, `0x4d0600`). Für Seite b gibt es `pres_ending2`.
+- Ist sie verloren, läuft `outro2.avi` (`0x4e47e0`, `0x4d39a0`), dann beginnt die Mission neu.
+- **Abspann** (`0x5193f0`): die Zeilen aus `credits.dat` als 3D-Buchstaben (Modelle unter `credits/`, `0x5189e0`, `0x519130`) auf schwarzer Karte `credits`, dazu dreizehn Robos, die nach festem Drehbuch in Gruppen zwischen vier Ecken laufen und in die Mitte schießen (`0x518560`, `0x5178a0`). Eine Seite bleibt, bis kein Schuss mehr fliegt, mindestens anderthalb Sekunden. **Vereinfachung**: das Original wartet, bis kein Licht mehr brennt. Enter, Esc und Leertaste beenden ihn, P hält an. Mit dem Orakel verglichen (`g_level` auf 16 gesetzt, dann die Missionsfrage bejaht).
 
 ## Scheinwerfer (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen, ROB-5531)
 

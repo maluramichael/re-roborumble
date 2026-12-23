@@ -43,7 +43,7 @@ Meilenstein 2 (Red Star 2 bis 16) ist Epic #5312 mit der Zerlegungskarte #5313 (
 
 ## Meilenstein 2: Red Star 2 bis 16
 
-Epic #5312, zerlegt am 19.12.2026 (#5313). Die Karten laufen in dieser Reihenfolge, jede ist durch die vorige gesperrt. Jede Missionskarte ist fertig, wenn der Autopilot ihre Missionen mit echten Eingaben gewinnt, ab dem Spielstand nach der Mission davor.
+Epic #5312, zerlegt am 19.12.2026 (#5313). Die Karten laufen in dieser Reihenfolge, jede ist durch die vorige gesperrt. Jede Missionskarte ist fertig, wenn der Autopilot ihre Missionen mit echten Eingaben gewinnt, ab dem Spielstand nach der Mission davor. Seit dem 23.12.2026 ist der Meilenstein fertig: alle 16 Missionen von Red Star, die Filme und der Abspann.
 
 | Teil | Inhalt | Karte |
 |---|---|---|
