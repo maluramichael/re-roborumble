@@ -59,6 +59,7 @@ RE_TEST_DATA(the_computers_of_red_star_11_send_cubes_by_their_switches_to_the_ba
 RE_TEST_DATA(the_robots_of_red_star_12_flee_with_the_speed_bonus) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 12);
+    check((world.grid().at({6, 29}) & rr::kBonusMask) >> rr::kBonusShift == rr::kWeaponBonus, "a weapon bonus lies there");
     for (int i = 0; i < 4; ++i) check(!world.base(i).standing, "no base");
     int own = 0, theirs = 0;
     for (const rr::Robot& r : world.robots()) {

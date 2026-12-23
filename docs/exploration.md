@@ -1023,7 +1023,7 @@ Umgesetzt in `engine/game/ai.cpp` und `mission.cpp`, geprüft in `tests/test_mis
 
 **Rechner Mission 11** (`0x4fc8d0`, `World::red_star_11`, drei Rechner). Jeder bestellt Würfel (`Legs15`) mit Reichweiten-Booster, der Kopf ist gewürfelt: `LogicRand & 1` wählt Buzzer oder Puls. Die nächste Bestellung folgt `a11_release_timeout` (90, geladen bei `0x4fd430`) Denkschritte, nachdem die letzte in der Fertigung ist. Ein Würfel geht zu seinem Schalter und wartet davor; je Rechner gehen ein erster und dann ein zweiter weiter, klappen nahe der Basis des Menschen auf und greifen sie an. Verloren ist die Mission mit der eigenen Basis. Das Geld der Rechner reicht für genau zwei Würfel je Seite.
 
-**Aufbau Mission 12** (`0x4fd560`): Geld 5000 und dreimal 2000, keine Basis. Karte `a-12` mit zehn Startrobotern: der Spieler hat zwei Raketenwerfer auf Kängurus und zwei Kraftfeld-Köpfe auf Zwei Beinen, der Rechner sechs Düsenwagen mit Puls, Eraser und Buzzer. Die Funktion setzt außerdem die Bits 7 bis 9 von `0x8ac7ec` auf 3; kein direkter Leser gefunden, **angenommen** ohne Wirkung.
+**Aufbau Mission 12** (`0x4fd560`): Geld 5000 und dreimal 2000, keine Basis. Karte `a-12` mit zehn Startrobotern: der Spieler hat zwei Raketenwerfer auf Kängurus und zwei Kraftfeld-Köpfe auf Zwei Beinen, der Rechner sechs Düsenwagen mit Puls, Eraser und Buzzer. Außerdem liegt ein Waffenbonus auf (6, 29): die Funktion schreibt die Bonusbits der Zelle bei `0x8ac7ec` direkt (Zellen ab `0x89df8c`, 16 Byte je Zelle, 128 je Zeile).
 
 **Rechner Mission 12** (`0x4fd500`, `World::red_star_12`): jeder Robo des Rechners bekommt den Tempobonus und den Fluchtbefehl (oben, „Flucht“). Die Mission endet, wenn eine Seite keinen Robo mehr hat.
 

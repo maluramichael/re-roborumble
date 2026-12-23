@@ -451,6 +451,7 @@ void World::set_the_stage() {
         drop_bonus(kWeaponBonus, {2, 12});
         drop_bonus(kWeaponBonus, {36, 37});
     }
+    if (level_ == 12) drop_bonus(kWeaponBonus, {6, 29});  // 0x4fd560
 }
 
 }  // namespace rr
