@@ -13,9 +13,8 @@ namespace rr {
 namespace {
 
 constexpr float kCell = 200, kLevel = 75;
-constexpr float kRobotZ = 10;       // how high over the ground a robot stands (0x4498f0)
-constexpr float kAcidDepth = 5;     // further below the level ground than this the acid bites (0x439f80)
-constexpr Tile kFanSwitch{22, 33};  // of mission A5 (0x4f86a0)
+constexpr float kRobotZ = 10;    // how high over the ground a robot stands (0x4498f0)
+constexpr float kAcidDepth = 5;  // further below the level ground than this the acid bites (0x439f80)
 constexpr Tile kFans[4] = {{5, 29}, {13, 29}, {22, 27}, {36, 27}};  // its "19ani" (0x4f8910)
 constexpr int kKill = 10000000;                                     // of a throw with the weapon bonus
 // The grenade of the oiler (0x4949d4, 0x494c30): its first flight takes kLobTicks a unit, at least kLobShortest ticks,
@@ -68,6 +67,8 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
     oil_range_ = static_cast<int>(value("oil_range"));
     oil_fuse_ = static_cast<int>(value("oil_grenade_timeout"));
     wind_max_ = static_cast<int>(value("blower_max_speed"));
+    glow_speed_ = static_cast<int>(value("switch_glow_update_speed"));
+    fan_glow_speed_ = static_cast<int>(value("switch_glow_add_speed"));
     wind_north_ = value("blower_y");
     wind_south_ = value("blower_y2");
     robot_radius_ = value("robot_radius");
@@ -132,6 +133,8 @@ void World::blow_fans() {
     const bool pressed = std::any_of(robots_.begin(), robots_.end(),
                                      [](const Robot& r) { return !r.dead && cell(r.x, r.y) == kFanSwitch; });
     wind_ += pressed ? wind_ < wind_max_ : -(wind_ > 0);
+    // Its switch has the same glow as one of a gate, up to the top and straight back down (0x4f90e0).
+    fan_glow_ = std::clamp(fan_glow_ + (pressed ? fan_glow_speed_ : -fan_glow_speed_), 0, 0x40);
     if (wind_ == 0) return;
     ++fan_frame_;
     for (size_t i = 0; i < robots_.size(); ++i) {

@@ -76,6 +76,37 @@ RE_TEST_DATA(a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes) {
     check(gate.state == rr::Gate::kShut && gate.frame == 0, "the doors are shut again");
 }
 
+// rr_soft.exe 0x4ea9a0 and 0x4eb660: a glow rises 4 of 256 a tick to the top of its sine while the switch is held and
+// runs on to the end once it is let go; a new press lights another one.
+RE_TEST_DATA(a_pressed_floor_switch_glows) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 4);
+    check(world.glows().empty(), "dark without a robot");
+    const size_t holder = world.place(0, 0, 0, {7, 25});
+    world.tick();
+    check(world.glows().size() == 1 && world.glows()[0].at == rr::Tile{7, 25} && world.glows()[0].phase == 4,
+          "lit at once");
+    for (int t = 0; t < 40; ++t) world.tick();
+    check(world.glows().size() == 1 && world.glows()[0].phase == 64, "stays at the top");
+    check(world.move(holder, {7, 23}), "it walks off");
+    ticks_until(world, 300, [&] { return world.glows()[0].phase > 64; });
+    check(world.glows()[0].phase == 68, "on to the end");
+    const int fading = ticks_until(world, 100, [&] { return world.glows().empty(); });
+    check(fading == 15, "gone after " + std::to_string(fading) + " more ticks");
+}
+
+// The same with the fan switch of mission A5, 20 a tick up and down (0x4f90e0).
+RE_TEST_DATA(the_fan_switch_glows) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 5);
+    const size_t holder = world.place(0, 0, 0, {22, 33});
+    for (int t = 0; t < 10; ++t) world.tick();
+    check(world.glows().size() == 1 && world.glows()[0].phase == 64, "full");
+    check(world.move(holder, {22, 31}), "it walks off");
+    const int fading = ticks_until(world, 300, [&] { return world.glows().empty(); });
+    check(fading > 3 && fading < 100, "gone after " + std::to_string(fading) + " ticks");
+}
+
 // Nobody of the player fights: the lasers of the escort lie in wait south of the walls, and the convoy drives from the
 // start to the tunnel.
 RE_TEST_DATA(the_convoy_of_red_star_4_reaches_the_tunnel) {

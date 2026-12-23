@@ -1,0 +1,567 @@
+# Mission 4 from a new campaign (A1 to A3 won with the cheat, as mission4.txt): a robot walks onto a floor switch and
+# off again, for the green glow of a pressed switch. Needs -Seconds 900 -Fps 200.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 10
+shot a-doors1
+frames 10
+shot a-doors2
+frames 10
+shot a-doors3
+frames 300
+shot b-prompt
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I want to start the mission".
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m2-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+shot m2-report
+
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m3-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m4-start
+# A robot, a frame around all of them and a click on the ground at the switch in front of the third gate (7,25).
+key 32
+frames 100
+click 320 130
+frames 60
+key 32
+frames 600
+trace
+move 20 20
+ldown
+frames 8
+move 620 460
+frames 8
+lup
+frames 8
+click 319 152
+frames 10
+peek 535b30 1
+shot on00
+frames 10
+peek 535b30 1
+shot on01
+frames 10
+peek 535b30 1
+shot on02
+frames 10
+peek 535b30 1
+shot on03
+frames 10
+peek 535b30 1
+shot on04
+frames 10
+peek 535b30 1
+shot on05
+frames 10
+peek 535b30 1
+shot on06
+frames 10
+peek 535b30 1
+shot on07
+frames 10
+peek 535b30 1
+shot on08
+frames 10
+peek 535b30 1
+shot on09
+frames 10
+peek 535b30 1
+shot on10
+frames 10
+peek 535b30 1
+shot on11
+frames 10
+peek 535b30 1
+shot on12
+frames 10
+peek 535b30 1
+shot on13
+frames 10
+peek 535b30 1
+shot on14
+frames 10
+peek 535b30 1
+shot on15
+frames 10
+peek 535b30 1
+shot on16
+frames 10
+peek 535b30 1
+shot on17
+frames 10
+peek 535b30 1
+shot on18
+frames 10
+peek 535b30 1
+shot on19
+frames 10
+peek 535b30 1
+shot on20
+frames 10
+peek 535b30 1
+shot on21
+frames 10
+peek 535b30 1
+shot on22
+frames 10
+peek 535b30 1
+shot on23
+frames 10
+peek 535b30 1
+shot on24
+frames 10
+peek 535b30 1
+shot on25
+frames 10
+peek 535b30 1
+shot on26
+frames 10
+peek 535b30 1
+shot on27
+frames 10
+peek 535b30 1
+shot on28
+frames 10
+peek 535b30 1
+shot on29
+frames 10
+peek 535b30 1
+shot on30
+frames 10
+peek 535b30 1
+shot on31
+frames 10
+peek 535b30 1
+shot on32
+frames 10
+peek 535b30 1
+shot on33
+frames 10
+peek 535b30 1
+shot on34
+frames 10
+peek 535b30 1
+shot on35
+frames 10
+peek 535b30 1
+shot on36
+frames 10
+peek 535b30 1
+shot on37
+frames 10
+peek 535b30 1
+shot on38
+frames 10
+peek 535b30 1
+shot on39
+frames 10
+peek 535b30 1
+shot on40
+frames 10
+peek 535b30 1
+shot on41
+frames 10
+peek 535b30 1
+shot on42
+frames 10
+peek 535b30 1
+shot on43
+frames 10
+peek 535b30 1
+shot on44
+frames 10
+peek 535b30 1
+shot on45
+frames 10
+peek 535b30 1
+shot on46
+frames 10
+peek 535b30 1
+shot on47
+frames 10
+peek 535b30 1
+shot on48
+frames 10
+peek 535b30 1
+shot on49
+frames 10
+peek 535b30 1
+shot on50
+frames 10
+peek 535b30 1
+shot on51
+frames 10
+peek 535b30 1
+shot on52
+frames 10
+peek 535b30 1
+shot on53
+frames 10
+peek 535b30 1
+shot on54
+frames 10
+peek 535b30 1
+shot on55
+frames 10
+peek 535b30 1
+shot on56
+frames 10
+peek 535b30 1
+shot on57
+frames 10
+peek 535b30 1
+shot on58
+frames 10
+peek 535b30 1
+shot on59
+# The switch holds: its group is the third of the table at 0xc71c40, the cap of its glows at +0xc. Capped low the
+# glow stays dim, to see what of it goes by the brightness.
+peek c71c40 6
+peek c71c4c*c 1
+poke c71c4c*c 8
+frames 10
+shot dim
+poke c71c4c*c 20
+frames 20
+shot half
+poke c71c4c*c 64
+frames 40
+shot full
+# Back towards the base: the glow runs out.
+click 319 250
+frames 3
+peek 535b30 1
+shot off00
+frames 3
+peek 535b30 1
+shot off01
+frames 3
+peek 535b30 1
+shot off02
+frames 3
+peek 535b30 1
+shot off03
+frames 3
+peek 535b30 1
+shot off04
+frames 3
+peek 535b30 1
+shot off05
+frames 3
+peek 535b30 1
+shot off06
+frames 3
+peek 535b30 1
+shot off07
+frames 3
+peek 535b30 1
+shot off08
+frames 3
+peek 535b30 1
+shot off09
+frames 3
+peek 535b30 1
+shot off10
+frames 3
+peek 535b30 1
+shot off11
+frames 3
+peek 535b30 1
+shot off12
+frames 3
+peek 535b30 1
+shot off13
+frames 3
+peek 535b30 1
+shot off14
+frames 3
+peek 535b30 1
+shot off15
+frames 3
+peek 535b30 1
+shot off16
+frames 3
+peek 535b30 1
+shot off17
+frames 3
+peek 535b30 1
+shot off18
+frames 3
+peek 535b30 1
+shot off19
+frames 3
+peek 535b30 1
+shot off20
+frames 3
+peek 535b30 1
+shot off21
+frames 3
+peek 535b30 1
+shot off22
+frames 3
+peek 535b30 1
+shot off23
+frames 3
+peek 535b30 1
+shot off24
+frames 3
+peek 535b30 1
+shot off25
+frames 3
+peek 535b30 1
+shot off26
+frames 3
+peek 535b30 1
+shot off27
+frames 3
+peek 535b30 1
+shot off28
+frames 3
+peek 535b30 1
+shot off29
+frames 3
+peek 535b30 1
+shot off30
+frames 3
+peek 535b30 1
+shot off31
+frames 3
+peek 535b30 1
+shot off32
+frames 3
+peek 535b30 1
+shot off33
+frames 3
+peek 535b30 1
+shot off34
+frames 3
+peek 535b30 1
+shot off35
+frames 3
+peek 535b30 1
+shot off36
+frames 3
+peek 535b30 1
+shot off37
+frames 3
+peek 535b30 1
+shot off38
+frames 3
+peek 535b30 1
+shot off39
+frames 3
+peek 535b30 1
+shot off40
+frames 3
+peek 535b30 1
+shot off41
+frames 3
+peek 535b30 1
+shot off42
+frames 3
+peek 535b30 1
+shot off43
+frames 3
+peek 535b30 1
+shot off44
+frames 3
+peek 535b30 1
+shot off45
+frames 3
+peek 535b30 1
+shot off46
+frames 3
+peek 535b30 1
+shot off47
+frames 3
+peek 535b30 1
+shot off48
+frames 3
+peek 535b30 1
+shot off49
+frames 3
+peek 535b30 1
+shot off50
+frames 3
+peek 535b30 1
+shot off51
+frames 3
+peek 535b30 1
+shot off52
+frames 3
+peek 535b30 1
+shot off53
+frames 3
+peek 535b30 1
+shot off54
+frames 3
+peek 535b30 1
+shot off55
+frames 3
+peek 535b30 1
+shot off56
+frames 3
+peek 535b30 1
+shot off57
+frames 3
+peek 535b30 1
+shot off58
+frames 3
+peek 535b30 1
+shot off59
+quit

@@ -18,6 +18,7 @@ namespace {
 
 constexpr int kHuman = 0;
 constexpr float kTurn = 6.2831853f / 256;
+constexpr float kCell = 200;
 // Heights over the seat of the weapon, where shots leave it (chain_gun_level, guided_rocket_level, laser_level).
 constexpr float kGunLevel = 55, kRocketLevel = 100, kLaserLevel = 37;
 constexpr float kGunAhead = 103, kGunSide = 112, kGunSize = 120;  // chain_gun_displacement, _width, _size
@@ -334,6 +335,32 @@ std::vector<Lamp> Mission::wave_lamps() const {
         out.push_back({wave.x, wave.y, wave.height, 255, 0, 0, range * range, 0.5625f * range * range});
     }
     return out;
+}
+
+// rr_soft.exe 0x4eb660: green light over the middle of the cell, on the ground and on what stands about it.
+void Mission::light_switches(std::vector<Flash>& floor, std::vector<Lamp>& lamps) const {
+    if (!world_) return;
+    for (const Glow& glow : world_->glows()) {
+        const float shine = std::sin(glow.phase * kTurn);
+        const long other = std::lrint(144 * shine), green = std::lrint(255 * shine);
+        if (green <= 0) continue;
+        const float x = glow.at.x * kCell + kCell / 2, y = glow.at.y * kCell + kCell / 2;
+        floor.push_back({x, y, static_cast<uint32_t>(other << 16 | green << 8 | other)});
+        const float range2 = switch_.range * switch_.range;
+        lamps.push_back({x, y, -switch_.level, 144 * shine, 255 * shine, 144 * shine, range2, 0.5625f * range2});
+    }
+}
+
+// rr_soft.exe 0x4eb580: effect/sw-glow beside the middle of the cell, ORed into the picture at full strength as long
+// as the glow shows at all: its alpha stays 255 while the light fades.
+void Mission::draw_switches(const View& view) {
+    if (!world_) return;
+    for (const Glow& glow : world_->glows()) {
+        if (std::lrint(255 * std::sin(glow.phase * kTurn)) <= 0) continue;
+        const float x = glow.at.x * kCell + kCell / 2, y = glow.at.y * kCell + kCell / 2;
+        put(switch_glow_.model, 0, x + switch_.dx, y + switch_.dy, height_at(x, y) - switch_.level,
+            switch_.turn * kTurn, 0xFFFFFF, true, camera_, view, false, &switch_glow_.glows[15]);
+    }
 }
 
 // rr_soft.exe 0x49ec50: a flat ring about the base, as wide as the reach of the wave, ORed into the picture and fading

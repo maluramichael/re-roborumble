@@ -240,6 +240,21 @@ struct Gate {
     int frame = 0, frames = 1, open_frame = 0, shut_frame = 0;  // of the animation of the doors
 };
 
+// A floor switch cell of the .trg and the green glows that presses have lit over it (rr_soft.exe 0x4ea9a0, 0x4eb660).
+// A glow is its place on a sine, in 256ths of a turn: it rises to the top while the switch is held and runs on to the
+// end once it is let go.
+struct Plate {
+    Tile at{};
+    bool held = false;
+    int cap = 0x40;  // where its glows stop
+    std::vector<int> glows{};
+};
+
+struct Glow {
+    Tile at;
+    int phase;
+};
+
 // Oil on the 3 x 3 cells around a point. That of the weapon bonus is the strong one.
 struct Puddle {
     float x, y;
@@ -335,6 +350,8 @@ public:
     // The cells of the map with the robots on them.
     const Grid& grid() const { return grid_; }
     const std::vector<Gate>& gates() const { return gates_; }
+    // The glows over the pressed floor switches, with that of the fan switch of mission A5.
+    std::vector<Glow> glows() const;
     // The fans of mission A5: where they stand, how hard they blow (0 to blower_max_speed) and the ticks they have run.
     const std::vector<Tile>& fans() const { return fans_; }
     int wind() const { return wind_; }
@@ -447,7 +464,10 @@ private:
     std::vector<int> occupant_;  // per cell the robot on it, -1 without
     std::vector<Robot> robots_;
     std::vector<Gate> gates_;
-    uint32_t weapons_ = 0, legs_ = 0;  // a bit per part the mission offers
+    static constexpr Tile kFanSwitch{22, 33};  // of mission A5 (0x4f86a0)
+    std::vector<Plate> plates_;
+    int glow_speed_ = 4, fan_glow_speed_ = 20, fan_glow_ = 0;  // adjust.ini: switch_glow_*_speed
+    uint32_t weapons_ = 0, legs_ = 0;                          // a bit per part the mission offers
     std::pair<int, int> choice_{-1, -1};
     uint32_t random_ = 0;  // the random number of the game logic
 

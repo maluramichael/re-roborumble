@@ -869,13 +869,21 @@ Vermutet, angenähert oder offen:
 
 ## Tore und Bodenschalter (aus `rr_soft.exe` GOG 1.08 gelesen)
 
-Umgesetzt in `engine/game/gates.cpp` (ROB-5459).
+Umgesetzt in `engine/game/gates.cpp` (ROB-5459), das Leuchten dazu in `engine/game/effects.cpp` (ROB-5546).
 
 - Die Schalter stehen in der `.trg` der Karte, jeder nennt die Zelle seines Hindernisses. Mehrere Schalter können dasselbe Tor öffnen (`0x4eacf0` verknüpft, `0x4ea9a0` drückt).
 - Die Türzelle liegt je nach Drehung des Hindernisses zwei Zellen daneben: (2, 0), (0, 2), (-2, 0), (0, -2). Zu trägt sie die Zellbits `0x8800021` (`H` der Maske).
 - Ein Tor ist offen, solange ein Robo auf einem seiner Schalter steht, und danach noch 100 Takte. Der Weg ist sofort frei oder zu, die Flügel laufen hinterher (`0x4a9550`, `0x4a9340`, Zustände zu, öffnet, offen, schließt; Endbilder `frame1`/`frame2` aus `obstcls.ini`).
 - Ein zufallendes Tor zerquetscht den Robo in der Türzelle (10000 Schaden, zählt für niemanden).
 - **Nicht nachgebaut:** Schalter vom Typ 1, die einrasten. Keine bisher gebaute Mission hat einen.
+
+**Leuchten eines gedrückten Schalters** (`0x4ea9a0`, `0x4eb474`, Vtable `0x534c30`, am Orakel verglichen mit `scenarios/switch.txt`):
+
+- Jede Schalterzelle ist eine eigene Gruppe (`0x4eacf0`). Jedes Betreten legt ein neues Leuchten an und setzt die Obergrenze aller Leuchten der Zelle auf `0x40`, jedes Verlassen auf `0x80`.
+- Der Stand eines Leuchtens wächst je Takt um `switch_glow_update_speed` (4) bis zur Obergrenze, bei `0x80` verschwindet es (`0x4eb660`). Seine Helligkeit ist der Sinus davon (256 ist ein Kreis): gedrückt steht es nach 16 Takten auf dem Höchstwert, nach dem Verlassen ist es 16 Takte später weg.
+- Licht: (144, 255, 144) mal Sinus als Bodenfleck (`0x4eb730`) und als Lampe über der Zellmitte, `-switch_glow_level` (30) hoch, Reichweite `switch_glow_range` (700), voll bis drei Viertel davon.
+- Netz: `effect/sw-glow.msh` im Maßstab `switch_load_scale`, um `switch_dx`/`switch_dy` (103, -100) neben der Zellmitte, `switch_angle` (64) gedreht, 30 über dem Boden, mit dem Bild verodert (`0x4eb580`). Es steht **immer in voller Stärke** da, solange der Sinus nicht 0 ist: der Zeichenaufruf hat Alpha 255, die Farbe spielt beim Verodern keine Rolle (am Orakel mit gedeckelter Obergrenze gesehen).
+- Der Ventilator-Schalter von Mission 5 hat dasselbe Netz und Licht (`0x4eb060`, Vtable `0x534c00`), sein Stand geht aber um `switch_glow_add_speed` (20) je Takt zwischen 0 und `0x40` (`0x4f90e0`).
 
 ## Mission 4: Konvoi und Mine Spreader (aus `rr_soft.exe` GOG 1.08 gelesen)
 
@@ -1006,8 +1014,6 @@ Umgesetzt in `engine/game/hazards.cpp`, `ai.cpp`, `combat.cpp`, `mission.cpp` un
 **Mit dem Autopiloten** (`autopilot_wins_the_ninth_and_tenth_missions`, nur Maus und Tastatur, aus dem Spielstand nach Mission 8): vor Mission 7 kauft er beim Professor zwei Basisverbesserungen, vor Mission 9 vier weitere. In Mission 9 halten Ölwerfer und Raketenwerfer im Wechsel acht Posten rund um die eigene Basis und ziehen ab sechzehn Robos zum Rechner. Das gewinnt nur etwa jeden fünfzehnten Versuch (gemessen 6 von 99), darum lädt er nach einer Niederlage den Spielstand neu, höchstens 100 Mal. Mission 10 gewinnen Raketenwerfer auf Amphibien, die geradeaus durchs tiefe Wasser gehen.
 
 **Vergleich** (`scenarios/mission9.txt`, 2026-12-20, `m9-start`, `m9-computer`, `m10-start`, `m10-computer`, `m10-field` gegen die gleichnamigen Bilder aus `missions_9_and_10_draw_their_views` und `mission_10_draws_a_force_field_and_what_floats`): am Start weichen 8,4 und 8,9 % der Bildpunkte ab (Strudel in anderer Phase, Hinweiszeile), später 10,7 und 20,9 %, weil der Rechner würfelt und die Spieltakte beider Läufe nicht gleich laufen. Den Strahl zeigt das Original zwischen zwei gebauten Robos, die Engine in einer gestellten Aufstellung, verglichen nach Augenmaß: Farbe, Textur, Ansatz an den Köpfen passen. Beide Renderer liefern dieselben Bilder.
-
-**Nicht nachgebaut:** das grüne Leuchten eines gedrückten Bodenschalters (`switch_glow_*` in `adjust.ini`), am Orakel in Mission 10 gesehen; es fehlt seit Mission 4.
 
 ## Scheinwerfer (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen, ROB-5531)
 

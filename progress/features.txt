@@ -150,8 +150,8 @@ Alien bonuses | Intelligence | a_robot_takes_the_bonus_of_its_cell
 
 Terrain | Water | legs_wade_as_deep_as_their_max_water_level,hovercraft_and_amphibian_cross_deep_water_unharmed
 Terrain | Acid | deep_acid_hurts_and_flat_acid_does_not
-Terrain | Fans | the_fans_blow_while_a_robot_stands_on_the_switch,autopilot_wins_the_fifth_mission
-Terrain | Gates on floor switches | a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes,mission_4_draws_its_gates,briefing_keeps_the_doors_of_the_gates
+Terrain | Fans | the_fans_blow_while_a_robot_stands_on_the_switch,autopilot_wins_the_fifth_mission,the_fan_switch_glows
+Terrain | Gates on floor switches | a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes,mission_4_draws_its_gates,briefing_keeps_the_doors_of_the_gates,a_pressed_floor_switch_glows,a_pressed_floor_switch_glows_green
 Terrain | Rail vehicles and trains | -
 Terrain | Tunnels | a_tunnel_of_red_star_8_is_walked_through_between_its_walls
 Terrain | Pipes | -

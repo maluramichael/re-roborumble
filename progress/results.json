@@ -17,6 +17,8 @@
   "a_magnet_throws_what_it_hits",
   "a_mine_destroys_a_robot_in_time_or_with_the_next_hit",
   "a_mine_on_a_base_goes_off_in_time",
+  "a_pressed_floor_switch_glows",
+  "a_pressed_floor_switch_glows_green",
   "a_pulse_goes_through_the_robots",
   "a_robot_of_red_star_9_runs_from_more_than_three",
   "a_robot_takes_the_bonus_of_its_cell",
@@ -158,6 +160,7 @@
   "the_convoy_of_red_star_4_reaches_the_tunnel",
   "the_defense_bonus_takes_a_fifth_of_the_damage",
   "the_escort_of_red_star_4_walks_on_spider_legs",
+  "the_fan_switch_glows",
   "the_fans_blow_while_a_robot_stands_on_the_switch",
   "the_fire_rate_booster_reloads_in_seven_tenths",
   "the_jet_pack_has_no_limit_but_its_mask",
@@ -600,6 +603,14 @@
    1
   ],
   "camera spot-m8-start h 128.000000 p -35.000000 x 3900.000000 y 3900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera switch-let-go h 128.000000 p -35.000000 x 1500.000000 y 4300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera switch-lit h 128.000000 p -35.000000 x 1500.000000 y 4300.000000 z -1484.333374": [
    1,
    1
   ],

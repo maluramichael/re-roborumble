@@ -280,6 +280,43 @@ RE_TEST_DATA(mission_4_draws_its_gates) {
     pair.shot("m4-base");
 }
 
+// A robot on the switch in front of the second gate of mission A4: green mesh, light and floor spot, and dark again
+// once it has walked off. The ring was compared with tools/oracle/scenarios/switch.txt.
+RE_TEST_DATA(a_pressed_floor_switch_glows_green) {
+    Pair pair(game_dir, 4);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    look_at(pair, 7 * 200.0f + 100, 21 * 200.0f + 100);
+    pair.run({}, 1);
+    // The strongly green pixels about the middle of the picture, clear of the vortex of the own base.
+    const auto green = [&] {
+        const rr::Image seen = Pair::picture(*pair.software, *pair.soft);
+        int count = 0;
+        for (int row = 170; row < 300; ++row)
+            for (int col = 250; col < 390; ++col) {
+                const uint32_t p = seen.pixels[row * 640 + col];
+                const int r = p >> 16 & 255, g = p >> 8 & 255, b = p & 255;
+                count += g > 120 && g > r + 40 && g > b + 40;
+            }
+        return count;
+    };
+    const int dark = green();
+    std::vector<size_t> holders;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+        holders.push_back(m->world()->place(0, 0, 0, {7, 21}));
+    pair.run({}, 170);  // past the glow a new robot appears in
+    pair.shot("switch-lit");
+    const int lit = green();
+    check(lit > dark + 1500, "green " + std::to_string(dark) + " to " + std::to_string(lit));
+    size_t i = 0;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+        check(m->world()->move(holders[i++], {7, 18}), "it walks off");
+    pair.run({}, 500);
+    pair.shot("switch-let-go");
+    check(pair.software->world()->glows().empty(), "no glow left");
+    check(green() < dark + 300, "green " + std::to_string(green()) + " again");
+}
+
 // As tools/oracle/scenarios/mission5.txt: the start of missions 5 and 6 and one later view of each.
 RE_TEST_DATA(missions_5_and_6_draw_their_views) {
     for (const auto& [level, x, y, name] : {std::tuple{5, 590, 67, "m5-fans"}, std::tuple{6, 598, 55, "m6-enemies"}}) {

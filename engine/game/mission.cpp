@@ -311,6 +311,10 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         load_commands(paks);
         load_shop(paks);
         load_effects(paks);
+        // rr_soft.exe 0x40dfxx loads the mesh at switch_load_scale, 0x4eb760 reads the rest.
+        switch_glow_ = load_part(paks, "effect/sw-glow", "effect/sw-glow.msa", value(v, "switch_load_scale"));
+        switch_ = {value(v, "switch_dx"), value(v, "switch_dy"), value(v, "switch_glow_level"),
+                   value(v, "switch_angle"), value(v, "switch_glow_range")};
         // The original loads the ring at a tenth and draws it with the texture it has bound, the third one (0x49ec50).
         wave_ = load_animated(paks, "effect/disturb", "effect/disturb.msa", 0.1f, 15);
         const Image ring = decode_3df(paks.read("txt/disturb3.3df"));
@@ -562,6 +566,7 @@ void Mission::draw(float x, float y, float scale) {
     std::vector<Lamp> side = wave_lamps(), spot_side;
     spot_floor_.clear();
     spot_lights(scene_, frames_, spot_floor_, spot_side);
+    light_switches(spot_floor_, spot_side);
     floor.insert(floor.end(), spot_floor_.begin(), spot_floor_.end());
     side.insert(side.end(), spot_side.begin(), spot_side.end());
     draw_scene(scene_, camera_, view, renderer_, floor, side);
@@ -584,6 +589,7 @@ void Mission::draw(float x, float y, float scale) {
         put(diamonds_[i], frames_, base.x, base.y, -diamond_z_, turn, 0xFFFFFF, true, camera_, view);
     }
     draw_waves(view);
+    draw_switches(view);
     draw_effects(view);
     lamps_.clear();
     if (hud_) {
