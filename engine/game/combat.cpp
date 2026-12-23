@@ -310,8 +310,7 @@ void World::fight(int robot) {
     if (r.siege >= 0) {
         // The code of mission A7 calls a robot off the base for one it sees, so it keeps looking there.
         // So does that of A9 and A10.
-        if ((level_ == 7 || level_ == 9 || level_ == 10 || level_ == 13 || level_ == 14) && r.player != kHuman)
-            look(r);
+        if ((level_ == 7 || level_ == 9 || level_ == 10 || level_ == 13 || level_ == 14) && r.player != kHuman) look(r);
         const Tile at = bases_[r.siege].at;
         const float x = at.x * kCell + 100, y = at.y * kCell + 100;
         r.aim = -1;
@@ -803,8 +802,7 @@ void World::detonate(int robot) {
     const int owner = r.player;
     r.shot_at = ticks_;
     ++fired_[owner];
-    waves_.push_back(
-        {owner, x, y, kNukeGrows, false, kNukeLevel, wave_start_, kNukeEnd, Wave::kNuke, 0x40FFFF});
+    waves_.push_back({owner, x, y, kNukeGrows, false, kNukeLevel, wave_start_, kNukeEnd, Wave::kNuke, 0x40FFFF});
     const auto within = [&](float to_x, float to_y) { return square(x, y, to_x, to_y) < kNukeRange * kNukeRange; };
     for (int i = 0; i < kPlayers; ++i) {
         const float base_x = bases_[i].at.x * kCell + 100, base_y = bases_[i].at.y * kCell + 100;
@@ -827,8 +825,8 @@ void World::disturb(int robot) {
             colour = 0xFFFF00;
     float speed = 1;
     for (int i = 0; i < kRings; ++i, speed *= kRingSlower)
-        waves_.push_back({r.player, r.x, r.y, speed, false, kRingLevel, wave_start_, kRingEnd, Wave::kDisturber,
-                          colour, i * kRingDelay});
+        waves_.push_back({r.player, r.x, r.y, speed, false, kRingLevel, wave_start_, kRingEnd, Wave::kDisturber, colour,
+                          i * kRingDelay});
 }
 
 // rr_soft.exe 0x49f330: a ring of a disturber that is full grown. Bases of others within reach take a little damage;

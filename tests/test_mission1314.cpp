@@ -1,5 +1,5 @@
-// What Red Star 13 and 14 bring: the rail cars and their switches, the nuke, the disturber, the snail and the propeller,
-// and the computers of the two missions.
+// What Red Star 13 and 14 bring: the rail cars and their switches, the nuke, the disturber, the snail and the
+// propeller, and the computers of the two missions.
 #include <algorithm>
 #include <cmath>
 #include <string>

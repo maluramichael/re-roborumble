@@ -61,9 +61,9 @@ constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2
 constexpr float kBurstHalf = 60 * kReach;                // a fire ball of size 60 (0x4620b4)
 constexpr float kHitSpread = 100;                        // how far beside the robot hit its burst may be (0x489fa0)
 // What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
-constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
-                                       nullptr,    "nuke",     "wb-laser", "wb-pulse", "wb-erasr", "buzzer",
-                                       nullptr,    "disturb"};
+constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat", "wa-mine2", "wa-oiler",
+                                       "magnetic", nullptr,    "nuke",    "wb-laser", "wb-pulse",
+                                       "wb-erasr", "buzzer",   nullptr,   "disturb"};
 constexpr int kBurstFrameTicks = 3;
 constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
 constexpr float kBoomRange = 1000;  // explosion_light_range

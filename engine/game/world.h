@@ -244,7 +244,7 @@ struct Track {
     std::array<float, 2> from, to;  // the ends at t = 0 and t = 1; of a curve `from` is its centre
     int turn = 0;                   // of the object, 0 to 3
     bool curved = false;
-    float pace = 1;               // the short straight piece is run four times as fast
+    float pace = 1;                // the short straight piece is run four times as fast
     int next = -1, previous = -1;  // beyond t = 1 and t = 0, -1 where the car turns back
 };
 
@@ -361,9 +361,7 @@ public:
     const std::vector<Puddle>& puddles() const { return puddles_; }
     const std::vector<Wave>& waves() const { return waves_; }
     // What is left of a wave, 1 as it starts and 0 at its end (the alpha of rr_soft.exe 0x49e870).
-    float left_of(const Wave& wave) const {
-        return std::max(0.0f, (wave.end - wave.scale) / (wave.end - wave_start_));
-    }
+    float left_of(const Wave& wave) const { return std::max(0.0f, (wave.end - wave.scale) / (wave.end - wave_start_)); }
     const std::vector<Car>& cars() const { return cars_; }
     float car_speed() const { return car_speed_; }  // in pieces of track a tick
     const std::vector<Field>& fields() const { return fields_; }
@@ -499,7 +497,7 @@ private:
     float car_speed_ = 0, car_min_ = 0, car_max_ = 0;  // adjust.ini: taran_speed, a13_taran_*
     int eraser_wait_ = 0;                              // thinks until mission 13 builds an eraser again
     int booster_ = kSpeedBooster;                      // of the last robot the computer of mission 14 drew
-    int recharge_speed_ = 0, recharge_timeout_ = 0;  // of a base left alone
+    int recharge_speed_ = 0, recharge_timeout_ = 0;    // of a base left alone
     int full_energy_ = 0, base_radius_ = 0, blow_power_ = 0, wave_power_ = 0, wave_width_ = 0;
     float wave_start_ = 0, wave_end_ = 0, wave_unit_ = 0;  // unit: world units of the ring per scale
     std::array<float, kParts> walk_speed_{};

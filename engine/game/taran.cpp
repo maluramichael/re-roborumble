@@ -88,8 +88,8 @@ void World::load_track(const Map& map, const std::vector<uint8_t>& adjust_ini) {
         const std::array<float, 2> middle{(start.x + 0.5f) * kCell, (start.y + 0.5f) * kCell};
         for (int i = 0; i < static_cast<int>(track_.size()); ++i) {
             const Track& piece = track_[i];
-            if (piece.curved || std::fabs(apart(piece.from, middle) + apart(middle, piece.to) -
-                                          apart(piece.from, piece.to)) > 1)
+            if (piece.curved ||
+                std::fabs(apart(piece.from, middle) + apart(middle, piece.to) - apart(piece.from, piece.to)) > 1)
                 continue;
             Car car;
             car.piece = i;

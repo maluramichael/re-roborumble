@@ -787,7 +787,6 @@ void World::patrol(int robot) {
     if (cell_of(r) == to) ++r.patrol;
 }
 
-
 // Mission 13 (0x4fd610). The cars run the faster the more of its switches are held, by whomever (0x4fedd0). While the
 // base of the human stands the computer keeps four disturbers on their rounds and four erasers on the switches, and
 // sends teleporters with other heads on long walks before they attack. Then all attack whom they see.
