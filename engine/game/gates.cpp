@@ -158,7 +158,8 @@ void World::work_alien_switches() {
         const Tile at{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
         for (int k = 0; k < 10; ++k)
             if (at == Tile{kGroups[k / 5].x + kPlus[k % 5].x, kGroups[k / 5].y + kPlus[k % 5].y}) on[k] = &r;
-        if (shield_ && at.x >= 47 && at.x <= 51 && at.y >= 54 && at.y <= 58) hurt(static_cast<int>(i), 0x181cd, robots_.size());
+        if (shield_ && at.x >= 47 && at.x <= 51 && at.y >= 54 && at.y <= 58)
+            hurt(static_cast<int>(i), 0x181cd, robots_.size());
     }
     for (int group = 0; group < 2; ++group) {
         const Robot* middle = on[group * 5 + 2];

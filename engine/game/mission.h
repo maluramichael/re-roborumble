@@ -334,7 +334,7 @@ private:
     Animated beam_;
     float beam_stretch_ = 0, beam_shift_ = 0;
     std::array<float, 3> beam_levels_{};
-    Part car_;          // effect/taran.msh
+    Part car_;  // effect/taran.msh
     struct {
         float dx = 0, dy = 0, level = 0, turn = 0, range = 0;  // adjust.ini: switch_*
     } switch_;
