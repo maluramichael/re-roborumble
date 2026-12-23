@@ -290,8 +290,9 @@ void World::red_star_10() {
 // Mission A11 (0x4fc8d0): three computer players without start robots build cubes with a pulse gun or a buzzer and the
 // range booster, the next one a11_release_timeout thinks after the last is in the production. A cube walks by the
 // switch of a gate and waits before it; one of each player and then a second one go on to unfold near the base of the
-// human and attack it. Lost with the base. patrol: -1 new, 0 and 1 to the switch, 2 waiting, 3 and 6 on the way, 4 and
-// 7 unfolding, 5 and 8 attacking.
+// human and attack it. Lost with the base.
+//
+// patrol: -1 new, 0 and 1 to the switch, 2 waiting, 3 and 6 on the way, 4 and 7 unfolding, 5 and 8 attacking.
 void World::red_star_11() {
     if (!bases_[kHuman].standing) return decide(Outcome::kLost);
     for (int player = 1; player < kPlayers; ++player) {

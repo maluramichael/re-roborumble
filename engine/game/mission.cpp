@@ -299,7 +299,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         if (level == 7) weapons.insert(8), legs.insert(8);
         if (level == 9) weapons.insert({8, 9, 10, 11}), legs.insert({8, 11, 12, 13});
         if (level == 10) weapons.insert({8, 9, 10, 11}), legs.insert({11, 13});
-        if (level == 11) legs.insert(kCubeLegs);
+        if (level == 11) weapons.insert({9, 11}), legs.insert(kCubeLegs);
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
