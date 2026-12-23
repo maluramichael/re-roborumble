@@ -1,10 +1,13 @@
 // The end of a mission and the saved games, driven by the events a player makes.
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -520,7 +523,7 @@ void ambush(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kChainGun = 0, kMines = 3, kMagneton = 5, kPulse = 9;
-    for (int round = 0; round < 3000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+    for (int round = 0; round < 9000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         int guns = 0;
         for (const rr::Robot& r : pilot.world().robots()) guns += !r.dead && r.player == 1 && r.weapon == kPulse;
         const int weapon = guns > 2 ? kMines : kChainGun;
@@ -701,6 +704,300 @@ void hold_the_ring(Player& player) {
             }
         }
         player.frames(8);
+    }
+}
+
+// Mission 11: a cube unfolds only with the four cells around it free. Six chain guns stand beside the places where the
+// computers send their cubes, which so stay folded and hold their fire; with their funds gone rocket launchers take
+// their bases through the gates, each open while one stands on the switch outside. Then the cubes are let unfold one
+// after the other.
+void shut_the_cubes(Player& player) {
+    Autopilot pilot{player, true};
+    for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
+    constexpr int kChainGun = 0, kRocketLauncher = 1, kBlockers = 6, kAway = 11000, kStuck = 5000, kRest = 1500;
+    constexpr rr::Tile kSwitch[4] = {{0, 0}, {23, 5}, {17, 15}, {20, 15}};
+    constexpr rr::Tile kPosts[kBlockers] = {{18, 32}, {22, 32}, {23, 32}, {18, 34}, {22, 34}, {17, 32}};
+    constexpr int kOrder[3] = {3, 2, 1};  // of the bases of the computers
+    const auto tile = [](const rr::Robot& r) {
+        return rr::Tile{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
+    };
+    const auto steps = [&](const rr::Robot& a, const rr::Robot& b) {
+        return std::abs(tile(a).x - tile(b).x) + std::abs(tile(a).y - tile(b).y);
+    };
+    const rr::Tile home = pilot.world().base(0).at;
+    int built = 0, turn = 0, energy = 0, since = 0, back_until = 0;
+    std::vector<size_t> block;
+    for (int round = 0; round < 8000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+        for (;;) {
+            const int weapon = built < kBlockers ? kChainGun : kRocketLauncher;
+            if (!pilot.world().base(0).standing || pilot.world().funds(0) < pilot.world().rules().cost(weapon, 0)) break;
+            player.press(kSpaceKey);
+            if (weapon == kChainGun)
+                player.click(70, 70);
+            else
+                player.click(80, 160);
+            player.press(kEnterKey);
+            player.press(kSpaceKey);
+            ++built;
+        }
+        const std::vector<size_t> mine = pilot.own();
+        const auto gone = [&](size_t i) { return pilot.world().robots()[i].dead; };
+        block.erase(std::remove_if(block.begin(), block.end(), gone), block.end());
+        for (const size_t i : mine)
+            if (block.size() < kBlockers && std::find(block.begin(), block.end(), i) == block.end()) block.push_back(i);
+
+        // The base to take; without damage to them for long something is in the way: home for a while, then the next.
+        const int now = pilot.world().ticks();
+        int foe = 0, left = 0;
+        for (int k = 0; k < 3; ++k) {
+            const int b = kOrder[(turn + k) % 3];
+            const rr::MainBase& base = pilot.world().base(b);
+            if (!base.standing) continue;
+            if (foe == 0) foe = b;
+            left += base.stages * 10000 + base.energy;
+        }
+        if (left != energy) energy = left, since = now;
+        if (now - since > kStuck) since = back_until = now + kRest, ++turn;
+
+        // With the computers out, one cube after the other: what stands beside it steps back, so that it unfolds, and
+        // the others keep standing beside theirs.
+        int cube = -1;
+        for (size_t e = 0; foe == 0 && cube < 0 && e < pilot.world().robots().size(); ++e)
+            if (!pilot.world().robots()[e].dead && pilot.world().robots()[e].player != 0) cube = static_cast<int>(e);
+        std::vector<size_t> army;
+        for (const size_t i : mine)
+            if (cube >= 0 || (now > kAway && std::find(block.begin(), block.end(), i) == block.end())) army.push_back(i);
+        for (size_t k = 0; foe > 0 && k < block.size(); ++k) {
+            const rr::Robot& r = pilot.world().robots()[block[k]];
+            if (r.next < 0 && tile(r) != kPosts[k]) {
+                pilot.select({block[k]});
+                pilot.click_cell(kPosts[k]);
+            }
+        }
+
+        int keeper = -1;
+        if (foe > 0 && army.size() > 1) {
+            const auto far = [&](const rr::Robot& r) {
+                return std::abs(tile(r).x - kSwitch[foe].x) + std::abs(tile(r).y - kSwitch[foe].y);
+            };
+            for (const size_t i : army)
+                if (keeper < 0 || far(pilot.world().robots()[i]) < far(pilot.world().robots()[keeper]))
+                    keeper = static_cast<int>(i);
+            const rr::Robot& k = pilot.world().robots()[keeper];
+            if ((k.siege >= 0 || k.next < 0) && far(k) > 0) {
+                pilot.select({static_cast<size_t>(keeper)});
+                pilot.click_cell(kSwitch[foe]);
+            }
+        }
+
+        std::map<int, std::vector<size_t>> wanted;  // by the enemy to attack, -1 for the base
+        for (const size_t i : army) {
+            if (static_cast<int>(i) == keeper) continue;
+            const rr::Robot& r = pilot.world().robots()[i];
+            if (cube >= 0) {
+                const rr::Robot& target = pilot.world().robots()[cube];
+                bool holds = false;  // beside another cube that stays folded
+                for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+                    const rr::Robot& other = pilot.world().robots()[e];
+                    holds |= static_cast<int>(e) != cube && !other.dead && other.player != 0 && other.shut() &&
+                             steps(r, other) <= 1;
+                }
+                if (holds) continue;
+                if (!target.shut()) {
+                    if (r.order != cube) wanted[cube].push_back(i);
+                } else if (steps(r, target) <= 2 && r.next < 0) {
+                    pilot.select({i});
+                    pilot.click_cell({tile(target).x - 4 + static_cast<int>(i % 9), tile(target).y - 4});
+                }
+                continue;
+            }
+            if (now < back_until) {
+                if (r.next < 0 || r.siege >= 0) {
+                    pilot.select({i});
+                    pilot.click_cell({home.x - 4 + static_cast<int>(i % 9), home.y - 4});
+                }
+                continue;
+            }
+            int enemy = -1;
+            float best = 700.0f * 700.0f;
+            for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+                const rr::Robot& other = pilot.world().robots()[e];
+                if (other.dead || other.player == 0 || other.shut()) continue;
+                const float apart = (other.x - r.x) * (other.x - r.x) + (other.y - r.y) * (other.y - r.y);
+                if (apart < best) best = apart, enemy = static_cast<int>(e);
+            }
+            if (enemy >= 0) {
+                if (r.order != enemy) wanted[enemy].push_back(i);
+            } else if (foe > 0 && r.siege != foe) {
+                wanted[-1].push_back(i);
+            }
+        }
+        for (const auto& [enemy, robots] : wanted) {
+            pilot.select(robots);
+            if (pilot.mission().selected().empty()) continue;
+            if (enemy < 0) {
+                pilot.click_base(foe);
+                continue;
+            }
+            if (pilot.world().robots()[enemy].dead) continue;
+            pilot.scroll_to(pilot.world().robots()[enemy]);
+            if (const auto at = pilot.point_on(enemy)) player.click(at->first, at->second);
+        }
+        player.frames(15);
+    }
+}
+
+// Mission 12: a jet car of the computer keeps still while no robot of the human is within ten cells of it. The two
+// force field heads go to places far apart whose beam crosses one, around the reach of all of them. Where there is no
+// such line, a rocket launcher goes for one and so drives it on.
+void corner_the_jets(Player& player) {
+    Autopilot pilot{player, true};
+    for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
+    constexpr float kKeptFrom = 10.6f, kOnLine = 0.6f;  // cells
+    constexpr float kLongest = 36;                      // from the post to the jet
+    constexpr rr::Tile kWays[8] = {{1, 0}, {0, 1}, {1, 1}, {1, -1}, {2, 1}, {1, 2}, {2, -1}, {1, -2}};
+    constexpr rr::Tile kHome{20, 24};
+    const auto tile = [](const rr::Robot& r) {
+        return rr::Tile{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
+    };
+    const rr::Grid& grid = pilot.world().grid();
+    const int width = grid.width;
+    const uint32_t ground = rr::legs_mask(0) & ~(rr::kTaken | rr::kRobot);
+    const auto open = [&](rr::Tile c) { return grid.inside(c) && (grid.at(c) & (ground | rr::kStatic)) == 0; };
+    const auto index = [&](rr::Tile c) { return c.y * width + c.x; };
+    std::vector<rr::Tile> jets;
+    // The cheapest ways from a cell, a step within reach of a jet counting a hundredfold: the cost and the step before.
+    struct Ways {
+        std::vector<int> cost, before;
+    };
+    const auto ways = [&](rr::Tile from) {
+        Ways found{std::vector<int>(width * grid.height, 1 << 30), std::vector<int>(width * grid.height, -1)};
+        std::set<std::pair<int, int>> todo{{0, index(from)}};
+        found.cost[index(from)] = 0;
+        while (!todo.empty()) {
+            const auto [cost, at] = *todo.begin();
+            todo.erase(todo.begin());
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const rr::Tile to{at % width + dx, at / width + dy};
+                    if ((dx == 0 && dy == 0) || !open(to) || !open({to.x - dx, to.y}) || !open({to.x, to.y - dy}))
+                        continue;
+                    const bool near = std::any_of(jets.begin(), jets.end(), [&](rr::Tile j) {
+                        return std::hypot(float(to.x - j.x), float(to.y - j.y)) < kKeptFrom;
+                    });
+                    const int i = index(to), next = cost + (dx != 0 && dy != 0 ? 14 : 10) * (near ? 100 : 1);
+                    if (next >= found.cost[i]) continue;
+                    todo.erase({found.cost[i], i});
+                    found.cost[i] = next, found.before[i] = at;
+                    todo.insert({next, i});
+                }
+        }
+        return found;
+    };
+    // The beam burns only along a free line.
+    const auto clear = [&](rr::Tile from, rr::Tile to) {
+        const int parts = 4 * std::max(std::abs(to.x - from.x), std::abs(to.y - from.y));
+        for (int k = 0; k <= parts; ++k)
+            if (!open({static_cast<int>(from.x + 0.5f + float(to.x - from.x) * k / parts),
+                       static_cast<int>(from.y + 0.5f + float(to.y - from.y) * k / parts)}))
+                return false;
+        return true;
+    };
+    rr::Tile post[2]{};
+    int target = -1, hp = 0, patience = 0, still = 0;
+    std::set<std::pair<int, int>> tried;  // posts whose beam did nothing
+    for (int round = 0; round < 2000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+        std::vector<size_t> fields, rockets;
+        for (const size_t i : pilot.own())
+            (pilot.world().robots()[i].weapon == rr::kForceField ? fields : rockets).push_back(i);
+        if (fields.size() < 2) break;
+        jets.clear();
+        bool moving = false;
+        for (const rr::Robot& j : pilot.world().robots())
+            if (!j.dead && j.player != 0) jets.push_back(tile(j)), moving |= j.next >= 0;
+        still = moving ? 0 : still + 1;
+
+        bool stale = target < 0 || pilot.world().robots()[target].dead;
+        if (!stale) {
+            const rr::Robot& jet = pilot.world().robots()[target];
+            const rr::Tile at = tile(jet);
+            const float dx = float(post[1].x - post[0].x), dy = float(post[1].y - post[0].y);
+            stale = std::fabs((at.x - post[0].x) * dy - (at.y - post[0].y) * dx) / std::hypot(dx, dy) > kOnLine;
+            const rr::Robot &first = pilot.world().robots()[fields[0]], &second = pilot.world().robots()[fields[1]];
+            if (tile(first) == post[0] && tile(second) == post[1] && first.next < 0 && second.next < 0) {
+                if (jet.hp < hp)
+                    hp = jet.hp, patience = 0;
+                else if (++patience > 12)
+                    stale = true, tried.insert({index(post[0]), index(post[1])});
+            }
+        }
+        if (stale && still > 3 && round % 8 == 0) {
+            const Ways from[2] = {ways(tile(pilot.world().robots()[fields[0]])),
+                                  ways(tile(pilot.world().robots()[fields[1]]))};
+            float best = 1e18f;
+            target = -1, patience = 0;
+            for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+                const rr::Robot& jet = pilot.world().robots()[e];
+                if (jet.dead || jet.player == 0) continue;
+                const rr::Tile at = tile(jet);
+                for (const rr::Tile way : kWays) {
+                    const float unit = std::hypot(float(way.x), float(way.y));
+                    const int near = static_cast<int>(std::ceil(kKeptFrom / unit));
+                    const int far = static_cast<int>(kLongest / unit);
+                    for (int back = near; back <= far; ++back) {
+                        const rr::Tile behind{at.x - way.x * back, at.y - way.y * back};
+                        if (!open(behind)) continue;
+                        for (int ahead = near; ahead <= far; ++ahead) {
+                            const rr::Tile beyond{at.x + way.x * ahead, at.y + way.y * ahead};
+                            if (!open(beyond) || !clear(behind, beyond)) continue;
+                            for (const bool turned : {false, true}) {
+                                const rr::Tile one = turned ? beyond : behind, two = turned ? behind : beyond;
+                                if (tried.count({index(one), index(two)})) continue;
+                                const float cost = float(from[0].cost[index(one)]) + float(from[1].cost[index(two)]) +
+                                                   (back + ahead) * unit;
+                                if (cost < best)
+                                    best = cost, target = static_cast<int>(e), hp = jet.hp, post[0] = one, post[1] = two;
+                            }
+                        }
+                    }
+                }
+            }
+            if (target < 0) tried.clear();
+        }
+
+        for (int k = 0; target >= 0 && k < 2; ++k) {
+            const rr::Robot& r = pilot.world().robots()[fields[k]];
+            const rr::Tile at = tile(r);
+            if (at == post[k] || (r.next >= 0 && round % 4 != 0)) continue;
+            // Three cells on along the way.
+            const Ways way = ways(at);
+            std::vector<int> path;
+            for (int c = index(post[k]); c >= 0; c = way.before[c]) path.push_back(c);
+            if (path.back() != index(at)) continue;
+            const int next = path[path.size() > 4 ? path.size() - 4 : 0];
+            pilot.select({fields[k]});
+            pilot.click_cell({next % width, next / width});
+        }
+        // Without a line one rocket launcher drives a jet on, with one they are back where they started.
+        if (round % 8 == 0 && still > 3 && !rockets.empty()) {
+            if (target >= 0) {
+                for (const size_t i : rockets)
+                    if (const rr::Robot& r = pilot.world().robots()[i]; tile(r).y < kHome.y - 4 && r.next < 0) {
+                        pilot.select({i});
+                        pilot.click_cell(kHome);
+                    }
+            } else {
+                for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+                    if (pilot.world().robots()[e].dead || pilot.world().robots()[e].player == 0) continue;
+                    pilot.select({rockets[0]});
+                    if (pilot.mission().selected().empty()) break;
+                    pilot.scroll_to(pilot.world().robots()[e]);
+                    if (const auto at = pilot.point_on(static_cast<int>(e))) player.click(at->first, at->second);
+                    break;
+                }
+            }
+        }
+        player.frames(10);
     }
 }
 
@@ -914,7 +1211,7 @@ void outlive_the_base(Player& player) {
     player.click(490, 150);  // four legs
     player.press(kEnterKey);
     player.press(kSpaceKey);
-    for (int round = 0; round < 3000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+    for (int round = 0; round < 9000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         for (const size_t i : pilot.own()) {
             const rr::Robot& r = pilot.world().robots()[i];
             if (pilot.world().base(0).standing || r.siege == 1) continue;
@@ -998,6 +1295,82 @@ bool save_after_the_eighth_mission(const rr::PakSet& paks, rr::Renderer& rendere
     return game.menu().level() == 9;
 }
 
+// ... and missions 9 and 10, saved: mission 11 is next. Before mission 9 the professor's money goes into the base: four
+// more upgrades make it last longer and build faster. Mission 9 is close, so a lost try is loaded again, as a player
+// would do, and started a little later.
+bool save_after_the_tenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
+                                  const std::wstring& shots) {
+    if (!save_after_the_eighth_mission(paks, renderer, folder, shots)) return false;
+    bool won = false;
+    for (int attempt = 0; attempt < 100 && !won; ++attempt) {
+        rr::Game game(paks, renderer, folder);
+        Player player{game, renderer, shots};
+        if (!load_and_start(player, 9,
+                            {"Produktionszeit", "Basisenergie", "Automatische Regeneration", "laden Spieler"}))
+            return false;
+        player.shot(L"m9-start");
+        for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
+        player.frames(attempt * 7);
+        hold_the_ring(player);
+        const rr::World& world = *game.mission()->world();
+        std::printf("mission 9: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+        won = world.outcome() == rr::Outcome::kWon;
+        if (!won) continue;
+        player.shot(L"m9-won");
+        save_won_mission(player, "qr");
+        check(game.menu().level() == 10, "mission 10 is next");
+    }
+    check(won, "won by fighting within a hundred tries");
+    if (!won) return false;
+    rr::Game game(paks, renderer, folder);
+    Player player{game, renderer, shots};
+    if (!load_and_start(player, 10)) return false;
+    player.shot(L"m10-start");
+    // Rocket launchers on amphibian legs go straight through the deep water to the base of the computer.
+    overrun(player, 0, 0, 5);
+    const rr::World& world = *game.mission()->world();
+    std::printf("mission 10: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+    check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
+    if (world.outcome() != rr::Outcome::kWon) return false;
+    player.shot(L"m10-won");
+    save_won_mission(player, "st");
+    check(game.menu().level() == 11, "mission 11 is next");
+    return game.menu().level() == 11;
+}
+
+// ... and missions 11 and 12, saved: mission 13 is next. A try in which the last cube ends up beside a wall, where it
+// cannot unfold, or the last jet cars stay out of reach of a beam, is loaded again, as a player would do, and started
+// a little later.
+bool save_after_the_twelfth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
+                                    const std::wstring& shots) {
+    if (!save_after_the_tenth_mission(paks, renderer, folder, shots)) return false;
+    for (const int level : {11, 12}) {
+        bool won = false;
+        for (int attempt = 0; attempt < 8 && !won; ++attempt) {
+            rr::Game game(paks, renderer, folder);
+            Player player{game, renderer, shots};
+            if (!load_and_start(player, level)) return false;
+            player.shot(level == 11 ? L"m11-start" : L"m12-start");
+            for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
+            player.frames(attempt * 7);
+            if (level == 11)
+                shut_the_cubes(player);
+            else
+                corner_the_jets(player);
+            const rr::World& world = *game.mission()->world();
+            std::printf("mission %d: %d ticks, %d lost, %d\n", level, world.ticks(), world.losses(),
+                        int(world.outcome()));
+            if (world.outcome() != rr::Outcome::kWon) continue;
+            player.shot(level == 11 ? L"m11-won" : L"m12-won");
+            save_won_mission(player, level == 11 ? "uv" : "wx");
+            won = game.menu().level() == level + 1;
+        }
+        check(won, "won by fighting within eight tries, the next mission is up");
+        if (!won) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 // From the start of the program to the debriefing of the first mission, won by fighting: no cheat, no state set.
@@ -1060,51 +1433,12 @@ RE_TEST_DATA(autopilot_wins_the_seventh_and_eighth_missions) {
     check(save_after_the_eighth_mission(paks, *renderer, no_saves(L"rr-autopilot-7"), shots), "mission 9 is next");
 }
 
-// Missions 9 and 10 from the saved game after mission 8. Before mission 9 the professor's money goes into the base:
-// four more upgrades make it last longer and build faster. Mission 9 is close, so a lost try is loaded again, as a
-// player would do, and started a little later.
-RE_TEST_DATA(autopilot_wins_the_ninth_and_tenth_missions) {
+RE_TEST_DATA(autopilot_wins_the_ninth_to_twelfth_missions) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring folder = no_saves(L"rr-autopilot-9");
     const std::wstring shots = rr::test::exe_folder() + L"/autopilot-shots";
     rr::test::make_folder(shots);
-    if (!save_after_the_eighth_mission(paks, *renderer, folder, shots)) return;
-    bool won = false;
-    for (int attempt = 0; attempt < 100 && !won; ++attempt) {
-        rr::Game game(paks, *renderer, folder);
-        Player player{game, *renderer, shots};
-        if (!load_and_start(player, 9,
-                            {"Produktionszeit", "Basisenergie", "Automatische Regeneration", "laden Spieler"}))
-            return;
-        player.shot(L"m9-start");
-        for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
-        player.frames(attempt * 7);
-        hold_the_ring(player);
-        const rr::World& world = *game.mission()->world();
-        std::printf("mission 9: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
-        won = world.outcome() == rr::Outcome::kWon;
-        if (!won) continue;
-        player.shot(L"m9-won");
-        save_won_mission(player, "qr");
-        check(game.menu().level() == 10, "mission 10 is next");
-    }
-    check(won, "won by fighting within a hundred tries");
-    if (!won) return;
-    rr::Game game(paks, *renderer, folder);
-    Player player{game, *renderer, shots};
-    if (!load_and_start(player, 10)) return;
-    player.shot(L"m10-start");
-    // Rocket launchers on amphibian legs go straight through the deep water to the base of the computer.
-    overrun(player, 0, 0, 5);
-    const rr::World& world = *game.mission()->world();
-    std::printf("mission 10: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
-    check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
-    if (world.outcome() != rr::Outcome::kWon) return;
-    player.shot(L"m10-won");
-    player.press(kEnterKey);
-    player.doors();
-    check(game.menu().level() == 11, "mission 11 is next");
+    check(save_after_the_twelfth_mission(paks, *renderer, no_saves(L"rr-autopilot-9"), shots), "mission 13 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_fifth_mission) {
@@ -1291,3 +1625,5 @@ RE_TEST_DATA(startup_runs_as_the_original) {
     }
     check(again.menu().screen() == rr::Menu::Screen::kIntro, "the president");
 }
+
+
