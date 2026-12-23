@@ -142,6 +142,7 @@ RE_TEST_DATA(a_nuke_takes_a_folded_cube_but_not_the_alien_chassis) {
     check(world.move(bomb, base), "at the base");
     for (int i = 0; i < 600 && world.robots()[bomb].fuse != 1; ++i) world.tick();
     const size_t cube = world.place(kComputer, kChainGun, rr::kCubeLegs, {base.x - 1, base.y - 4});
+    check(world.move(cube, {base.x - 1, base.y - 5}), "it has a way, so it stays folded");
     const size_t alien = world.place(kComputer, kChainGun, rr::kAlienLegs, {base.x + 1, base.y - 3});
     for (int i = 0; i < 2 && !world.robots()[bomb].dead; ++i) world.tick();
     check(world.robots()[bomb].dead && world.robots()[cube].morph == rr::kFolded, "gone off, the cube folded");

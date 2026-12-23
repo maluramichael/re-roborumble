@@ -347,9 +347,6 @@ void World::transform(int robot) {
     Robot& r = robots_[robot];
     const int to = r.next < 0 ? 0 : kFolded;
     if (r.legs != kCubeLegs || r.morph == to) return;
-    // A built robot does nothing while it appears (robot+0x3a0, 768 ms).
-    // ponytail: the engine holds only the unfolding back, its other robots act at once.
-    if (r.born > 0 && (ticks_ - r.born) * 80 / 3 < 768) return;
     if (r.morph == kFolded && !r.stepping) {
         const Tile at = tile_of(r);
         for (const Tile d : kSides) {

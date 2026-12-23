@@ -506,6 +506,8 @@ Umgesetzt in `engine/game/mission.cpp`.
 | 64 bis 95 | nur noch diese zweite Lage, `a = 760 - 8t` |
 | ab 96 | der Robo, wie ihn der Boden beleuchtet |
 
+Das Leuchten ist nur Bild (ROB-5977): ein gebauter Robo läuft, feuert und klappt sofort auf. `Robot::tick` (`0x439f80`) fragt den Zeitstempel nicht, die Spiellogik liest ihn nirgends. Der frühe Ausstieg bei `0x439fc5` gilt dem Zähler bei Robo+0x3a0: ein neuer Robo beginnt bei 0 (`0x439c32`), gesetzt wird er beim Einfrieren (`0x493a5a` mit `freeze_timeout`, `0x495cb3` mit `nitro_timeout`, je 600 Takte, Stickstoffgranaten, in der Engine nicht gebaut). Am Orakel gemessen: ein gleich nach dem Bau befehligter 2-Bein-Robo läuft 31 Bilder (516 ms) nach seiner Erzeugung los; ein Würfel (`scenarios/cube.txt`, die Zelle nördlich vorher mit `copy 8a19bc 8a09bc` geräumt) zählt vom ersten Bild an herunter.
+
 Ein eigenes Modell gibt es dabei nicht. Der Zähler bei Robo+0x3a5 gehört zum Würfel-Chassis (siehe „Würfel-Chassis“). Abgewandte Flächen gibt das Original nicht an den Rasterizer, geprüft mit der Flächennormale gegen eine Blickrichtung je Modell. Bei deckendem Zeichnen fällt das nicht auf, beim Verodern schon, deshalb sortiert die Engine sie für diesen Effekt aus.
 
 **Vergleich Erscheinen** (`scenarios/appear.txt` gegen `appear-1` bis `appear-4` aus `tests/test_mission.cpp`, Ausschnitt 88 x 118 um den Robo): Ort, Umriss, Farben und Verlauf stimmen. Bei 213 ms weichen die Pixel im Mittel um 13 von 255 ab (vor ROB-5436, mit gespiegeltem v, um 21). Ohne Versatz und Farbstich; 293, 480 und 720 ms sind seither nicht neu gemessen. Die große Zahl kommt aus der Texelwahl (siehe „Missionsansicht“): beim Verodern mehrerer Lagen ändert jeder andere Texel Bits. Weitere Unterschiede: die Engine zählt in Spieltakten zu 27 ms statt je Bild in Schritten von 8 ms, und die Startrobos aus `.ir` erscheinen ohne den Effekt (die Exe unterscheidet hier nicht, ob man ihn beim Laden je sieht, ist nicht gemessen).
@@ -524,7 +526,7 @@ Unterschiede:
 Belegt (aus `rr_soft.exe` GOG 1.08 gelesen, Zeiten und Bilder am Orakel gemessen):
 
 - **Zähler** bei Robo+0x3a5: 30 gefaltet, 0 offen. Ein neuer Robo beginnt bei 30 (`0x439b2d`).
-- **Auslöser** (`0x44c790`, je Takt): Hat der Robo einen Weg (Wegindex bei Beine+0x6c nicht -1), ist das Ziel 30, sonst 0, und der Zähler geht je Takt um 1 darauf zu. Mit dem Aufklappen beginnt er nur, wenn die vier Zellen oben, unten, links und rechts frei sind. Am Basisrand von A1 bleibt er deshalb gefaltet. Während er erscheint, tut ein Robo nichts.
+- **Auslöser** (`0x44c790`, je Takt): Hat der Robo einen Weg (Wegindex bei Beine+0x6c nicht -1), ist das Ziel 30, sonst 0, und der Zähler geht je Takt um 1 darauf zu. Mit dem Aufklappen beginnt er nur, wenn die vier Zellen oben, unten, links und rechts frei sind. Am Basisrand von A1 bleibt er deshalb gefaltet. Das Erscheinen hält ihn nicht auf: ein neuer Würfel mit Platz klappt schon im Bild seiner Erzeugung auf.
 - **Zellen** (`0x44cce0`, `0x44cac0`): Solange der Zähler nicht 30 ist, belegt er auch die vier Nachbarzellen.
 - **Rollen** (`0x44c990`, `0x44c5e0`): erst bei Zähler 30. Je Zelle 30 Takte gleichmäßig von Mitte zu Mitte, ohne `WalkSpeed` und `TurnSpeed`, danach liegt er `initial_cubek_timeout` = 90 Takte. Das Beinbild ist der Takt des Rollens. Am Ende wirbelt Staub auf (siehe „Staub beim Landen“).
 - **Blickrichtung**: Der Schritt setzt sie sofort, aber von -y aus gezählt (N 0, O 64, S 128, W 192, jede Schräge `0x21`), während Läufer von +x aus zählen. Der Kopf eines Würfels steht deshalb eine Vierteldrehung neben der Rollrichtung.
@@ -539,7 +541,6 @@ Abweichungen der Engine:
 
 - Die Seitenplatten und die vordere Platte des offenen Würfels liegen bis zu 1 Pixel anders als im Original. Bild 30 der Animation passt an den Seiten etwas besser, der Code zeichnet aber `29 - Zähler`; Ursache nicht gefunden.
 - Wird er mitten im Rollen neu befehligt, endet die Rolle sofort auf der Zielzelle, wie bei Känguru und Teleporter.
-- Nur das Aufklappen wartet auf das Ende des Erscheinens; dass auch alle anderen Robos so lange stillstehen, ist nicht gebaut.
 
 ## Staub beim Landen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
 

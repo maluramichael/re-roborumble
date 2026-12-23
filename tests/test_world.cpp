@@ -651,12 +651,14 @@ RE_TEST_DATA(a_cube_unfolds_where_it_has_room) {
     for (const rr::Tile t : {rr::Tile{31, 5}, rr::Tile{33, 5}, rr::Tile{32, 4}, rr::Tile{32, 6}})
         check((world.grid().at(t) & rr::kTaken) != 0, "its arms take the cells beside it");
     check((world.grid().at({31, 4}) & rr::kTaken) == 0, "not the ones across a corner");
-    // One built in the midst of a game first appears.
+    // One built in the midst of a game acts at once: its glow is a picture only (measured on the original).
     const size_t late = world.place(0, 0, rr::kCubeLegs, {27, 5});
-    ticks(world, 28);
-    check(world.robots()[late].morph == rr::kFolded, "nothing while it appears");
-    ticks(world, 31);
-    check(world.robots()[late].morph == 0, "then it unfolds");
+    ticks(world, 1);
+    check(world.robots()[late].morph == 29, "it unfolds while it still appears");
+    const size_t walker = world.place(0, 0, 0, {24, 5});
+    const float from = world.robots()[walker].x;
+    check(world.move(walker, {25, 5}), "a way ahead of it, no turn needed");
+    check(ticks_until(world, [&] { return world.robots()[walker].x != from; }) <= 2, "and a walker sets off");
     // Traced on the original: at (35, 6) the obstacle above keeps it folded.
     const size_t boxed = world.place(0, 0, rr::kCubeLegs, {35, 6});
     ticks(world, 60);

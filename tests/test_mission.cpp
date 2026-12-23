@@ -597,9 +597,14 @@ RE_TEST_DATA(mission_a11_draws_the_cube_unfolding) {
         cube = m->world()->place(0, 0, rr::kCubeLegs, spot);
     }
     const auto robot = [&] { return pair.software->world()->robots()[cube]; };
+    pair.run({}, 100);  // unfolded and past the glow of its appearing, the pictures are taken as it folds up
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        const rr::Robot& r = m->world()->robots()[cube];
+        check(m->world()->move(cube, {static_cast<int>(r.x) / 200 - 1, static_cast<int>(r.y) / 200}), "a way");
+    }
     std::vector<rr::Image> pictures;
-    for (const int morph : {25, 15, 5, 0}) {
-        for (int i = 0; i < 300 && robot().morph > morph; ++i) pair.run({}, 1);
+    for (const int morph : {5, 15, 25, 30}) {
+        for (int i = 0; i < 300 && robot().morph < morph; ++i) pair.run({}, 1);
         check(robot().morph == morph, "at " + std::to_string(morph));
         const std::string name = "cube-" + std::to_string(morph);
         pair.shot(name);
