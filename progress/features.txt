@@ -57,7 +57,7 @@ Economy | Save and load between missions | campaign_values_and_saved_games,campa
 Build screen | Assemble a robot from chassis and weapon | mission_a1_builds_a_robot
 Build screen | Name and values of the part under the pointer | mission_a1_builds_a_robot
 Build screen | Boosters on the build screen | mission_a1_draws_its_boosters,every_booster_has_its_price_on_the_build_screen,campaign_booster_is_bought_saved_loaded_and_built
-Build screen | Production times at the base | world_builds_robots_in_a1,the_computer_builds_faster_in_missions_10_14_and_15
+Build screen | Production times at the base | world_builds_robots_in_a1
 Build screen | Groups (Shift+1 to 6) | mission_a1_selects_and_commands
 
 Battle | Robots in the mission view with walk and turn animation | mission_a1_draws_its_robots
