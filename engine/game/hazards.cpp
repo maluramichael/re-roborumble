@@ -109,6 +109,8 @@ float World::depth(float x, float y) const {
 // rr_soft.exe 0x439f80: acid bites a robot that is down in it, water one whose legs do not wade that deep. Such a robot
 // does nothing else in the tick.
 bool World::soaks(const Robot& robot) const {
+    // Propeller and antigrav keep above the level ground, standing as well (0x44daa0).
+    if (robot.legs == kPropellerLegs || robot.legs == kAntigravLegs) return false;
     const uint32_t flags = grid_.at(cell(robot.x, robot.y));
     const float below = depth(robot.x, robot.y) - kRobotZ;
     if ((flags & kAcid) != 0 && below > kAcidDepth) return true;

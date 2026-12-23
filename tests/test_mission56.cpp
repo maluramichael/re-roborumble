@@ -93,6 +93,18 @@ RE_TEST_DATA(deep_acid_hurts_and_flat_acid_does_not) {
     check(lost(world, on) == 0, "none on the flat");
 }
 
+// rr_soft.exe 0x44daa0
+RE_TEST_DATA(propeller_and_antigrav_stay_above_acid_and_water) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 5);
+    std::vector<size_t> flyers;
+    for (const int legs : {rr::kPropellerLegs, rr::kAntigravLegs})
+        for (const rr::Tile pool : {rr::Tile{17, 34}, rr::Tile{3, 15}})
+            flyers.push_back(world.place(kOther, 0, legs, {pool.x, pool.y}));
+    ticks(world, 10);
+    for (const size_t i : flyers) check(lost(world, i) == 0, "unharmed over the pool");
+}
+
 RE_TEST_DATA(legs_wade_as_deep_as_their_max_water_level) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 5);

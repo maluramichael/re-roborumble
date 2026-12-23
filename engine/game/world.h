@@ -71,6 +71,9 @@ struct Purchases {
 
 constexpr int kForceField = 6;  // the head that fires nothing but puts up beams
 
+// Chassis with rules of their own (Legs6, Legs14 and Legs16 of reflux.ini).
+constexpr int kPropellerLegs = 6, kAntigravLegs = 14, kAlienLegs = 16;
+
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
 

@@ -99,7 +99,7 @@ Firepower chassis | Kangaroo | kangaroo_and_teleporter_jump_over_what_walkers_ca
 Firepower chassis | Caterpillar | the_caterpillar_walks_slowly_and_takes_more
 Firepower chassis | 4-Tires | four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar
 Firepower chassis | Amphibian | hovercraft_and_amphibian_cross_deep_water_unharmed,mission_10_draws_a_force_field_and_what_floats,autopilot_wins_the_ninth_and_tenth_missions
-Firepower chassis | Propeller | -
+Firepower chassis | Propeller | propeller_legs_cross_the_closed_corner,any_hit_brings_down_a_propeller_under_way,propeller_and_antigrav_stay_above_acid_and_water
 Firepower chassis | Snail | -
 
 Brainpower chassis | 2-Legs | -

@@ -356,6 +356,42 @@ RE_TEST_DATA(weapons_of_a1_do_the_damage_of_the_original) {
     check(laser.next_hit(ticks) == 7 && ticks == 13, "the second one 13 ticks later");
 }
 
+// rr_soft.exe 0x43faf0: a propeller takes what others take while it stands, under way any hit brings it down.
+RE_TEST_DATA(any_hit_brings_down_a_propeller_under_way) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const bool flies : {false, true}) {
+        rr::World world(paks, 0, 1);
+        const size_t target = world.place(0, 0, rr::kPropellerLegs, {17, 12}, rr::kShieldBooster);
+        world.place(1, 0, 0, {20, 12});
+        const int full = world.robots()[target].hp;
+        if (flies) check(world.move(target, {17, 2}), "has a way");
+        check(run_until(world, [&] { return world.robots()[target].hp < full; }), "is hit");
+        const rr::Robot& r = world.robots()[target];
+        check(r.dead == flies, flies ? "destroyed in the air" : "alive on the ground");
+        if (!flies) check(full - r.hp == 6, "a chain gun through the shield booster: " + std::to_string(full - r.hp));
+    }
+}
+
+// rr_soft.exe 0x43faf0 and 0x43fe20
+RE_TEST_DATA(nothing_harms_the_alien_chassis) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const int weapon : {1, 3}) {  // rockets, a mine
+        rr::World world(paks, 0, 1);
+        const size_t target = world.place(1, 0, rr::kAlienLegs, {20, 12});
+        world.place(0, weapon, 0, {17, 12});
+        const int full = world.robots()[target].hp;
+        bool mined = false;
+        for (int i = 0; i < 1500; ++i) {
+            world.tick();
+            mined |= world.robots()[target].mine > 0;
+        }
+        const rr::Robot& r = world.robots()[target];
+        check(world.shots_fired(0) > 0 || mined, "was shot at");
+        check(mined == (weapon == 3), "a mine sticks to it");
+        check(!r.dead && r.hp == full, "unharmed");
+    }
+}
+
 RE_TEST_DATA(nothing_fires_through_a_wall) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 1);
