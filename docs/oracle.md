@@ -138,7 +138,7 @@ Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle
 
 **Auswählen und befehlen (`scenarios/select.txt`):** baut den ersten Robo, wählt ihn aus, schickt ihn los, zieht einen kurzen und einen langen Rahmen, speichert Gruppe 1 und ruft sie auf. Drücken und Loslassen sind dort getrennt (`ldown`, `lup`). Die Bilder vergleicht `exploration.md`, Abschnitt „Auswählen und befehlen“.
 
-**Flamme (`scenarios/jetpack.txt`):** wie beim Würfel, mit dem Düsenrucksack: erst das Aufsteigen, dann einmal rund um den Robo. Ergebnis in `exploration.md`, Abschnitt „Laufen“.
+**Flamme (`scenarios/jetpack.txt`):** wie beim Würfel, mit dem Düsenrucksack: erst das Aufsteigen, dann einmal rund um den Robo. Die Flamme sind die verodert gezeichneten Dreiecke (Flags `0x20100`) mit vier wechselnden Texturen; `tris` gehört zum Bild nach dem folgenden `shot`. Ergebnis in `exploration.md`, Abschnitt „Laufen“.
 
 **Würfel (`scenarios/cube.txt`):** A1 baut kein Würfel-Chassis, das Szenario biegt vorher mit `copy` den Beintyp 0 auf den des Würfels um. Die Spalte `morph` von `trace` ist der Zähler der Verwandlung. Ergebnis in `exploration.md`, Abschnitt „Würfel-Chassis“.
 

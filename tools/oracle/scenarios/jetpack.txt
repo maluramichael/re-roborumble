@@ -1,7 +1,7 @@
 # The flame of the jet pack (ROB-6022). A1 gets the chassis as in caterpillar.txt: the legs type of part 0 (the table of
 # pointers at 0xa87658) is replaced by that of part 10, Legs_JetPack. "trace" gives the height while it climbs, "tris"
 # the triangles of the flame, told by their texture. First from where the camera starts (heading 128), then all the way
-# round it: the two squares of the flame should show from one side only.
+# round it: both squares of the flame are drawn from every side.
 
 frames 300
 

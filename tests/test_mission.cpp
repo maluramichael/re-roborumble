@@ -801,7 +801,6 @@ RE_TEST_DATA(mission_a14_draws_the_flame_of_the_jet_pack) {
         for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
             rr::Camera camera = m->camera();
             camera.x = robot.x, camera.y = robot.y;
-            camera.heading = 0;  // from the side the flame shows to
             m->look(camera);
         }
         const rr::Box box = pair.software->box_of(robot).value_or(rr::Box{});

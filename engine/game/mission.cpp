@@ -578,14 +578,13 @@ void Mission::draw_robots(const World& world, const View& view) {
         }
     }
     // rr_soft.exe 0x44e7d0: the flame below a jet pack in the air, a picture of its sequence every frame. It does not
-    // turn with the robot, and its two squares show from one side only, hardly from where the camera starts.
-    // The jet car and all other legs have none.
+    // turn with the robot, and both its squares show from every side (oracle). The jet car and all other legs have none.
     flame_.show(frames_);
     for (const Robot& robot : world.robots()) {
         if (robot.dead || robot.legs != kJetPack || robot.hover <= flame_from_) continue;
         const Animated& legs = legs_.at(kJetPack).model;
         const float z = robot.hover - legs.lowest[pose(robot).first % legs.lowest.size()] - flame_level_;
-        put(flame_, 0, robot.x, robot.y, z, 0, 0xFFFFFF, true, camera_, view, false, &flame_.batches);
+        put(flame_, 0, robot.x, robot.y, z, 0, 0xFFFFFF, true, camera_, view, false);
     }
 }
 
