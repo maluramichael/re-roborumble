@@ -102,7 +102,7 @@ Firepower chassis | Caterpillar | the_caterpillar_walks_slowly_and_takes_more
 Firepower chassis | Tracks of the Caterpillar | mission_a6_runs_the_tracks_of_a_caterpillar
 Firepower chassis | 4-Tires | four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar
 Firepower chassis | Amphibian | hovercraft_and_amphibian_cross_deep_water_unharmed,mission_10_draws_a_force_field_and_what_floats,autopilot_wins_the_ninth_to_fourteenth_missions
-Firepower chassis | Propeller | a_propeller_hovers_over_water
+Firepower chassis | Propeller | a_propeller_hovers_over_water,propeller_legs_cross_the_closed_corner,any_hit_brings_down_a_propeller_under_way,propeller_and_antigrav_stay_above_acid_and_water
 Firepower chassis | Snail | a_snail_gets_on_only_in_a_part_of_its_step
 
 Brainpower chassis | 2-Legs | -

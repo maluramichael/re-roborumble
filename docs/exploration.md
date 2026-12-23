@@ -643,6 +643,13 @@ Umgesetzt in `engine/game/combat.cpp`. Aus der Exe gelesen. Am Orakel nachgemess
 
 **Schaden.** `base_damage` (70) Prozent der Feuerkraft, gerundet, mindestens 1 (`0x43faf0`). Der Faktor 0,01 ist in der Exe eine 32-Bit-Zahl (`0xe4c0c0`), eine Hälfte liegt darum knapp darunter und wird abgerundet: aus 17,5 wird 17. Booster ändern das (Feuerkraft mal 1,3, Schild mal 0,7), die Alien-Verteidigung teilt durch 5.
 
+**Sonderregeln der Beine beim Schaden** (ROB-5975, nur gelesen, nicht am Orakel gemessen; umgesetzt in `World::hurt` und `World::soaks`):
+
+- `Legs6` (Propeller, Typ `0xce`): ist der Robo unterwegs (`legs+0x6c >= 0` oder `legs+0x20 != 0`), wird die Feuerkraft in `0x43faf0` durch 1000000 ersetzt, noch vor Boostern und Alien-Verteidigung. Jeder Treffer zerstört ihn also. Im Stand gilt der normale Schaden.
+- `Legs16` (Alien, Typ `0xd8`): `0x43faf0` und `0x43fe20` kehren sofort zurück, auch eine Mine schadet nicht.
+- `0x43faf0` (Slot `0x1c`) nehmen Schüsse, Druckwellen, Würfe, Säure, Wasser und Öl, `0x43fe20` (Slot `0x20`) die Mine und ein sich schließendes Tor (`0x49c86b`, Schaden 10000).
+- Propeller und Antigrav (`Legs14`) halten ihre Höhe selbst (`0x44daa0`): das Höhere aus Boden und Höhenkarte, darüber `propeller_height`. Über Gruben bleiben sie so über dem ebenen Boden, Säure und Wasser erreichen sie nicht.
+
 | Waffe | Treffer | Reichweite | Nachladen | Geschoss |
 |---|---|---|---|---|
 | Chain Gun (0) | dreimal `fp:4`, also 8 | 1199 | 36 Takte | trifft sofort |

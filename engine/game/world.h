@@ -74,7 +74,7 @@ constexpr int kCubeLegs = 15;   // the chassis that rolls as a cube and unfolds 
 constexpr int kFolded = 30;     // its counter as a cube (rr_soft.exe robot+0x3a5), 0 unfolded
 constexpr int kNukeHead = 7;    // blows itself up with everything around it
 constexpr int kDisturberHead = 13;
-constexpr int kPropellerLegs = 6, kSnailLegs = 7, kAntigravLegs = 14;
+constexpr int kPropellerLegs = 6, kSnailLegs = 7, kAntigravLegs = 14, kAlienLegs = 16;
 
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
