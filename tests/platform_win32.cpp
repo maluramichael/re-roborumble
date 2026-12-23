@@ -7,9 +7,10 @@
 namespace rr::test {
 namespace {
 
-// The game with these arguments, each in quotes.
-bool start(const std::vector<std::wstring>& args, PROCESS_INFORMATION& process) {
-    const std::wstring exe = exe_folder() + L"\\roborumble.exe";
+// The game or another program next to the test with these arguments, each in quotes.
+bool start(const std::vector<std::wstring>& args, PROCESS_INFORMATION& process,
+           const std::wstring& name = L"roborumble") {
+    const std::wstring exe = exe_folder() + L"\\" + name + L".exe";
     std::wstring command = L"\"" + exe + L"\"";
     for (const std::wstring& arg : args) command += L" \"" + arg + L"\"";
     STARTUPINFOW startup = {sizeof(startup)};
@@ -50,9 +51,13 @@ std::unique_ptr<Renderer> other_renderer(HWND__* window) {
     return make_d3d9_renderer(window);
 }
 
-int run_game(const std::vector<std::wstring>& args) {
+int run_program(const std::wstring& name, const std::vector<std::wstring>& args) {
     PROCESS_INFORMATION process = {};
-    return start(args, process) ? finish(process, 60000) : -1;
+    return start(args, process, name) ? finish(process, 60000) : -1;
+}
+
+int run_game(const std::vector<std::wstring>& args) {
+    return run_program(L"roborumble", args);
 }
 
 int click_to_quit(const std::vector<std::wstring>& args, const std::vector<Click>& clicks, int wait) {

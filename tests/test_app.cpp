@@ -180,3 +180,23 @@ RE_TEST_DATA(app_film_sound_reaches_the_device) {
 RE_TEST_DATA(app_starts_and_quits) {
     check(run_game({L"-data", rr::test::widen(game_dir), L"-quit", L"30"}) == 0, "30 frames, exit code 0");
 }
+
+// roborumble.ini chooses the renderer, -renderer goes before it.
+RE_TEST_DATA(app_renderer_from_the_settings) {
+    const std::wstring ini = rr::test::temp_folder(L"renderer") + L"/roborumble.ini";
+    const std::string text = "renderer = gdi\nskip_intro = 1\n";
+    const auto used = [&](const std::vector<std::wstring>& more) {
+        rr::test::write_file(ini, {text.begin(), text.end()});
+        std::vector<std::wstring> args = {L"-data", rr::test::widen(game_dir), L"-ini", ini, L"-quit", L"2"};
+        args.insert(args.end(), more.begin(), more.end());
+        check(run_game(args) == 0, "exit code 0");
+        const std::vector<uint8_t> log = rr::test::read_file(rr::test::exe_folder() + L"/roborumble.log");
+        const std::string lines(log.begin(), log.end());
+        const size_t at = lines.rfind("renderer ");
+        return at == std::string::npos ? std::string() : lines.substr(at, lines.find(',', at) - at);
+    };
+    check(used({}) == "renderer gdi", "the settings file");
+#ifdef _WIN32
+    check(used({L"-renderer", L"d3d9"}) == "renderer d3d9", "the switch before it");
+#endif
+}

@@ -8,10 +8,10 @@ namespace rr {
 enum class Backend { kAuto, kD3d9, kGdi };
 
 struct Options {
-    std::wstring data;  // empty: the folder of the program
-    std::wstring shot;  // write one frame to this PNG and quit
-    Backend backend = Backend::kAuto;
-    int quit_after = 0;  // frames, 0: run until closed
+    std::wstring data;               // empty: the folder of the program
+    std::wstring shot;               // write one frame to this PNG and quit
+    std::optional<Backend> backend;  // -renderer; without it the ini file decides
+    int quit_after = 0;              // frames, 0: run until closed
     bool background = false;
     bool skip_intro = false;  // -skipintro
     std::wstring ini;         // -ini: the settings file, read and written even in the background
@@ -20,11 +20,22 @@ struct Options {
 // args without the program name. Returns an empty string or what is wrong with them.
 std::string parse_options(const std::vector<std::wstring>& args, Options& out);
 
+// auto, d3d9 or gdi.
+std::optional<Backend> backend_named(const std::string& name);
+
+// An ini file of the program has one "key = value" a line and no sections; the first line of a key counts. The value of
+// that line in the text of such a file, and the text with it replaced or appended, every other line as it is. The
+// launcher reads and writes roborumble.ini with these too.
+std::optional<std::string> ini_value_of(const std::string& text, const std::string& key);
+std::string with_ini_value(const std::string& text, const std::string& key, const std::string& value);
+
 // The number of the line "key = number" in the ini file at path.
 std::optional<int> ini_number(const std::wstring& path, const std::string& key);
 // Replaces that line or appends it; every other line stays. A folder that cannot be written keeps the old file.
 void set_ini_number(const std::wstring& path, const std::string& key, int value);
 
+// renderer = auto|d3d9|gdi in the ini file at path, auto if it says nothing else.
+Backend renderer_setting(const std::wstring& path);
 // skip_intro = 0|1 in the ini file at path, 1 if it says nothing; then that default is written into it.
 bool skip_intro_setting(const std::wstring& path);
 

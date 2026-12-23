@@ -1,7 +1,7 @@
 # Own engine for Robo Rumble. Windows XP and later: pwsh -File tools/build.ps1. macOS: sh tools/build-mac.sh
 # (docs/macos.md).
 cmake_minimum_required(VERSION 3.20)
-project(roborumble LANGUAGES CXX)
+project(roborumble VERSION 0.1.0 LANGUAGES CXX)
 if(WIN32)
   enable_language(RC)
 endif()
@@ -27,7 +27,7 @@ endif()
 
 # Shared code of the re-* projects, always a fixed tag.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.3.0)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.8.3)
 set(ANVIL_BUILD_TESTS OFF)
 if(NOT WIN32)
   set(ANVIL_SDL ON)
@@ -45,6 +45,7 @@ include(cmake/ReWarnings.cmake)
 
 add_subdirectory(engine)
 add_subdirectory(app)
+add_subdirectory(launcher)
 add_subdirectory(tests)
 
 # The oracle tool (runs the original), not part of the engine.

@@ -1,0 +1,205 @@
+#include "roborumble_launcher.h"
+
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+#include <cstdlib>
+
+#include "assets/pak.h"
+#include "options.h"
+#include "platform/files.h"
+
+extern const unsigned char roborumble_title[], roborumble_lettering[], roborumble_icon[];
+extern const unsigned int roborumble_title_size, roborumble_lettering_size, roborumble_icon_size;
+
+namespace rr::launcher {
+
+using namespace re::launcher;
+namespace ui = re::launcher::ui;
+
+namespace {
+
+// The launcher holds paths in UTF-8, the engine takes them wide.
+std::wstring wide(const std::string& utf8) {
+#ifdef _WIN32
+    const int size = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+    if (size <= 1) return std::wstring();
+    std::wstring out(static_cast<size_t>(size), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, &out[0], size);
+    out.pop_back();  // the zero
+    return out;
+#else
+    return rr::widen(utf8);
+#endif
+}
+
+// GOG's version comes without films: there is nothing to skip.
+bool has_films(const std::string& folder) {
+    const std::wstring pak = find_pak_folder(wide(folder));
+    return pak.empty() || file_exists(pak + L"/../PAK2/topware.avi");
+}
+
+bool has_save(const std::string& folder) {
+    for (char slot = '1'; slot <= '9'; ++slot)
+        if (re::launcher::file_exists(join_path(folder, std::string("rr-save") + slot + ".txt"))) return true;
+    return false;
+}
+
+// A value as the engine takes it, so that the window shows what the game does.
+std::string as_the_engine_reads(const std::string& key, const std::string& value) {
+    const int number = std::atoi(value.c_str());
+    if (key == "skip_intro") return number ? "1" : "0";
+    if (key == "last_side") return number == 1 || number == 2 ? std::to_string(number) : "0";
+    return backend_named(value) ? value : "auto";
+}
+
+}  // namespace
+
+Info info() {
+    return {"re-roborumble", "Robo Rumble", ROBORUMBLE_VERSION, "ROBORUMBLE", {"roborumble"}};
+}
+
+ui::Theme theme() {
+    ui::Theme t;
+    t.dark = ui::rgb(0x1B2A3A);
+    t.light = ui::rgb(0xFFFFFF);
+    t.main = ui::rgb(0xFF9A3C);  // Red Star; Terraflux has its own, see restyle()
+    t.on_main = ui::rgb(0x16202B);
+    t.hot = ui::rgb(0xFFE14D);
+    t.table = ui::rgb(0x33485C);
+    t.play = ui::rgb(0xE02D24);
+    t.on_play = ui::rgb(0xFFFFFF);
+    ui::decode_png(roborumble_title, roborumble_title_size, &t.title);
+    ui::decode_png(roborumble_lettering, roborumble_lettering_size, &t.lettering);
+    ui::decode_png(roborumble_icon, roborumble_icon_size, &t.icon);
+    t.name = "Robo Rumble";
+    t.folder_hint = "Choose your Robo Rumble folder, the one with DATA or PAK in it.";
+    return t;
+}
+
+Launcher::Launcher(ui::BoxView& view) : re::launcher::Launcher(rr::launcher::info(), view), box_(view) {}
+
+void Launcher::declare() {
+    texts.language = "en";  // the labels of this game have no other language yet, a mix of two reads badly
+    IniSpec game{"game", "roborumble.ini"};
+    game.beside_only = true;  // the engine reads no other place
+    add_ini(game);            // first: the one -ini names
+    add_ini({"own", "launcher.ini"});
+
+    model.add("", Kind::Path, "game_dir", "Game folder").stored("own", "launcher", "data").as_switch("-data");
+
+    model.add_page("settings", "Settings");
+    model.add("settings", Kind::Check, "skip_intro", "Skip logos and intro")
+        .in_group("Game")
+        .with_default("1")
+        .stored("game", "", "skip_intro")
+        .as_flag({"-skipintro"})
+        .disabled_when([this](const re::launcher::Model& m) {
+            return has_films(m.value("game_dir")) ? std::string() : tr("This copy has no films.");
+        });
+    model.add("settings", Kind::Choice, "last_side", "Side")
+        .in_group("Game")
+        .with_choices({{"0", "Ask me"}, {"1", "Red Star"}, {"2", "Terraflux"}})
+        .with_default("0")
+        .with_help("Which campaign the game opens with. Only Red Star can be played so far.")
+        .stored("game", "", "last_side");
+    model.add("settings", Kind::Choice, "renderer", "Renderer")
+        .in_group("Game")
+        .with_choices({{"auto", "Automatic"}, {"d3d9", "Direct3D 9"}, {"gdi", "Software"}})
+        .with_default("auto")
+        .with_help("Automatic falls back to software.")
+        .stored("game", "", "renderer")
+        .as_switch("-renderer")
+        .arg.none = "auto";
+    model.add("settings", Kind::Button, "log", "Open the log")
+        .in_group("Folders")
+        .disabled_when([this](const re::launcher::Model&) {
+            return re::launcher::file_exists(join_path(dir(), "roborumble.log")) ? std::string()
+                                                                                 : tr("There is no log yet.");
+        });
+    model.add("settings", Kind::Button, "saves", "Open the saved games")
+        .in_group("Folders")
+        .disabled_when([this](const re::launcher::Model&) {
+            return has_save(dir()) ? std::string() : tr("No game has been saved yet.");
+        });
+
+    // For one start only: passed to the game, never stored.
+    model.add_page("workshop", "Workshop", true);
+    const char* const once = "For one start";
+    Control& shot = model.add("workshop", Kind::Path, "-shot", "Screenshot, then quit");
+    shot.in_group(once).with_help("The window stays hidden.").as_switch("-shot");
+    shot.path_kind = PathKind::SaveFile;
+    shot.filter = "Picture|*.png";
+    model.add("workshop", Kind::Text, "-quit", "Quit after frames")
+        .in_group(once)
+        .with_help("60 frames are a second. The window stays hidden.")
+        .as_switch("-quit")
+        .with_check([](const re::launcher::Model&, const std::string& v) {
+            return v.find_first_not_of("0123456789") == std::string::npos && (v.empty() || std::atoi(v.c_str()) > 0)
+                       ? std::string()
+                       : std::string("Quit after frames: a whole number, 1 or more.");
+        });
+    Control& other = model.add("workshop", Kind::Path, "-ini", "Settings file");
+    other.in_group(once).with_help("The game reads and writes this one instead of roborumble.ini.").as_switch("-ini");
+    other.path_kind = PathKind::OpenFile;
+    other.filter = "Settings|*.ini";
+}
+
+void Launcher::loaded() {
+    restyle();
+}
+
+void Launcher::changed(const std::string&) {
+    restyle();
+}
+
+void Launcher::restyle() {
+    const std::string side = model.value("last_side"), renderer = model.value("renderer");
+    ui::Theme& t = box_.theme();
+    t.main = ui::rgb(side == "2" ? 0x3FC0AB : 0xFF9A3C);
+    const std::string who = side == "1" ? "Red Star" : side == "2" ? "Terraflux" : "Side asked in the game";
+    const std::string how = renderer == "d3d9" ? ", Direct3D 9" : renderer == "gdi" ? ", software" : "";
+    t.piece_lines["settings"] = who + how;
+    box_.refresh();
+}
+
+std::vector<std::string> Launcher::folder_candidates() {
+    return {gog_path("1947156754")};  // Robo Rumble at GOG
+}
+
+FolderState Launcher::check_folder(const std::string& folder) {
+    FolderState base = re::launcher::Launcher::check_folder(folder);
+    if (base.ok && find_pak_folder(wide(folder)).empty())
+        return {false, Severity::Error,
+                tr("No Robo Rumble data here: choose the folder with DATA or PAK in it (PAK\\BKG.PAK).")};
+    return base;
+}
+
+std::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
+    if (ref.ini != "game") return re::launcher::Launcher::read_value(control, ini, ref);
+    // As the engine reads it: no sections, the first line of a key counts.
+    const std::optional<std::string> value = ini_value_of(ini.text(), ref.key);
+    if (!value) return std::nullopt;
+    return as_the_engine_reads(ref.key, *value);
+}
+
+bool Launcher::write_value(const Control& control, IniFile& ini, const std::string& ini_id) {
+    if (ini_id != "game") return re::launcher::Launcher::write_value(control, ini, ini_id);
+    ini.parse(with_ini_value(ini.text(), control.ini[0].key, control.normalized()));
+    return true;
+}
+
+std::vector<std::string> Launcher::arguments() {
+    std::vector<std::string> out = re::launcher::Launcher::arguments();
+    // -ini of the launcher names the settings file it wrote: the game reads that one.
+    if (!switches().ini.empty() && model.value("-ini").empty()) out.insert(out.end(), {"-ini", switches().ini});
+    return out;
+}
+
+void Launcher::pressed(const std::string& id, Progress&) {
+    opened = id == "log" ? join_path(dir(), "roborumble.log") : dir();
+    if (!background()) open_path(opened);
+}
+
+}  // namespace rr::launcher

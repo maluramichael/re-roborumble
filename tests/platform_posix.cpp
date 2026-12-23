@@ -38,8 +38,8 @@ std::unique_ptr<Renderer> other_renderer(HWND__*) {
     return make_soft_renderer(nullptr);
 }
 
-int run_game(const std::vector<std::wstring>& args) {
-    std::vector<std::string> words = {narrow(exe_folder() + L"/roborumble")};
+int run_program(const std::wstring& name, const std::vector<std::wstring>& args) {
+    std::vector<std::string> words = {narrow(exe_folder() + L"/" + name)};
     for (const std::wstring& arg : args) words.push_back(narrow(arg));
     std::vector<char*> argv;
     argv.reserve(words.size() + 1);
@@ -58,6 +58,10 @@ int run_game(const std::vector<std::wstring>& args) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+}
+
+int run_game(const std::vector<std::wstring>& args) {
+    return run_program(L"roborumble", args);
 }
 
 // The hidden game has no window to send anything to: it reads its input from a file (window_sdl.cpp).

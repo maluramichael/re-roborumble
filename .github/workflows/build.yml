@@ -78,7 +78,10 @@ jobs:
         if: matrix.part == 'build'
         with:
           name: roborumble-windows
-          path: .local/bin/roborumble.exe
+          path: |
+            .local/bin/roborumble.exe
+            .local/bin/re-roborumble-launcher.exe
+            .local/bin/OFL-Archivo.txt
           if-no-files-found: error
 
   macos:

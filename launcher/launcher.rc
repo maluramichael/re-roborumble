@@ -1,0 +1,2 @@
+// The icon of the program, the same as the game's (tools/make-icon.ps1).
+1 ICON "../app/roborumble.ico"

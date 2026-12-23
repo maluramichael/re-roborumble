@@ -1,0 +1,172 @@
+// The launcher: a control for every switch and setting of the engine, roborumble.ini as the engine reads it, the game
+// folder, and the game started with what was chosen.
+#include <chrono>
+#include <fstream>
+#include <iterator>
+#include <regex>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "options.h"
+#include "platform/files.h"
+#include "re/launcher/system.h"
+#include "re/test.h"
+#include "roborumble_launcher.h"
+#include "support.h"
+
+using re::test::check;
+using namespace re::launcher;
+namespace ui = re::launcher::ui;
+
+namespace {
+
+std::string content(const std::string& path) {
+    std::string text;
+    read_file(path, &text);
+    return text;
+}
+
+// What the first group of `pattern` matches in a source file of the engine.
+std::set<std::string> in_source(const char* file, const char* pattern) {
+    const std::string text = content(std::string(RR_SOURCE "/") + file);
+    const std::regex expression(pattern);
+    std::set<std::string> out;
+    for (std::sregex_iterator at(text.begin(), text.end(), expression), end; at != end; ++at) out.insert((*at)[1]);
+    return out;
+}
+
+// The launcher without a window, in a folder of its own with a game folder that holds what is looked for.
+struct Rig {
+    ui::BoxView view{rr::launcher::theme()};
+    rr::launcher::Launcher launcher{view};
+    std::string dir, game, ini;
+
+    explicit Rig(const std::string& settings = {}) {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        dir = join_path(join_path(executable_dir(), "launcher-model"), std::to_string(stamp));
+        game = join_path(dir, "game");
+        check(write_file(join_path(game, "PAK/BKG.PAK"), "x"), "a game folder");
+        ini = join_path(dir, "roborumble.ini");
+        if (!settings.empty()) check(write_file(ini, settings), "write the ini");
+        view.attach(launcher);
+        launcher.start(dir, {"-background", "-ini", ini, "-data", game});
+    }
+    std::string value(const char* id) const { return launcher.model.value(id); }
+};
+
+}  // namespace
+
+RE_TEST(launcher_every_switch_and_setting_has_a_control) {
+    std::set<std::string> switches = in_source("app/options.cpp", "L\"(-[a-z]+)\"");
+    check(switches.size() >= 7, "the switches of the engine were read");
+    // -background: the launcher hands it on by itself, a control would start a game nobody can see.
+    check(switches.erase("-background") == 1, "-background is a switch");
+    std::set<std::string> keys = in_source("app/options.cpp", "ini_(?:number|value_of)\\([^;]*\"([a-z_]+)\"\\)");
+    const std::set<std::string> of_main = in_source("app/main.cpp", "ini_number\\([^;]*\"([a-z_]+)\"");
+    keys.insert(of_main.begin(), of_main.end());
+    check(keys == std::set<std::string>{"last_side", "renderer", "skip_intro"}, "the settings of the engine were read");
+
+    Rig rig;
+    const std::vector<std::string> missing = rig.launcher.model.uncovered_switches({switches.begin(), switches.end()});
+    check(missing.empty(), "no control for " + (missing.empty() ? std::string() : missing.front()));
+    check(!rig.launcher.model.find("-background"), "no control runs the game unseen");
+    std::set<std::string> held;
+    for (const Control& control : rig.launcher.model.controls()) {
+        check(!control.has_arg || control.arg.name.empty() || switches.count(control.arg.name) ||
+                  control.arg.name == "-renderer",
+              "the game does not know " + control.arg.name);
+        for (const std::string& flag : control.arg.on)
+            check(switches.count(flag) == 1, "the game does not know " + flag);
+        for (const IniRef& ref : control.ini)
+            if (ref.ini == "game") held.insert(ref.key);
+    }
+    check(held == keys, "one control per setting of roborumble.ini");
+}
+
+RE_TEST(launcher_keeps_ini_files_of_players) {
+    // As the engine writes it, with a line of another program and a value the engine does not know.
+    const std::string before = "other=7\r\nskip_intro=0\r\n  last_side = 2\r\nrenderer = gdi\r\n";
+    Rig rig(before);
+    check(rig.value("skip_intro") == "0" && rig.value("last_side") == "2" && rig.value("renderer") == "gdi",
+          "read: " + rig.value("skip_intro") + " " + rig.value("last_side") + " " + rig.value("renderer"));
+    check(rig.launcher.save() && content(rig.ini) == before, "nothing changed, nothing written");
+    rig.launcher.set("renderer", "d3d9");
+    rig.launcher.set("last_side", "1");
+    check(rig.launcher.save(), "save");
+    check(content(rig.ini) == "other=7\r\nskip_intro=0\r\nlast_side = 1\r\nrenderer = d3d9\r\n",
+          "only the changed lines: " + content(rig.ini));
+    const std::wstring ini = rr::widen(rig.ini);
+    check(rr::renderer_setting(ini) == rr::Backend::kD3d9 && rr::ini_number(ini, "last_side") == 1,
+          "and the engine reads it");
+    Rig odd("last_side = 9\nrenderer = glide\nskip_intro = 2\n");
+    check(odd.value("last_side") == "0" && odd.value("renderer") == "auto" && odd.value("skip_intro") == "1",
+          "shown as the engine takes it");
+}
+
+RE_TEST(launcher_checks_the_game_folder) {
+    Rig rig;
+    check(rig.launcher.folder_state().ok, "a folder with PAK/BKG.PAK");
+    const Control& skip = *rig.launcher.model.find("skip_intro");
+    check(!rig.launcher.model.disabled_reason(skip).empty(), "no films, nothing to skip");
+    check(write_file(join_path(rig.game, "PAK2/topware.avi"), "x"), "a film");
+    check(rig.launcher.model.disabled_reason(skip).empty(), "films");
+    const std::string empty = join_path(rig.dir, "empty");
+    check(make_dirs(empty), "an empty folder");
+    rig.launcher.set("game_dir", empty);
+    check(!rig.launcher.folder_state().ok, "an empty folder is no game");
+    // What is passed: the folder, the renderer unless automatic, the films skipped unless unticked.
+    rig.launcher.set("game_dir", rig.game);
+    const std::string plain = rig.launcher.command_preview();
+    check(plain.find("-data") != std::string::npos && plain.find("-skipintro") != std::string::npos &&
+              plain.find("-ini") != std::string::npos && plain.find("-renderer") == std::string::npos,
+          "automatic passes no renderer: " + plain);
+    rig.launcher.set("skip_intro", "0");
+    rig.launcher.set("renderer", "gdi");
+    const std::string chosen = rig.launcher.command_preview();
+    check(chosen.find("-skipintro") == std::string::npos && chosen.find("-renderer gdi") != std::string::npos,
+          "the choices are passed: " + chosen);
+    rig.launcher.set("-quit", "0");
+    check(!rig.launcher.problems(false).empty(), "0 frames are refused");
+}
+
+RE_TEST(launcher_opens_the_log_and_the_saved_games) {
+    Rig rig;
+    Progress progress;
+    const Control& log = *rig.launcher.model.find("log");
+    const Control& saves = *rig.launcher.model.find("saves");
+    check(!rig.launcher.model.disabled_reason(log).empty() && !rig.launcher.model.disabled_reason(saves).empty(),
+          "nothing to open yet");
+    check(write_file(join_path(rig.dir, "roborumble.log"), "x") && write_file(join_path(rig.dir, "rr-save3.txt"), "x"),
+          "a log and a saved game");
+    rig.launcher.press("log", progress);
+    check(rig.launcher.opened == join_path(rig.dir, "roborumble.log"), "the log: " + rig.launcher.opened);
+    rig.launcher.press("saves", progress);
+    check(rig.launcher.opened == rig.dir, "the folder of the saved games: " + rig.launcher.opened);
+}
+
+RE_TEST(launcher_box_is_readable_for_both_sides) {
+    Rig rig;
+    for (const char* side : {"1", "2"}) {
+        rig.launcher.set("last_side", side);
+        const std::vector<std::string> problems = ui::theme_problems(rig.view.theme());
+        check(problems.empty(), problems.empty() ? std::string() : problems.front());
+        check(!rig.view.theme().title.argb.empty() && !rig.view.theme().lettering.argb.empty() &&
+                  !rig.view.theme().icon.argb.empty(),
+              "the drawings");
+    }
+}
+
+// Launcher, roborumble.ini and game together, unattended: a picture of the game drawn by the chosen renderer.
+RE_TEST_DATA(launcher_plays_the_game_with_the_settings) {
+    const std::wstring folder = rr::test::temp_folder(L"launcher-play");
+    const std::wstring ini = folder + L"/roborumble.ini", png = folder + L"/shot.png";
+    rr::test::remove_file(ini);
+    rr::test::remove_file(png);
+    const int code = rr::test::run_program(L"re-roborumble-launcher",
+                                           {L"-background", L"-ini", ini, L"-data", rr::test::widen(game_dir), L"-set",
+                                            L"renderer=gdi", L"-set", L"-shot=" + png, L"-play"});
+    check(code == 0, "the launcher and the game end with 0, got " + std::to_string(code));
+    check(rr::test::read_file(png).size() > 640 * 480, "the picture of the game");
+    check(rr::renderer_setting(ini) == rr::Backend::kGdi, "the choice is in the settings file");
+}

@@ -5,12 +5,13 @@ if(WIN32)
 else()
   list(FILTER RR_TEST_SOURCES EXCLUDE REGEX "/platform_win32\\.cpp$")
 endif()
-add_executable(roborumble_test ${RR_TEST_SOURCES} ../app/options.cpp)
-target_include_directories(roborumble_test PRIVATE ../app)
-target_link_libraries(roborumble_test PRIVATE rr_engine)
+add_executable(roborumble_test ${RR_TEST_SOURCES})
+target_link_libraries(roborumble_test PRIVATE rr_launcher_model)
+# The launcher test reads which switches and settings the engine has from its sources.
+target_compile_definitions(roborumble_test PRIVATE RR_SOURCE="${PROJECT_SOURCE_DIR}")
 re_test_main(roborumble_test ROBORUMBLE PAK/BKG.PAK)
-# The test runs roborumble.exe next to itself.
-add_dependencies(roborumble_test roborumble)
+# The test runs roborumble.exe and the launcher next to itself.
+add_dependencies(roborumble_test roborumble roborumble_launcher)
 if(WIN32)
   set_target_properties(roborumble_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01")
 endif()

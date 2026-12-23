@@ -32,8 +32,9 @@ std::unique_ptr<Renderer> other_renderer(HWND__* window);
 struct Click {
     int x, y;
 };
-// Runs the game next to the test program and returns its exit code; -1 if it cannot start or hangs.
+// Runs the game or another program next to the test program and returns its exit code; -1 if it cannot start or hangs.
 int run_game(const std::vector<std::wstring>& args);
+int run_program(const std::wstring& name, const std::vector<std::wstring>& args);
 // Starts it hidden, sends it the clicks once its window has been up for wait milliseconds, and returns its exit code.
 int click_to_quit(const std::vector<std::wstring>& args, const std::vector<Click>& clicks, int wait);
 

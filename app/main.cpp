@@ -58,21 +58,25 @@ int run(const rr::Options& options) {
         return fail(3, "Game data not found. Put the program into the Robo Rumble folder or pass -data <folder>.");
     const rr::PakSet paks(folder);
 
-    rr::Window window(L"Robo Rumble (re-roborumble)", rr::Menu::kWidth, rr::Menu::kHeight);
-    std::unique_ptr<rr::Renderer> renderer;
-    if (options.backend != rr::Backend::kGdi) renderer = rr::make_d3d9_renderer(window.handle());
-    if (!renderer) {
-        if (options.backend == rr::Backend::kD3d9) return fail(1, "Direct3D 9 is not available.");
-        renderer = rr::make_soft_renderer(window.handle());
-    }
-    re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
-    // The fact the advisor tells.
-    std::srand(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
     // Unattended runs take the films as the original does, start as the first time and read no settings, unless
     // -ini names a file.
     const std::wstring ini = !options.ini.empty()    ? options.ini
                              : rr::background_mode() ? std::wstring()
                                                      : rr::program_folder() + L"/roborumble.ini";
+    const rr::Backend backend = options.backend ? *options.backend
+                                : ini.empty()   ? rr::Backend::kAuto
+                                                : rr::renderer_setting(ini);
+
+    rr::Window window(L"Robo Rumble (re-roborumble)", rr::Menu::kWidth, rr::Menu::kHeight);
+    std::unique_ptr<rr::Renderer> renderer;
+    if (backend != rr::Backend::kGdi) renderer = rr::make_d3d9_renderer(window.handle());
+    if (!renderer) {
+        if (backend == rr::Backend::kD3d9) return fail(1, "Direct3D 9 is not available.");
+        renderer = rr::make_soft_renderer(window.handle());
+    }
+    re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
+    // The fact the advisor tells.
+    std::srand(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
     const bool skip = options.skip_intro || (!ini.empty() && rr::skip_intro_setting(ini));
     int last_side = ini.empty() ? 0 : rr::ini_number(ini, "last_side").value_or(0);
     rr::Game game(paks, *renderer, rr::program_folder(), skip ? std::wstring() : folder + L"/../PAK2", last_side);

@@ -3,6 +3,8 @@
 #include <cstdlib>
 #include <cwchar>
 #include <fstream>
+#include <iterator>
+#include <sstream>
 
 #include "platform/files.h"
 
@@ -39,14 +41,9 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
             out.quit_after = static_cast<int>(std::wcstol(value.c_str(), nullptr, 10));
             if (out.quit_after <= 0) return "-quit needs a number of frames";
             out.background = true;
-        } else if (value == L"d3d9") {
-            out.backend = Backend::kD3d9;
-        } else if (value == L"gdi") {
-            out.backend = Backend::kGdi;
-        } else if (value == L"auto") {
-            out.backend = Backend::kAuto;
         } else {
-            return "-renderer is d3d9, gdi or auto";
+            out.backend = backend_named(narrow(value));
+            if (!out.backend) return "-renderer is d3d9, gdi or auto";
         }
     }
     return {};
@@ -63,31 +60,60 @@ const char* ini_value(const std::string& line, const std::string& key) {
     return line.c_str() + equals + 1;
 }
 
+std::string text_of(const std::wstring& path) {
+    std::ifstream ini(stream_name(path), std::ios::binary);
+    return {std::istreambuf_iterator<char>(ini), std::istreambuf_iterator<char>()};
+}
+
 }  // namespace
 
+std::optional<Backend> backend_named(const std::string& name) {
+    if (name == "auto") return Backend::kAuto;
+    if (name == "d3d9") return Backend::kD3d9;
+    if (name == "gdi") return Backend::kGdi;
+    return std::nullopt;
+}
+
+std::optional<std::string> ini_value_of(const std::string& text, const std::string& key) {
+    std::istringstream lines(text);
+    for (std::string line; std::getline(lines, line);)
+        if (const char* found = ini_value(line, key)) {
+            const std::string value = found;
+            const size_t first = value.find_first_not_of(" \t\r");
+            if (first == std::string::npos) return std::string();
+            return value.substr(first, value.find_last_not_of(" \t\r") + 1 - first);
+        }
+    return std::nullopt;
+}
+
+std::string with_ini_value(const std::string& text, const std::string& key, const std::string& value) {
+    const std::string wanted = key + " = " + value;
+    std::istringstream lines(text);
+    std::string out;
+    bool found = false;
+    for (std::string line; std::getline(lines, line);) {
+        const bool ended = !lines.eof(), cr = !line.empty() && line.back() == '\r';
+        const bool ours = !found && ini_value(line, key);
+        found = found || ours;
+        out += ours ? wanted + (cr ? "\r" : "") : line;
+        if (ended) out += '\n';
+    }
+    if (!found) out += (out.empty() || out.back() == '\n' ? "" : "\n") + wanted + "\n";
+    return out;
+}
+
 std::optional<int> ini_number(const std::wstring& path, const std::string& key) {
-    std::ifstream ini(stream_name(path));
-    for (std::string line; std::getline(ini, line);)
-        if (const char* value = ini_value(line, key)) return std::atoi(value);
+    if (const std::optional<std::string> value = ini_value_of(text_of(path), key)) return std::atoi(value->c_str());
     return std::nullopt;
 }
 
 void set_ini_number(const std::wstring& path, const std::string& key, int value) {
-    const std::string wanted = key + " = " + std::to_string(value);
-    std::string out;
-    bool found = false;
-    {
-        std::ifstream ini(stream_name(path), std::ios::binary);
-        for (std::string line; std::getline(ini, line);) {
-            const bool ended = !ini.eof(), cr = !line.empty() && line.back() == '\r';
-            const bool ours = !found && ini_value(line, key);
-            found = found || ours;
-            out += ours ? wanted + (cr ? "\r" : "") : line;
-            if (ended) out += '\n';
-        }
-    }
-    if (!found) out += (out.empty() || out.back() == '\n' ? "" : "\n") + wanted + "\n";
+    const std::string out = with_ini_value(text_of(path), key, std::to_string(value));
     std::ofstream(stream_name(path), std::ios::binary) << out;
+}
+
+Backend renderer_setting(const std::wstring& path) {
+    return backend_named(ini_value_of(text_of(path), "renderer").value_or("")).value_or(Backend::kAuto);
 }
 
 bool skip_intro_setting(const std::wstring& path) {

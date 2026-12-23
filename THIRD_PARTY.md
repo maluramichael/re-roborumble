@@ -1,5 +1,14 @@
 # Third party
 
+## anvil and the launcher fonts
+
+https://github.com/maluramichael/anvil (Apache-2.0), fetched by the build at the tag in `CMakeLists.txt`. The launcher
+links its `anvil::launcher` and `anvil::launcher_ui`, which embed the Archivo fonts, SIL Open Font License 1.1. The
+license text ships beside the launcher as `OFL-Archivo.txt` (from anvil, `third_party/archivo/OFL.txt`).
+
+The lettering on the front of the launcher (`launcher/art/lettering.svg`) is set in Bowlby One (SIL Open Font
+License 1.1) and stored as outlines; no font file of it is in the repository.
+
 ## RoboRumbleAP
 
 https://github.com/Crownmuri/RoboRumbleAP, read at commit 145fcb1.

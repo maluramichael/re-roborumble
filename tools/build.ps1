@@ -1,4 +1,4 @@
-# Builds roborumble.exe and roborumble_test.exe (Release, Win32, v141_xp) into .local/bin and runs the test.
+# Builds roborumble.exe, re-roborumble-launcher.exe and roborumble_test.exe (Release, Win32, v141_xp) into .local/bin and runs the test.
 #   pwsh -File tools/build.ps1 [-NoTest] [-Game <folder>] [-BuildTimeout 900] [-TestTimeout 900]
 # Needs Visual Studio 2022 with "MSVC v141 x86/x64 (14.16)" and "C++ Windows XP Support for VS 2017 (v141)".
 param([switch]$NoTest, [string]$Game = "", [int]$BuildTimeout = 900, [int]$TestTimeout = 900)
@@ -45,15 +45,20 @@ try {
 finally { $null = $gate.Release(); $gate.Dispose() }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/roborumble.exe", "tests/Release/roborumble_test.exe") {
+# The license of the fonts inside the launcher goes with it.
+Copy-Item (Join-Path $build "_deps/anvil-src/third_party/archivo/OFL.txt") (Join-Path $bin "OFL-Archivo.txt") -Force
+$programs = "app/Release/roborumble.exe", "launcher/Release/re-roborumble-launcher.exe", "tests/Release/roborumble_test.exe"
+foreach ($exe in $programs) {
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) is running and locked: close it, then build again" }
 }
-Write-Host "built: $bin/roborumble.exe, $bin/roborumble_test.exe"
+Write-Host "built: $bin/roborumble.exe, $bin/re-roborumble-launcher.exe, $bin/roborumble_test.exe"
 # Next to the game data, where it starts without switches.
 if (Test-Path $Game) {
-	try { Copy-Item (Join-Path $bin "roborumble.exe") $Game -Force }
-	catch { Write-Warning "roborumble.exe in the game folder is running and was not replaced" }
+	foreach ($exe in "roborumble.exe", "re-roborumble-launcher.exe") {
+		try { Copy-Item (Join-Path $bin $exe) $Game -Force }
+		catch { Write-Warning "$exe in the game folder is running and was not replaced" }
+	}
 }
 
 if (-not $NoTest) {
