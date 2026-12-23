@@ -102,6 +102,7 @@
   "mission_a2_draws_the_jet_car",
   "mission_a2_obstacles_move",
   "mission_a2_runs_as_the_original",
+  "mission_a6_runs_the_tracks_of_a_caterpillar",
   "missions_5_and_6_draw_their_views",
   "missions_7_and_8_draw_their_views",
   "missions_9_and_10_draw_their_views",
@@ -500,6 +501,30 @@
    1
   ],
   "camera select-19-recalled h 128.000000 p -35.000000 x 7500.000000 y 1300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera tracks-standing-0 h 128.000000 p -35.000000 x 500.000000 y 6100.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera tracks-standing-1 h 128.000000 p -35.000000 x 500.000000 y 6100.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera tracks-standing-4 h 128.000000 p -35.000000 x 500.000000 y 6100.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera tracks-walking-0 h 128.000000 p -35.000000 x 509.000000 y 6100.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera tracks-walking-1 h 128.000000 p -35.000000 x 509.000000 y 6100.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera tracks-walking-4 h 128.000000 p -35.000000 x 509.000000 y 6100.000000 z -1484.333374": [
    1,
    1
   ],
