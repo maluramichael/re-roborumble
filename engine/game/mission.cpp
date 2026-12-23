@@ -493,9 +493,9 @@ void Mission::draw_robots(const World& world, const View& view) {
             const auto level = [](int alpha) { return alpha >> 5 | (alpha >> 4 & 8); };
             const int own = age < 32 ? level(age * 8) : age < 64 ? 15 : 0;
             const int over = age < 32 ? 0 : level(age < 64 ? (age - 32) * 8 : 760 - age * 8);
-            const auto glow = [&](Animated& model, int picture, float z, float heading, std::vector<Scene::Batch>& skin,
+            const auto glow = [&](Animated& model, int picture, float up, float heading, std::vector<Scene::Batch>& skin,
                                   float scale = 1) {
-                put(model, picture, robot.x, robot.y, z, heading, 0, true, camera_, view, false, &skin, scale);
+                put(model, picture, robot.x, robot.y, up, heading, 0, true, camera_, view, false, &skin, scale);
             };
             if (own) {
                 glow(legs->model, frame, z, turn, legs->glows[own]);
