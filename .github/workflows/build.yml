@@ -58,7 +58,8 @@ jobs:
         if: matrix.part == 'check'
         shell: pwsh
         env:
-          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # A branch is compared with master, not with its last push: a finding stays until it is fixed.
+          BEFORE: ${{ github.event.pull_request.base.sha || (github.ref == 'refs/heads/master' && github.event.before) || 'origin/master' }}
         run: |
           $base = $env:BEFORE
           git cat-file -e "$base^{commit}" 2>$null
