@@ -352,6 +352,44 @@ RE_TEST_DATA(mission_4_draws_a_mine) {
     pair.shot("m4-mine");
 }
 
+// The cube of A11 in its states, placed where the original was traced (tools/oracle/scenarios/cube.txt): folded, while
+// it unfolds and unfolded, then rolling off.
+RE_TEST_DATA(mission_a11_draws_the_cube_unfolding) {
+    Pair pair(game_dir, 11);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    pair.run({0x28}, 5);  // the arrow down, the cube is to stand in the middle
+    size_t cube = 0;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        const rr::World& world = *m->world();
+        const uint32_t mask = rr::legs_mask(rr::kCubeLegs);
+        const auto open = [&](int x, int y) { return world.grid().inside({x, y}) && world.grid().free({x, y}, mask); };
+        // The free cell with free cells beside it that is nearest to the ground before the base.
+        const rr::Tile at{world.base(0).at.x, world.base(0).at.y - 3};
+        rr::Tile spot{-1, -1};
+        for (int ring = 0; ring < 12 && spot.x < 0; ++ring)
+            for (int y = at.y - ring; y <= at.y + ring && spot.x < 0; ++y)
+                for (int x = at.x - ring; x <= at.x + ring; ++x)
+                    if (open(x, y) && open(x - 1, y) && open(x + 1, y) && open(x, y - 1) && open(x, y + 1)) {
+                        spot = {x, y};
+                        break;
+                    }
+        check(spot.x >= 0, "a free spot");
+        cube = m->world()->place(0, 0, rr::kCubeLegs, spot);
+    }
+    const auto robot = [&] { return pair.software->world()->robots()[cube]; };
+    std::vector<rr::Image> pictures;
+    for (const int morph : {25, 15, 5, 0}) {
+        for (int i = 0; i < 300 && robot().morph > morph; ++i) pair.run({}, 1);
+        check(robot().morph == morph, "at " + std::to_string(morph));
+        const std::string name = "cube-" + std::to_string(morph);
+        pair.shot(name);
+        pictures.push_back(pair.picture(*pair.software, *pair.soft));
+    }
+    for (size_t i = 1; i < pictures.size(); ++i)
+        check(differences(pictures[i - 1], pictures[i]) > 100, "it changes its shape");
+}
+
 // As tools/oracle/scenarios/robots.txt: a robot at the base walks off, and a look at the robots of the enemy.
 RE_TEST_DATA(mission_a1_draws_its_robots) {
     Pair pair(game_dir);

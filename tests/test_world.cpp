@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -559,4 +560,81 @@ RE_TEST_DATA(a_teleporter_goes_after_90_ticks_and_is_done_after_180) {
     check(ticks == 180, "the step takes 180 ticks");
     check((world.grid().at({35, 2}) & rr::kRobot) == 0 && (world.grid().at({37, 2}) & rr::kRobot) != 0,
           "only the new cell stays taken");
+}
+
+namespace {
+
+int ticks_until(rr::World& world, const std::function<bool()>& done, int limit = 2000) {
+    int count = 0;
+    while (!done() && count < limit) world.tick(), ++count;
+    return count;
+}
+
+}  // namespace
+
+// rr_soft.exe 0x44c790 and 0x44cce0: a cube that stands unfolds, a step of its counter a tick, and takes the four cells
+// beside it then. It begins only with all four free.
+RE_TEST_DATA(a_cube_unfolds_where_it_has_room) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t cube = world.place(0, 0, rr::kCubeLegs, {32, 5});
+    const auto robot = [&]() -> const rr::Robot& { return world.robots()[cube]; };
+    check(robot().morph == rr::kFolded && (world.grid().at({31, 5}) & rr::kTaken) == 0, "it is built folded");
+    ticks(world, 10);
+    check(robot().morph == 20 && robot().shut(), "a step a tick");
+    ticks(world, 20);
+    check(robot().morph == 0 && !robot().shut(), "unfolded after 30 ticks");
+    for (const rr::Tile t : {rr::Tile{31, 5}, rr::Tile{33, 5}, rr::Tile{32, 4}, rr::Tile{32, 6}})
+        check((world.grid().at(t) & rr::kTaken) != 0, "its arms take the cells beside it");
+    check((world.grid().at({31, 4}) & rr::kTaken) == 0, "not the ones across a corner");
+    // One built in the midst of a game first appears.
+    const size_t late = world.place(0, 0, rr::kCubeLegs, {27, 5});
+    ticks(world, 28);
+    check(world.robots()[late].morph == rr::kFolded, "nothing while it appears");
+    ticks(world, 31);
+    check(world.robots()[late].morph == 0, "then it unfolds");
+    // Traced on the original: at (35, 6) the obstacle above keeps it folded.
+    const size_t boxed = world.place(0, 0, rr::kCubeLegs, {35, 6});
+    ticks(world, 60);
+    check(world.robots()[boxed].morph == rr::kFolded, "without room it stays a cube");
+}
+
+// rr_soft.exe 0x44c5e0: ordered off it folds first, rolls a cell in 30 ticks and lies 90 before the next roll.
+RE_TEST_DATA(a_cube_folds_up_to_roll) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t cube = world.place(0, 0, rr::kCubeLegs, {32, 5});
+    const auto robot = [&]() -> const rr::Robot& { return world.robots()[cube]; };
+    ticks(world, 30);
+    check(world.move(cube, {30, 5}), "a way");
+    check((world.grid().at({32, 4}) & rr::kTaken) != 0, "its arms stay while it is unfolded");
+    check(ticks_until(world, [&] { return robot().x < 32 * 200 + 100; }) == 31, "30 ticks to fold, then it moves");
+    check(robot().morph == rr::kFolded && (world.grid().at({32, 4}) & rr::kTaken) == 0, "folded it takes no arms");
+    check(robot().heading == 192, "rolling to -x it has the heading a walker has to -y");
+    check(ticks_until(world, [&] { return robot().x <= 31 * 200 + 100; }) == 29, "30 ticks a cell");
+    check(ticks_until(world, [&] { return robot().x < 31 * 200 + 100; }) == 91, "90 ticks on the cell between");
+    ticks(world, 29);
+    check(robot().next < 0 && robot().x == 30 * 200 + 100 && robot().y == 5 * 200 + 100, "there");
+    ticks(world, 30);
+    check(robot().morph == 0, "and unfolds again");
+    // A robot sent where an arm lies makes the cube move, which folds for it.
+    const size_t other = world.place(0, 0, 0, {27, 5});
+    check(world.move(other, {29, 5}), "a way to an arm");
+    ticks(world, 600);
+    check(world.robots()[other].next < 0, "the other one stands again");
+}
+
+// rr_soft.exe 0x43faf0, 0x444690 and 0x444a00: folded up nothing but its mine harms it, and only unfolded does it fire
+// and is it aimed at.
+RE_TEST_DATA(a_folded_cube_takes_no_damage_and_does_not_fire) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t cube = world.place(0, 0, rr::kCubeLegs, {32, 5});
+    const size_t enemy = world.place(1, 0, 0, {29, 5});
+    const auto hp = [&](size_t i) { return world.robots()[i].hp; };
+    const int whole = hp(cube), theirs = hp(enemy);
+    ticks(world, 25);
+    check(world.robots()[cube].shut() && hp(cube) == whole && hp(enemy) == theirs, "neither side fires at it yet");
+    check(ticks_until(world, [&] { return hp(cube) < whole; }) < 400, "unfolded it is shot at");
+    check(ticks_until(world, [&] { return hp(enemy) < theirs; }) < 400, "and shoots back");
 }

@@ -312,7 +312,7 @@ void World::fight(int robot) {
     const bool weakest = r.player == kHuman && invented(kWeakestFirst);
     int lowest = INT_MAX;
     for (const int i : r.seen) {
-        if (robots_[i].dead || !targets(r, robots_[i])) continue;
+        if (robots_[i].dead || robots_[i].shut() || !targets(r, robots_[i])) continue;
         const float far = square(r, robots_[i]);
         if (far >= range) continue;
         ordered |= i == r.order;
@@ -405,7 +405,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         r.weapon != kOiler && r.weapon != kMagnet && r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser &&
         r.weapon != kBuzzer)
         return;
-    if (oiled(r, false)) return;  // in oil of others no head fires (0x444690)
+    if (oiled(r, false) || r.shut()) return;  // in oil of others no head fires, nor on a shut cube (0x444690)
     const bool armed = r.has(kWeaponBonus);
     if (r.weapon == kHoming) {
         bool fired = false;
@@ -648,11 +648,13 @@ void World::fly() {
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.left < 0; }), shots_.end());
 }
 
-void World::hurt(int robot, int power, size_t by) {
+void World::hurt(int robot, int power, size_t by, bool mined) {
     Robot& r = robots_[robot];
     if (r.dead) return;
     r.hurt_at = ticks_;
     if (r.shield > 0) return;
+    // 0x43faf0: nothing but its mine (0x43fe20) harms a cube that is folded up.
+    if (!mined && r.legs == kCubeLegs && r.morph == kFolded) return;
     // The boosters of shooter and target, 1.3 and 0.7 as doubles in the exe: a half goes up there, down here.
     if (by < robots_.size() && robots_[by].boosted(kPowerBooster)) power = (power * 13 + 5) / 10;
     if (r.boosted(kShieldBooster)) power = (power * 7 + 4) / 10;
@@ -756,7 +758,7 @@ void World::surge() {
             }
             // With the upgrade a wave leaves a robot of the player 10 points and takes those at its next tick: the
             // ring covers a robot for several.
-            if (r.player == kHuman && owns(kSparingBlast) && r.hp > 10)
+            if (r.player == kHuman && owns(kSparingBlast) && r.hp > 10 && !(r.legs == kCubeLegs && r.morph == kFolded))
                 r.hp = 10;
             else
                 hurt(static_cast<int>(i), own && owns(kStrongerBlast) ? wave_power_ * 130 / 100 : wave_power_,
@@ -789,7 +791,7 @@ bool World::burn_mine(int robot) {
     Robot& r = robots_[robot];
     if (r.mine == 0) return false;
     if (--r.mine > 0) return false;
-    hurt(robot, kMineBlast, r.miner);
+    hurt(robot, kMineBlast, r.miner, true);
     return true;
 }
 

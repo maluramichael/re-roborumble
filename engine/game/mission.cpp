@@ -204,6 +204,7 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
             for (Scene::Point& p : points) p.z -= lowest;
         out.frames.push_back(std::move(skins));
         out.top.push_back(top - lowest);
+        out.lowest.push_back(lowest);
     }
     return out;
 }
@@ -218,17 +219,23 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>&
     const auto file = values.find("PartFile");
     if (file == values.end()) throw std::runtime_error("reflux.ini [" + section + "]: no PartFile");
     const std::string model = "robots/" + file->second;
-    Part part;
     // The defaults of the original.
-    part.model = load_animated(paks, model, model + ".msa", number("LoadScale", 0.6f), 15);
+    Part part = load_part(paks, model, model + ".msa", number("LoadScale", 0.6f));
+    part.pivot_z = number("PivotZ", 0);
+    part.loop_begin = static_cast<int>(number("ShopLoopBegin", 0));
+    part.loop_end = static_cast<int>(number("ShopLoopEnd", 30));
+    return part;
+}
+
+Mission::Part Mission::load_part(const PakSet& paks, const std::string& model, const std::string& animation,
+                                 float scale) const {
+    Part part;
+    part.model = load_animated(paks, model, animation, scale, 15);
     for (const Material& material : load_model(paks, model + ".msh").materials) {
         const Image image = decode_3df(paks.read("txt/" + material.texture + ".3df"));
         for (const int level : {1, 2, 3, 12, 13, 14, 15})
             part.glows[level].push_back(make_batch(renderer_, darkened(image, level)));
     }
-    part.pivot_z = number("PivotZ", 0);
-    part.loop_begin = static_cast<int>(number("ShopLoopBegin", 0));
-    part.loop_end = static_cast<int>(number("ShopLoopEnd", 30));
     return part;
 }
 
@@ -280,12 +287,15 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         if (level == 7) weapons.insert(8), legs.insert(8);
         if (level == 9) weapons.insert({8, 9, 10, 11}), legs.insert({8, 11, 12, 13});
         if (level == 10) weapons.insert({8, 9, 10, 11}), legs.insert({11, 13});
+        if (level == 11) legs.insert(kCubeLegs);
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
         }
         for (const int i : weapons) weapons_.emplace(i, load_part(paks, reflux, "Head" + std::to_string(i)));
         for (const int i : legs) legs_.emplace(i, load_part(paks, reflux, "Legs" + std::to_string(i)));
+        // rr_soft.exe 0x477d60: the unfolding cube, at the LoadScale of its chassis.
+        if (legs.count(kCubeLegs)) cube_ = load_part(paks, "robots/cube", "robots/cube_ex.msa", 0.78f);
         load_commands(paks);
         load_shop(paks);
         load_effects(paks);
@@ -349,19 +359,21 @@ void Mission::frame(const Controls& controls) {
 }
 
 void Mission::put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
-                  const Camera& camera, const View& view, bool shaded, std::vector<Scene::Batch>* skin) {
+                  const Camera& camera, const View& view, bool shaded, std::vector<Scene::Batch>* skin, float size) {
     const float c = std::cos(turn), s = std::sin(turn);
     const auto& skins = model.frames[frame % model.frames.size()];
+    const float lowest = model.lowest[frame % model.frames.size()];
     std::vector<Scene::Batch>& batches = skin ? *skin : model.batches;
     const std::array<float, 3> eye = ray_through(camera, view, 0, 0).from;
     for (size_t i = 0; i < batches.size(); ++i) {
         Scene::Batch& batch = batches[i];
         batch.points = skins[i];
         for (Scene::Point& p : batch.points) {
-            const float px = p.x, py = p.y;
+            const float px = p.x * size, py = p.y * size;
             p.x = x + px * c - py * s;
             p.y = y + px * s + py * c;
-            p.z += z;
+            // Shrunk about the origin of the model, which stays where it was (rr_soft.exe 0x42bf50).
+            p.z = z + (p.z + lowest) * size - lowest;
             p.light = light;
         }
         if (shaded) shade(batch.points);
@@ -397,11 +409,19 @@ uint32_t Mission::light_at(float x, float y, float mult, float add) const {
 
 // A half frame counts as begun. From the end of the loop of reflux.ini on it repeats; it stays where the walk ended.
 std::pair<int, float> Mission::pose(const Robot& robot) const {
+    // The weapon of a cube sits at the height of the robot itself (rr_soft.exe 0x43f7c7).
+    if (robot.legs == kCubeLegs) return {robot.hop, stand(robot)};
     const Part& legs = legs_.at(robot.legs);
     const int length = std::max(1, legs.loop_end - legs.loop_begin), step = (robot.stride + 1) / 2;
     const int frame = step < legs.loop_end ? step : legs.loop_begin + (step - legs.loop_begin) % length;
     return {frame, stand(robot) + legs.model.top[frame % legs.model.top.size()] + weapons_.at(robot.weapon).pivot_z +
                        legs.pivot_z};
+}
+
+// rr_soft.exe 0x43d946: while a cube is not folded it is drawn as cube.msh, its animation run backwards.
+std::pair<Mission::Part*, int> Mission::legs_of(const Robot& robot) {
+    if (robot.legs == kCubeLegs && robot.morph < kFolded) return {&cube_, kFolded - 1 - robot.morph};
+    return {&legs_.at(robot.legs), pose(robot).first};
 }
 
 // The original keeps its robots 10 over the ground, down into water and acid (0x4498f0, traced on the oracle).
@@ -423,13 +443,15 @@ float Mission::stand(const Robot& robot) const {
     return z;
 }
 
-// The legs, and the weapon on their highest vertex. The original casts no shadow of them.
+// The legs, and the weapon on their highest vertex. The original casts no shadow of them. The weapon of a cube grows
+// out of it as it unfolds (rr_soft.exe 0x43dde0).
 void Mission::draw_robots(const World& world, const View& view) {
     for (const Robot& robot : world.robots()) {
         if (robot.dead) continue;
-        Part& legs = legs_.at(robot.legs);
+        const auto [legs, frame] = legs_of(robot);
         Part& weapon = weapons_.at(robot.weapon);
-        const auto [frame, height] = pose(robot);
+        const float height = pose(robot).second;
+        const float size = robot.legs == kCubeLegs ? 1 - static_cast<float>(robot.morph) / kFolded : 1;
         const float z = stand(robot);
         const float turn = (robot.heading + 128) * kTurn;
         const float aim = turn + robot.turret * kTurn;
@@ -446,20 +468,20 @@ void Mission::draw_robots(const World& world, const View& view) {
             const auto level = [](int alpha) { return alpha >> 5 | (alpha >> 4 & 8); };
             const int own = age < 32 ? level(age * 8) : age < 64 ? 15 : 0;
             const int over = age < 32 ? 0 : level(age < 64 ? (age - 32) * 8 : 760 - age * 8);
-            const auto glow = [&](Animated& model, int picture, float z, float heading,
-                                  std::vector<Scene::Batch>& skin) {
-                put(model, picture, robot.x, robot.y, z, heading, 0, true, camera_, view, false, &skin);
+            const auto glow = [&](Animated& model, int picture, float z, float heading, std::vector<Scene::Batch>& skin,
+                                  float scale = 1) {
+                put(model, picture, robot.x, robot.y, z, heading, 0, true, camera_, view, false, &skin, scale);
             };
             if (own) {
-                glow(legs.model, frame, z, turn, legs.glows[own]);
-                glow(weapon.model, 0, height, aim, weapon.glows[own]);
+                glow(legs->model, frame, z, turn, legs->glows[own]);
+                if (size > 0) glow(weapon.model, 0, height, aim, weapon.glows[own], size);
             }
             if (over) {
                 const Scene::Batch& last = weapon.glows[over][weapon.model.last];
-                std::vector<Scene::Batch> on_legs(legs.model.batches.size(), last);
+                std::vector<Scene::Batch> on_legs(legs->model.batches.size(), last);
                 std::vector<Scene::Batch> on_weapon(weapon.model.batches.size(), last);
-                glow(legs.model, frame, z, turn, on_legs);
-                glow(weapon.model, 0, height, aim, on_weapon);
+                glow(legs->model, frame, z, turn, on_legs);
+                if (size > 0) glow(weapon.model, 0, height, aim, on_weapon, size);
             }
             continue;
         }
@@ -468,8 +490,9 @@ void Mission::draw_robots(const World& world, const View& view) {
         if (robot.has(kDefenseBonus))
             light = std::min(255u, (light >> 16 & 255) + 128) << 16 | std::min(255u, (light >> 8 & 255) + 64) << 8 |
                     (light & 255);
-        put(legs.model, frame, robot.x, robot.y, z, turn, light, false, camera_, view);
-        put(weapon.model, swing, robot.x, robot.y, height, aim, light, false, camera_, view);
+        put(legs->model, frame, robot.x, robot.y, z, turn, light, false, camera_, view);
+        if (size > 0)
+            put(weapon.model, swing, robot.x, robot.y, height, aim, light, false, camera_, view, false, nullptr, size);
     }
 }
 
