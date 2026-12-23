@@ -6,6 +6,7 @@
 #include <fstream>
 #include <stdexcept>
 
+#include "platform/files.h"
 #include "re/log.h"
 
 namespace rr {
@@ -27,7 +28,7 @@ constexpr Show kShow[] = {
 };
 
 std::vector<uint8_t> read_whole(const std::wstring& path) {
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    std::ifstream file(stream_name(path), std::ios::binary | std::ios::ate);
     if (!file) return {};
     std::vector<uint8_t> data(static_cast<size_t>(file.tellg()));
     file.seekg(0);

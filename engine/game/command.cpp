@@ -275,6 +275,7 @@ void Mission::input(const Event& event, const std::set<int>& held) {
             pressed_ = dragging_ = false;
             break;
         case Event::Type::kKeyUp:
+        case Event::Type::kChar:
             break;
     }
 }

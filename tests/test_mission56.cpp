@@ -174,7 +174,6 @@ RE_TEST_DATA(the_weapon_bonus_lengthens_the_buzzer) {
 RE_TEST_DATA(the_computer_of_mission_6_waits_and_then_goes_for_the_base) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 6);
-    const rr::Tile base = world.base(kHuman).at;
     const auto lying = [&](rr::Tile at) { return (world.grid().at(at) & rr::kBonusMask) >> rr::kBonusShift; };
     check(lying({9, 3}) == rr::kDefenseBonus && lying({42, 30}) == rr::kWeaponBonus, "its two bonuses");
     check(world.base(kHuman).stages == 1 && world.base(kComputer).stages == 1, "one stage each");

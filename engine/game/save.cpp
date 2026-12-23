@@ -1,9 +1,9 @@
 #include "game/save.h"
 
-#include <windows.h>
-
 #include <cstdlib>
 #include <fstream>
+
+#include "platform/files.h"
 
 namespace rr {
 namespace {
@@ -11,14 +11,14 @@ namespace {
 constexpr const char* kHead = "re-roborumble save 1";
 
 std::wstring path_of(const std::wstring& folder, int slot) {
-    return folder + L"\\rr-save" + std::to_wstring(slot) + L".txt";
+    return folder + L"/rr-save" + std::to_wstring(slot) + L".txt";
 }
 
 }  // namespace
 
 std::optional<SaveGame> read_save(const std::wstring& folder, int slot) {
     if (folder.empty()) return {};
-    std::ifstream in(path_of(folder, slot), std::ios::binary);
+    std::ifstream in(stream_name(path_of(folder, slot)), std::ios::binary);
     std::string line;
     if (!std::getline(in, line) || line != kHead) return {};
     SaveGame save;
@@ -45,14 +45,14 @@ bool write_save(const std::wstring& folder, int slot, const SaveGame& save) {
     if (folder.empty()) return false;
     const std::wstring path = path_of(folder, slot), next = path + L".new";
     {
-        std::ofstream out(next, std::ios::binary);
+        std::ofstream out(stream_name(next), std::ios::binary);
         out << kHead << "\nname=" << save.name << "\nside=" << save.side << "\nmoney=" << save.money << "\n";
         for (const auto& [name, value] : save.variables) out << name << "=" << value << "\n";
         out << "end\n";
         out.close();
         if (!out) return false;
     }
-    return MoveFileExW(next.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+    return replace_file(next, path);
 }
 
 }  // namespace rr

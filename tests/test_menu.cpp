@@ -1,6 +1,4 @@
 // The talks and the main menu made of them.
-#include <windows.h>
-
 #include <algorithm>
 #include <cstring>
 #include <set>
@@ -177,7 +175,7 @@ RE_TEST_DATA(preview_renders_every_map) {
     for (const std::string& name : rr::map_names(paks)) {
         try {
             const auto soft = rr::make_soft_renderer(nullptr);
-            const auto d3d9 = rr::make_d3d9_renderer(window.handle());
+            const auto d3d9 = rr::test::other_renderer(window.handle());
             if (!d3d9) {
                 check(false, "Direct3D 9 device");
                 return;
@@ -407,15 +405,15 @@ RE_TEST_DATA(dialogs_of_the_game_run) {
 RE_TEST_DATA(menu_runs_and_renders) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::Menu menu(paks);
-    const std::wstring folder = rr::test::exe_folder() + L"\\menu-shots";
-    CreateDirectoryW(folder.c_str(), nullptr);
+    const std::wstring folder = rr::test::exe_folder() + L"/menu-shots";
+    rr::test::make_folder(folder);
     std::vector<uint32_t> last;
     const auto shot = [&](const wchar_t* name) {
         const rr::Image& picture = menu.picture();
         check(picture.width == 640 && picture.height == 480, "640x480");
         check(picture.pixels != last, "every state looks different");
         last = picture.pixels;
-        check(rr::write_png(folder + L"\\" + name + L".png", picture), "picture written");
+        check(rr::write_png(folder + L"/" + name + L".png", picture), "picture written");
     };
     const auto click_and_leave = [&](int x, int y) {
         menu.click(x, y);
@@ -502,10 +500,10 @@ RE_TEST_DATA(menu_runs_and_renders) {
 RE_TEST_DATA(briefing_leads_to_the_preview) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::Menu menu(paks);
-    const std::wstring folder = rr::test::exe_folder() + L"\\briefing-shots";
-    CreateDirectoryW(folder.c_str(), nullptr);
+    const std::wstring folder = rr::test::exe_folder() + L"/briefing-shots";
+    rr::test::make_folder(folder);
     const auto shot = [&](const wchar_t* name) {
-        check(rr::write_png(folder + L"\\" + name + L".png", menu.picture()), "picture written");
+        check(rr::write_png(folder + L"/" + name + L".png", menu.picture()), "picture written");
     };
     const auto click = [&](int x, int y, int rest_x = 600, int rest_y = 300) {
         menu.click(x, y);
@@ -565,7 +563,7 @@ RE_TEST_DATA(briefing_leads_to_the_preview) {
         other.move(rest_x, rest_y);
     };
     const auto picture = [&](const wchar_t* name) {
-        check(rr::write_png(folder + L"\\" + name + L".png", other.picture()), "picture written");
+        check(rr::write_png(folder + L"/" + name + L".png", other.picture()), "picture written");
     };
     skip_intro(other);
     go(530, 380, 320, 240);

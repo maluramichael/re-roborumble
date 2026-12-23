@@ -1,7 +1,5 @@
 // The films before the menu: their order, what one Esc ends, the subtitles. The pictures and the sound themselves are
 // checked against ffmpeg in test_video.cpp.
-#include <windows.h>
-
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -23,8 +21,8 @@ RE_TEST(films_subtitle_lines) {
 RE_TEST_DATA(films_run_in_order_and_skip_by_group) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::wstring folder = rr::find_pak_folder(rr::test::widen(game_dir)) + L"/../PAK2";
-    const std::wstring shots = rr::test::exe_folder() + L"\\film-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/film-shots";
+    rr::test::make_folder(shots);
 
     rr::Films films(paks, folder);
     std::vector<std::string> order;
@@ -56,7 +54,7 @@ RE_TEST_DATA(films_run_in_order_and_skip_by_group) {
     const auto shot = [&](rr::Films& at, int frame, const std::wstring& file) {
         for (int i = 0; i < frame * 4; ++i) at.tick();
         const rr::Image& picture = at.picture();
-        check(rr::write_png(shots + L"\\" + file + L".png", picture), "picture written");
+        check(rr::write_png(shots + L"/" + file + L".png", picture), "picture written");
         return picture;
     };
     rr::Films logos(paks, folder);

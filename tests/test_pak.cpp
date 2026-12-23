@@ -1,5 +1,3 @@
-#include <windows.h>
-
 #include <cwchar>
 #include <stdexcept>
 #include <string>
@@ -56,7 +54,7 @@ RE_TEST(pak_finds_folder) {
         for (const wchar_t* part = layout; *part;) {
             const size_t n = std::wcscspn(part, L"/");
             path += L"/" + std::wstring(part, n);
-            CreateDirectoryW(path.c_str(), nullptr);
+            rr::test::make_folder(path);
             part += part[n] ? n + 1 : n;
         }
         write_file(path + L"/BKG.PAK", bytes(kGood));

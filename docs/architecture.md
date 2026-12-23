@@ -20,7 +20,7 @@ app        command line, wiring, main loop, sound
 | `engine/game` | `films.cpp`: the logos and the intro before the menu, with their subtitles; `dialog.cpp`: the `*.dlg` scripts; `menu.cpp`: intro, choice of the side and the briefing room with the main menu, the professor's shop, the debriefing and the saved games, composed at 640x480; `bandit.cpp`: the slot machine that haggles over a price; `game.cpp`: menu, mission and the doors between them, fed with the events of a player; `report.cpp`: what a won mission reports and pays; `save.cpp`: saved campaigns; `preview.cpp`: the camera files and the 3D view of a map (ground and obstacles) in the briefing; `light.cpp`: light and shadows as the original computes them; `mission.cpp`: the 3D view of a running mission (camera, bases, robots from the models of `robots/`); `world.cpp`: the rules of a mission without graphics (parts, funds, production, walking); `hazards.cpp`: water and acid, the fans, the Magneton and the Buzzer, and what the code of missions 5 and 6 sets up; `grid.cpp`: the cells of a map and what blocks them; `path.cpp`: the path finder | assets, gfx |
 | `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt`, `map.cpp`: the files of a map and `obstcls.dat`, `mesh.cpp`: `.msh` and `.msa`, `avi.cpp`: the films' container, `indeo5.cpp`: their pictures | |
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
-| `engine/platform` | Win32 window, sounds | anvil |
+| `engine/platform` | window, sounds, files: one implementation for Windows, one for macOS (`docs/macos.md`) | anvil |
 | `app` | switches (`options.cpp`), main loop (`main.cpp`) | everything above |
 | `tests` | one program; cases with game data are skipped without it | everything |
 
@@ -42,7 +42,7 @@ The contract between the program and a renderer is `engine/gfx/renderer.h`. Both
 ## Rules
 
 - XP: toolset `v141_xp`, 32 bit, static runtime. Direct3D 9 is loaded at run time, nothing newer than XP is linked.
-- Only `platform`, the renderer backends and `app` include `windows.h`; `assets` and `game/save.cpp` use it for wide file names.
+- Only `platform`, `gfx/d3d9_renderer.cpp`, `app` and the tests of the platform include `windows.h`. Everything else builds on macOS too: files are opened through `platform/files.h` (`stream_name()` for the streams).
 - Only `assets` knows where bytes come from.
 - Tests and agent runs use the background mode (`ROBORUMBLE_BACKGROUND=1` or `-background`): the window is off screen and never activated, there are no dialogs.
 - Errors go to `roborumble.log` next to the program.

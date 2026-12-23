@@ -1,6 +1,11 @@
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <SDL.h>
+#endif
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -11,6 +16,7 @@
 
 using re::test::check;
 
+#ifdef _WIN32  // macOS has only the software renderer
 namespace {
 
 rr::Image checker(int width, int height) {
@@ -77,6 +83,7 @@ RE_TEST(gfx_renderers_match) {
         check(differ == 0, "same picture, " + std::to_string(differ) + " pixels differ");
     }
 }
+#endif
 
 RE_TEST(gfx_fill_rule) {
     const auto soft = rr::make_soft_renderer(nullptr);
@@ -124,8 +131,12 @@ RE_TEST(window_background_offscreen) {
     int width = 0, height = 0;
     window.size(width, height);
     check(width == 320 && height == 200, "client area as requested");
+#ifdef _WIN32
     check(MonitorFromWindow(window.handle(), MONITOR_DEFAULTTONULL) == nullptr, "the window is on no screen");
     check(GetForegroundWindow() != window.handle(), "the window is not in the foreground");
+#else
+    check(!SDL_WasInit(0), "no window at all: SDL has not started");
+#endif
 }
 
 // snap() takes a whole number instead of floor(), a call in a 32 bit build: it has to give what floor() gives.

@@ -1,0 +1,173 @@
+// The window on SDL2 (macOS): re::sdl::Window of anvil opens it and shows the pixels, an event watch keeps the input
+// in the order it came. In background mode there is no window and SDL is not started at all: the size is the one asked
+// for, and the lines of the file ROBORUMBLE_INPUT names are the input ("wait 1500", "click 320 188"), as tests on
+// Windows post messages to the hidden window. Such a run ends with the program that started it: a test cut off at its
+// time limit would leave it running unseen for good.
+#include "platform/window.h"
+
+#include <SDL.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <thread>
+
+#include "platform/files.h"
+#include "re/background.h"
+#include "re/sdl/keymap.h"
+#include "re/sdl/window.h"
+
+struct HWND__ {  // NOLINT(bugprone-reserved-identifier): what Window::handle() points to here
+    std::unique_ptr<re::sdl::Window> shown;  // null in background mode
+    rr::Window* window = nullptr;
+    int width = 0, height = 0;  // asked for, counts in background mode
+    struct Click {
+        int after, x, y;  // milliseconds after the start
+    };
+    std::vector<Click> script;
+    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+    pid_t parent = 0;  // 0: no script
+
+    SDL_Window* sdl() const { return static_cast<SDL_Window*>(shown->native_handle()); }
+};
+
+namespace rr {
+namespace {
+
+// A position in the window, which SDL gives in points, in client pixels.
+Event at(const HWND__& window, Event::Type type, int x, int y) {
+    int width = 0, height = 0;
+    SDL_GetWindowSize(window.sdl(), &width, &height);
+    return {type, x * window.shown->width() / std::max(width, 1), y * window.shown->height() / std::max(height, 1), 0};
+}
+
+// Printable Latin-1 out of UTF-8, as the window on Windows takes it from code page 1252.
+void push_text(Window& window, const char* text) {
+    for (const wchar_t c : widen(text))
+        if ((c >= 32 && c < 127) || (c >= 160 && c < 256)) window.push({Event::Type::kChar, 0, 0, static_cast<int>(c)});
+}
+
+int SDLCALL watch(void* to, SDL_Event* event) {
+    const HWND__& handle = *static_cast<HWND__*>(to);
+    Window& window = *handle.window;
+    if (SDL_GetWindowFromID(event->window.windowID) != handle.sdl()) return 1;  // at the same place in all of these
+    switch (event->type) {
+        case SDL_MOUSEMOTION:
+            window.push(at(handle, Event::Type::kMove, event->motion.x, event->motion.y));
+            break;
+        case SDL_MOUSEBUTTONDOWN:
+        case SDL_MOUSEBUTTONUP: {
+            const bool left = event->button.button == SDL_BUTTON_LEFT, down = event->type == SDL_MOUSEBUTTONDOWN;
+            const bool right = event->button.button == SDL_BUTTON_RIGHT;
+            if (left || (right && down))
+                window.push(at(handle,
+                               right  ? Event::Type::kRightClick
+                               : down ? Event::Type::kClick
+                                      : Event::Type::kRelease,
+                               event->button.x, event->button.y));
+            break;
+        }
+        case SDL_KEYDOWN:
+        case SDL_KEYUP: {
+            const SDL_Keysym& key = event->key.keysym;
+            const int code = re::sdl::vk_from_key(key.sym);
+            const bool down = event->type == SDL_KEYDOWN;
+            // With Option or Command Enter switches to fullscreen and back (anvil).
+            const bool enter = key.sym == SDLK_RETURN || key.sym == SDLK_KP_ENTER;
+            if (!code || (down && enter && (key.mod & (KMOD_ALT | KMOD_GUI)))) break;
+            window.push({down ? Event::Type::kKey : Event::Type::kKeyUp, 0, 0, code});
+            break;
+        }
+        case SDL_TEXTINPUT:
+            push_text(window, event->text.text);
+            break;
+        case SDL_WINDOWEVENT:
+            if (event->window.event == SDL_WINDOWEVENT_FOCUS_LOST) window.push({Event::Type::kBlur, 0, 0, 0});
+            if (event->window.event == SDL_WINDOWEVENT_LEAVE) window.push({Event::Type::kMove, -1, -1, 0});
+            break;
+        default:
+            break;
+    }
+    return 1;
+}
+
+void read_script(HWND__& window, const char* path) {
+    std::ifstream file(path);
+    int after = 0;
+    for (std::string what; file >> what;) {
+        int first = 0, second = 0;
+        if (what == "wait" && file >> first) after += first;
+        if (what == "click" && file >> first >> second) window.script.push_back({after, first, second});
+    }
+    window.parent = getppid();
+}
+
+}  // namespace
+
+bool background_mode() {
+    return re::background_mode("ROBORUMBLE_BACKGROUND");
+}
+
+Window::Window(const std::wstring& title, int width, int height) {
+    auto window = std::make_unique<HWND__>();
+    window->window = this;
+    window->width = width;
+    window->height = height;
+    if (background_mode()) {
+        if (const char* script = std::getenv("ROBORUMBLE_INPUT")) read_script(*window, script);
+    } else {
+        SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
+        window->shown =
+            std::make_unique<re::sdl::Window>(narrow(title), width, height, nullptr, "ROBORUMBLE_BACKGROUND");
+        window->shown->set_escape_closes(false);
+        window->shown->set_presentation(false, false);
+        SDL_StartTextInput();
+        SDL_AddEventWatch(watch, window.get());
+    }
+    handle_ = window.release();
+}
+
+Window::~Window() {
+    if (handle_->shown) SDL_DelEventWatch(watch, handle_);
+    delete handle_;
+}
+
+bool Window::pump() {
+    if (handle_->shown) {
+        handle_->shown->set_cursor_hidden(!pointer_);
+        return handle_->shown->pump_messages();
+    }
+    const auto passed = std::chrono::steady_clock::now() - handle_->start;
+    auto& script = handle_->script;
+    while (!script.empty() && passed >= std::chrono::milliseconds(script.front().after)) {
+        push({Event::Type::kClick, script.front().x, script.front().y, 0});
+        script.erase(script.begin());
+    }
+    return !handle_->parent || getppid() == handle_->parent;
+}
+
+void Window::wait(int milliseconds) {
+    if (SDL_WasInit(SDL_INIT_VIDEO))
+        SDL_WaitEventTimeout(nullptr, milliseconds);
+    else
+        std::this_thread::sleep_for(std::chrono::milliseconds(milliseconds));
+}
+
+void Window::size(int& width, int& height) const {
+    width = handle_->shown ? handle_->shown->width() : handle_->width;
+    height = handle_->shown ? handle_->shown->height() : handle_->height;
+}
+
+void show_pixels(HWND__* window, const Image& frame) {
+    if (window->shown) window->shown->present(frame.pixels.data(), frame.width, frame.height);
+}
+
+void show_error(const std::string& what) {
+    re::sdl::show_error_box("re-roborumble", what.c_str());
+}
+
+}  // namespace rr

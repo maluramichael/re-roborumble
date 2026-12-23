@@ -7,7 +7,7 @@
   "status": "in-progress",
   "project": "re-roborumble",
   "original": { "revision": "1.08 (German)" },
-  "targets": ["Windows"],
+  "targets": ["Windows", "macOS"],
   "approach": "Own C++ engine written from the file formats and observed behaviour, with no code from the original programs; reads the player's own copy of the game data.",
   "notes": "Engine skeleton: reads the archives and textures, shows one in a window with Direct3D 9 or in software. Nothing to play yet.",
   "help": ["playtesting", "bug reports"],
