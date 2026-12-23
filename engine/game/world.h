@@ -187,6 +187,12 @@ struct Blast {
     bool hit = false;  // a bolt, pulse or projectile of the eraser on a robot; a rocket bursts where it ends
 };
 
+// A robot on an alien bonus, taking it. The intelligence bonus stays where it lies and is taken again every tick.
+struct Pickup {
+    size_t robot;
+    int bonus;
+};
+
 // The soul of a destroyed robot: it rises, flies to the base and brings the funds there.
 struct Soul {
     size_t robot;
@@ -301,6 +307,7 @@ public:
     int full_energy(int player = 0) const { return bases_.at(player).full; }
     const std::vector<Shot>& shots() const { return shots_; }
     const std::vector<Blast>& blasts() const { return blasts_; }  // of the last tick
+    const std::vector<Pickup>& pickups() const { return pickups_; }  // of the last tick
     const std::vector<Soul>& souls() const { return souls_; }
     const std::vector<Puddle>& puddles() const { return puddles_; }
     const std::vector<Wave>& waves() const { return waves_; }
@@ -473,6 +480,7 @@ private:
     float field_low_ = 0, field_high_ = 0;                               // the two tolerances of the distance
     std::vector<Shot> shots_;
     std::vector<Blast> blasts_;
+    std::vector<Pickup> pickups_;
     std::vector<Soul> souls_;
     int losses_ = 0;
     int ticks_ = 0;

@@ -128,6 +128,8 @@ void Mission::load_shop(const PakSet& paks) {
         std::sscanf(setting(key).c_str(), "%u,%u,%u", &r, &g, &b);
         return rgb565(r << 16 | g << 8 | b);
     };
+    warning_pause_ = std::atoi(setting("bua_timeout").c_str());
+    alarm_delay_ = std::atoi(setting("alarm_sound_delay").c_str());
     category_colour_ = colour("shop_categories_color");
     value_colour_ = colour("shop_values_color");
     popup_frames_ = std::atoi(setting("hint_initial_popup_time").c_str());
@@ -268,11 +270,40 @@ void Mission::order(World& world) {
     sounds_.push_back("wav/release.wav");
 }
 
-void Mission::say(std::string text) {
+void Mission::say(std::string text, bool quiet) {
     messages_.push_back(std::move(text));
     if (messages_.size() > kMessages) messages_.pop_front();
     message_frames_ = kMessageStay;
-    sounds_.push_back("wav/window.wav");
+    if (!quiet) sounds_.push_back("wav/window.wav");
+}
+
+// The status lines of the view (docs/exploration.md): the base 0x41e23c, a robot 0x4400a4, a bonus 0x492160. Only the
+// player's own things are told; lang.ini has a line for a destroyed enemy (14) which the original never shows.
+void Mission::announce(const World& world) {
+    const std::vector<Robot>& robots = world.robots();
+    const MainBase& own = world.base(kHuman);
+    if (alarm_ > 0 && --alarm_ == 0) sounds_.push_back("wav/alarm2.wav");
+    // A hit on the own base warns, unless the last warning is too fresh. The line is not repeated below itself.
+    if (++*since_warning_ > warning_pause_ && own.hit == world.ticks()) {
+        *since_warning_ = 0;
+        std::string line = lang_text(lang_, 18);
+        if (messages_.empty() || messages_.back() != line) say(std::move(line));
+        sounds_.push_back("wav/alarm2.wav");
+        alarm_ = alarm_delay_;
+    }
+    if (own.stages < shown_stages_[kHuman]) say(lang_text(lang_, own.standing ? 16 : 17));
+
+    // By the bonus: speed, defense, weapon, intelligence.
+    constexpr int kLines[] = {10, 12, 11, 13};
+    constexpr const char* kSounds[] = {"wav/boostspd.wav", "wav/boostdef.wav", "wav/boostwpn.wav", nullptr};
+    for (const Pickup& p : world.pickups()) {
+        const Robot& r = robots[p.robot];
+        if (r.player == kHuman) say(lang_text(lang_, kLines[p.bonus - 1]), true);
+        const char* sound = kSounds[p.bonus - 1];
+        if (sound && std::hypot(r.x - camera_.x, r.y - camera_.y) <= kEarshot) sounds_.push_back(sound);
+    }
+    for (const Blast& blast : world.blasts())
+        if (blast.death && robots[blast.robot].player == kHuman) say(lang_text(lang_, 15));
 }
 
 void Mission::advance_hud(const World& world, size_t robots_before) {

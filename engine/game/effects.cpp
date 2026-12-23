@@ -40,8 +40,6 @@ constexpr float kHitSpread = 100;  // how far beside the robot hit its burst may
 // What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
 constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
                                        nullptr,    nullptr,    "wb-laser", "wb-pulse", "wb-erasr", "buzzer"};
-// ponytail: heard or not, the original turns the sound down with the distance; this far from the camera it is silent.
-constexpr float kEarshot = 3000;
 constexpr int kBurstFrameTicks = 3;
 constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
 constexpr float kBoomRange = 1000;  // explosion_light_range
@@ -112,7 +110,7 @@ void Mission::load_effects(const PakSet& paks) {
     weapon_bonus_ = load_animated(paks, "effect/boost_4", "effect/boost_4.msa", 1.0f, 15);
 }
 
-// Once after every tick of the world.
+// Once after every tick of the world, behind announce().
 void Mission::advance_effects() {
     if (!world_) return;
     const World& world = *world_;

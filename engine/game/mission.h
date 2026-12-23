@@ -59,12 +59,17 @@ struct Box {
     int x1, y1, x2, y2;
 };
 
+// ponytail: heard or not, the original turns the sound down with the distance; this far from the camera it is silent.
+inline constexpr float kEarshot = 3000;
+
 class Mission {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). The textures go into the renderer, which also draws.
     // Throws std::runtime_error.
     // boosters: a bit for each one the player owns.
-    Mission(const PakSet& paks, int side, int level, Renderer& renderer, const Purchases& bought = {});
+    // since_warning, if given, counts the ticks since the last warning about the own base and outlives the mission.
+    Mission(const PakSet& paks, int side, int level, Renderer& renderer, const Purchases& bought = {},
+            int* since_warning = nullptr);
 
     // One frame of the game, with 5 ticks of the world in 8 frames. The controls have no effect while the camera still
     // flies to the base.
@@ -214,8 +219,11 @@ private:
     bool send(World& world, Tile cell);
     // The name of the robot the pointer has rested on.
     void draw_tooltip(float x, float y, float scale);
-    // A new message line with its sound.
-    void say(std::string text);
+    // A new message line with its sound; a quiet one has none.
+    void say(std::string text, bool quiet = false);
+    // The status lines of the last tick and their sounds. Before advance_effects, which takes over the stages of the
+    // bases.
+    void announce(const World& world);
 
     void load_shop(const PakSet& paks);
     void open_shop();
@@ -323,6 +331,10 @@ private:
     std::string notice_;      // "Robo bestellt" or "kein Geld"
     std::deque<std::string> messages_;
     int message_frames_ = 0;  // until the oldest message goes
+    int own_since_warning_ = 0;
+    int* since_warning_ = &own_since_warning_;  // ticks since "base under attack"
+    int warning_pause_ = 0, alarm_delay_ = 0;   // bua_timeout, alarm_sound_delay
+    int alarm_ = 0;                             // ticks until the alarm sounds again
     int progress_ = 0;        // of the robot being built, 0 to 50
     std::vector<std::string> sounds_;
 };

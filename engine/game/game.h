@@ -59,6 +59,9 @@ private:
     std::unique_ptr<Films> films_;
     std::optional<std::vector<uint8_t>> film_sound_;
     std::unique_ptr<Mission> mission_;
+    // Ticks since the own base was last reported under attack. The original counts them from its start, over all
+    // missions.
+    int since_warning_ = 0;
     int level_ = 1;                 // of mission_
     std::optional<Report> report_;  // of mission_, once won
     std::set<int> held_;

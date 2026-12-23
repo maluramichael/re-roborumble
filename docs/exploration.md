@@ -581,6 +581,26 @@ Umgesetzt in `engine/game/minimap.cpp`, `command.cpp` und `shop.cpp`.
 
 **Vergleich** (`scenarios/select.txt`, Aufnahmen `08-over` und `18-grouped` gegen `select-08-over` und `select-18-grouped`): Name, Meldung und Hinweis stehen an derselben Stelle. Auf der kleinen Karte weichen 30 von 3721 Pixeln ab, alle an Texelkanten.
 
+## Statusmeldungen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel belegt)
+
+Umgesetzt in `Mission::announce` (`engine/game/shop.cpp`), ROB-5503.
+
+**Meldungszeile** (`0x4ea010`). Bis zu fünf Zeilen oben links, die älteste zuerst; eine sechste schiebt die erste hinaus. Die erste geht `game_console_timeout` (5000 ms) nach der letzten neuen Zeile, danach alle `game_console_timeout2` (1000 ms) die nächste. Jede neue Zeile spielt `window.wav`. Die Texte holt die Exe aus ihrer Tabelle bei `0xc1d9a8` (ein Zeiger je Nummer aus `lang.ini`).
+
+| `lang.ini` | Ereignis | Stelle | Ton |
+|---|---|---|---|
+| 10, 11, 12, 13 | ein eigener Robo nimmt den Speed-, Waffen-, Verteidigungs- oder Intelligenzbonus | `0x492160` | kein `window.wav`; `boostspd`, `boostwpn`, `boostdef` am Ort des Robos, auch bei fremden Robos; Intelligenz stumm |
+| 15 | ein eigener Robo ist zerstört | `0x4400a4` | `window.wav` |
+| 16 | die eigene Basis verliert eine Stufe | `0x41e23c` | `window.wav` |
+| 17 | die eigene Basis ist zerstört | `0x41e23c` | `window.wav` |
+| 18 | die eigene Basis wird getroffen | `0x41e23c` | `alarm2.wav`, nach `alarm_sound_delay` (35) Takten noch einmal |
+
+- **„Basis wird angegriffen!“** kommt nur, wenn seit der letzten Warnung mehr als `bua_timeout` (1800) Takte vergangen sind. Der Takt ist der Zähler `0xa7df64`, den `0x41e140` erhöht; er beginnt beim Programmstart bei 0 und läuft nur in Missionen, über alle weg. In der ersten Mission nach dem Start warnt darum in den ersten 1800 Takten nichts. Steht die Zeile noch als unterste da, wird sie nicht wiederholt (`0x4e9fb0`), der Alarm ertönt trotzdem. Die Warnung steht vor der Meldung zum Stufenverlust desselben Treffers.
+- **Intelligenzbonus:** er bleibt liegen und `0x492160` prüft nicht, ob der Robo ihn schon hat. Solange ein eigener Robo darauf steht, kommt die Zeile in jedem Takt, die fünf Zeilen füllen sich damit.
+- **Feindlicher Robo zerstört** (`lang.ini` 14) liest keine Stelle der Exe. Ein zerstörter Robo des Rechners zählt nur im Bericht.
+
+**Am Orakel** (`scenarios/messages.txt`, A1): Ereignisse durch Schreiben in den Speicher ausgelöst (Minenzähler der Basis `0xa7dd00`, Energie `0xa7dd4c`, Stufen `0xa7dd50`, Minenzähler eines Robos `+0x4a4`, Bonusbits seiner Zelle). Alle Zeilen der Tabelle erscheinen wie beschrieben, der Treffer bei Takt 1148 bleibt stumm, der zerstörte Robo des Rechners auch.
+
 ## Energieleiste der Basen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
 
 Umgesetzt in `Mission::draw_energy` (`engine/game/shop.cpp`), Vorbild `0x475600`.
@@ -756,7 +776,7 @@ Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
 
 **Ablage.** Ein Bonus steht als Zahl in den Zellbits `0x380` (Zellen ab `0x89df8c`): Speed 1, Defense 2, Weapon 3, Intelligence 4. Mission 3 legt Defense auf (7, 7), (20, 6), (17, 6), (7, 14) und Weapon auf (35, 2), (33, 28), (27, 28), (33, 22), (27, 22).
 
-**Aufnehmen** (`0x492160`, gerufen aus `0x439f80` bei `0x43a797`). Ein Robo nimmt den Bonus seiner Zelle und behält ihn; hat er ihn schon, bleibt er liegen. Speed (`+0x488`), Defense (`+0x484`) und Weapon (`+0x48a`) verschwinden aus der Zelle, Intelligence (`+0x48b`) bleibt liegen. Die Zelle liest die Exe aus einem Unterobjekt des Robos (`[+0x20]+0x44/+0x46`); dass es seine Zelle ist, ist **vermutet**.
+**Aufnehmen** (`0x492160`, gerufen aus `0x439f80` bei `0x43a797`). Ein Robo nimmt den Bonus seiner Zelle und behält ihn; hat er Speed, Defense oder Weapon schon, bleibt der liegen. Intelligence nimmt er in jedem Takt wieder. Speed (`+0x488`), Defense (`+0x484`) und Weapon (`+0x48a`) verschwinden aus der Zelle, Intelligence (`+0x48b`) bleibt liegen. Die Zelle liest die Exe aus einem Unterobjekt des Robos (`[+0x20]+0x44/+0x46`); dass es seine Zelle ist, ist **vermutet**.
 
 **Wirkung.**
 
@@ -783,7 +803,7 @@ Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
 
 **Ketten** (aus der Exe, ROB-5502). Die Materialien `ani_0` und `ani_1` von `robots/caterpil.txt` nennen Bildfolgen: `txt/cat/cat0`, `cat1` (Seite) und `cater0` bis `cater3` (Lauffläche). `0x407450` legt für jeden Materialnamen, der mit `ani` beginnt, eine Folge an (`0x4615a0`: lädt `<Name><n>.3df` oder `<Name><nn>.3df` für n bis 99). Ein Dreieck mit so einem Material zeigt das Bild `Zähler % Anzahl` (`Model::drawLit` `0x4224f0`). Den Zähler setzt `0x43cc10` je Robo: 0, und nur beim Caterpillar (Beinnummer `0xcb`), solange ein Zellschritt läuft, Bildzähler / 4 (`0x43cc7b`). Die `.ini` neben den Bildern nennt nur Ausschnitte (mit Zählfehler, `cat1`/`cat2` statt `cat0`/`cat1`), für Modelle wirkt sie nicht. Die Meshanimation selbst bleibt stehen (`ShopLoopBegin` = `ShopLoopEnd` = 0). Am Orakel bestätigt (`scenarios/caterpillar.txt`, Texturnummer je Dreieck mit `tris`): stehend Bild 0, laufend durch 2 bzw. 4 Bilder, eines je 4 Spielbilder, aufsteigend.
 
-**Nicht nachgebaut:** die Klänge beim Aufnehmen (0x30 Speed, 0x2f Defense, 0x31 Weapon), die Nachbilder eines Speed-Robos, und das größere Mündungsfeuer der Chain Gun mit Weapon-Bonus (`chaingun_big_*`).
+**Nicht nachgebaut:** die Nachbilder eines Speed-Robos und das größere Mündungsfeuer der Chain Gun mit Weapon-Bonus (`chaingun_big_*`).
 
 ## Missionsende, Bericht und Spielstände (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gesehen)
 

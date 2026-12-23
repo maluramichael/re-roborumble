@@ -247,8 +247,10 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::string& model, c
     return part;
 }
 
-Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, const Purchases& bought)
+Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, const Purchases& bought,
+                 int* since_warning)
     : renderer_(renderer), names_(material_table(paks)), owned_(bought.boosters) {
+    if (since_warning) since_warning_ = since_warning;
     const std::string letter = side == 0 ? "a" : "b";
     const std::string name = letter + (level < 10 ? "-0" : "-") + std::to_string(level);
     const std::map<std::string, std::string> v = ini_values(paks.read("adjust.ini"));
@@ -282,6 +284,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
     // Only Red Star has rules so far; the missions of Terraflux show no robots.
     if (side == 0) {
         world_.emplace(paks, side, level, bought);
+        // Missions 5 and 6 start with stages already gone: nothing blows up and nothing is told for them.
+        for (int i = 0; i < kPlayers; ++i) shown_stages_[i] = world_->base(i).stages;
         sync_bases();
         light_mult_ = value(v, "robot_static_light_mult");
         ambient_ = value(v, "robot_ambient");
@@ -351,6 +355,7 @@ void Mission::frame(const Controls& controls) {
         const size_t before = world_->robots().size();
         for (ticks_due_ += 5; ticks_due_ >= 8; ticks_due_ -= 8) {
             world_->tick();
+            announce(*world_);
             advance_effects();
             sync_bases();
         }

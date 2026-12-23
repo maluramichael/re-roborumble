@@ -251,6 +251,7 @@ void World::tick() {
     constexpr int kFlashTicks = 35;  // adjust.ini: shooting_frames_no
     ++ticks_;
     blasts_.clear();
+    pickups_.clear();
     for (Robot& r : robots_) {
         r.struck = false;
         if (r.fired < 0) continue;
@@ -345,12 +346,14 @@ void World::transform(int robot) {
     mark(robot);
 }
 
-// rr_soft.exe 0x492160: a robot takes the bonus of the cell it is on, unless it has that one already.
+// rr_soft.exe 0x492160: a robot takes the bonus of the cell it is on, unless it has that one already. It does not
+// ask that of the intelligence bonus.
 void World::pick_up(int robot) {
     Robot& r = robots_[robot];
     uint32_t& flags = grid_.at(tile_of(r));
     const int bonus = static_cast<int>((flags & kBonusMask) >> kBonusShift);
-    if (bonus == 0 || r.has(bonus)) return;
+    if (bonus == 0 || (bonus != kIntelligenceBonus && r.has(bonus))) return;
+    pickups_.push_back({static_cast<size_t>(robot), bonus});
     r.bonuses |= 1 << bonus;
     if (bonus != kIntelligenceBonus) flags &= ~kBonusMask;  // the original leaves that one lying
 }

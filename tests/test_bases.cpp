@@ -187,3 +187,95 @@ RE_TEST_DATA(every_head_shoots_at_a_base_past_a_wall_beside_it) {
                   "weapon " + std::to_string(weapon) + ", wall " + std::to_string(wall) + " cells from the base");
         }
 }
+
+// The status lines of the view (rr_soft.exe 0x41e23c, 0x4400a4, 0x492160), in mission 8, whose computer has no robots.
+RE_TEST_DATA(the_view_tells_what_happens_to_the_own_side) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const auto renderer = rr::make_soft_renderer(nullptr);
+    const std::string attacked = "Basis wird angegriffen!", overloaded = "Basis ist \xFC"
+                                                                        "berlastet!";
+    const std::string gone = "Basis zerst\xF6rt", robot_gone = "Robo zerst\xF6rt";
+    const std::string speed = "Alien-Geschwindigkeitsbooster genommen", wits = "Alien Intelligenzbooster genommen";
+    std::vector<std::string> sounds;
+    rr::Mission mission(paks, 0, 8, *renderer);
+    rr::World& world = *mission.world();
+    const auto frame = [&] {
+        mission.frame({});
+        for (std::string& sound : mission.take_sounds()) sounds.push_back(std::move(sound));
+    };
+    const auto lines = [&](const std::string& text) {
+        return std::count(mission.messages().begin(), mission.messages().end(), text);
+    };
+    const auto heard = [&](const char* name) { return std::count(sounds.begin(), sounds.end(), name); };
+    frame();
+
+    // A bonus is told once, the one of intelligence again at every tick: it stays where it lies.
+    const rr::Tile base = world.base(0).at;
+    const size_t own = gather(world, 0, 0, base, 1).at(0);
+    const rr::Tile on{static_cast<int>(world.robots()[own].x) / 200, static_cast<int>(world.robots()[own].y) / 200};
+    world.drop_bonus(rr::kSpeedBonus, on);
+    for (int i = 0; i < 8; ++i) frame();
+    check(lines(speed) == 1 && heard("wav/boostspd.wav") == 1, "the speed bonus is told with its sound");
+    check(heard("wav/window.wav") == 0, "without the sound of a message");
+    world.drop_bonus(rr::kIntelligenceBonus, on);
+    for (int i = 0; i < 16; ++i) frame();
+    check(lines(wits) == 5, "the intelligence bonus fills the lines");
+    world.drop_bonus(0, on);
+    for (int i = 0; i < 600; ++i) frame();
+    check(mission.messages().empty(), "and they go");
+
+    // Enemies shoot at the base. Before tick 1800 (bua_timeout) that says nothing.
+    const std::vector<size_t> enemies = gather(world, 1, 1, base, 6);
+    for (const size_t enemy : enemies) world.move(enemy, base);
+    const int energy = world.base(0).energy;
+    while (world.ticks() < 1700) frame();
+    check(world.base(0).energy < energy || world.base(0).stages < 3, "the base is hit");
+    check(lines(attacked) == 0 && heard("wav/alarm2.wav") == 0, "too early for a warning");
+    check(heard("wav/window.wav") > 0, "what else happens is told");
+
+    bool warned = false, told_overload = false, lost_robot = false;
+    for (int i = 0; i < 40000 && world.base(0).standing; ++i) {
+        frame();
+        warned |= lines(attacked) > 0;
+        told_overload |= lines(overloaded) > 0;
+    }
+    for (int i = 0; i < 100; ++i) frame();
+    check(!world.base(0).standing && warned, "the base under attack is told");
+    check(told_overload, "a lost stage is told");
+    check(lines(gone) == 1, "the lost base is told");
+    check(heard("wav/alarm2.wav") >= 2 && heard("wav/alarm2.wav") % 2 == 0, "every warning sounds the alarm twice");
+
+    // Own robots that are destroyed are told, enemy ones are not.
+    for (int i = 0; i < 600; ++i) frame();
+    const size_t victim = gather(world, 0, 0, base, 1).at(0);
+    // Fresh ones: the waves of the falling base have taken the others.
+    for (const size_t enemy : gather(world, 1, 0, base, 6)) world.attack(enemy, victim);
+    for (int i = 0; i < 20000 && !world.robots()[victim].dead; ++i) {
+        frame();
+        lost_robot |= lines(robot_gone) > 0;
+    }
+    for (int i = 0; i < 2; ++i) frame();
+    check(world.robots()[victim].dead && (lost_robot || lines(robot_gone) > 0), "a destroyed robot of the own is told");
+
+    rr::Mission calm(paks, 0, 8, *renderer);
+    const rr::Tile home = calm.world()->base(0).at;
+    const size_t killed = gather(*calm.world(), 1, 0, home, 1).at(0);
+    const std::vector<size_t> hunters = gather(*calm.world(), 0, 1, home, 6);
+    for (const size_t hunter : hunters) calm.world()->attack(hunter, killed);
+    for (int i = 0; i < 20000 && !calm.world()->robots()[killed].dead; ++i) calm.frame({});
+    for (int i = 0; i < 2; ++i) calm.frame({});
+    check(calm.world()->robots()[killed].dead && alive(*calm.world(), hunters) == hunters.size(), "an enemy is destroyed");
+    check(calm.messages().empty(), "and not told");
+
+    // The ticks since the last warning go on from mission to mission, so a later one warns at once.
+    int since = 5000;
+    rr::Mission later(paks, 0, 8, *renderer, {}, &since);
+    for (const size_t enemy : gather(*later.world(), 1, 1, later.world()->base(0).at, 6))
+        later.world()->move(enemy, later.world()->base(0).at);
+    bool early = false;
+    while (later.world()->ticks() < 1000 && !early) {
+        later.frame({});
+        early = std::count(later.messages().begin(), later.messages().end(), attacked) > 0;
+    }
+    check(early && since < 10, "warned in the first minute");
+}

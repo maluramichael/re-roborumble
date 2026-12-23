@@ -1,0 +1,150 @@
+# The status messages of the mission view (ROB-5503). A1, one own robot built on (35,2). Events are made by poking
+# the game: the mine timer of the own base (0xa7dd00), its energy and stages (0xa7dd4c, 0xa7dd50), the mine timer
+# of a robot (+0x4a4) and the alien bonus bits of the cell the robot stands on (0x89f1bc).
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+key 32
+frames 100
+click 320 130
+frames 60
+key 32
+frames 600
+move 600 300
+frames 360
+shot s01-built
+# Before tick 1800 a hit on the own base says nothing.
+poke a7dd00 2
+frames 30
+shot s02-early-hit
+peek a7df64 1
+peek a7dc9c 1
+peek a7dd4c 2
+# Speed, weapon and defense bonus under the robot: one line each, the bonus leaves the cell.
+poke 89f1bc 4194433
+frames 30
+shot s03-speed
+poke 89f1bc 4194689
+frames 30
+shot s04-weapon
+poke 89f1bc 4194561
+frames 30
+shot s05-defense
+peek 89f1bc 1
+# The intelligence bonus stays on its cell and speaks every tick.
+poke 89f1bc 4194817
+frames 2
+shot s06-intelligence
+frames 30
+shot s07-intelligence
+peek 89f1bc 1
+poke 89f1bc 4194305
+# The oldest line goes after 5 s, then one a second.
+frames 290
+shot s08-before-go
+frames 20
+shot s09-one-gone
+frames 60
+shot s10-two-gone
+frames 800
+shot s11-all-gone
+peek a7df64 1
+# After tick 1800.
+poke a7dd00 2
+frames 10
+shot s12-under-attack
+peek a7dc9c 1
+# No second warning within 1800 ticks, even with the line gone.
+frames 600
+poke a7dd00 2
+frames 10
+shot s13-hit-again
+peek a7dc9c 1
+frames 3000
+poke a7dd4c 1
+poke a7dd00 2
+frames 10
+shot s14-overloaded
+peek a7dc9c 1
+peek a7dd4c 2
+frames 600
+peek c234d0*414 1
+poke c234d0*4a4 2
+frames 30
+shot s15-own-robot
+peek c234d0*414 1
+frames 600
+poke c234d0*4a4 2
+frames 30
+shot s16-enemy-robot
+# Destroyed robots so far: the own side (0xc6c4c4), the others (0xc6c4c8).
+peek c6c4c4 2
+frames 600
+poke a7dd50 1
+poke a7dd4c 1
+poke a7dd00 2
+frames 30
+shot s17-base-destroyed
+frames 200
+shot s18-later
+quit
