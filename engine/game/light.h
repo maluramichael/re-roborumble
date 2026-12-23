@@ -42,6 +42,10 @@ public:
     // of the first object that has a corner there. So corners shine in the order of the .map; owner names the object.
     void shine(uint32_t place, uint32_t light, const void* owner);
     uint32_t light(uint32_t place) const { return welds_[place].light; }
+    // The one side of the lamps that lights the corners of this place: that of the first corner of the last object
+    // of the .map that has one there (0x4041b0). owner names the object.
+    void face(uint32_t place, uint8_t side, const void* owner);
+    uint8_t side(uint32_t place) const { return welds_[place].side; }
 
 private:
     struct Weld {
@@ -49,6 +53,8 @@ private:
         Position sum;
         uint32_t light;
         const void* owner;
+        const void* faced = nullptr;
+        uint8_t side = 0;
     };
     std::vector<Weld> welds_;
     std::multimap<float, uint32_t> by_x_;

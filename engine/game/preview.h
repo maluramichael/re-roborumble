@@ -44,8 +44,10 @@ struct Scene {
         float x, y, z, u, v;  // world units, z grows upwards
         uint32_t light = 0xFFFFFF;
         // Of an obstacle, for the lamps: which of `centres` it belongs to, and the normal of the corner of what moves.
+        // What stands still has no normal here but the one side of the lamps that lights it (Welds::face).
         float nx = 0, ny = 0, nz = 0;
         uint32_t part = 0;
+        uint8_t side = 0;
     };
     struct Batch {
         int texture;

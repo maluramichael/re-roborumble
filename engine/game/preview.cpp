@@ -227,6 +227,17 @@ uint32_t blend(uint32_t a, uint32_t b, float t) {
     return light;
 }
 
+// The side of the lamps a corner takes: where its normal points most, x before y before z, in the order of SideLight,
+// where below comes before above (0x4084b4).
+uint8_t facing(const Position& n) {
+    const float most = std::max({std::abs(n[0]), std::abs(n[1]), std::abs(n[2])});
+    if (n[0] == most) return 0;
+    if (-n[0] == most) return 1;
+    if (n[1] == most) return 2;
+    if (-n[1] == most) return 3;
+    return -n[2] == most ? 4 : 5;
+}
+
 // A corner of an obstacle that waits for its light until the faces of all obstacles are in the welds.
 struct Corner {
     Position at;
@@ -259,6 +270,7 @@ void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, std::vecto
             places[i] = welds.add(corners[i]);
             lit.push_back({corners[i], places[i], &object, light_mult});
         }
+        std::vector<Position> own(corners.size());  // the normals of this part alone
         for (const Face& face : part.faces) {
             const Position &a = corners.at(face.vertex[0]), &b = corners.at(face.vertex[1]),
                            &c = corners.at(face.vertex[2]);
@@ -266,9 +278,12 @@ void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, std::vecto
             const Position n{u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
             const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
             if (length <= 1e-5f) continue;
-            for (const uint16_t index : face.vertex)
+            for (const uint16_t index : face.vertex) {
                 welds.turn(places[index], {n[0] / length, n[1] / length, n[2] / length});
+                for (int k = 0; k < 3; ++k) own[index][k] += n[k] / length;
+            }
         }
+        for (size_t i = 0; i < corners.size(); ++i) welds.face(places[i], facing(own[i]), &object);
         for (const Face& face : part.faces) {
             const std::string texture =
                 face.material < model.materials.size() ? model.materials[face.material].texture : "";
@@ -704,7 +719,10 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         welds.shine(c.place, object_light(map.lights, map.settings, c.at, welds.normal(c.place), c.light_mult),
                     c.object);
     for (Scene::Batch& batch : objects.batches)
-        for (Scene::Point& point : batch.points) point.light = welds.light(point.light);
+        for (Scene::Point& point : batch.points) {
+            point.side = welds.side(point.light);  // until here the light holds the place in the welds
+            point.light = welds.light(point.light);
+        }
 
     for (int y = 0; y <= ground.height; ++y)
         for (int x = 0; x <= ground.width; ++x) {
@@ -1050,11 +1068,10 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
                     add_light(point, shine_of(side, {point.nx, point.ny, point.nz}));
                     continue;
                 }
-                // What stands still has no normal: every corner of it takes the side towards +x, whichever way it
-                // looks (0x4029e0: the byte that picks the side is left 0).
-                uint32_t east = 0;
-                for (const float c : side[0]) east = east << 8 | static_cast<uint32_t>(std::lrint(c));
-                add_light(point, east);
+                // What stands still takes one side as it is, not weighed by how far it is turned to it (0x4029e0).
+                uint32_t added = 0;
+                for (const float c : side[point.side]) added = added << 8 | static_cast<uint32_t>(std::lrint(c));
+                add_light(point, added);
             }
             continue;
         }

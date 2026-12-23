@@ -176,6 +176,13 @@ Position Welds::normal(uint32_t place) const {
     return n;
 }
 
+void Welds::face(uint32_t place, uint8_t side, const void* owner) {
+    Weld& weld = welds_[place];
+    if (weld.faced == owner) return;
+    weld.faced = owner;
+    weld.side = side;
+}
+
 void Welds::shine(uint32_t place, uint32_t light, const void* owner) {
     Weld& weld = welds_[place];
     if (weld.owner && weld.owner != owner) return;
