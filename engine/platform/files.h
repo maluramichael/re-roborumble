@@ -9,7 +9,7 @@ namespace rr {
 
 // The path as std::ifstream and std::ofstream take it: only Microsoft's library opens wide names.
 #ifdef _WIN32
-inline const std::wstring& stream_name(const std::wstring& path) {
+inline std::wstring stream_name(const std::wstring& path) {
     return path;
 }
 #else
