@@ -195,6 +195,7 @@ private:
     // The green glows over pressed floor switches: their light, and their mesh.
     void light_switches(std::vector<Flash>& floor, std::vector<Lamp>& lamps) const;
     void draw_switches(const View& view);
+    void draw_shield(const View& view);
     void shake_camera();
     void draw_effects(const View& view);
     void draw_dust(const View& view);
@@ -324,6 +325,13 @@ private:
     // The ring of a shockwave: its mesh, and its texture at the palette levels a glow of 0 to 255 alpha can have.
     Animated wave_;
     Part switch_glow_;  // effect/sw-glow.msh
+    // Mission A16: the five parts of the glow of its switches (effect/alien-d, r, m, l, u) with their places
+    // (alien_switch_1 to 5), and the beam of its laser shield (effect/pipe).
+    std::vector<Part> alien_glows_;
+    std::array<std::array<float, 2>, 5> alien_places_{};
+    Animated beam_;
+    float beam_stretch_ = 0, beam_shift_ = 0;
+    std::array<float, 3> beam_levels_{};
     Part car_;          // effect/taran.msh
     struct {
         float dx = 0, dy = 0, level = 0, turn = 0, range = 0;  // adjust.ini: switch_*

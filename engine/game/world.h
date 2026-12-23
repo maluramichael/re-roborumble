@@ -77,6 +77,7 @@ constexpr int kDisturberHead = 13;
 constexpr int kHolo = 14;      // the whirlwind (PartFile tornado): it takes a robot along and drops it
 constexpr int kInfector = 15;  // its two projectiles make a robot ill until it is gone
 constexpr int kPropellerLegs = 6, kSnailLegs = 7, kAntigravLegs = 14, kAlienLegs = 16;
+constexpr int kAlienHead = 16;
 
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
@@ -275,6 +276,7 @@ struct Gate {
     bool open = false;  // the door cell is free
     State state = kShut;
     int frame = 0, frames = 1, open_frame = 0, shut_frame = 0;  // of the animation of the doors
+    int alien = -1;  // of mission A16: the group of switches that opens it for good, frame is how far
 };
 
 // A floor switch cell of the .trg and the green glows that presses have lit over it (rr_soft.exe 0x4ea9a0, 0x4eb660).
@@ -288,8 +290,9 @@ struct Plate {
 };
 
 struct Glow {
-    Tile at;
-    int phase;
+    Tile at{};
+    int phase = 0;
+    int piece = -1;  // of a switch of mission A16, 0 to 4: alien_switch_1 to 5
 };
 
 // Oil on the 3 x 3 cells around a point. That of the weapon bonus is the strong one.
@@ -391,6 +394,8 @@ public:
     std::vector<Glow> glows() const;
     // The fans of mission A5: where they stand, how hard they blow (0 to blower_max_speed) and the ticks they have run.
     const std::vector<Tile>& fans() const { return fans_; }
+    // The laser shield about the first switches of mission A16.
+    bool shield() const { return shield_; }
     int wind() const { return wind_; }
     int fan_frame() const { return fan_frame_; }
     // How far the ground under a point lies below the level ground.
@@ -429,6 +434,7 @@ private:
     void shoot(int robot, float x, float y, int victim);
     bool launch_homing(int robot, float x, float y, int victim);
     void home_in(Shot& shot);
+    void alien_shot(int robot, float to_x, float to_y);
     bool hit_base(float x, float y, int by, int power);
     void blow(int player);
     void surge();
@@ -488,6 +494,9 @@ private:
     void look(Robot& robot);
     void load_gates(const PakSet& paks, const Map& map);
     void move_gates();
+    void set_alien_stage();
+    void work_alien_switches();
+    void red_star_16();
 
     ProductionRules rules_;
     Purchases bought_;
@@ -524,6 +533,11 @@ private:
     std::vector<int> occupant_;  // per cell the robot on it, -1 without
     std::vector<Robot> robots_;
     std::vector<Gate> gates_;
+    // Mission A16: how far the glows of its ten switch cells are up (0 to 0x40), the two groups of five that an alien
+    // has pressed for good and those that have opened their gates.
+    std::array<int, 10> alien_glow_{};
+    std::array<bool, 2> alien_held_{}, alien_open_{};
+    bool shield_ = false;
     static constexpr Tile kFanSwitch{22, 33};  // of mission A5 (0x4f86a0)
     std::vector<Plate> plates_;
     int glow_speed_ = 4, fan_glow_speed_ = 20, fan_glow_ = 0;  // adjust.ini: switch_glow_*_speed
@@ -540,7 +554,9 @@ private:
     };
     std::array<Head, kParts> heads_{};
     std::array<int, kParts> energy_{};
-    Ammo chain_, rocket_, laser_, homing_, pulse_, eraser_, holo_, infector_;
+    Ammo chain_, rocket_, laser_, homing_, pulse_, eraser_, holo_, infector_, alien_rocket_;
+    float alien_side_ = 0, alien_ahead_ = 0, alien_reach_ = 0;  // adjust.ini: alien_rocket_spread, alien_laser_*
+    int alien_fan_ = 0, alien_fan_step_ = 1, alien_delay_ = 0;
     int infector_boosted_ = 0;                   // the speed of an infector with the weapon bonus
     float swing_ = 0;                            // guided_rocket_amplitude
     float eraser_speed_ = 0, eraser_small_ = 0;  // adjust.ini: eraser_start_speed, eraser_small_threshold

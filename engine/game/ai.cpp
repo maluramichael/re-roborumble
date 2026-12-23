@@ -161,6 +161,7 @@ void World::think() {
     if (level_ == 13) red_star_13();
     if (level_ == 14) red_star_14();
     if (level_ == 15) red_star_15();
+    if (level_ == 16) red_star_16();
 }
 
 // Order 5 (0x43c4a4): a standing robot with enemies within min_escape_dist walks to the cell up to three away that lies
@@ -1129,6 +1130,82 @@ void World::red_star_15() {
             if ((grid_.at(kSwitch15) & kTaken) == 0) r.patrol = 2000;
         }
     }
+}
+
+// Mission A16 (0x513ee0). The three robots of the computer cannot be destroyed. They walk their ways to the super
+// weapon beyond the last gate and open the gates on the way themselves; whoever stands before it first wins.
+// patrol: the numbers of the original, one step of a way each.
+void World::red_star_16() {
+    struct Leg {
+        int state;
+        Tile to;
+    };
+    static constexpr Leg kRoutes[] = {
+        // The first alien: west, then by chance one of two calls on the base of the human, back east and on as the
+        // second.
+        {1000, {67, 2}},  {1001, {63, 2}},  {1002, {63, 5}},  {1003, {56, 5}},  {1004, {56, 2}},  {1005, {32, 2}},
+        {1006, {32, 7}},  {1007, {17, 7}},  {1010, {17, 3}},  {1011, {8, 3}},   {1013, {17, 3}},  {1020, {17, 13}},
+        {1021, {3, 13}},  {1022, {3, 8}},   {1024, {3, 13}},  {1025, {17, 13}}, {1100, {17, 7}},  {1101, {32, 7}},
+        {1102, {32, 2}},  {1103, {56, 2}},  {1104, {56, 5}},  {1105, {63, 5}},  {1106, {63, 2}},  {1107, {67, 2}},
+        {2000, {68, 12}}, {2001, {64, 12}}, {2002, {64, 38}}, {2003, {74, 38}}, {2004, {74, 55}}, {2005, {57, 55}},
+        {2006, {57, 22}}, {2007, {52, 22}}, {2008, {49, 22}}, {2009, {49, 32}}, {2010, {39, 32}}, {2011, {39, 22}},
+        {2012, {28, 24}},
+        // The second: by the shield to the first switches, then to the last gate.
+        {2500, {28, 40}}, {2501, {36, 46}}, {2502, {32, 47}}, {2503, {18, 47}}, {2504, {14, 42}}, {2505, {8, 42}},
+        {2506, {5, 50}},  {2507, {5, 55}},  {2508, {36, 55}}, {2509, {44, 55}}, {2510, {45, 56}}, {2512, {49, 56}},
+        {2513, {40, 56}}, {2514, {40, 72}}, {2515, {38, 74}}, {2516, {40, 76}}, {2517, {40, 86}}, {2518, {40, 85}},
+        {2520, {40, 87}},
+        // The others: to the second switches.
+        {3000, {8, 25}},  {3001, {10, 35}}, {3002, {16, 35}}, {3003, {15, 42}}, {3004, {8, 42}},  {3005, {10, 49}},
+        {3006, {10, 52}}, {3007, {10, 51}}, {3008, {10, 55}}, {3009, {20, 55}}, {3010, {19, 55}}, {3012, {40, 55}},
+        {3013, {40, 74}},
+    };
+    int aliens = 0, alive = 0;
+    bool human_there = false, alien_there = false;
+    for (size_t i = 0; i < robots_.size(); ++i) {
+        Robot& r = robots_[i];
+        const Tile at = cell_of(r);
+        const bool there = !r.dead && at.x >= 39 && at.x <= 41 && at.y >= 87 && at.y <= 88;
+        human_there |= there && r.player == kHuman;
+        if (r.player != 3) continue;
+        const int alien = aliens++;
+        if (r.dead) continue;
+        ++alive;
+        alien_there |= there;
+        const auto leg = std::find_if(std::begin(kRoutes), std::end(kRoutes), [&](const Leg& l) { return l.state == r.patrol; });
+        if (leg != std::end(kRoutes)) {
+            if (r.next >= 0) continue;
+            if (at == leg->to)
+                ++r.patrol;
+            else
+                move(static_cast<int>(i), leg->to);
+            continue;
+        }
+        switch (r.patrol) {
+            case 1008: r.patrol = draw(2) == 0 ? 1020 : 1010; break;
+            case 1012:
+            case 1023:  // it besieges the base of the human until that is gone
+                if (!bases_[kHuman].standing)
+                    ++r.patrol;
+                else if (r.next < 0)
+                    r.siege = kHuman, r.order = -1;
+                break;
+            case 1014:
+            case 1026: r.patrol = 1100; break;
+            case 1108: r.patrol = 2000; break;
+            case 2013: r.patrol = alien == 1 ? 2500 : 3000; break;
+            case 2511: shield_ = false, ++r.patrol; break;
+            case 2519: r.patrol += alien_open_[1]; break;
+            case 3011: r.patrol += alien_open_[0]; break;
+            default: break;
+        }
+    }
+    if (alive == 0 || alien_held_[0] || alien_open_[0]) shield_ = false;
+    if (!alien_open_[1]) return;
+    if (human_there)
+        decide(Outcome::kWon);
+    else if (alien_there)
+        decide(Outcome::kLost);
 }
 
 }  // namespace rr

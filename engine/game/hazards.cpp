@@ -392,6 +392,7 @@ bool World::oiled(const Robot& robot, bool strong) const {
 }
 
 void World::set_the_stage() {
+    if (level_ == 16) set_alien_stage();
     if (level_ == 5) {
         fans_.assign(std::begin(kFans), std::end(kFans));
         // 0x4f8910, 0x4f8740: six spider buzzers with the range booster and the weapon bonus. They never move.

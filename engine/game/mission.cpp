@@ -307,6 +307,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
         }
+        if (level == 16) weapons.insert(kAlienHead), legs.insert(kAlienLegs);
         for (const int i : weapons) weapons_.emplace(i, load_part(paks, reflux, "Head" + std::to_string(i)));
         for (const int i : legs) legs_.emplace(i, load_part(paks, reflux, "Legs" + std::to_string(i)));
         // rr_soft.exe 0x477d60: the unfolding cube, at the LoadScale of its chassis.
@@ -320,6 +321,20 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         switch_glow_ = load_part(paks, "effect/sw-glow", "effect/sw-glow.msa", value(v, "switch_load_scale"));
         switch_ = {value(v, "switch_dx"), value(v, "switch_dy"), value(v, "switch_glow_level"),
                    value(v, "switch_angle"), value(v, "switch_glow_range")};
+        if (level == 16) {  // rr_soft.exe 0x40e9c0, 0x516360, 0x48f440
+            constexpr const char* kPieces = "drmlu";
+            for (int i = 0; i < 5; ++i) {
+                const std::string mesh = std::string("effect/alien-") + kPieces[i];
+                alien_glows_.push_back(load_part(paks, mesh, mesh + ".msa", 1.0f));
+                const std::string key = "alien_switch_" + std::to_string(i + 1);
+                alien_places_[i] = {value(v, (key + "_dx").c_str()), value(v, (key + "_dy").c_str())};
+            }
+            beam_ = load_animated(paks, "effect/pipe", "effect/pipe.msa", value(v, "pipe_load_scale"), 15);
+            for (Scene::Batch& batch : beam_.batches) batch.oring = true;
+            beam_stretch_ = value(v, "pipe_len");
+            beam_shift_ = value(v, "pipe_shift2");
+            beam_levels_ = {value(v, "alien_ff1_level"), value(v, "alien_ff2_level"), value(v, "alien_ff3_level")};
+        }
         // The original loads the ring at a tenth and draws it with the texture it has bound, the third one (0x49ec50).
         wave_ = load_animated(paks, "effect/disturb", "effect/disturb.msa", 0.1f, 15);
         const Image ring = decode_3df(paks.read("txt/disturb3.3df"));
@@ -608,6 +623,7 @@ void Mission::draw(float x, float y, float scale) {
     }
     draw_waves(view);
     draw_switches(view);
+    draw_shield(view);
     draw_dust(view);
     draw_effects(view);
     lamps_.clear();
