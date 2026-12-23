@@ -352,8 +352,10 @@ private:
     void load_combat(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini);
     int draw(int limit);
     bool wall(Tile t) const;
-    bool in_sight(const Robot& from, float x, float y, const Tile* base = nullptr) const;
-    bool reaches(const Robot& from, Tile to, const Tile* base) const;
+    bool sees_robot(const Robot& from, float x, float y) const;
+    bool sees_ground(const Robot& from, float x, float y) const;
+    bool line_free(const Robot& from, float x, float y, int skip) const;
+    bool reaches(const Robot& from, Tile to) const;
     bool targets(const Robot& from, const Robot& enemy) const;
     bool base_cell(Tile t) const;
     void fight(int robot);

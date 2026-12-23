@@ -160,3 +160,30 @@ RE_TEST_DATA(the_own_base_is_lost) {
     check(rr::make_report(world, {}, 6, 100).energy == 0, "the report has no stage left");
     check(!world.order(0, 0, 0), "and nothing is built any more");
 }
+
+// can_see_ground_skip: on its way to a base no head looks at the last 8 quarters of a cell. No mission has something in
+// that place, so the test puts a wall there: one beside the base does not stop a head, one two cells from it does.
+RE_TEST_DATA(every_head_shoots_at_a_base_past_a_wall_beside_it) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    // The other heads reach no further than what they leave out.
+    for (const int weapon : {0, 1, 2, 4, 8, 9, 10})
+        for (const int wall : {0, 1, 2}) {
+            rr::World world(paks, 0, 2);
+            const rr::Tile base = world.base(1).at;  // open ground, four cells to each side
+            const auto cell = [&](int away) { return rr::Tile{base.x + away, base.y - away}; };
+            const int away = weapon == 4 ? 2 : 3;  // the oiler reaches less than four cells
+            if (wall == away) continue;
+            // World hands its map out to be read only, but this one is not const.
+            if (wall > 0) const_cast<rr::Grid&>(world.grid()).at(cell(wall)) |= rr::kTaken;
+            const size_t robot = world.place(0, weapon, 0, cell(away));
+            world.move(robot, base);
+            int stood = 0;  // the first shot, if it falls before a step
+            const auto here = [&] {
+                const rr::Robot& r = world.robots()[robot];
+                return static_cast<int>(r.x) / 200 == cell(away).x && static_cast<int>(r.y) / 200 == cell(away).y;
+            };
+            while (stood < 100 && world.shots_fired(0) == 0 && here()) world.tick(), ++stood;
+            check((world.shots_fired(0) > 0 && here()) == (wall < 2),
+                  "weapon " + std::to_string(weapon) + ", wall " + std::to_string(wall) + " cells from the base");
+        }
+}

@@ -169,7 +169,7 @@ bool World::base_cell(Tile t) const {
 
 // How the homing missile sees (rr_soft.exe 0x419910): from cell to cell, all eight ways, round whatever stands on
 // one, at most range / 200 - 2 steps.
-bool World::reaches(const Robot& from, Tile to, const Tile* base) const {
+bool World::reaches(const Robot& from, Tile to) const {
     const Tile start = cell(from.x, from.y);
     // With the range booster the missile looks three steps further (0x445470).
     const int limit = heads_[from.weapon].range / 200 - 2 + (from.boosted(kRangeBooster) ? 3 : 0);
@@ -185,7 +185,7 @@ bool World::reaches(const Robot& from, Tile to, const Tile* base) const {
             for (const int dy : {-1, 0, 1}) {
                 const Tile n{t.x + dx, t.y + dy};
                 if (!grid_.inside(n) || steps[n.y * grid_.width + n.x] >= 0) continue;
-                if (wall(n) && !(base && std::abs(n.x - base->x) + std::abs(n.y - base->y) <= 1)) continue;
+                if (wall(n)) continue;
                 steps[n.y * grid_.width + n.x] = walked + 1;
                 queue.push_back(n);
             }
@@ -193,9 +193,23 @@ bool World::reaches(const Robot& from, Tile to, const Tile* base) const {
     return false;
 }
 
-// The line over the quarters of the cells; the cells at its two ends do not block it, nor those of the base aimed at.
-bool World::in_sight(const Robot& from, float to_x, float to_y, const Tile* base) const {
-    if (from.weapon == kHoming) return reaches(from, cell(to_x, to_y), base);
+// Whether a head sees a robot there (slot 0x3c of the heads, 0x444800). The eraser does not ask at all (0x445d70).
+// ponytail: nor does the mine spreader (0x4443d0), here it still does.
+bool World::sees_robot(const Robot& from, float to_x, float to_y) const {
+    if (from.weapon == kEraser) return true;
+    if (from.weapon == kHoming) return reaches(from, cell(to_x, to_y));
+    return line_free(from, to_x, to_y, 0);
+}
+
+// Whether a head sees a point of the ground, the middle of a base (slot 0x40, 0x444870). All heads share this look: it
+// leaves out what is near the target. A homing missile with the weapon bonus needs none (0x445370).
+bool World::sees_ground(const Robot& from, float to_x, float to_y) const {
+    return (from.weapon == kHoming && from.has(kWeaponBonus)) || line_free(from, to_x, to_y, kSeeSkip);
+}
+
+// The line over the quarters of the cells without its last `skip` (rr_soft.exe 0x4188a0, 0x419350 with the skip); the
+// cells at its two ends do not block it.
+bool World::line_free(const Robot& from, float to_x, float to_y, int skip) const {
     int x = static_cast<int>(from.x) / 50, y = static_cast<int>(from.y) / 50;
     const int goal_x = static_cast<int>(to_x) / 50, goal_y = static_cast<int>(to_y) / 50;
     const Tile first{x / 4, y / 4}, last{goal_x / 4, goal_y / 4};
@@ -203,12 +217,9 @@ bool World::in_sight(const Robot& from, float to_x, float to_y, const Tile* base
     const int sx = goal_x < x ? -1 : 1, sy = goal_y < y ? -1 : 1;
     const int major = std::max(dx, dy), minor = std::min(dx, dy);
     int error = 2 * minor - major;
-    // The eraser does not look at what is near its target (0x419350), so it shoots through a wall there.
-    const int end = major - (from.weapon == kEraser ? kSeeSkip : 0);
-    for (int i = 0; i <= end; ++i) {
+    for (int i = 0; i <= major - skip; ++i) {
         const Tile t{x / 4, y / 4};
-        const bool target = base && std::abs(t.x - base->x) + std::abs(t.y - base->y) <= 1;
-        if (t != first && t != last && !target && wall(t)) return false;
+        if (t != first && t != last && wall(t)) return false;
         if (error >= 0) {
             x += sx;
             y += sy;
@@ -263,9 +274,7 @@ void World::look(Robot& r) {
     r.seen.clear();
     for (size_t i = 0; i < robots_.size(); ++i) {
         const Robot& other = robots_[i];
-        // The eraser lists what it would aim at without a look at the walls.
-        if (!other.dead && other.player != r.player && square(r, other) < range &&
-            (r.weapon == kEraser || in_sight(r, other.x, other.y)))
+        if (!other.dead && other.player != r.player && square(r, other) < range && sees_robot(r, other.x, other.y))
             r.seen.push_back(static_cast<int>(i));
     }
     r.look = 20 + draw(20);
@@ -291,7 +300,7 @@ void World::fight(int robot) {
         const Tile at = bases_[r.siege].at;
         const float x = at.x * kCell + 100, y = at.y * kCell + 100;
         r.aim = -1;
-        if (square(r.x, r.y, x, y) < range && in_sight(r, x, y, &at)) {
+        if (square(r.x, r.y, x, y) < range && sees_ground(r, x, y)) {
             if (r.next >= 0) stop(robot);
             const int facing = (r.heading + r.turret) & 255, want = direction(x - r.x, y - r.y);
             if (apart(facing, want) >= kAimed)
@@ -355,7 +364,7 @@ void World::fight(int robot) {
             r.turret = (turned(facing, want, turns) - r.heading) & 255;
         else if (r.reload == 0 && square(r, v) < range && targets(r, v) &&
                  // A homing missile with the weapon bonus needs no look (0x4453b0).
-                 ((r.weapon == kHoming && r.has(kWeaponBonus)) || in_sight(r, v.x, v.y)))
+                 ((r.weapon == kHoming && r.has(kWeaponBonus)) || sees_robot(r, v.x, v.y)))
             shoot(robot, v.x, v.y, r.aim);
     } else if (r.settle == 0) {
         r.turret = turned(r.turret, 0, turns);

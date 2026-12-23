@@ -641,6 +641,17 @@ Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 
 **Sehen.** Alle 20 bis 39 Takte (Spielzufall) prüft jeder Kopf die Gegner in Reichweite. Die Sichtlinie läuft über Viertelzellen; sie bricht an Zellen, die belegt sind und auf denen kein Robo steht, die Zellen der beiden Enden zählen nicht.
 
+**Zwei Sichtprüfungen** (aus der Exe, ROB-5504). Welche gilt, hängt am Ziel, nicht an der Waffe. Die Köpfe haben dafür je einen Vtable-Slot:
+
+| Ziel | Slot | Prüfung | Aufrufer |
+|---|---|---|---|
+| Robo | `0x44` (`0x4448e0`), darin `0x3c` (`0x444800`) | `0x4188a0`: die ganze Linie | Liste der Gesehenen (`0x444ae0`), Schuss (`0x43b58f`) |
+| Zelle, also Basis | `0x40` (`0x444870`) | `0x419350`: ohne die letzten `can_see_ground_skip` (8) Viertelzellen | Angriffsbefehl (`0x440368` in `0x440260`), Anlaufen (`0x43b0fe`) und Schuss (`0x43c08c`) im Takt des Robos |
+
+- `0x419350` hat nur einen Aufrufer, `0x4448b2` in `0x444870`, und diesen Slot haben **alle** Köpfe. Die zielsuchende Rakete stellt `0x445370` davor: mit Weapon-Bonus sieht sie eine Basis immer, sonst gilt auch für sie die gerade Linie und nicht die Breitensuche.
+- Der Eraser fragt bei Robos gar nicht nach der Sicht (Slot `0x44` ist `0x445d70`), der Minenleger auch nicht (Slot `0x3c` ist `0x4443d0`, immer wahr; in der Engine **nicht nachgebaut**).
+- Neben den Basen der 16 Missionen von Red Star liegt nichts, was den Unterschied zeigt (Umkreis von 4 Zellen um jede stehende Basis durchgerechnet). Der Test `every_head_shoots_at_a_base_past_a_wall_beside_it` stellt deshalb selbst ein Hindernis hin.
+
 **Zielen und Schießen.** Ohne Angriffsbefehl wird alle 30 Takte das nächste sichtbare Ziel gewählt. Der Kopf dreht sich mit seiner `TurnSpeed` (Vorgabe 10) und schießt, wenn er weniger als `targetting_tollerancy` (3) daneben zeigt, geladen ist und das Ziel in Reichweite sieht. 10 Takte nach dem Nachladen dreht er zurück.
 
 **Geschosse.** Sie fliegen geradeaus, wohin der Kopf zeigt, bis 1,1 mal die Entfernung beim Abschuss. Sie treffen den nächsten Robo eines anderen Spielers in 150 Einheiten. Raketen pendeln dabei um diese Linie (siehe „Pendeln der Raketen“) und fliegen über Hindernisse, Laserbolzen bleiben ab 4 Takten Alter an ihnen hängen.
@@ -657,7 +668,7 @@ Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 - Der Weg wird einmal beim Abschuss berechnet (`0x4dc100`, acht Nachbarn) und führt zur Zelle, auf der das Ziel dann steht. Nur was eine Zelle belegt, sperrt ihn; Robos nicht. Ohne Weg fällt kein Schuss.
 - Je Takt drei Schritte, jeder dreht höchstens um `ts` (5 von 256). Eine Wegzelle gilt im Umkreis von 100 als erreicht; nach der letzten fliegt sie 15 Takte weiter (`trailed_rocket_final_timeout`).
 - Nach den drei Schritten trifft sie den nächsten Robo in 150 Einheiten. Eine Basis trifft sie unterwegs mit vier Fünfteln (48; `0x41e230`, Faktor 0,8 bei `0xe51280`).
-- Sehen (`0x445470` nach `0x419910`): keine Sichtlinie, sondern eine Breitensuche über freie Zellen, acht Nachbarn, bis `ShootRange / 200 - 2` Schritte, also 8. Sie schießt damit um Hindernisse.
+- Sehen (`0x445470` nach `0x419910`): keine Sichtlinie, sondern eine Breitensuche über freie Zellen, acht Nachbarn, bis `ShootRange / 200 - 2` Schritte, also 8. Sie schießt damit um Hindernisse. Das gilt nur für Robos, zu Basen siehe „Zwei Sichtprüfungen“.
 - **Vermutet:** die Reichweite in Luftlinie und die Wahl des nächsten Ziels gelten wie bei den anderen Köpfen.
 
 **Pulsgeschütz** (`Head_PulseGun`, Schuss `0x445f10` nach `0x492570`, Konstruktor `0x492804`, Tempo `0x48a260`; aus der Exe). Ein Puls aus der Mitte des Robos, praktisch ohne Reichweitenende (1e11, `0x492d30`). Er geht durch Robos hindurch und merkt sich den zuletzt getroffenen; an einer Basis und, ab 4 Takten Alter, an Hindernissen endet er. Booster und Waffen-Bonus ändern die Werte.
@@ -764,7 +775,7 @@ Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
 
 **Eraser** (`Head10`: `ShootRange` 1399, `ReloadTime` 150, Munition `fp:27`; Schuss `0x4a2fa0`, Flug `0x4a21a0`).
 
-- Ziel (`0x445b00`): nur Robos, die laufen oder direkt neben dem Schützen stehen (mit Weapon-Bonus jeder). Die Sichtlinie prüft die letzten 8 Viertelzellen vor dem Ziel nicht (`can_see_ground_skip`, `0x419350`).
+- Ziel (`0x445b00`): nur Robos, die laufen oder direkt neben dem Schützen stehen (mit Weapon-Bonus jeder). Eine Sichtlinie zu Robos prüft er nicht (`0x445d70`), zu Basen dieselbe wie alle Köpfe (siehe „Zwei Sichtprüfungen“).
 - Drei Geschosse, das mittlere gerade, die äußeren in einem Bogen: seitlich von 500 auf 10 abnehmend mal Sinus, unter 500 Entfernung halb so weit. Tempo `eraser_start_speed` (300), vier Schritte je Takt, unter 500 Entfernung acht halbe.
 - Treffer werden nur an den Schrittpunkten geprüft (nächster Robo in 150). Hat ein Geschoss die Entfernung beim Abschuss überschritten, endet es ohne Prüfung. Daraus folgt, dass ein weiter Schuss vor dem Ziel enden kann; das ist **nicht** am laufenden Original nachgestellt.
 
@@ -772,7 +783,7 @@ Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
 
 **Ketten** (aus der Exe, ROB-5502). Die Materialien `ani_0` und `ani_1` von `robots/caterpil.txt` nennen Bildfolgen: `txt/cat/cat0`, `cat1` (Seite) und `cater0` bis `cater3` (Lauffläche). `0x407450` legt für jeden Materialnamen, der mit `ani` beginnt, eine Folge an (`0x4615a0`: lädt `<Name><n>.3df` oder `<Name><nn>.3df` für n bis 99). Ein Dreieck mit so einem Material zeigt das Bild `Zähler % Anzahl` (`Model::drawLit` `0x4224f0`). Den Zähler setzt `0x43cc10` je Robo: 0, und nur beim Caterpillar (Beinnummer `0xcb`), solange ein Zellschritt läuft, Bildzähler / 4 (`0x43cc7b`). Die `.ini` neben den Bildern nennt nur Ausschnitte (mit Zählfehler, `cat1`/`cat2` statt `cat0`/`cat1`), für Modelle wirkt sie nicht. Die Meshanimation selbst bleibt stehen (`ShopLoopBegin` = `ShopLoopEnd` = 0). Am Orakel bestätigt (`scenarios/caterpillar.txt`, Texturnummer je Dreieck mit `tris`): stehend Bild 0, laufend durch 2 bzw. 4 Bilder, eines je 4 Spielbilder, aufsteigend.
 
-**Nicht nachgebaut:** die Klänge beim Aufnehmen (0x30 Speed, 0x2f Defense, 0x31 Weapon), die Nachbilder eines Speed-Robos, das größere Mündungsfeuer der Chain Gun mit Weapon-Bonus (`chaingun_big_*`), und `can_see_ground_skip` für die anderen Waffen.
+**Nicht nachgebaut:** die Klänge beim Aufnehmen (0x30 Speed, 0x2f Defense, 0x31 Weapon), die Nachbilder eines Speed-Robos, und das größere Mündungsfeuer der Chain Gun mit Weapon-Bonus (`chaingun_big_*`).
 
 ## Missionsende, Bericht und Spielstände (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gesehen)
 
@@ -932,7 +943,7 @@ Umgesetzt in `engine/game/hazards.cpp`, `ai.cpp`, `combat.cpp`, `mission.cpp` un
 
 **Rechner Mission 10** (`0x4fbd00`, `World::red_star_10`). Er baut fünf Puls-Köpfe auf Spinnen, danach gewürfelte Köpfe auf Hovercraft, alle mit Angriffs-Booster. Die ersten besetzen feste Posten und Wege (Tabelle in `ai.cpp`), darunter die Schalter; den siebten Posten vergibt er nie. Die übrigen ziehen zur Basis des Menschen und schießen dort, je Denkschritt gehen zwei auf dessen Kraftfelder los. Hovercraft ohne Ende gibt es, solange seine Basis Geld hat.
 
-**Mit dem Autopiloten** (`autopilot_wins_the_ninth_and_tenth_missions`, nur Maus und Tastatur, aus dem Spielstand nach Mission 8): vor Mission 9 kauft er beim Professor sechs Basisverbesserungen. In Mission 9 halten Ölwerfer und Raketenwerfer im Wechsel acht Posten rund um die eigene Basis und ziehen ab zehn Robos zum Rechner. Mission 10 gewinnen Raketenwerfer auf Amphibien, die geradeaus durchs tiefe Wasser gehen.
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_and_tenth_missions`, nur Maus und Tastatur, aus dem Spielstand nach Mission 8): vor Mission 7 kauft er beim Professor zwei Basisverbesserungen, vor Mission 9 vier weitere. In Mission 9 halten Ölwerfer und Raketenwerfer im Wechsel acht Posten rund um die eigene Basis und ziehen ab sechzehn Robos zum Rechner. Das gewinnt nur etwa jeden fünfzehnten Versuch (gemessen 6 von 99), darum lädt er nach einer Niederlage den Spielstand neu, höchstens 100 Mal. Mission 10 gewinnen Raketenwerfer auf Amphibien, die geradeaus durchs tiefe Wasser gehen.
 
 **Vergleich** (`scenarios/mission9.txt`, 2026-12-20, `m9-start`, `m9-computer`, `m10-start`, `m10-computer`, `m10-field` gegen die gleichnamigen Bilder aus `missions_9_and_10_draw_their_views` und `mission_10_draws_a_force_field_and_what_floats`): am Start weichen 8,4 und 8,9 % der Bildpunkte ab (Strudel in anderer Phase, Hinweiszeile), später 10,7 und 20,9 %, weil der Rechner würfelt und die Spieltakte beider Läufe nicht gleich laufen. Den Strahl zeigt das Original zwischen zwei gebauten Robos, die Engine in einer gestellten Aufstellung, verglichen nach Augenmaß: Farbe, Textur, Ansatz an den Köpfen passen. Beide Renderer liefern dieselben Bilder.
 

@@ -144,6 +144,7 @@ RE_TEST_DATA(an_eraser_hits_what_walks_or_stands_beside_it) {
     }
 }
 
+// The eraser asks for no line of sight to a robot (0x445d70), the others stop at any wall on it.
 RE_TEST_DATA(an_eraser_shoots_through_a_wall_near_its_target) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     for (const int weapon : {10, 1}) {
@@ -167,6 +168,19 @@ RE_TEST_DATA(an_eraser_shoots_through_a_wall_near_its_target) {
         const size_t other = world.place(kOther, 0, 0, {wall.x + 1, wall.y});
         ticks(world, 300);
         check((lost(world, other) > 0) == (weapon == 10), "weapon " + std::to_string(weapon));
+    }
+}
+
+RE_TEST_DATA(an_eraser_shoots_through_a_wall_far_from_its_target) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const int weapon : {10, 1}) {
+        rr::World world(paks, 0, 1);
+        const_cast<rr::Grid&>(world.grid()).at(east(1)) |= rr::kTaken;
+        world.drop_bonus(rr::kWeaponBonus, kHere);
+        world.place(kOther, weapon, 8, kHere);
+        world.place(0, 14, 0, east(4));
+        ticks(world, 60);
+        check((world.shots_fired(kOther) > 0) == (weapon == 10), "wall far away, weapon " + std::to_string(weapon));
     }
 }
 

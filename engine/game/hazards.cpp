@@ -239,7 +239,7 @@ void World::link(int robot) {
         for (size_t i = 0; i < robots_.size(); ++i) {
             const Robot& o = robots_[i];
             if (i == self || o.dead || o.player != r.player || o.weapon != kForceField) continue;
-            if ((o.next >= 0 && !o.has(kWeaponBonus) && !r.has(kWeaponBonus)) || !in_sight(r, o.x, o.y)) continue;
+            if ((o.next >= 0 && !o.has(kWeaponBonus) && !r.has(kWeaponBonus)) || !sees_robot(r, o.x, o.y)) continue;
             others.emplace_back((o.x - r.x) * (o.x - r.x) + (o.y - r.y) * (o.y - r.y), i);
         }
     float nearest = 1e10f;
