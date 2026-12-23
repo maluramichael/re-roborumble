@@ -730,7 +730,8 @@ void shut_the_cubes(Player& player) {
     for (int round = 0; round < 8000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         for (;;) {
             const int weapon = built < kBlockers ? kChainGun : kRocketLauncher;
-            if (!pilot.world().base(0).standing || pilot.world().funds(0) < pilot.world().rules().cost(weapon, 0)) break;
+            if (!pilot.world().base(0).standing || pilot.world().funds(0) < pilot.world().rules().cost(weapon, 0))
+                break;
             player.press(kSpaceKey);
             if (weapon == kChainGun)
                 player.click(70, 70);
@@ -766,7 +767,8 @@ void shut_the_cubes(Player& player) {
             if (!pilot.world().robots()[e].dead && pilot.world().robots()[e].player != 0) cube = static_cast<int>(e);
         std::vector<size_t> army;
         for (const size_t i : mine)
-            if (cube >= 0 || (now > kAway && std::find(block.begin(), block.end(), i) == block.end())) army.push_back(i);
+            if (cube >= 0 || (now > kAway && std::find(block.begin(), block.end(), i) == block.end()))
+                army.push_back(i);
         for (size_t k = 0; foe > 0 && k < block.size(); ++k) {
             const rr::Robot& r = pilot.world().robots()[block[k]];
             if (r.next < 0 && tile(r) != kPosts[k]) {
@@ -956,7 +958,8 @@ void corner_the_jets(Player& player) {
                                 const float cost = float(from[0].cost[index(one)]) + float(from[1].cost[index(two)]) +
                                                    (back + ahead) * unit;
                                 if (cost < best)
-                                    best = cost, target = static_cast<int>(e), hp = jet.hp, post[0] = one, post[1] = two;
+                                    best = cost, target = static_cast<int>(e), hp = jet.hp, post[0] = one,
+                                    post[1] = two;
                             }
                         }
                     }
@@ -1625,5 +1628,3 @@ RE_TEST_DATA(startup_runs_as_the_original) {
     }
     check(again.menu().screen() == rr::Menu::Screen::kIntro, "the president");
 }
-
-
