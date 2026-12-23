@@ -796,7 +796,10 @@ void World::fly() {
                     y += off * shot.dx * static_cast<float>(std::sin(turn));
                 }
                 if (shot.left >= 0) shot.x = x, shot.y = y;
-                if (shot.split > 0 && --shot.split == 0) split(shot, x, y, parts);
+                if (shot.split > 0) {
+                    --shot.split;
+                    if (shot.split == 0) split(shot, x, y, parts);
+                }
             }
             const Tile at = cell(shot.x, shot.y);
             if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) shot.left = -1;
