@@ -630,7 +630,7 @@ Umgesetzt in `engine/game/combat.cpp` und `world.cpp` (ROB-5456). Alles **aus de
 - Stufe verloren: `wav/expl_bas.wav` (Klang 0x33), drei Ringe, kein Feuer. Die Kamera wackelt 30 Bilder lang: je Bild `earthquake_delta` (2) nach links, rechts oder gar nicht, ohne zurückzukehren (`0x40b7c4`). Bei der eigenen Basis die Meldung 16 aus `lang.ini`.
 - Basis zerstört: der Klang zweimal, vier Ringe, fünf Partikelexplosionen bis 50 neben der Mitte (`0x48c2c0`), kein Wackeln, Meldung 17. **Vereinfacht:** die Engine zeigt statt der Partikel zehn Feuerbälle, so breit wie die Wolke am Orakel.
 
-**Nicht nachgebaut:** die Warnung beim Beschuss der eigenen Basis (Meldung 18), die Feuerbälle der Geschosse, die eine Basis treffen (am Orakel an Laserbolzen gesehen), die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6, der halbe Radius in den Missionen B5 und B7. Der Rechnergegner greift bisher nur in den Missionen 2 und 3 Basen an.
+**Nicht nachgebaut:** die Feuerbälle der Geschosse, die eine Basis treffen (am Orakel an Laserbolzen gesehen), die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6, der halbe Radius in den Missionen B5 und B7. Der Rechnergegner greift bisher nur in den Missionen 2 und 3 Basen an.
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 
