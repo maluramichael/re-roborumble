@@ -268,7 +268,7 @@ public:
     bool order(int player, int weapon, int legs, int booster = -1);
     // What such a robot costs: its parts and the extra of its booster.
     int cost(int weapon, int legs, int booster) const;
-    // The ticks the player's base takes to build a robot of this price.
+    // The ticks the player's base takes to build a robot of this price. The computer is faster in missions 10, 14, 15.
     int build_time(int player, int price) const;
     // Weapon and legs the human is held to after the first order of mission 3; -1 while free.
     std::pair<int, int> fixed_choice() const { return choice_; }

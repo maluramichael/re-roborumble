@@ -121,6 +121,21 @@ RE_TEST_DATA(upgrade_faster_production_takes_nine_tenths_of_the_time) {
           std::to_string(fast) + " against " + std::to_string(plain));
 }
 
+RE_TEST_DATA(the_computer_builds_faster_in_missions_10_14_and_15) {
+    const rr::PakSet paks = game_paks(game_dir);
+    constexpr int kPrice = 250, kTicks = 330;
+    for (int level = 1; level <= 16; ++level) {
+        const rr::World world(paks, 0, level), upgraded(paks, 0, level, upgrade(rr::kFasterProduction));
+        const int computer = level == 10 ? 110 : level == 14 || level == 15 ? 198 : kTicks;
+        const std::string mission = "mission " + std::to_string(level);
+        check(world.build_time(0, kPrice) == kTicks, mission + ": the player");
+        check(upgraded.build_time(0, kPrice) == 297, mission + ": the player with the upgrade");
+        for (int player = 1; player < rr::kPlayers; ++player)
+            check(world.build_time(player, kPrice) == computer && upgraded.build_time(player, kPrice) == computer,
+                  mission + ": player " + std::to_string(player));
+    }
+}
+
 RE_TEST_DATA(upgrade_cheaper_production_is_a_tenth_off_for_both_sides) {
     const rr::PakSet paks = game_paks(game_dir);
     rr::World plain(paks, 0, 1), cheap(paks, 0, 1, upgrade(rr::kCheaperProduction));

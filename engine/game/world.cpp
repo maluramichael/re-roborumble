@@ -231,10 +231,12 @@ int World::cost(int weapon, int legs, int booster) const {
     return owns(kCheaperProduction) ? price * 9 / 10 : price;
 }
 
-// rr_soft.exe 0x4b1d5c.
+// rr_soft.exe 0x4b1d5c. It compares its mission variable (0xbccc24) with 9, 13 and 14, but that one counts from 0.
 int World::build_time(int player, int price) const {
     const int ticks = rules_.ticks(price);
-    return player == kHuman && owns(kFasterProduction) ? ticks * 9 / 10 : ticks;
+    if (player == kHuman) return owns(kFasterProduction) ? ticks * 9 / 10 : ticks;
+    if (level_ == 10) return ticks / 3;
+    return level_ == 14 || level_ == 15 ? ticks * 6 / 10 : ticks;
 }
 
 bool World::enqueue(int player, int weapon, int legs, int booster) {

@@ -305,7 +305,7 @@ Offen:
 Umgesetzt in `engine/game/world.cpp`.
 
 - **Kosten** (`0x4b1c9c`): `MetalCost` der Waffe plus `MetalCost` der Beine aus `reflux.ini`, dazu je Extra ein fester Betrag aus der Exe (`0x4b1c64`: Nummer 6 kostet 300, 7 und 8 kosten 150, sonst 50; noch nicht gebaut). Der Baubildschirm zeigt für A1 die Preise 200 und 250, das passt.
-- **Bauzeit** (`0x4b1d50`): eine Gerade durch die Punkte aus `adjust.ini`, ganzzahlig: `prod_time_1 + (Kosten - prod_cost_1) * (prod_time_2 - prod_time_1) / (prod_cost_2 - prod_cost_1)`, in Takten. Der Kauftipp „schnellere Produktion“ nimmt 9/10 davon, die Rechnergegner haben in einzelnen Missionen kürzere Zeiten. `ProductionTimes` aus `level1.ini` geht nicht ein, `global_prod_time` nur im Mehrspieler.
+- **Bauzeit** (`0x4b1d50`): eine Gerade durch die Punkte aus `adjust.ini`, ganzzahlig: `prod_time_1 + (Kosten - prod_cost_1) * (prod_time_2 - prod_time_1) / (prod_cost_2 - prod_cost_1)`, in Takten. Der Kauftipp „schnellere Produktion“ nimmt 9/10 davon, die Rechnergegner brauchen bei den Roten in Mission 10 nur ein Drittel der Zeit, in den Missionen 14 und 15 sechs Zehntel (`World::build_time`). Die Exe vergleicht dort mit 9, 13 und 14, ihre Missionsvariable `0xbccc24` zählt aber ab 0: sie ist direkt der Index in die Tabelle `0x52f4f0`, deren erster Eintrag der Aufbau von Mission 1 (`0x4f6270`) ist. `ProductionTimes` aus `level1.ini` geht nicht ein, `global_prod_time` nur im Mehrspieler.
 - **Warteschlange** (`0x4b1e90`, `0x4b2020`): bezahlt wird beim Bestellen, je Spieler zählt nur der erste Auftrag herunter.
 - **Takt** (`0x479561`): das Spiel rechnet `(Zeit seit dem Anker + 31) / 32` Takte und setzt den Anker nach 5 Takten neu. Bei 60 Bildern je Sekunde sind das 5 Takte in 8 Bildern (26,7 ms je Takt). Gemessen: MG auf 2-Bein (240 Takte) ist 384 Bilder nach dem Klick da, der Raketenwerfer auf 2-Bein (330 Takte) 528, beides auf 8 Bilder genau.
 - **Missionswerte** (Tabelle `0x52f4f0`, je Seite 20 Einträge, A1 `0x4f6270`): jede Mission setzt in Code die Mittel beider Spieler, A1: 1600. Waffen und Beine von A1 laut Baubildschirm: MG, Raketenwerfer, 2-Bein.
@@ -718,7 +718,7 @@ Umgesetzt in `engine/game/ai.cpp`, `world.cpp` und `combat.cpp` (ROB-5457, ROB-5
 
 **Takt** (`0x47baf0`): alle 3 Takte (`computer_ai_every`). Zuerst geht der Bauauftrag, den die Mission beim letzten Mal gewählt hat, in die Produktion (`0x4b1e90`), sobald das Geld reicht. Dann läuft der Code der Mission.
 
-**Bauen des Rechners.** Geprüft werden nur Geld und Basis (`0x4b1d0c`), nicht die angebotenen Teile. Preis mit Booster (`0x4b1c64`): ohne nichts, Nummer 0 bis 5 kosten 50, Nummer 6 kostet 300, 7 und 8 kosten 150; die Engine rechnet dieselben (`World::cost`). Bauzeit wie beim Spieler (`0x4b1d5c`). `computer_prod_time` wird geladen und nie gelesen.
+**Bauen des Rechners.** Geprüft werden nur Geld und Basis (`0x4b1d0c`), nicht die angebotenen Teile. Preis mit Booster (`0x4b1c64`): ohne nichts, Nummer 0 bis 5 kosten 50, Nummer 6 kostet 300, 7 und 8 kosten 150; die Engine rechnet dieselben (`World::cost`). Bauzeit wie beim Spieler, in den Missionen 10, 14 und 15 kürzer (`0x4b1d5c`, Abschnitt „Bauen“). `computer_prod_time` wird geladen und nie gelesen.
 
 **Mission 2** (Aufbau `0x4f7030`: 1500 Robo Funds für den Spieler, 2300 für den Rechner; angeboten sind die Waffen 0, 1, 2 und die zwei Beine. Takt `0x4f62f0`):
 
