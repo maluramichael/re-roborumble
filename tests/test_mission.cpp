@@ -1506,3 +1506,23 @@ RE_TEST_DATA(mission_a1_draws_an_enemy_attack) {
     pair.run({}, 4);
     pair.shot("enemy-hit");
 }
+
+// Red Star 16: an alien, the laser shield about the first switches, the glows of a pressed group and the shut gates.
+RE_TEST_DATA(mission_16_draws_its_aliens_shield_switches_and_gates) {
+    Pair pair(game_dir, 16);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    pair.shot("m16-start");
+    const rr::Robot& alien = pair.software->world()->robots()[2];
+    look_at(pair, alien.x, alien.y);
+    pair.shot("m16-alien");
+    look_at(pair, 9900, 11300);
+    pair.shot("m16-shield");
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+        m->world()->place(3, rr::kAlienHead, rr::kAlienLegs, {40, 74});
+    pair.run({}, 60);
+    look_at(pair, 8100, 14900);
+    pair.shot("m16-switch");
+    look_at(pair, 8100, 12100);
+    pair.shot("m16-gates");
+}
