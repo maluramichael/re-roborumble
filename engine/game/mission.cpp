@@ -163,6 +163,14 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
     for (const Material& material : mesh.materials) {
         const Image image = decode_3df(paks.read(material.texture + ".3df"));
         out.batches.push_back(make_batch(renderer_, darkened(image, level)));
+        // "ani_0" names a sequence, its texture is the first picture (sidecar_materials), the others count on.
+        if (lower(material.name).rfind("ani", 0) != 0 || material.texture.back() != '0') continue;
+        const std::string stem = material.texture.substr(0, material.texture.size() - 1);
+        std::vector<Scene::Batch> pictures{out.batches.back()};
+        for (int k = 1; paks.contains(stem + std::to_string(k) + ".3df"); ++k)
+            pictures.push_back(
+                make_batch(renderer_, darkened(decode_3df(paks.read(stem + std::to_string(k) + ".3df")), level)));
+        out.sequences.emplace_back(out.batches.size() - 1, std::move(pictures));
     }
 
     // Where a weapon sits: on the first of the highest vertices of the .msh.
@@ -490,7 +498,11 @@ void Mission::draw_robots(const World& world, const View& view) {
         if (robot.has(kDefenseBonus))
             light = std::min(255u, (light >> 16 & 255) + 128) << 16 | std::min(255u, (light >> 8 & 255) + 64) << 8 |
                     (light & 255);
+        // rr_soft.exe 0x43cc7b: the tracks of the caterpillar run while it takes a step, a picture every four frames.
+        // Only its materials name a sequence.
+        legs->model.show(robot.stepping ? frames_ / 4 : 0);
         put(legs->model, frame, robot.x, robot.y, z, turn, light, false, camera_, view);
+        legs->model.show(0);  // the shop and the parts of a destroyed robot take the first picture
         if (size > 0)
             put(weapon.model, swing, robot.x, robot.y, height, aim, light, false, camera_, view, false, nullptr, size);
     }

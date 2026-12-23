@@ -390,6 +390,65 @@ RE_TEST_DATA(mission_a11_draws_the_cube_unfolding) {
         check(differences(pictures[i - 1], pictures[i]) > 100, "it changes its shape");
 }
 
+// The tracks of the caterpillar run while it takes a step, a picture every four frames (rr_soft.exe 0x43cc7b), and
+// stand with it. Only the count of the frames changes between the pictures, the world stands.
+RE_TEST_DATA(mission_a6_runs_the_tracks_of_a_caterpillar) {
+    Pair pair(game_dir, 6);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    constexpr int kCaterpillar = 3;
+    size_t tracks = 0;
+    rr::Tile spot{-1, -1};
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        const rr::World& world = *m->world();
+        const auto open = [&](int x, int y) {
+            return world.grid().inside({x, y}) && world.grid().free({x, y}, rr::legs_mask(kCaterpillar));
+        };
+        // Open ground of 4 x 4 cells, the nearest to the ground before the base: nothing stands before the robot.
+        const auto clear = [&](int x, int y) {
+            bool all = true;
+            for (int dx = 0; dx < 4; ++dx)
+                for (int dy = -2; dy <= 1; ++dy) all = all && open(x + dx, y + dy);
+            return all;
+        };
+        const rr::Tile at{world.base(0).at.x, world.base(0).at.y - 3};
+        for (int ring = 0; ring < 20 && spot.x < 0; ++ring)
+            for (int y = at.y - ring; y <= at.y + ring && spot.x < 0; ++y)
+                for (int x = at.x - ring; x <= at.x + ring && spot.x < 0; ++x)
+                    if (clear(x, y)) spot = {x, y};
+        check(spot.x >= 0, "a free way");
+        tracks = m->world()->place(0, 0, kCaterpillar, spot);
+    }
+    const auto robot = [&] { return pair.software->world()->robots()[tracks]; };
+    pair.run({}, 100);  // past the glow of its appearing
+    // What of the picture at this count lies in the box of the robot.
+    const auto shown = [&](int frames, const std::string& what) {
+        look_at(pair, robot().x, robot().y);
+        const rr::Image whole = pair.at(frames, what);
+        const rr::Box box = pair.software->box_of(robot()).value_or(rr::Box{});
+        rr::Image cut;
+        for (int y = std::max(0, static_cast<int>(box.y1)); y < std::min(480, static_cast<int>(box.y2)); ++y)
+            for (int x = std::max(0, static_cast<int>(box.x1)); x < std::min(640, static_cast<int>(box.x2)); ++x)
+                cut.pixels.push_back(whole.pixels.at(static_cast<size_t>(y) * 640 + x));
+        check(cut.pixels.size() > 400, "the robot is in the picture");
+        return cut;
+    };
+    const auto change = [&](const std::string& what) {
+        const int frames = pair.software->frames() / 16 * 16 + 16;
+        const rr::Image first = shown(frames, what + "-0"), next = shown(frames + 4, what + "-1");
+        const rr::Image round = shown(frames + 16, what + "-4");
+        check(differences(first, round) == 0, what + ": the same after four pictures of the tracks");
+        return differences(first, next);
+    };
+    check(!robot().stepping && change("tracks-standing") == 0, "they stand with the robot");
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+        check(m->world()->move(tracks, {spot.x + 3, spot.y}), "a way");
+    for (int i = 0; i < 300 && !robot().stepping; ++i) pair.run({}, 1);
+    pair.run({}, 4);
+    const size_t moved = change("tracks-walking");
+    check(robot().stepping && moved > 50, "and run while it walks, " + std::to_string(moved) + " pixels");
+}
+
 // As tools/oracle/scenarios/robots.txt: a robot at the base walks off, and a look at the robots of the enemy.
 RE_TEST_DATA(mission_a1_draws_its_robots) {
     Pair pair(game_dir);

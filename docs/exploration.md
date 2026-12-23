@@ -763,6 +763,8 @@ Umgesetzt in `engine/game/world.cpp`, `combat.cpp`, `effects.cpp` (ROB-5458).
 
 **Caterpillar** (`Legs3` in `reflux.ini`): Tempo 3, Drehung 1, 190 Energie, 200 Metall, Wassertiefe 1, Laufmaske `0x1938001`. Laden und Animieren wie die anderen Beine.
 
+**Ketten** (aus der Exe, ROB-5502). Die Materialien `ani_0` und `ani_1` von `robots/caterpil.txt` nennen Bildfolgen: `txt/cat/cat0`, `cat1` (Seite) und `cater0` bis `cater3` (Lauffläche). `0x407450` legt für jeden Materialnamen, der mit `ani` beginnt, eine Folge an (`0x4615a0`: lädt `<Name><n>.3df` oder `<Name><nn>.3df` für n bis 99). Ein Dreieck mit so einem Material zeigt das Bild `Zähler % Anzahl` (`Model::drawLit` `0x4224f0`). Den Zähler setzt `0x43cc10` je Robo: 0, und nur beim Caterpillar (Beinnummer `0xcb`), solange ein Zellschritt läuft, Bildzähler / 4 (`0x43cc7b`). Die `.ini` neben den Bildern nennt nur Ausschnitte (mit Zählfehler, `cat1`/`cat2` statt `cat0`/`cat1`), für Modelle wirkt sie nicht. Die Meshanimation selbst bleibt stehen (`ShopLoopBegin` = `ShopLoopEnd` = 0). Am Orakel bestätigt (`scenarios/caterpillar.txt`, Texturnummer je Dreieck mit `tris`): stehend Bild 0, laufend durch 2 bzw. 4 Bilder, eines je 4 Spielbilder, aufsteigend.
+
 **Nicht nachgebaut:** die Klänge beim Aufnehmen (0x30 Speed, 0x2f Defense, 0x31 Weapon), die Nachbilder eines Speed-Robos, das größere Mündungsfeuer der Chain Gun mit Weapon-Bonus (`chaingun_big_*`), und `can_see_ground_skip` für die anderen Waffen.
 
 ## Missionsende, Bericht und Spielstände (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gesehen)

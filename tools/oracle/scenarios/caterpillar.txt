@@ -1,0 +1,164 @@
+# The tracks of the caterpillar (ROB-5502). No mission of Red Star's first level builds it, so A1 gets it: before the
+# order the legs type of part 0 (the table of pointers at 0xa87658) is replaced by that of part 3, Legs_Caterpillar.
+# "tris" writes the texture of every triangle of one picture: with the picture count (0x535b30) and the flag of a cell
+# step (legs + 0x20) beside it that shows which picture of the tracks is drawn when, standing and walking.
+
+frames 300
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Red Star.
+click 530 130
+frames 300
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+copy a87664 a87658
+key 32
+frames 100
+click 320 130
+frames 60
+key 32
+trace
+frames 1810
+shot t00-standing
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot s0
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot s1
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot s2
+# Selected and sent off to the right.
+click 160 170
+frames 60
+click 420 320
+move 60 420
+frames 20
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w00
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w01
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w02
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w03
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w04
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w05
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w06
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w07
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w08
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w09
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w10
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot w11
+frames 400
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot a0
+frames 3
+peek 535b30 1
+peek c234d0*20*20 1
+tris
+shot a1
+quit

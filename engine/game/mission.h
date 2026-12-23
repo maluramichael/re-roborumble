@@ -123,6 +123,12 @@ private:
         std::vector<Scene::Batch> batches;    // one per material
         std::vector<std::vector<int>> owner;  // per material the object of the mesh each triangle belongs to
         uint32_t last = 0;                    // the material of the last face of the mesh
+        // All pictures of the materials that name a sequence (the tracks of the caterpillar), by material.
+        std::vector<std::pair<size_t, std::vector<Scene::Batch>>> sequences;
+        // Which of them batches shows from now on, counted on from the first (rr_soft.exe 0x4224f0).
+        void show(int picture) {
+            for (const auto& [material, pictures] : sequences) batches[material] = pictures[picture % pictures.size()];
+        }
     };
     // The weapon or the legs of a robot, from reflux.ini.
     struct Part {

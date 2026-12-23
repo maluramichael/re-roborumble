@@ -93,8 +93,7 @@ std::vector<Material> sidecar_materials(const std::vector<uint8_t>& sidecar) {
         const std::vector<std::string> f = split(line, ',');
         if (f.size() < 2) continue;
         std::string texture = f[1];
-        // "txt\cat\Cat" names a sequence of pictures (the caterpillar legs).
-        // ponytail: its first picture stands still, the tracks run once the sequences are built.
+        // "txt\cat\Cat" names a sequence of pictures (the caterpillar legs), here its first one.
         if (lower(texture).rfind("txt\\", 0) == 0) {
             texture = texture.substr(4) + "0";
             std::replace(texture.begin(), texture.end(), '\\', '/');

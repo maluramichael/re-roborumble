@@ -68,6 +68,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/end-won.txt` und `end-lost.txt` gewinnen und verlieren die erste Mission mit den Cheats und halten Meldung, Türen, Speichern und Bericht fest; verglichen wird mit `.local/bin/end-shots/` aus `tests/test_game.cpp`.
 
+`scenarios/caterpillar.txt` baut in A1 einen Caterpillar (Beine 3 statt 0) und schreibt stehend und laufend je Bild die Texturen aller Dreiecke, zusammen mit Bildzähler und Schrittmerker.
+
 `scenarios/mission2.txt` führt aus einer neuen Kampagne in Mission 2 (Mission 1 per Cheat gewonnen, ohne zu speichern, Bericht, Auftrag, Start) und hält Start, Bauschirm mit der zielsuchenden Rakete, den gebauten Robo und die beiden Wachen des Rechners fest; verglichen wird mit dem Testfall `mission_a2_runs_as_the_original`.
 
 `scenarios/mission3.txt` gewinnt die Missionen 1 und 2 per Cheat und hält in Mission 3 den Start, die Weapon-Boni, die Defense-Boni des Rechners und später dessen Wachen darauf fest; verglichen wird mit den Testfällen `mission_3_draws_*`. Der Lauf dauert länger als die Vorgabe von 120 Sekunden: mit `-Seconds 480` starten.
