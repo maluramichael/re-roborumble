@@ -86,7 +86,8 @@ RE_TEST(gfx_renderers_match) {
             const uint32_t l = left.pixels[i], r = right.pixels[i];
             if (l == r) continue;
             for (const int shift : {0, 8, 16})
-                most = std::max(most, std::abs(static_cast<int>(l >> shift & 255) - static_cast<int>(r >> shift & 255)));
+                most =
+                    std::max(most, std::abs(static_cast<int>(l >> shift & 255) - static_cast<int>(r >> shift & 255)));
             char text[64];
             std::snprintf(text, sizeof(text), " %d,%d %06X/%06X", static_cast<int>(i % 100), static_cast<int>(i / 100),
                           l & 0xFFFFFF, r & 0xFFFFFF);
