@@ -18,8 +18,8 @@ namespace {
 
 constexpr int kHuman = 0, kComputer = 1, kAliens = 3;
 constexpr int kRockets = 1, kLegs2B = 0;
-// The two groups of switch cells, their middles.
-constexpr rr::Tile kShielded{49, 56}, kLast{40, 74};
+// The middle of the last group of switch cells.
+constexpr rr::Tile kLast{40, 74};
 constexpr rr::Tile kPlus[5] = {{0, -1}, {-1, 0}, {0, 0}, {1, 0}, {0, 1}};
 
 rr::Tile tile_of(const rr::Robot& r) {
