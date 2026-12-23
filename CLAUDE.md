@@ -7,7 +7,7 @@ Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie
 - Basisbranch `master`, nur eigene Dateien per Pfad committen (`git add <pfade>`). Keine Merge-Commits, kein Force-Push.
 - Alles Eingecheckte ist öffentlich, auch diese Datei: keine Zugangsdaten, Rechnernamen, internen Adressen oder Benutzerpfade (Playbook Abschnitt 33). Was nicht raus soll, liegt unter `.local/` oder in `CLAUDE.local.md`.
 - `origin` hat zwei Push-Adressen: den eigenen Server und das öffentliche GitHub-Repo, ein `git push origin` geht an beide. Immer `git push origin`, also auf beide (seit 20.12.2026, Playbook Abschnitt 15).
-- Bauen und testen nur über `pwsh -File tools/build.ps1`, prüfen über `pwsh -File tools/check.ps1`. Spieldaten unter `.local/game/` (CD oder installiert), GOG-Fassung unter `.local/game-gog/`.
+- Bauen und testen nur über `pwsh -File tools/build.ps1`, prüfen über `pwsh -File tools/check.ps1`. Auf dem Mac: `sh tools/build-mac.sh -t` und `sh tools/check.sh`, was nur Windows prüft steht in `docs/macos.md`. Spieldaten unter `.local/game/` (CD oder installiert), auf dem Mac auch `~/Games/roborumble`, GOG-Fassung unter `.local/game-gog/`.
 - Spiel- und Testläufe nur im Hintergrundmodus (`ROBORUMBLE_BACKGROUND=1`).
 - Vor jeder Vermutung, wie das Original etwas macht, im Ghidra-Projekt nachsehen (`../re-roborumble-ghidra`, eigenes privates Repo, vorher `git pull`): `uv run tools/ghidra.py find <Adresse|Name>`. Neue Funde sofort zurückschreiben (`tools/ghidra.py name`, `comment`, Strukturen in `types/`), Vermutungen mit `assumption:` markieren. Nichts daraus kommt in dieses Repo außer der eigenen Beschreibung mit Adresse in `docs/`.
 - Nie einchecken: Spieldateien, entpackte Archive, Exes, DLLs, Speicherabbilder.
@@ -21,6 +21,7 @@ Eigene Engine für Robo Rumble (Metropolis Software / TopWare, 1998) in C++. Sie
 | | |
 |---|---|
 | Aufbau der Engine | `docs/architecture.md`, Code in `engine/`, `app/`, `tests/` |
+| macOS-Build, Grenzen | `docs/macos.md`, `tools/build-mac.sh` |
 | Funktionen und Fortschritt | `progress/features.txt`, `tools/progress.py --record` nach einem vollen Testlauf |
 | Plan, Meilenstein 1 | `docs/plan.md` |
 | Formate, Fassungen, Exe | `docs/exploration.md` |

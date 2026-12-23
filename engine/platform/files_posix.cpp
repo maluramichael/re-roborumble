@@ -1,0 +1,65 @@
+#include <mach-o/dyld.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <filesystem>
+#include <system_error>
+#include <utility>
+
+#include "assets/text.h"
+#include "platform/files.h"
+
+namespace rr {
+
+// std::filesystem of libc++ takes narrow names as UTF-8.
+std::string stream_name(const std::wstring& path) {
+    return std::filesystem::path(path).string();
+}
+
+std::string narrow(const std::wstring& text) {
+    return stream_name(text);
+}
+
+std::wstring widen(const std::string& text) {
+    return std::filesystem::path(text).wstring();
+}
+
+FILE* open_for_reading(const std::wstring& path) {
+    return std::fopen(stream_name(path).c_str(), "rb");
+}
+
+bool file_exists(const std::wstring& path) {
+    std::error_code error;
+    return std::filesystem::exists(path, error);
+}
+
+std::vector<std::wstring> pak_files(const std::wstring& folder) {
+    std::vector<std::pair<std::string, std::wstring>> found;  // sorted as Windows lists them, without regard to case
+    std::error_code error;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+        const std::string name = lower(entry.path().filename().string());
+        if (entry.path().extension().string().size() == 4 && name.rfind(".pak") == name.size() - 4)
+            found.emplace_back(name, folder + L"/" + entry.path().filename().wstring());
+    }
+    std::sort(found.begin(), found.end());
+    std::vector<std::wstring> out;
+    out.reserve(found.size());
+    for (auto& file : found) out.push_back(std::move(file.second));
+    return out;
+}
+
+bool replace_file(const std::wstring& from, const std::wstring& to) {
+    std::error_code error;
+    std::filesystem::rename(from, to, error);
+    return !error;
+}
+
+std::wstring program_folder() {
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::string path(size, '\0');
+    if (_NSGetExecutablePath(path.data(), &size) != 0) return L".";
+    return std::filesystem::path(path.c_str()).parent_path().wstring();
+}
+
+}  // namespace rr

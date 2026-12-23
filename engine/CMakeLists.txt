@@ -28,10 +28,17 @@ add_library(rr_engine STATIC
   game/save.cpp
   game/shop.cpp
   game/world.cpp
-  gfx/d3d9_renderer.cpp
   gfx/png.cpp
   gfx/soft_renderer.cpp
-  platform/sound.cpp
-  platform/window.cpp)
+  platform/sound.cpp)
+if(WIN32)
+  target_sources(rr_engine PRIVATE gfx/d3d9_renderer.cpp platform/files_win32.cpp platform/sound_win32.cpp
+    platform/window.cpp)
+  target_link_libraries(rr_engine PUBLIC user32 gdi32 winmm)
+else()
+  target_sources(rr_engine PRIVATE gfx/d3d9_none.cpp platform/files_posix.cpp platform/sound_sdl.cpp
+    platform/window_sdl.cpp)
+  target_link_libraries(rr_engine PUBLIC anvil::sdl)
+endif()
 target_include_directories(rr_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(rr_engine PUBLIC anvil::core user32 gdi32 winmm)
+target_link_libraries(rr_engine PUBLIC anvil::core)

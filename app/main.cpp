@@ -2,10 +2,12 @@
 //            [-ini <file>]
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
 // 3 no game data. Errors also go to roborumble.log next to the program.
+#ifdef _WIN32
 #include <windows.h>
 
 #include <mmsystem.h>
 #include <shellapi.h>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -22,6 +24,7 @@
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "options.h"
+#include "platform/files.h"
 #include "platform/sound.h"
 #include "platform/window.h"
 #include "re/log.h"
@@ -29,24 +32,9 @@
 
 namespace {
 
-std::wstring program_folder() {
-    wchar_t path[MAX_PATH] = {};
-    GetModuleFileNameW(nullptr, path, MAX_PATH);
-    const std::wstring full = path;
-    return full.substr(0, full.find_last_of(L"\\/"));
-}
-
-// anvil opens the file with the ANSI code page.
-void open_log() {
-    const std::wstring path = program_folder() + L"\\roborumble.log";
-    char narrow[MAX_PATH * 2] = {};
-    WideCharToMultiByte(CP_ACP, 0, path.c_str(), -1, narrow, sizeof(narrow) - 1, nullptr, nullptr);
-    re::log_open(narrow);
-}
-
 int fail(int code, const std::string& what) {
     re::log_line("error: %s", what.c_str());
-    if (!rr::background_mode()) MessageBoxA(nullptr, what.c_str(), "re-roborumble", MB_OK | MB_ICONERROR);
+    if (!rr::background_mode()) rr::show_error(what);
     return code;
 }
 
@@ -63,21 +51,11 @@ void play(const rr::PakSet& paks, const std::vector<std::string>& sounds) {
     }
 }
 
-// The sound of a film, in place of whatever plays; an empty one stops it. Silent in background mode.
-void play_film(std::vector<uint8_t> wav) {
-    static std::vector<uint8_t> playing;  // PlaySound reads the memory while it plays
-    if (rr::background_mode()) return;
-    PlaySoundA(nullptr, nullptr, 0);
-    playing = std::move(wav);
-    if (!playing.empty())
-        PlaySoundA(reinterpret_cast<LPCSTR>(playing.data()), nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
-}
-
 // The films, the menu and the missions, at the largest whole scale that fits.
 int run(const rr::Options& options) {
-    const std::wstring folder = rr::find_pak_folder(options.data.empty() ? program_folder() : options.data);
+    const std::wstring folder = rr::find_pak_folder(options.data.empty() ? rr::program_folder() : options.data);
     if (folder.empty())
-        return fail(3, "Game data not found. Put roborumble.exe into the Robo Rumble folder or pass -data <folder>.");
+        return fail(3, "Game data not found. Put the program into the Robo Rumble folder or pass -data <folder>.");
     const rr::PakSet paks(folder);
 
     rr::Window window(L"Robo Rumble (re-roborumble)", rr::Menu::kWidth, rr::Menu::kHeight);
@@ -88,24 +66,27 @@ int run(const rr::Options& options) {
         renderer = rr::make_soft_renderer(window.handle());
     }
     re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
-    std::srand(GetTickCount());  // the fact the advisor tells
+    // The fact the advisor tells.
+    std::srand(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
     // Unattended runs take the films as the original does, start as the first time and read no settings, unless
     // -ini names a file.
     const std::wstring ini = !options.ini.empty()    ? options.ini
                              : rr::background_mode() ? std::wstring()
-                                                     : program_folder() + L"\\roborumble.ini";
+                                                     : rr::program_folder() + L"/roborumble.ini";
     const bool skip = options.skip_intro || (!ini.empty() && rr::skip_intro_setting(ini));
     int last_side = ini.empty() ? 0 : rr::ini_number(ini, "last_side").value_or(0);
-    rr::Game game(paks, *renderer, program_folder(), skip ? std::wstring() : folder + L"/../PAK2", last_side);
+    rr::Game game(paks, *renderer, rr::program_folder(), skip ? std::wstring() : folder + L"/../PAK2", last_side);
     const bool shot = !options.shot.empty();
     double due = 0;  // frames not run yet
 
+#ifdef _WIN32
     // One millisecond for the waits below and a clock that does not tick in steps of 15.6 ms (that made the camera
     // move in jerks: now 0, now 2 frames at once).
     struct Period {
         Period() { timeBeginPeriod(1); }
         ~Period() { timeEndPeriod(1); }
     } period;
+#endif
     auto before = std::chrono::steady_clock::now();
     for (int frame = 1; window.pump() && !game.quit(); ++frame) {
         int width = 0, height = 0;
@@ -133,7 +114,7 @@ int run(const rr::Options& options) {
         }
         window.show_pointer(game.system_pointer());
         play(paks, game.take_sounds());
-        if (auto wav = game.take_film_sound()) play_film(std::move(*wav));
+        if (auto wav = game.take_film_sound(); wav && !rr::background_mode()) rr::play_film_sound(std::move(*wav));
         for (const std::string& what : game.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
 
         if (renderer->begin_frame(width, height, 0)) {
@@ -151,14 +132,32 @@ int run(const rr::Options& options) {
         // (Present with vertical sync) or took long is followed by the next one at once.
         const auto spent =
             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
-        MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(std::max<long long>(0, 16 - spent.count())),
-                                  QS_ALLINPUT);
+        rr::Window::wait(static_cast<int>(std::max<long long>(0, 16 - spent.count())));
     }
     return 0;
 }
 
+// The program, args without its name.
+int run_program(const std::vector<std::wstring>& args) {
+    re::log_open(rr::narrow(rr::program_folder() + L"/roborumble.log"));  // anvil takes the code page of the system
+    rr::Options options;
+    const std::string bad = rr::parse_options(args, options);
+#ifdef _WIN32
+    if (options.background) _putenv_s("ROBORUMBLE_BACKGROUND", "1");
+#else
+    if (options.background) setenv("ROBORUMBLE_BACKGROUND", "1", 1);
+#endif
+    if (!bad.empty()) return fail(2, bad);
+    try {
+        return run(options);
+    } catch (const std::exception& error) {
+        return fail(1, error.what());
+    }
+}
+
 }  // namespace
 
+#ifdef _WIN32
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // SetProcessDPIAware arrived with Vista: fetch it if it is there.
     if (const auto aware = GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware"))
@@ -168,15 +167,12 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     if (!argv) return 1;
     const std::vector<std::wstring> args(argv + 1, argv + count);
     LocalFree(reinterpret_cast<HLOCAL>(argv));
-
-    open_log();
-    rr::Options options;
-    const std::string bad = rr::parse_options(args, options);
-    if (options.background) _putenv_s("ROBORUMBLE_BACKGROUND", "1");
-    if (!bad.empty()) return fail(2, bad);
-    try {
-        return run(options);
-    } catch (const std::exception& error) {
-        return fail(1, error.what());
-    }
+    return run_program(args);
 }
+#else
+int main(int argc, char** argv) {
+    std::vector<std::wstring> args;
+    for (int i = 1; i < argc; ++i) args.push_back(rr::widen(argv[i]));
+    return run_program(args);
+}
+#endif

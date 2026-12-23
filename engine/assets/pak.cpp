@@ -1,11 +1,11 @@
 #include "assets/pak.h"
 
-#include <windows.h>
-
 #include <cstdio>
 #include <cstring>
 #include <memory>
 #include <stdexcept>
+
+#include "platform/files.h"
 
 namespace rr {
 namespace {
@@ -16,7 +16,7 @@ struct FileCloser {
 using File = std::unique_ptr<FILE, FileCloser>;
 
 File open(const std::wstring& path) {
-    File f(_wfopen(path.c_str(), L"rb"));
+    File f(open_for_reading(path));
     if (!f) throw std::runtime_error("cannot open a PAK archive");
     return f;
 }
@@ -45,19 +45,13 @@ uint32_t read_u32(FILE* f) {
 std::wstring find_pak_folder(const std::wstring& game_dir) {
     for (const wchar_t* sub : {L"/PAK", L"/DATA/PAK", L"/DATA/DATA/PAK"}) {
         const std::wstring folder = game_dir + sub;
-        if (GetFileAttributesW((folder + L"/BKG.PAK").c_str()) != INVALID_FILE_ATTRIBUTES) return folder;
+        if (file_exists(folder + L"/BKG.PAK")) return folder;
     }
     return {};
 }
 
-PakSet::PakSet(const std::wstring& pak_folder) {
-    WIN32_FIND_DATAW found;
-    const HANDLE search = FindFirstFileW((pak_folder + L"/*.pak").c_str(), &found);
-    if (search == INVALID_HANDLE_VALUE) throw std::runtime_error("no PAK archives");
-    do {
-        archives_.push_back(pak_folder + L"/" + found.cFileName);
-    } while (FindNextFileW(search, &found));
-    FindClose(search);
+PakSet::PakSet(const std::wstring& pak_folder) : archives_(pak_files(pak_folder)) {
+    if (archives_.empty()) throw std::runtime_error("no PAK archives");
 
     for (size_t a = 0; a < archives_.size(); ++a) {
         const File f = open(archives_[a]);

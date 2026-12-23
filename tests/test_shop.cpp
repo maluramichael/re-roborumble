@@ -1,7 +1,5 @@
 // The rest of the professor's shop: what the base upgrades and secret inventions do in a mission, buying them by input
 // through the talk, and the slot machine that haggles over the price.
-#include <windows.h>
-
 #include <algorithm>
 #include <array>
 #include <cstdlib>
@@ -279,7 +277,7 @@ constexpr int kRich = 100000000;
 std::wstring saved_campaign(const wchar_t* name, int money) {
     const std::wstring folder = rr::test::temp_folder(name);
     for (int slot = 1; slot <= rr::kSaveSlots; ++slot)
-        DeleteFileW((folder + L"\\rr-save" + std::to_wstring(slot) + L".txt").c_str());
+        rr::test::remove_file(folder + L"/rr-save" + std::to_wstring(slot) + L".txt");
     check(rr::write_save(folder, 3, {"rich", 0, money, {{"CURRENT_LEVEL", 1}}}), "written");
     return folder;
 }
@@ -327,9 +325,9 @@ std::string said(const rr::Menu& menu) {
 }
 
 void shot(rr::Menu& menu, const wchar_t* name) {
-    const std::wstring folder = rr::test::exe_folder() + L"\\shop-shots";
-    CreateDirectoryW(folder.c_str(), nullptr);
-    check(rr::write_png(folder + L"\\" + name + L".png", menu.picture()), "picture written");
+    const std::wstring folder = rr::test::exe_folder() + L"/shop-shots";
+    rr::test::make_folder(folder);
+    check(rr::write_png(folder + L"/" + name + L".png", menu.picture()), "picture written");
 }
 
 // Lets the machine run: a picture every 60th of a second.

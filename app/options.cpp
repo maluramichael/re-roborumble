@@ -4,6 +4,8 @@
 #include <cwchar>
 #include <fstream>
 
+#include "platform/files.h"
+
 namespace rr {
 
 std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
@@ -64,7 +66,7 @@ const char* ini_value(const std::string& line, const std::string& key) {
 }  // namespace
 
 std::optional<int> ini_number(const std::wstring& path, const std::string& key) {
-    std::ifstream ini(path);
+    std::ifstream ini(stream_name(path));
     for (std::string line; std::getline(ini, line);)
         if (const char* value = ini_value(line, key)) return std::atoi(value);
     return std::nullopt;
@@ -75,7 +77,7 @@ void set_ini_number(const std::wstring& path, const std::string& key, int value)
     std::string out;
     bool found = false;
     {
-        std::ifstream ini(path, std::ios::binary);
+        std::ifstream ini(stream_name(path), std::ios::binary);
         for (std::string line; std::getline(ini, line);) {
             const bool ended = !ini.eof(), cr = !line.empty() && line.back() == '\r';
             const bool ours = !found && ini_value(line, key);
@@ -85,7 +87,7 @@ void set_ini_number(const std::wstring& path, const std::string& key, int value)
         }
     }
     if (!found) out += (out.empty() || out.back() == '\n' ? "" : "\n") + wanted + "\n";
-    std::ofstream(path, std::ios::binary) << out;
+    std::ofstream(stream_name(path), std::ios::binary) << out;
 }
 
 bool skip_intro_setting(const std::wstring& path) {

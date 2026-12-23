@@ -1,7 +1,9 @@
 #include "gfx/png.h"
 
 #include <algorithm>
-#include <cstdio>
+#include <fstream>
+
+#include "platform/files.h"
 
 namespace rr {
 namespace {
@@ -69,10 +71,10 @@ std::vector<uint8_t> encode_png(const Image& image) {
 
 bool write_png(const std::wstring& path, const Image& image) {
     const std::vector<uint8_t> data = encode_png(image);
-    FILE* f = _wfopen(path.c_str(), L"wb");
-    if (!f) return false;
-    const bool ok = std::fwrite(data.data(), 1, data.size(), f) == data.size();
-    return std::fclose(f) == 0 && ok;
+    std::ofstream file(stream_name(path), std::ios::binary);
+    file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    file.close();
+    return !file.fail();
 }
 
 }  // namespace rr

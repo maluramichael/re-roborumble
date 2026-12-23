@@ -1,39 +1,23 @@
+#ifdef _WIN32
 #include <windows.h>
 
 #include <mmsystem.h>
+#endif
 
 #include <string>
 #include <vector>
 
 #include "assets/pak.h"
 #include "options.h"
+#include "platform/files.h"
 #include "platform/sound.h"
 #include "re/test.h"
 #include "support.h"
 
 using re::test::check;
-
-namespace {
-
-// Runs roborumble.exe next to the test program; -1 if it cannot start or hangs.
-int run_game(const std::wstring& args) {
-    const std::wstring exe = rr::test::exe_folder() + L"\\roborumble.exe";
-    std::wstring command = L"\"" + exe + L"\" " + args;
-    STARTUPINFOW startup = {sizeof(startup)};
-    PROCESS_INFORMATION process = {};
-    if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &process))
-        return -1;
-    DWORD code = static_cast<DWORD>(-1);
-    if (WaitForSingleObject(process.hProcess, 60000) == WAIT_OBJECT_0)
-        GetExitCodeProcess(process.hProcess, &code);
-    else
-        TerminateProcess(process.hProcess, 1);  // our own child
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
-    return static_cast<int>(code);
-}
-
-}  // namespace
+using rr::test::Click;
+using rr::test::click_to_quit;
+using rr::test::run_game;
 
 RE_TEST(wav_chunks) {
     const auto file = [](const std::string& text) { return std::vector<uint8_t>(text.begin(), text.end()); };
@@ -51,7 +35,10 @@ RE_TEST(wav_chunks) {
     rr::Voices voices;
     bool played = true;
     for (int n = 0; n < 10; ++n) played &= voices.play(silence);
-    check(played || waveOutGetNumDevs() == 0, "ten sounds on eight voices");
+#ifdef _WIN32
+    played |= waveOutGetNumDevs() == 0;
+#endif
+    check(played, "ten sounds on eight voices");
     check(!voices.play(file("no wave")), "what is no wave is not played");
 }
 
@@ -77,8 +64,8 @@ RE_TEST(app_options) {
 }
 
 RE_TEST(app_setting_skip_intro) {
-    const std::wstring ini = rr::test::temp_folder(L"ini") + L"\\roborumble.ini";
-    DeleteFileW(ini.c_str());
+    const std::wstring ini = rr::test::temp_folder(L"ini") + L"/roborumble.ini";
+    rr::test::remove_file(ini);
     const auto text = [&] {
         const std::vector<uint8_t> data = rr::test::read_file(ini);
         return std::string(data.begin(), data.end());
@@ -101,17 +88,23 @@ RE_TEST(app_setting_skip_intro) {
 }
 
 RE_TEST(app_reports_missing_data) {
-    check(run_game(L"-background -data \"" + rr::test::temp_folder(L"no-data") + L"\"") == 3, "exit code 3");
+    check(run_game({L"-background", L"-data", rr::test::temp_folder(L"no-data")}) == 3, "exit code 3");
 }
 
 RE_TEST_DATA(app_shot_same_in_both_renderers) {
     const std::wstring folder = rr::test::temp_folder(L"shot");
     std::vector<uint8_t> first;
-    for (const std::wstring renderer : {L"d3d9", L"gdi"}) {
-        const std::wstring png = folder + L"\\" + renderer + L".png";
-        DeleteFileW(png.c_str());
-        const int code = run_game(L"-data \"" + rr::test::widen(game_dir) + L"\" -skipintro -renderer " + renderer +
-                                  L" -shot \"" + png + L"\"");
+#ifdef _WIN32
+    const std::vector<std::wstring> renderers = {L"d3d9", L"gdi"};
+#else
+    const std::vector<std::wstring> renderers = {L"auto", L"gdi"};  // both in software
+    check(run_game({L"-data", rr::test::widen(game_dir), L"-renderer", L"d3d9", L"-quit", L"1"}) == 1, "no Direct3D 9");
+#endif
+    for (const std::wstring& renderer : renderers) {
+        const std::wstring png = folder + L"/" + renderer + L".png";
+        rr::test::remove_file(png);
+        const int code =
+            run_game({L"-data", rr::test::widen(game_dir), L"-skipintro", L"-renderer", renderer, L"-shot", png});
         check(code == 0, "-shot exits with 0, got " + std::to_string(code));
         const std::vector<uint8_t> data = rr::test::read_file(png);
         check(data.size() > 640 * 480, "a 640x480 picture");
@@ -122,69 +115,31 @@ RE_TEST_DATA(app_shot_same_in_both_renderers) {
     }
 }
 
-// Starts the game hidden, sends it the clicks once its window has been up for wait milliseconds, and returns its exit
-// code; -1 if it did not end by itself.
-int click_to_quit(const std::wstring& args, const std::vector<POINT>& clicks, DWORD wait) {
-    // As aware of the DPI as the game: otherwise Windows rescales the positions on their way to it.
-    if (const auto aware = GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware"))
-        reinterpret_cast<BOOL(WINAPI*)()>(aware)();
-    const std::wstring exe = rr::test::exe_folder() + L"\\roborumble.exe";
-    std::wstring command = L"\"" + exe + L"\" -background " + args;
-    STARTUPINFOW startup = {sizeof(startup)};
-    PROCESS_INFORMATION process = {};
-    if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup,
-                        &process)) {
-        check(false, "the game starts");
-        return -1;
-    }
-    HWND window = nullptr;
-    for (int i = 0; i < 1000 && !window; ++i) {
-        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"re-roborumble", nullptr)) != nullptr;) {
-            DWORD owner = 0;
-            GetWindowThreadProcessId(w, &owner);
-            if (owner == process.dwProcessId) window = w;
-        }
-        Sleep(10);
-    }
-    check(window != nullptr, "its window");
-    Sleep(wait);
-    for (const POINT& at : clicks)
-        if (window) PostMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(at.x, at.y));
-    DWORD code = static_cast<DWORD>(-1);
-    if (WaitForSingleObject(process.hProcess, 30000) == WAIT_OBJECT_0)
-        GetExitCodeProcess(process.hProcess, &code);
-    else
-        TerminateProcess(process.hProcess, 1);  // our own child
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
-    return static_cast<int>(code);
-}
-
 // From the main menu: "Spiel verlassen", the question, "Ja.", goodbye.
-const std::vector<POINT> kQuit = {{300, 171}, {200, 250}, {300, 145}, {200, 250}};
+const std::vector<Click> kQuit = {{300, 171}, {200, 250}, {300, 145}, {200, 250}};
 
 // The clicks of a first start up to the main menu: a click each ends the logos and the intro (without films there is
 // nothing to end), the eight sentences of the president, the Red Star leader, the button of Zuom IV, the greeting.
-std::vector<POINT> first_start(bool films) {
-    std::vector<POINT> clicks(films ? 10 : 8, {320, 440});
-    for (const POINT& at : {POINT{530, 130}, {360, 435}, {200, 250}}) clicks.push_back(at);
+std::vector<Click> first_start(bool films) {
+    std::vector<Click> clicks(films ? 10 : 8, {320, 440});
+    for (const Click& at : {Click{530, 130}, {360, 435}, {200, 250}}) clicks.push_back(at);
     return clicks;
 }
 
 RE_TEST_DATA(app_clicks_to_quit) {
     const std::wstring film = rr::find_pak_folder(rr::test::widen(game_dir)) + L"/../PAK2/topware.avi";
-    std::vector<POINT> clicks = first_start(GetFileAttributesW(film.c_str()) != INVALID_FILE_ATTRIBUTES);
+    std::vector<Click> clicks = first_start(rr::file_exists(film));
     clicks.insert(clicks.end(), kQuit.begin(), kQuit.end());
-    const int code = click_to_quit(L"-data \"" + rr::test::widen(game_dir) + L"\"", clicks, 0);
+    const int code = click_to_quit({L"-data", rr::test::widen(game_dir)}, clicks, 0);
     check(code == 0, "the game ends itself with 0, got " + std::to_string(code));
 }
 
 // The first start asks for a side and remembers it; every later one opens the doors on the main menu.
 RE_TEST_DATA(app_normal_launch_lands_on_the_main_menu) {
-    const std::wstring ini = rr::test::temp_folder(L"launch") + L"\\roborumble.ini";
-    DeleteFileW(ini.c_str());
-    const std::wstring args = L"-data \"" + rr::test::widen(game_dir) + L"\" -skipintro -ini \"" + ini + L"\"";
-    std::vector<POINT> clicks = first_start(false);
+    const std::wstring ini = rr::test::temp_folder(L"launch") + L"/roborumble.ini";
+    rr::test::remove_file(ini);
+    const std::vector<std::wstring> args = {L"-data", rr::test::widen(game_dir), L"-skipintro", L"-ini", ini};
+    std::vector<Click> clicks = first_start(false);
     clicks.insert(clicks.end(), kQuit.begin(), kQuit.end());
     int code = click_to_quit(args, clicks, 0);
     check(code == 0, "the first start, got " + std::to_string(code));
@@ -195,5 +150,5 @@ RE_TEST_DATA(app_normal_launch_lands_on_the_main_menu) {
 }
 
 RE_TEST_DATA(app_starts_and_quits) {
-    check(run_game(L"-data \"" + rr::test::widen(game_dir) + L"\" -quit 30") == 0, "30 frames, exit code 0");
+    check(run_game({L"-data", rr::test::widen(game_dir), L"-quit", L"30"}) == 0, "30 frames, exit code 0");
 }

@@ -41,6 +41,8 @@ pwsh -File tools/build.ps1          # build into .local/bin and run the tests
 pwsh -File tools/check.ps1          # format, lint, tests with AddressSanitizer
 ```
 
+On macOS (Apple Silicon) it builds natively with clang and SDL2 and draws in software: `sh tools/build-mac.sh -t`, see [docs/macos.md](docs/macos.md).
+
 Tests that need game data look for it in `.local/game` and are skipped without it. One of them plays the first mission with mouse and keyboard events only, from the start of the program to the debriefing, and wins it. How the code is laid out: [docs/architecture.md](docs/architecture.md).
 
 ## Tools

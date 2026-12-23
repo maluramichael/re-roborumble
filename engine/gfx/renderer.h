@@ -1,4 +1,5 @@
-// One interface, two backends that produce the same pixels: Direct3D 9 and a software rasterizer shown through GDI.
+// One interface, two backends that produce the same pixels: Direct3D 9 and a software rasterizer (shown through
+// GDI, on macOS through SDL; there it is the only one).
 // Same pixel centres (x + 0.5, y + 0.5), top-left fill rule, point sampling, wrapping texture coordinates, a depth
 // buffer, perspective-correct textures and a light per corner.
 #pragma once
@@ -81,7 +82,7 @@ public:
 
 // window may be null: frames are then only read back.
 std::unique_ptr<Renderer> make_soft_renderer(HWND__* window);
-// Null if d3d9.dll or a device is missing.
+// Null if d3d9.dll or a device is missing, always on macOS.
 std::unique_ptr<Renderer> make_d3d9_renderer(HWND__* window);
 
 }  // namespace rr

@@ -1,6 +1,4 @@
 // The view of a mission: its camera and what it draws.
-#include <windows.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -105,13 +103,13 @@ struct Pair {
     rr::PakSet paks;
     rr::Window window{L"test", 640, 480};
     std::unique_ptr<rr::Renderer> soft = rr::make_soft_renderer(nullptr);
-    std::unique_ptr<rr::Renderer> d3d9 = rr::make_d3d9_renderer(window.handle());
+    std::unique_ptr<rr::Renderer> d3d9 = rr::test::other_renderer(window.handle());
     std::unique_ptr<rr::Mission> software, hardware;
-    const std::wstring folder = rr::test::exe_folder() + L"\\mission-shots";
+    const std::wstring folder = rr::test::exe_folder() + L"/mission-shots";
 
     explicit Pair(const std::string& game, int level = 1, unsigned boosters = 0)
         : paks(rr::find_pak_folder(rr::test::widen(game))) {
-        CreateDirectoryW(folder.c_str(), nullptr);
+        rr::test::make_folder(folder);
         if (!d3d9) return;
         software = std::make_unique<rr::Mission>(paks, 0, level, *soft, rr::Purchases{boosters});
         hardware = std::make_unique<rr::Mission>(paks, 0, level, *d3d9, rr::Purchases{boosters});
@@ -149,7 +147,7 @@ struct Pair {
         for (size_t i = 0; i < left.pixels.size(); ++i) differ += left.pixels[i] != right.pixels[i];
         check(differ <= rr::test::renderer_slack(left.pixels.size()),
               what + ": both renderers, " + std::to_string(differ) + " pixels differ");
-        check(rr::write_png(folder + L"\\" + rr::test::widen(what) + L".png", left), "picture written");
+        check(rr::write_png(folder + L"/" + rr::test::widen(what) + L".png", left), "picture written");
         const rr::Camera& c = software->camera();
         re::test::progress(("camera " + what + " h " + std::to_string(c.heading) + " p " + std::to_string(c.pitch) +
                             " x " + std::to_string(c.x) + " y " + std::to_string(c.y) + " z " + std::to_string(c.z))

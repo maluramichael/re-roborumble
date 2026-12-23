@@ -3,7 +3,9 @@
 #include <utility>
 #include <vector>
 
-struct HWND__;
+#include "gfx/image.h"
+
+struct HWND__;  // NOLINT(bugprone-reserved-identifier): the name windows.h gives it; window_sdl.cpp has its own
 
 namespace rr {
 
@@ -32,6 +34,8 @@ public:
     HWND__* handle() const { return handle_; }
     // Handles pending messages; false once the window is closed.
     bool pump();
+    // Sleeps until input arrives, at most this long.
+    static void wait(int milliseconds);
     void size(int& width, int& height) const;
     void show_pointer(bool show) { pointer_ = show; }
     bool pointer_shown() const { return pointer_; }
@@ -44,5 +48,10 @@ private:
     bool pointer_ = false;
     std::vector<Event> events_;
 };
+
+// The software renderer shows its frame, as large as the client area.
+void show_pixels(HWND__* window, const Image& frame);
+// A message box.
+void show_error(const std::string& what);
 
 }  // namespace rr

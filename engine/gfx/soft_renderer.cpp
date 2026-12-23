@@ -1,5 +1,3 @@
-#include <windows.h>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -7,6 +5,7 @@
 #include <vector>
 
 #include "gfx/renderer.h"
+#include "platform/window.h"
 
 namespace rr {
 namespace {
@@ -70,7 +69,7 @@ int64_t fixed(float v) {
 
 class SoftRenderer final : public Renderer {
 public:
-    explicit SoftRenderer(HWND window) : window_(window) {}
+    explicit SoftRenderer(HWND__* window) : window_(window) {}
 
     const char* name() const override { return "gdi"; }
 
@@ -106,18 +105,7 @@ public:
     }
 
     bool end_frame(Image* readback) override {
-        if (window_) {
-            BITMAPINFO info = {};
-            info.bmiHeader.biSize = sizeof(info.bmiHeader);
-            info.bmiHeader.biWidth = frame_.width;
-            info.bmiHeader.biHeight = -frame_.height;  // top down
-            info.bmiHeader.biPlanes = 1;
-            info.bmiHeader.biBitCount = 32;
-            const HDC dc = GetDC(window_);
-            SetDIBitsToDevice(dc, 0, 0, frame_.width, frame_.height, 0, 0, 0, frame_.height, frame_.pixels.data(),
-                              &info, DIB_RGB_COLORS);
-            ReleaseDC(window_, dc);
-        }
+        if (window_) show_pixels(window_, frame_);
         if (readback) *readback = frame_;
         return true;
     }
@@ -218,7 +206,7 @@ private:
         return sum;
     }
 
-    HWND window_;
+    HWND__* window_;
     bool adding_ = false;
     Image frame_;
     std::vector<float> depth_;  // 24 bit steps, larger is nearer

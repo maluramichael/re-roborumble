@@ -1,6 +1,4 @@
 // The end of a mission and the saved games, driven by the events a player makes.
-#include <windows.h>
-
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -16,6 +14,7 @@
 #include "game/save.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
+#include "platform/files.h"
 #include "platform/window.h"
 #include "re/test.h"
 #include "re/vk.h"
@@ -31,7 +30,7 @@ constexpr int kShiftKey = 0x10, kReturn = 0x0D;
 std::wstring no_saves(const wchar_t* name) {
     const std::wstring folder = rr::test::temp_folder(name);
     for (int slot = 1; slot <= rr::kSaveSlots; ++slot)
-        DeleteFileW((folder + L"\\rr-save" + std::to_wstring(slot) + L".txt").c_str());
+        rr::test::remove_file(folder + L"/rr-save" + std::to_wstring(slot) + L".txt");
     return folder;
 }
 
@@ -72,7 +71,7 @@ struct Player {
         renderer.begin_frame(640, 480, 0);
         game.draw();
         renderer.end_frame(&picture);
-        check(rr::write_png(shots + L"\\" + name + L".png", picture), "picture written");
+        check(rr::write_png(shots + L"/" + name + L".png", picture), "picture written");
     }
     std::string said() const {
         std::string out;
@@ -125,7 +124,7 @@ RE_TEST(campaign_values_and_saved_games) {
               save->variables.at("CURRENT_LEVEL") == 2 && save->variables.at("SEEN") == 1,
           "and read back");
     const std::string cut = "re-roborumble save 1\nname=x\nCURRENT_LEVEL=2\n";
-    rr::test::write_file(folder + L"\\rr-save2.txt", {cut.begin(), cut.end()});
+    rr::test::write_file(folder + L"/rr-save2.txt", {cut.begin(), cut.end()});
     check(!rr::read_save(folder, 2), "a file that stops early is no game");
     check(!rr::write_save(L"", 1, {}), "without a folder nothing is saved");
 }
@@ -135,8 +134,8 @@ RE_TEST_DATA(campaign_wins_reports_saves_and_loads) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     const std::wstring folder = no_saves(L"rr-campaign");
-    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
 
     rr::Game game(paks, *renderer, folder);
     Player player{game, *renderer, shots};
@@ -216,8 +215,8 @@ RE_TEST_DATA(campaign_wins_reports_saves_and_loads) {
 RE_TEST_DATA(campaign_defeat_restarts_the_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
 
     rr::Game game(paks, *renderer, no_saves(L"rr-defeat"));
     Player player{game, *renderer, shots};
@@ -999,8 +998,8 @@ bool save_after_the_eighth_mission(const rr::PakSet& paks, rr::Renderer& rendere
 RE_TEST_DATA(autopilot_wins_the_first_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
 
     rr::Game game(paks, *renderer, no_saves(L"rr-autopilot"));
     Player player{game, *renderer, shots};
@@ -1018,40 +1017,40 @@ RE_TEST_DATA(autopilot_wins_the_first_mission) {
 RE_TEST_DATA(autopilot_wins_the_second_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
     check(save_after_the_second_mission(paks, *renderer, no_saves(L"rr-autopilot-2"), shots), "mission 3 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_third_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
     check(save_after_the_third_mission(paks, *renderer, no_saves(L"rr-autopilot-3"), shots), "mission 4 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_fourth_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
     check(save_after_the_fourth_mission(paks, *renderer, no_saves(L"rr-autopilot-4"), shots), "mission 5 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_sixth_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
     check(save_after_the_sixth_mission(paks, *renderer, no_saves(L"rr-autopilot-6"), shots), "mission 7 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_seventh_and_eighth_missions) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
     check(save_after_the_eighth_mission(paks, *renderer, no_saves(L"rr-autopilot-7"), shots), "mission 9 is next");
 }
 
@@ -1061,8 +1060,8 @@ RE_TEST_DATA(autopilot_wins_the_ninth_and_tenth_missions) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     const std::wstring folder = no_saves(L"rr-autopilot-9");
-    const std::wstring shots = rr::test::exe_folder() + L"\\autopilot-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/autopilot-shots";
+    rr::test::make_folder(shots);
     if (!save_after_the_eighth_mission(paks, *renderer, folder, shots)) return;
     {
         rr::Game game(paks, *renderer, folder);
@@ -1100,8 +1099,8 @@ RE_TEST_DATA(autopilot_wins_the_ninth_and_tenth_missions) {
 RE_TEST_DATA(autopilot_wins_the_fifth_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"\\end-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
     check(save_after_the_fifth_mission(paks, *renderer, no_saves(L"rr-autopilot-5"), shots), "mission 6 is next");
 }
 
@@ -1110,8 +1109,8 @@ RE_TEST_DATA(campaign_booster_is_bought_saved_loaded_and_built) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     const std::wstring folder = no_saves(L"rr-booster");
-    const std::wstring shots = rr::test::exe_folder() + L"\\shop-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/shop-shots";
+    rr::test::make_folder(shots);
     constexpr unsigned kBought = 1u << rr::kPowerBooster;
     {
         rr::Game game(paks, *renderer, folder);
@@ -1211,10 +1210,10 @@ RE_TEST_DATA(startup_runs_as_the_original) {
     const rr::PakSet paks(data);
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     const std::wstring folder = no_saves(L"rr-start");
-    const std::wstring shots = rr::test::exe_folder() + L"\\start-shots";
-    CreateDirectoryW(shots.c_str(), nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/start-shots";
+    rr::test::make_folder(shots);
     const std::wstring films = data + L"/../PAK2";
-    const bool filmed = GetFileAttributesW((films + L"/topware.avi").c_str()) != INVALID_FILE_ATTRIBUTES;
+    const bool filmed = rr::file_exists(films + L"/topware.avi");
 
     rr::Game first(paks, *renderer, folder, films);
     Player player{first, *renderer, shots};

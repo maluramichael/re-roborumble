@@ -118,4 +118,25 @@ void Window::size(int& width, int& height) const {
     height = client.bottom;
 }
 
+void Window::wait(int milliseconds) {
+    MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(milliseconds), QS_ALLINPUT);
+}
+
+void show_pixels(HWND__* window, const Image& frame) {
+    BITMAPINFO info = {};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = frame.width;
+    info.bmiHeader.biHeight = -frame.height;  // top down
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    const HDC dc = GetDC(window);
+    SetDIBitsToDevice(dc, 0, 0, frame.width, frame.height, 0, 0, 0, frame.height, frame.pixels.data(), &info,
+                      DIB_RGB_COLORS);
+    ReleaseDC(window, dc);
+}
+
+void show_error(const std::string& what) {
+    MessageBoxA(nullptr, what.c_str(), "re-roborumble", MB_OK | MB_ICONERROR);
+}
+
 }  // namespace rr
