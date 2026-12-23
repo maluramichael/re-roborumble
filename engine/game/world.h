@@ -430,6 +430,8 @@ private:
     void red_star_8();
     void red_star_9();
     void red_star_10();
+    void red_star_11();
+    void red_star_12();
     void flee(int robot);
     bool march(int robot, Tile to);
     int treasury(int player) const;
@@ -445,6 +447,9 @@ private:
     std::array<MainBase, kPlayers> bases_{};
     Order next_{};                                       // what the computer builds next, weapon 0 for nothing
     int waits_ = 0;                                      // thinks the computer of mission A6 or A8 still lets pass
+    std::array<Order, kPlayers> cubes_{};                // mission A11: what each computer player builds next
+    std::array<int, kPlayers> release_{};                // and the thinks until it chooses again
+    int release_timeout_ = 0;                            // adjust.ini: a11_release_timeout
     bool all_out_ = false;                               // mission A7: no robot holds the ground before the gate
     std::array<int, 8> squads_{0, 1, 2, 3, 4, 5, 6, 7};  // mission A8: the order its squads attack in
     int level_;

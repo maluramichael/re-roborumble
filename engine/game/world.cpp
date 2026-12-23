@@ -157,6 +157,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     hop_.start = number(adjust_ini, "kangaroo_start", "adjust.ini");
     hop_.end = number(adjust_ini, "kangaroo_end", "adjust.ini");
     cube_pause_ = number(adjust_ini, "initial_cubek_timeout", "adjust.ini");
+    release_timeout_ = number(adjust_ini, "a11_release_timeout", "adjust.ini");
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
     for (int i = 0; i < kParts; ++i) {
         const auto values = ini_values(reflux, "Legs" + std::to_string(i));
