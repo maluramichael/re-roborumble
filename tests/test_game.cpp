@@ -602,7 +602,7 @@ void storm(Player& player) {
             const rr::Robot& r = pilot.world().robots()[i];
             const bool base = pilot.world().base(foe).standing;
             int enemy = -1;
-            float best = base && !(stray && foe == 1) ? 200.0f * 200.0f : 1e12f;
+            float best = base && !(stray && foe == 1) ? 600.0f * 600.0f : 1e12f;
             for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
                 const rr::Robot& other = pilot.world().robots()[e];
                 if (other.dead || other.player == 0) continue;
@@ -623,26 +623,26 @@ void storm(Player& player) {
             pilot.scroll_to(pilot.world().robots()[enemy]);
             if (const auto at = pilot.point_on(enemy)) player.click(at->first, at->second);
         }
-        player.frames(20);
+        player.frames(10);
     }
 }
 
-// Mission 9: the computer's robots take a fifth of every hit, so its base cannot be rushed. Oilers and rocket
-// launchers in turn hold a ring around the own base and take on what comes close; once enough of them stand, they
-// march on the base of the computer until too few are left.
+// Mission 9: the computer's robots take a fifth of every hit, so its base cannot be rushed. Oilers and homing
+// missiles, which do not swing off their way as the rockets do, hold a tight ring around the own base and take on
+// what comes close; once enough of them stand, they march on the base of the computer until too few are left.
 void hold_the_ring(Player& player) {
     Autopilot pilot{player, true};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kRocketLauncher = 1, kOiler = 4, kEnough = 10, kTooFew = 8, kBase = -1;
-    constexpr float kEngage = 600;
+    constexpr int kHomingMissile = 2, kOiler = 4, kEnough = 10, kTooFew = 8, kBase = -1;
+    constexpr float kEngage = 400;
     const rr::Tile home = pilot.world().base(0).at;
     std::vector<rr::Tile> posts;
-    for (const rr::Tile d : {rr::Tile{-3, -3}, {3, -3}, {-3, 3}, {3, 3}, {0, -3}, {0, 3}, {-3, 0}, {3, 0}})
+    for (const rr::Tile d : {rr::Tile{-1, -1}, {1, -1}, {-1, 1}, {1, 1}, {0, -1}, {0, 1}, {-1, 0}, {1, 0}})
         posts.push_back({home.x + d.x, home.y + d.y});
     int built = 0;
     bool marching = false;
     for (int round = 0; round < 30000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        const auto next = [&] { return built % 2 == 0 ? kOiler : kRocketLauncher; };
+        const auto next = [&] { return built % 2 == 0 ? kOiler : kHomingMissile; };
         const auto affordable = [&] {
             return pilot.world().base(0).standing && pilot.world().funds(0) >= pilot.world().rules().cost(next(), 0);
         };
@@ -652,7 +652,7 @@ void hold_the_ring(Player& player) {
                 if (next() == kOiler)
                     player.click(153, 63);
                 else
-                    player.click(80, 160);
+                    player.click(94, 245);
                 player.press(kEnterKey);
                 ++built;
             }

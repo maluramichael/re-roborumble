@@ -30,6 +30,7 @@ constexpr int kAimed = 3;                // adjust.ini: targetting_tollerancy, t
 constexpr int kSettle = 10;              // after_shot_return_time
 constexpr float kHit = 150;              // a shot hits a robot of another player this close
 constexpr float kRocketSide = 70;        // guided_rocket_spread
+constexpr int kSwingTicks = 16;          // a turn of the swing of a rocket
 constexpr float kLaserAhead = 200;       // laser_displacement
 constexpr float kLaserSide = 60;         // laser_spread
 constexpr int kLaserDelay[2] = {2, 15};  // laser_delay1, laser_delay2
@@ -99,6 +100,7 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     };
     chain_ = ammo("chain_gun_params");
     rocket_ = ammo("guided_rocket");
+    swing_ = static_cast<float>(std::atof(value("guided_rocket_amplitude").c_str()));
     laser_ = ammo("laser_rocket");
     homing_ = ammo("trailed_rocket");
     pulse_ = ammo("pulsar_rocket");
@@ -527,9 +529,11 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     for (int i = 0; i < 2; ++i) {
         const float side = (i ? -1 : 1) * (laser ? kLaserSide : kRocketSide), lead = laser ? kLaserAhead : 0;
         const float x = r.x + lead * ahead - side * across, y = r.y + lead * across + side * ahead;
-        shots_.push_back({r.player, ammo.power, x, y, ammo.speed * ahead, ammo.speed * across,
-                          1.1f * std::sqrt(square(x, y, to_x, to_y)), laser ? kLaserSteps : 1,
-                          laser ? kLaserDelay[i] : 0, laser, 0, self, r.weapon});
+        Shot shot{r.player, ammo.power, x, y, ammo.speed * ahead, ammo.speed * across,
+                  1.1f * std::sqrt(square(x, y, to_x, to_y)), laser ? kLaserSteps : 1,
+                  laser ? kLaserDelay[i] : 0, laser, 0, self, r.weapon};
+        if (!laser) shot.side = i ? 1 : -1;
+        shots_.push_back(std::move(shot));
     }
 }
 
@@ -614,6 +618,14 @@ void World::fly() {
             } else {
                 shot.x += shot.dx;
                 shot.y += shot.dy;
+                // The two rockets swing against each other for one turn, then fly straight (rr_soft.exe 0x47c930);
+                // the hits below are tested where they are. The last step, past the range, does not swing.
+                if (shot.weapon == kRockets && shot.age < kSwingTicks && shot.left >= 0) {
+                    const double turn = shot.age * kHalfTurn * 2 / kSwingTicks;
+                    const float off = swing_ * static_cast<float>(shot.side) / step;
+                    shot.x -= off * shot.dy * static_cast<float>(std::cos(turn));
+                    shot.y += off * shot.dx * static_cast<float>(std::sin(turn));
+                }
             }
             const Tile at = cell(shot.x, shot.y);
             if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) shot.left = -1;

@@ -624,13 +624,19 @@ Umgesetzt in `engine/game/combat.cpp`. Aus der Exe gelesen. Am Orakel nachgemess
 
 Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 
-**Raketen am Orakel** (ROB-5452, `scenarios/fight.txt` mit `trace`, 148 Raketen): Der Raketenwerfer (`Head_RocketLauncher`, `0x444ed0`) baut die Klasse mit der Tabelle `0x52f660`, ihr Konstruktor zeigt auf den Eintrag `guided_rocket`. Jede Rakete hat `fp` 25 und `hs` 70, fliegt 70 je Takt, ein Treffer nimmt 17 (zwei zugleich 34), zwischen zwei Salven liegen 72 Takte. Die „trailed rocket“ (`fp:60`, `hs:10`) gehört zum Kopf `Head_HeatGuided`. Die Raketen pendeln im Flug um ihre Bahn (gemessen rund 100 nach beiden Seiten, Periode 16 Takte), die Engine lässt sie gerade fliegen.
+**Raketen am Orakel** (ROB-5452, `scenarios/fight.txt` mit `trace`, 148 Raketen): Der Raketenwerfer (`Head_RocketLauncher`, `0x444ed0`) baut die Klasse mit der Tabelle `0x52f660`, ihr Konstruktor zeigt auf den Eintrag `guided_rocket`. Jede Rakete hat `fp` 25 und `hs` 70, fliegt 70 je Takt, ein Treffer nimmt 17 (zwei zugleich 34), zwischen zwei Salven liegen 72 Takte. Die „trailed rocket“ (`fp:60`, `hs:10`) gehört zum Kopf `Head_HeatGuided`. Die Raketen pendeln im Flug um ihre Bahn, siehe unten.
+
+**Pendeln der Raketen** (ROB-5500, `0x47c930`, Vtable-Platz 13 der Klasse `0x52f660`). In den ersten 16 Takten ab Abschuss kommt zum Schritt von 70 ein seitlicher Versatz: `x -= sin(Kurs) * 40 * s * cos(Takt * 22,5°)`, `y += cos(Kurs) * 40 * s * sin(Takt * 22,5°)`. 40 ist `guided_rocket_amplitude`, `s` ist -1 bei der Rakete, die auf der Seite Kurs + 90° startet, und +1 bei der anderen. Danach fliegt sie gerade. Der Versatz ist nicht in beide Achsen gleich phasig, darum hängt die Bahn vom Kurs ab: bei Flug entlang y pendelt eine Rakete von 120 Einheiten auf der einen bis 80 auf der anderen Seite ihrer Startlinie, bei Flug entlang x nur nach einer Seite (bis 201). Der letzte Schritt über die Reichweite hinaus pendelt nicht. Am Orakel nachgemessen: 72 Raketen aus `scenarios/fight.txt` mit `trace`, Abweichung höchstens 0,004 Einheiten (Takte, die das Original in ein Bild rechnet, fehlen im Protokoll).
+
+**Treffer am pendelnden Ort (belegt, aus der Exe gelesen):** `Shot::tick` (`0x488e70`) ruft zuerst `0x47c930` auf und prüft danach Basen und Robos (Radius 150, `0x48a550`, Vergleich mit 22500) an genau diesem Ort.
+
+**Nicht nachgebaut:** mit dem Weapon-Bonus teilt sich jede Rakete nach 10 Takten in zwei weitere ohne Pendeln (`0x47cac4`).
 
 **Sehen.** Alle 20 bis 39 Takte (Spielzufall) prüft jeder Kopf die Gegner in Reichweite. Die Sichtlinie läuft über Viertelzellen; sie bricht an Zellen, die belegt sind und auf denen kein Robo steht, die Zellen der beiden Enden zählen nicht.
 
 **Zielen und Schießen.** Ohne Angriffsbefehl wird alle 30 Takte das nächste sichtbare Ziel gewählt. Der Kopf dreht sich mit seiner `TurnSpeed` (Vorgabe 10) und schießt, wenn er weniger als `targetting_tollerancy` (3) daneben zeigt, geladen ist und das Ziel in Reichweite sieht. 10 Takte nach dem Nachladen dreht er zurück.
 
-**Geschosse.** Sie fliegen geradeaus, wohin der Kopf zeigt, bis 1,1 mal die Entfernung beim Abschuss. Sie treffen den nächsten Robo eines anderen Spielers in 150 Einheiten. Raketen fliegen über Hindernisse, Laserbolzen bleiben ab 4 Takten Alter an ihnen hängen.
+**Geschosse.** Sie fliegen geradeaus, wohin der Kopf zeigt, bis 1,1 mal die Entfernung beim Abschuss. Sie treffen den nächsten Robo eines anderen Spielers in 150 Einheiten. Raketen pendeln dabei um diese Linie (siehe „Pendeln der Raketen“) und fliegen über Hindernisse, Laserbolzen bleiben ab 4 Takten Alter an ihnen hängen.
 
 **Angriffsbefehl.** Der Robo merkt sich den Gegner. Ein Robo des Computers läuft zu ihm hin, ein eigener nur, solange er nicht auf ihn zielt. Ein Laufbefehl hebt den Angriff auf.
 

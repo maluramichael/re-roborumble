@@ -439,6 +439,7 @@ private:
     std::array<Head, kParts> heads_{};
     std::array<int, kParts> energy_{};
     Ammo chain_, rocket_, laser_, homing_, pulse_, eraser_;
+    float swing_ = 0;                            // guided_rocket_amplitude
     float eraser_speed_ = 0, eraser_small_ = 0;  // adjust.ini: eraser_start_speed, eraser_small_threshold
     float eraser_wide_ = 0, eraser_narrow_ = 0, eraser_scale_ = 1;
     int beam_ticks_ = 0, beam_every_ = 1;   // long_laser_duration, long_laser_hurt_every

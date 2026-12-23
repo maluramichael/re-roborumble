@@ -357,6 +357,30 @@ RE_TEST_DATA(weapons_of_a1_do_the_damage_of_the_original) {
     check(laser.next_hit(ticks) == 7 && ticks == 13, "the second one 13 ticks later");
 }
 
+// Measured on the oracle (rr_soft.exe GOG 1.08, scenarios/fight.txt with trace): two rockets flying towards +y from a
+// robot at x 3699.104. These are the x of the one that starts 70 to the side of +x, one turn of 16 ticks; the other one
+// mirrors it, both move 70 along y each tick.
+RE_TEST_DATA(rockets_swing_as_in_the_original) {
+    const float measured[] = {3729.104f, 3692.149f, 3663.865f, 3648.558f, 3648.558f, 3663.865f, 3692.149f, 3729.104f,
+                              3769.104f, 3806.060f, 3834.344f, 3849.651f, 3849.651f, 3834.344f, 3806.060f, 3769.104f};
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t mine = world.place(0, 1, 0, {12, 8}, rr::kRangeBooster);  // an open column, seen seven cells away
+    world.place(1, 14, 0, {12, 15});  // head 14 never fires
+    for (int t = 0; world.shots().empty() && t < 600; ++t) world.tick();
+    check(world.shots().size() == 2, "two rockets");
+    const float x = world.robots()[mine].x, y = world.robots()[mine].y;
+    for (int i = 0; i < 16; ++i) {
+        check(world.shots().size() == 2, "both still fly");
+        for (const rr::Shot& shot : world.shots()) {
+            const float side = static_cast<float>(shot.side);
+            check(std::abs(shot.x - x - side * (measured[i] - 3699.104f)) < 0.01f, "swings as measured");
+            check(std::abs(shot.y - y - 70.0f * static_cast<float>(i + 1)) < 0.01f, "70 a tick");
+        }
+        world.tick();  // the tick that fired them has flown them once already
+    }
+}
+
 RE_TEST_DATA(nothing_fires_through_a_wall) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 1);
