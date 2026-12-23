@@ -115,8 +115,8 @@ RE_TEST_DATA(five_robots_on_the_last_switches_open_the_last_gate_and_the_goal_wi
     world.place(kHuman, kRockets, rr::kSnailLegs, {kLast.x + kPlus[4].x, kLast.y + kPlus[4].y});
     run(world, 40);
     for (int x = 36; x <= 38; ++x) check(!blocked(world, {x, 84}), "open");
-    const auto gate = std::find_if(world.gates().begin(), world.gates().end(),
-                                   [](const rr::Gate& g) { return g.at.y == 84; });
+    const auto gate =
+        std::find_if(world.gates().begin(), world.gates().end(), [](const rr::Gate& g) { return g.at.y == 84; });
     check(gate != world.gates().end() && gate->frame == 30, "thirty pictures");
     check(blocked(world, {40, 60}), "the other gates stay");
     check(world.outcome() == rr::Outcome::kRunning, "nobody there yet");

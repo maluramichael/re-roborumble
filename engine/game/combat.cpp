@@ -671,8 +671,19 @@ void World::alien_shot(int robot, float to_x, float to_y) {
     const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
     for (const int side : {1, -1}) {
         const float x = r.x - side * alien_side_ * across, y = r.y + side * alien_side_ * ahead;
-        Shot shot{r.player, alien_rocket_.power, x, y, alien_rocket_.speed * ahead, alien_rocket_.speed * across,
-                  1.1f * std::sqrt(square(x, y, to_x, to_y)), 1, 0, false, 0, self, kRockets};
+        Shot shot{r.player,
+                  alien_rocket_.power,
+                  x,
+                  y,
+                  alien_rocket_.speed * ahead,
+                  alien_rocket_.speed * across,
+                  1.1f * std::sqrt(square(x, y, to_x, to_y)),
+                  1,
+                  0,
+                  false,
+                  0,
+                  self,
+                  kRockets};
         shot.side = side;
         shots_.push_back(std::move(shot));
     }
