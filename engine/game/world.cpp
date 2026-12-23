@@ -280,6 +280,7 @@ void World::tick() {
         // With the speed bonus its whole tick runs four times (0x439f80).
         for (int n = robots_[i].has(kSpeedBonus) ? 4 : 1; n > 0 && !robots_[i].dead; --n) update(i);
     drive_cars();
+    if (level_ == 16) work_alien_switches();
     move_gates();
     fling();
     fly();

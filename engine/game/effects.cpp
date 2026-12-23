@@ -470,7 +470,8 @@ void Mission::light_switches(std::vector<Flash>& floor, std::vector<Lamp>& lamps
         const float shine = std::sin(glow.phase * kTurn);
         const long other = std::lrint(144 * shine), green = std::lrint(255 * shine);
         if (green <= 0) continue;
-        const float x = glow.at.x * kCell + kCell / 2, y = glow.at.y * kCell + kCell / 2;
+        float x = glow.at.x * kCell + kCell / 2, y = glow.at.y * kCell + kCell / 2;
+        if (glow.piece >= 0) x += alien_places_[glow.piece][0], y += alien_places_[glow.piece][1];
         floor.push_back({x, y, static_cast<uint32_t>(other << 16 | green << 8 | other)});
         const float range2 = switch_.range * switch_.range;
         lamps.push_back({x, y, -switch_.level, 144 * shine, 255 * shine, 144 * shine, range2, 0.5625f * range2});
@@ -484,8 +485,40 @@ void Mission::draw_switches(const View& view) {
     for (const Glow& glow : world_->glows()) {
         if (std::lrint(255 * std::sin(glow.phase * kTurn)) <= 0) continue;
         const float x = glow.at.x * kCell + kCell / 2, y = glow.at.y * kCell + kCell / 2;
-        put(switch_glow_.model, 0, x + switch_.dx, y + switch_.dy, height_at(x, y) - switch_.level,
-            switch_.turn * kTurn, 0xFFFFFF, true, camera_, view, false, &switch_glow_.glows[15]);
+        Part& part = glow.piece < 0 ? switch_glow_ : alien_glows_[glow.piece];
+        const std::array<float, 2> by = glow.piece < 0 ? std::array<float, 2>{} : alien_places_[glow.piece];
+        put(part.model, 0, x + by[0] + switch_.dx, y + by[1] + switch_.dy, height_at(x, y) - switch_.level,
+            switch_.turn * kTurn, 0xFFFFFF, true, camera_, view, false, &part.glows[15]);
+    }
+}
+
+// rr_soft.exe 0x513b70, 0x48e310: the laser shield of mission A16, the four sides and both diagonals of a square of
+// four cells, each a beam at three heights: effect/pipe stretched to the length and ORed.
+void Mission::draw_shield(const View& view) {
+    if (!world_ || !world_->shield()) return;
+    constexpr float kLeft = 9500, kRight = 10300, kTop = 10900, kBottom = 11700;
+    constexpr float kLines[6][4] = {{kLeft, kTop, kRight, kTop},    {kLeft, kBottom, kRight, kBottom},
+                                    {kLeft, kTop, kLeft, kBottom},  {kRight, kTop, kRight, kBottom},
+                                    {kLeft, kTop, kRight, kBottom}, {kRight, kTop, kLeft, kBottom}};
+    for (const auto& line : kLines) {
+        const float dx = line[2] - line[0], dy = line[3] - line[1], length = std::hypot(dx, dy);
+        const float floor = height_at(line[0], line[1]);
+        for (const float level : beam_levels_) {
+            for (size_t i = 0; i < beam_.batches.size(); ++i) {
+                Scene::Batch& batch = beam_.batches[i];
+                batch.points = beam_.frames[0][i];
+                for (Scene::Point& p : batch.points) {
+                    const float along = p.x * beam_stretch_ * length, across = p.y + beam_shift_;
+                    p = {line[0] + (dx * along - dy * across) / length,
+                         line[1] + (dy * along + dx * across) / length,
+                         floor + level + p.z,
+                         p.u,
+                         p.v,
+                         0xFFFFFF};
+                }
+                draw_batch(batch, camera_, view, true, renderer_);
+            }
+        }
     }
 }
 

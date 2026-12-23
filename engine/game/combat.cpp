@@ -125,6 +125,13 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     };
     chain_ = ammo("chain_gun_params");
     rocket_ = ammo("guided_rocket");
+    alien_rocket_ = ammo("alien_guided_rocket");
+    alien_side_ = static_cast<float>(std::atof(value("alien_rocket_spread").c_str()));
+    alien_fan_ = std::atoi(value("alien_laser_spread").c_str());
+    alien_fan_step_ = std::max(std::atoi(value("alien_laser_angle_add").c_str()), 1);
+    alien_delay_ = std::atoi(value("alien_laser_delay").c_str());
+    alien_ahead_ = static_cast<float>(std::atof(value("alien_laser_disp").c_str()));
+    alien_reach_ = static_cast<float>(std::atof(value("alien_laser_range").c_str()));
     swing_ = static_cast<float>(std::atof(value("guided_rocket_amplitude").c_str()));
     laser_ = ammo("laser_rocket");
     homing_ = ammo("trailed_rocket");
@@ -451,7 +458,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
         r.weapon != kOiler && r.weapon != kMagnet && r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser &&
         r.weapon != kBuzzer && r.weapon != kNukeHead && r.weapon != kDisturberHead && r.weapon != kHolo &&
-        r.weapon != kInfector)
+        r.weapon != kInfector && r.weapon != kAlienHead)
         return;
     if (oiled(r, false) || r.shut()) return;  // in oil of others no head fires, nor on a shut cube (0x444690)
     // The nuke only sets its fuse; it goes off in detonate().
@@ -527,6 +534,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     const int facing = (r.heading + r.turret) & 255;
     const double angle = facing * kHalfTurn / 128;
     const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
+    if (r.weapon == kAlienHead) return alien_shot(robot, to_x, to_y);
     // The pulse starts in the middle of the robot and flies until something stops it (0x492570); with the weapon bonus
     // a fan of them.
     if (r.weapon == kPulse) {
@@ -657,6 +665,30 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
             shot.split = armed ? kSplitTicks : 0;
         }
         shots_.push_back(std::move(shot));
+    }
+}
+
+// The alien head (rr_soft.exe 0x4478e0): a heat guided rocket of its own at each side, and a fan of laser bolts that
+// sweeps from one side to the other, one every alien_laser_delay ticks, each starting alien_laser_disp ahead.
+// ponytail: they fly and look like the rockets and bolts of the other heads.
+void World::alien_shot(int robot, float to_x, float to_y) {
+    const Robot& r = robots_[robot];
+    const int facing = (r.heading + r.turret) & 255;
+    const size_t self = static_cast<size_t>(robot);
+    const double angle = facing * kHalfTurn / 128;
+    const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
+    for (const int side : {1, -1}) {
+        const float x = r.x - side * alien_side_ * across, y = r.y + side * alien_side_ * ahead;
+        Shot shot{r.player, alien_rocket_.power, x, y, alien_rocket_.speed * ahead, alien_rocket_.speed * across,
+                  1.1f * std::sqrt(square(x, y, to_x, to_y)), 1, 0, false, 0, self, kRockets};
+        shot.side = side;
+        shots_.push_back(std::move(shot));
+    }
+    for (int off = -alien_fan_, k = 0; off <= alien_fan_; off += alien_fan_step_, ++k) {
+        const double way = ((facing + off) & 255) * kHalfTurn / 128;
+        const float c = static_cast<float>(std::cos(way)), s = static_cast<float>(std::sin(way));
+        shots_.push_back({r.player, laser_.power, r.x + alien_ahead_ * c, r.y + alien_ahead_ * s, laser_.speed * c,
+                          laser_.speed * s, 1.1f * alien_reach_, kLaserSteps, k * alien_delay_, true, 0, self, kLaser});
     }
 }
 
@@ -1194,7 +1226,7 @@ void World::settle() {
     // Mission 1 is lost with the third robot of the player (0x47b980).
     if (!own || (level_ == 1 && losses_ > 2))
         outcome_ = Outcome::kLost;
-    else if (!others)
+    else if (!others && level_ != 16)  // there the way to the super weapon decides (0x479a20)
         outcome_ = Outcome::kWon;
 }
 
