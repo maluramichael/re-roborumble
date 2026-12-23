@@ -16,6 +16,7 @@
   "a_force_field_with_the_weapon_bonus_holds_on_the_walk",
   "a_hit_on_a_base_bursts",
   "a_homing_missile_flies_round_a_wall",
+  "a_jet_pack_flies_100_above_ground_and_obstacles",
   "a_kangaroo_hops_through_the_air_for_26_of_129_ticks",
   "a_longer_force_field_is_weaker",
   "a_magnet_throws_what_it_hits",
@@ -122,6 +123,7 @@
   "mission_8_draws_oil",
   "mission_a11_draws_the_cube_unfolding",
   "mission_a11_draws_the_dust_of_a_cube",
+  "mission_a14_draws_the_flame_of_the_jet_pack",
   "mission_a1_acid_waves",
   "mission_a1_builds_a_robot",
   "mission_a1_draws_a_fight",
@@ -410,6 +412,42 @@
    1
   ],
   "camera glow-without h 128.000000 p -35.000000 x 3500.000000 y 3300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera jet-flame-0 h 128.000000 p -35.000000 x 4900.000000 y 2300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera jet-flame-1 h 128.000000 p -35.000000 x 4900.000000 y 2300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera jet-flame-4 h 128.000000 p -35.000000 x 4900.000000 y 2300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera jet-ground-0 h 128.000000 p -35.000000 x 4900.000000 y 2300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera jet-ground-1 h 128.000000 p -35.000000 x 4900.000000 y 2300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera jet-ground-4 h 128.000000 p -35.000000 x 4900.000000 y 2300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera jet-tires-0 h 128.000000 p -35.000000 x 5100.000000 y 1700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera jet-tires-1 h 128.000000 p -35.000000 x 5100.000000 y 1700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera jet-tires-4 h 128.000000 p -35.000000 x 5100.000000 y 1700.000000 z -1484.333374": [
    1,
    1
   ],
