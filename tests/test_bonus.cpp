@@ -129,10 +129,10 @@ RE_TEST_DATA(rockets_split_with_the_weapon_bonus) {
     };
     for (const bool armed : {false, true}) {
         rr::World world(paks, 0, 1);
-        // Along the open column of rockets_swing_as_in_the_original, towards +y; head 14 never fires.
+        // Along the open column of rockets_swing_as_in_the_original, towards +y; the alien head 16 never fires.
         if (armed) world.drop_bonus(rr::kWeaponBonus, {12, 8});
-        world.place(0, 1, 0, {12, 8}, rr::kRangeBooster);
-        world.place(1, 14, 0, {12, 15});
+        const size_t mine = world.place(0, 1, 0, {12, 8}, rr::kRangeBooster);
+        world.place(1, 16, 0, {12, 15});
         for (int t = 0; world.shots().empty() && t < 600; ++t) world.tick();
         ticks(world, 8);  // the tick that fired them has flown them once already
         check(world.shots().size() == 2, "two rockets for nine ticks");
@@ -145,7 +145,7 @@ RE_TEST_DATA(rockets_split_with_the_weapon_bonus) {
         const std::vector<rr::Shot> then = world.shots();
         // As measured on the original: ten ticks after the launch the first two are 700 ahead and 36.955 outside the
         // lines they started on, 70 to either side of the robot.
-        const rr::Robot& shooter = world.robots()[0];
+        const rr::Robot& shooter = world.robots()[mine];
         for (size_t i = 0; i < 2; ++i) {
             const float aside = then[i].x - shooter.x - static_cast<float>(then[i].side) * 106.955f;
             check(std::fabs(aside) < 0.01f && std::fabs(then[i].y - shooter.y - 700) < 0.01f,
@@ -176,7 +176,7 @@ RE_TEST_DATA(a_rocket_splits_on_the_robot_it_hits) {
     rr::World world(paks, 0, 1);
     world.drop_bonus(rr::kWeaponBonus, {12, 8});
     world.place(0, 1, 0, {12, 8});
-    const size_t target = world.place(1, 14, 0, {12, 10});
+    const size_t target = world.place(1, 16, 0, {12, 10});
     for (int t = 0; world.shots().empty() && t < 600; ++t) world.tick();
     for (int t = 0; lost(world, target) == 0 && t < 9; ++t) world.tick();
     check(lost(world, target) > 0, "hit before the tenth tick");
