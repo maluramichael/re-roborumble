@@ -278,7 +278,8 @@ void Mission::say(std::string text, bool quiet) {
 }
 
 // The status lines of the view (docs/exploration.md): the base 0x41e23c, a robot 0x4400a4, a bonus 0x492160. Only the
-// player's own things are told; lang.ini has a line for a destroyed enemy (14) which the original never shows.
+// player's own things are told; lang.ini has a line for a destroyed enemy (14) which the original never shows. A
+// lost stage of the base (16, 17) is told where it blows up (advance_effects).
 void Mission::announce(const World& world) {
     const std::vector<Robot>& robots = world.robots();
     const MainBase& own = world.base(kHuman);
@@ -291,7 +292,6 @@ void Mission::announce(const World& world) {
         sounds_.push_back("wav/alarm2.wav");
         alarm_ = alarm_delay_;
     }
-    if (own.stages < shown_stages_[kHuman]) say(lang_text(lang_, own.standing ? 16 : 17));
 
     // By the bonus: speed, defense, weapon, intelligence.
     constexpr int kLines[] = {10, 12, 11, 13};

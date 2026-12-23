@@ -242,7 +242,7 @@ RE_TEST_DATA(the_view_tells_what_happens_to_the_own_side) {
     for (int i = 0; i < 100; ++i) frame();
     check(!world.base(0).standing && warned, "the base under attack is told");
     check(told_overload, "a lost stage is told");
-    check(lines(gone) == 1, "the lost base is told");
+    check(lines(gone) == 1, "the lost base is told once");
     check(heard("wav/alarm2.wav") >= 2 && heard("wav/alarm2.wav") % 2 == 0, "every warning sounds the alarm twice");
 
     // Own robots that are destroyed are told, enemy ones are not.

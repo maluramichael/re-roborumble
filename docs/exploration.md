@@ -583,7 +583,7 @@ Umgesetzt in `engine/game/minimap.cpp`, `command.cpp` und `shop.cpp`.
 
 ## Statusmeldungen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel belegt)
 
-Umgesetzt in `Mission::announce` (`engine/game/shop.cpp`), ROB-5503.
+Umgesetzt in `Mission::announce` (`engine/game/shop.cpp`), ROB-5503; 16 und 17 in `Mission::advance_effects`.
 
 **Meldungszeile** (`0x4ea010`). Bis zu fünf Zeilen oben links, die älteste zuerst; eine sechste schiebt die erste hinaus. Die erste geht `game_console_timeout` (5000 ms) nach der letzten neuen Zeile, danach alle `game_console_timeout2` (1000 ms) die nächste. Jede neue Zeile spielt `window.wav`. Die Texte holt die Exe aus ihrer Tabelle bei `0xc1d9a8` (ein Zeiger je Nummer aus `lang.ini`).
 

@@ -221,8 +221,8 @@ private:
     void draw_tooltip(float x, float y, float scale);
     // A new message line with its sound; a quiet one has none.
     void say(std::string text, bool quiet = false);
-    // The status lines of the last tick and their sounds. Before advance_effects, which takes over the stages of the
-    // bases.
+    // The status lines of the last tick and their sounds. Before advance_effects: the warning about the base goes above
+    // the line of the stage it loses.
     void announce(const World& world);
 
     void load_shop(const PakSet& paks);
