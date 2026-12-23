@@ -157,6 +157,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     hop_.start = number(adjust_ini, "kangaroo_start", "adjust.ini");
     hop_.end = number(adjust_ini, "kangaroo_end", "adjust.ini");
     cube_pause_ = number(adjust_ini, "initial_cubek_timeout", "adjust.ini");
+    jet_height_ = number(adjust_ini, "jetpack_height", "adjust.ini");
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
     for (int i = 0; i < kParts; ++i) {
         const auto values = ini_values(reflux, "Legs" + std::to_string(i));
@@ -306,6 +307,7 @@ void World::update(int robot) {
     }
     walk(robot);
     Robot& r = robots_[robot];
+    if (r.legs == kJetPack) soar(r);
     // The timer of an order runs only while the robot is under way.
     if (r.next < 0) r.rethink = 0;
     // A hop, a teleport or a roll is not broken off by it.
@@ -357,6 +359,7 @@ void World::add(const Robot& robot) {
     robots_.push_back(robot);
     robots_.back().hp = robots_.back().max_hp = energy_.at(robot.legs);
     robots_.back().born = ticks_;
+    robots_.back().hover = 10 - depth(robot.x, robot.y);
     // 0x439b6a: what the player gets built is invulnerable at first.
     if (robot.player == kHuman && invented(kShieldedStart)) robots_.back().shield = 300;
     mark(static_cast<int>(robots_.size()) - 1);
@@ -366,6 +369,36 @@ size_t World::place(int player, int weapon, int legs, Tile at, int booster) {
     add({player, weapon, legs, booster, at.x * kCell + 100, at.y * kCell + 100});
     robots_.back().cloaked = booster == kCloakBooster;
     return robots_.size() - 1;
+}
+
+// rr_soft.exe 0x44e530 and 0x44e320: a jet pack flies jetpack_height above the ground or the obstacle below it. With a
+// step it makes for the higher of the two cells, never lower than over level 0, 5 a tick and no closer than that.
+// ponytail: the original also holds a step until the height is reached (0x44e470), here it only shows in the picture.
+void World::soar(Robot& r) {
+    constexpr float kClimb = 5;
+    const auto below = [&](float x, float y) {
+        const auto middle = [](float v) {
+            const long quarter = std::lrint(v) / 50;
+            return static_cast<float>(quarter * 50 + 25);
+        };
+        const float ground = -depth(middle(x), middle(y));
+        const Tile cell{static_cast<int>(x / kCell), static_cast<int>(y / kCell)};
+        return (grid_.at(cell) & kStatic) != 0 ? std::max(ground, grid_.top(x, y)) : ground;
+    };
+    if (r.stepping) {
+        const Tile to = r.step[2];
+        if (to != r.hover_cell)
+            r.hover_to = std::max({below(to.x * kCell + 100, to.y * kCell + 100), grid_.top(r.x, r.y), 0.0f}) +
+                         static_cast<float>(jet_height_);
+        r.hover_cell = to;
+    } else {
+        r.hover_cell = {-1, -1};
+        if (r.next < 0) r.hover_to = below(r.x, r.y) + static_cast<float>(jet_height_);
+    }
+    if (r.hover < r.hover_to - kClimb)
+        r.hover += kClimb;
+    else if (r.hover > r.hover_to + kClimb)
+        r.hover -= kClimb;
 }
 
 // If the cell drawn is taken, the robot waits for the next tick and another draw.

@@ -262,6 +262,8 @@ private:
     // The fighting in the picture.
     Sprite fire_, smoke_, spark_, glow_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_, field_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
+    Animated flame_;                          // of the jet packs
+    float flame_level_ = 0, flame_from_ = 0;  // how far below them it hangs, and the height it burns from
     std::vector<Spot> bursts_, puffs_, booms_;
     // The ring of a shockwave: its mesh, and its texture at the palette levels a glow of 0 to 255 alpha can have.
     Animated wave_;

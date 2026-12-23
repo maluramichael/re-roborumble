@@ -97,6 +97,10 @@ std::vector<Material> sidecar_materials(const std::vector<uint8_t>& sidecar) {
         if (lower(texture).rfind("txt\\", 0) == 0) {
             texture = texture.substr(4) + "0";
             std::replace(texture.begin(), texture.end(), '\\', '/');
+        } else if (lower(texture).rfind("effect\\", 0) == 0) {
+            // "EFFECT\JETPACK\JET00", the flame of the jet pack: its pictures count with two digits (0x4615a0).
+            texture = lower(texture) + "00";
+            std::replace(texture.begin(), texture.end(), '\\', '/');
         }
         materials.push_back({f[0], texture});
     }
@@ -108,7 +112,8 @@ std::vector<Material> sidecar_materials(const std::vector<uint8_t>& sidecar) {
 // made by the game, neither a .3df. This is the .txt of the model alone, material_table is that of the original.
 void apply_sidecar(Model& model, const std::vector<uint8_t>& sidecar) {
     for (const Material& named : sidecar_materials(sidecar)) {
-        if (named.texture.empty() || named.texture == "ice_texture" || lower(named.name).rfind("ani", 0) == 0) continue;
+        const bool sequence = lower(named.name).rfind("ani", 0) == 0 && named.texture.rfind("effect/", 0) != 0;
+        if (named.texture.empty() || named.texture == "ice_texture" || sequence) continue;
         for (Material& m : model.materials)
             if (lower(m.name) == lower(named.name)) m.texture = named.texture;
     }
@@ -320,7 +325,7 @@ Model load_drawn_model(const PakSet& paks, const std::string& path, const std::s
         const auto named = names.find(material.name);
         if (named != names.end() && !named->second.empty())
             material.texture = named->second;
-        else if (!material.texture.empty())
+        else if (!material.texture.empty() && material.texture.rfind("effect/", 0) != 0)
             material.texture = folder + material.texture;
     }
     snap_to_texels(model, [&](const Material& material) -> std::array<int, 2> {

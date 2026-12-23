@@ -30,11 +30,14 @@ constexpr uint32_t kBonusShift = 7, kBonusMask = 0x380;
 struct Grid {
     int width = 0, height = 0;
     std::vector<uint32_t> flags;  // row by row
+    // The height of the obstacles above level 0 in quarters of a cell, 4 x 4 to a cell, 0 without (0x53df80).
+    std::vector<float> tops;
 
     bool inside(Tile t) const { return t.x >= 0 && t.y >= 0 && t.x < width && t.y < height; }
     uint32_t& at(Tile t) { return flags[t.y * width + t.x]; }
     uint32_t at(Tile t) const { return flags[t.y * width + t.x]; }
     bool free(Tile t, uint32_t mask) const { return (flags[t.y * width + t.x] & mask) == 0; }
+    float top(float x, float y) const;  // of the obstacles at a point of the world
     // Whether a diagonal step may pass the cell at its side.
     bool passes(Tile t, uint32_t mask) const { return (at(t) & (kPit | kCornerPiece)) != 0 || free(t, mask); }
 };
