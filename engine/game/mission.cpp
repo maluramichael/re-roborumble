@@ -289,6 +289,10 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         sync_bases();
         light_mult_ = value(v, "robot_static_light_mult");
         ambient_ = value(v, "robot_ambient");
+        flame_ = load_animated(paks, "effect/jetflame", "effect/jetflame.msa", 1.0f, 15);
+        // Heights of the original count downwards.
+        flame_level_ = value(v, "jetpack_flame_level");
+        flame_from_ = -value(v, "jetpack_min_flame_level");
         // The textures of all parts the mission can show are loaded now, not in the middle of a frame.
         const std::vector<uint8_t> reflux = paks.read("reflux.ini");
         std::set<int> weapons, legs;
@@ -303,6 +307,9 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         if (level == 13) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({8, 9, 11});
         if (level == 14) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({0, 11});
         if (level == 15) weapons.insert({8, 9, 10, 11, kHolo, kInfector}), legs.insert({8, 11, 12, 13});
+        // No robot of a .ir and nothing Red Star offers has a jet pack.
+        // assumption: the computers of the last missions, not built yet, use them (docs/spielwissen.md, mission 14)
+        if (level >= 14) legs.insert(kJetPack);
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
@@ -445,7 +452,10 @@ std::pair<int, float> Mission::pose(const Robot& robot) const {
     // The rotor of the propeller turns whether it flies or not (0x44daa0).
     const int step = robot.legs == kPropellerLegs && world_ ? world_->ticks() : (robot.stride + 1) / 2;
     const int length = std::max(1, legs.loop_end - legs.loop_begin);
-    const int frame = step < legs.loop_end ? step : legs.loop_begin + (step - legs.loop_begin) % length;
+    // A jet pack sways all the time, a picture a tick, the first 60 of its 61 (0x44e530, 0x44e81c).
+    const int frame = robot.legs == kJetPack && world_ ? std::max(0, world_->ticks() - robot.born) % 60
+                      : step < legs.loop_end           ? step
+                                                       : legs.loop_begin + (step - legs.loop_begin) % length;
     return {frame, stand(robot) + legs.model.top[frame % legs.model.top.size()] + weapons_.at(robot.weapon).pivot_z +
                        legs.pivot_z};
 }
@@ -466,6 +476,7 @@ float Mission::stand(float x, float y) const {
 // ponytail: the hovercraft is up at once, the original lifts it 5 a tick.
 float Mission::stand(const Robot& robot) const {
     if (robot.lift != 0) return stand(robot.x, robot.y) + robot.lift;  // thrown by the magnetic head
+    if (robot.legs == kJetPack) return robot.hover;
     const float z = stand(robot.x, robot.y);
     // Propeller and antigrav hover propeller_height over the ground or water (0x44daa0).
     // ponytail: not lifted over obstacles, the original takes the higher of ground and obstacle.
@@ -565,6 +576,16 @@ void Mission::draw_robots(const World& world, const View& view) {
                 put(weapon.model, was.swing, was.x, was.y, was.height, was.aim, 0, true, camera_, view, false,
                     &weapon.glows[level], was.size);
         }
+    }
+    // rr_soft.exe 0x44e7d0: the flame below a jet pack in the air, a picture of its sequence every frame. It does not
+    // turn with the robot, and its two squares show from one side only, hardly from where the camera starts.
+    // The jet car and all other legs have none.
+    flame_.show(frames_);
+    for (const Robot& robot : world.robots()) {
+        if (robot.dead || robot.legs != kJetPack || robot.hover <= flame_from_) continue;
+        const Animated& legs = legs_.at(kJetPack).model;
+        const float z = robot.hover - legs.lowest[pose(robot).first % legs.lowest.size()] - flame_level_;
+        put(flame_, 0, robot.x, robot.y, z, 0, 0xFFFFFF, true, camera_, view, false, &flame_.batches);
     }
 }
 

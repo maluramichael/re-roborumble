@@ -97,7 +97,34 @@ void mark_ground(Grid& grid, const Battlefield& field) {
         }
 }
 
+// rr_soft.exe 0x4f34a0: every quarter cell a face touches is at least as high as the face is there.
+// ponytail: found by points on the face half a quarter cell apart, not by its rows and columns.
+void raise_tops(Grid& grid, const std::array<std::array<float, 3>, 3>& face) {
+    constexpr float kQuarter = kCell / 4;
+    float longest = 0;
+    for (int i = 0; i < 3; ++i)
+        for (int axis = 0; axis < 2; ++axis)
+            longest = std::max(longest, std::fabs(face[i][axis] - face[(i + 1) % 3][axis]));
+    const int steps = 1 + static_cast<int>(longest / (kQuarter / 2));
+    for (int i = 0; i <= steps; ++i)
+        for (int j = 0; i + j <= steps; ++j) {
+            const float a = static_cast<float>(i) / steps, b = static_cast<float>(j) / steps, c = 1 - a - b;
+            const auto at = [&](int axis) { return face[0][axis] * a + face[1][axis] * b + face[2][axis] * c; };
+            const int x = static_cast<int>(std::floor(at(0) / kQuarter));
+            const int y = static_cast<int>(std::floor(at(1) / kQuarter));
+            if (x < 0 || y < 0 || x >= grid.width * 4 || y >= grid.height * 4) continue;
+            float& top = grid.tops[static_cast<size_t>(y) * grid.width * 4 + x];
+            top = std::max(top, at(2));
+        }
+}
+
 }  // namespace
+
+float Grid::top(float x, float y) const {
+    const int column = static_cast<int>(std::lrint(x)) / 50, row = static_cast<int>(std::lrint(y)) / 50;
+    if (x < 0 || y < 0 || column >= width * 4 || row >= height * 4) return 0;
+    return tops[static_cast<size_t>(row) * width * 4 + column];
+}
 
 bool marker(const MeshObject& object) {
     return lower(object.name).find("box") != std::string::npos;
@@ -153,6 +180,7 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
     grid.width = map.field.width;
     grid.height = map.field.height;
     grid.flags.assign(static_cast<size_t>(grid.width) * grid.height, 0);
+    grid.tops.assign(grid.flags.size() * 16, 0.0f);
     for (int x = 0; x < grid.width; ++x) grid.at({x, 0}) = grid.at({x, grid.height - 1}) = kBorder;
     for (int y = 0; y < grid.height; ++y) grid.at({0, y}) = grid.at({grid.width - 1, y}) = kBorder;
     mark_ground(grid, map.field);
@@ -169,10 +197,31 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
     }
 
     const std::map<std::string, ObstacleClass> classes = load_obstacle_classes(paks);
+    std::map<std::string, std::pair<Model, Footprint>> models;
     for (const MapObject& object : map.objects) {
         const auto type = classes.find(lower(object.kind));
         if (type == classes.end()) continue;
         const ObstacleClass& c = type->second;
+        auto drawn = models.find(type->first);
+        if (drawn == models.end()) {
+            // An animated class stands as its still picture.
+            Model loaded = load_model(paks, "elements/" + (c.still.empty() ? c.model : c.still) + ".msh");
+            const Footprint foot = footprint(loaded, c.width, c.depth);
+            drawn = models.emplace(type->first, std::pair{std::move(loaded), foot}).first;
+        }
+        const auto& [model, foot] = drawn->second;
+        for (const MeshObject& part : model.objects) {
+            if (marker(part)) continue;
+            for (const Face& face : part.faces) {
+                std::array<std::array<float, 3>, 3> corners{};
+                for (int i = 0; i < 3; ++i) {
+                    const MeshVertex& v = part.vertices.at(face.vertex[i]);
+                    const std::array<float, 2> at = place(v, foot, object);
+                    corners[i] = {at[0], at[1], v.z * foot.scale_z - object.flags * 75.0f};
+                }
+                raise_tops(grid, corners);
+            }
+        }
         const int turn = object.rotation & 3;
         const std::string file = "elements/" + c.model + ".m";
         if (paks.contains(file)) {
@@ -186,8 +235,6 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
         // Without a mask the cells are those the drawn parts cover, leaving out half a quarter cell at each side
         // (rr_soft.exe 0x45e7e0). A part that is thinner than that takes no cell, like the end of an air duct.
         // An animated class takes the cells of its still picture.
-        const Model model = load_model(paks, "elements/" + (c.still.empty() ? c.model : c.still) + ".msh");
-        const Footprint foot = footprint(model, c.width, c.depth);
         float low_x = 1e9f, low_y = 1e9f, high_x = -1e9f, high_y = -1e9f;
         for (const MeshObject& part : model.objects) {
             if (marker(part)) continue;

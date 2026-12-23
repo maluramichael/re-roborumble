@@ -318,6 +318,8 @@ private:
     Part big_flash_;    // effect/chaingun.msh, the muzzle flash of the chain gun with the weapon bonus
     // Per robot with the speed bonus how it stood after the last ticks, the newest first: its afterimages.
     std::vector<std::deque<Stance>> past_;
+    Animated flame_;                          // of the jet packs
+    float flame_level_ = 0, flame_from_ = 0;  // how far below them it hangs, and the height it burns from
     std::vector<Spot> bursts_, booms_;
     std::vector<Dust> dusts_;
     std::array<Sprite, 12> dust_;  // every other picture of the smoke, elemtxt/dymek/s3 to s25

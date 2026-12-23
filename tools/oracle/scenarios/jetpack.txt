@@ -1,0 +1,210 @@
+# The flame of the jet pack (ROB-6022). A1 gets the chassis as in caterpillar.txt: the legs type of part 0 (the table of
+# pointers at 0xa87658) is replaced by that of part 10, Legs_JetPack. "trace" gives the height while it climbs, "tris"
+# the triangles of the flame, told by their texture. First from where the camera starts (heading 128), then all the way
+# round it: the two squares of the flame should show from one side only.
+
+frames 300
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Red Star.
+click 530 130
+frames 300
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+copy a87680 a87658
+key 32
+frames 100
+click 320 130
+frames 60
+key 32
+trace
+frames 1700
+frames 20
+peek 535b30 1
+peek c234d0*20*14 1
+shot c0
+frames 20
+peek 535b30 1
+peek c234d0*20*14 1
+shot c1
+frames 20
+peek 535b30 1
+peek c234d0*20*14 1
+shot c2
+frames 20
+peek 535b30 1
+peek c234d0*20*14 1
+shot c3
+frames 20
+peek 535b30 1
+peek c234d0*20*14 1
+shot c4
+frames 20
+peek 535b30 1
+peek c234d0*20*14 1
+shot c5
+frames 200
+peek a89fc4 9
+frames 1
+peek 535b30 1
+tris
+shot f0
+frames 1
+peek 535b30 1
+tris
+shot f1
+frames 1
+peek 535b30 1
+tris
+shot f2
+frames 1
+peek 535b30 1
+tris
+shot f3
+# Once round the robot.
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r00
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r01
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r02
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r03
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r04
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r05
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r06
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r07
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r08
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r09
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r10
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r11
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r12
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r13
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r14
+keydown 46
+frames 8
+keyup 46
+frames 4
+tris
+shot r15
+quit

@@ -70,6 +70,7 @@ struct Purchases {
 };
 
 constexpr int kForceField = 6;  // the head that fires nothing but puts up beams
+constexpr int kJetPack = 10;    // the chassis that flies over low obstacles on a flame
 constexpr int kCubeLegs = 15;   // the chassis that rolls as a cube and unfolds where it stands (type 0xd7)
 constexpr int kFolded = 30;     // its counter as a cube (rr_soft.exe robot+0x3a5), 0 unfolded
 constexpr int kNukeHead = 7;    // blows itself up with everything around it
@@ -156,6 +157,9 @@ struct Robot {
     bool struck = false;  // the chain gun hit it in the last tick
     int shot_at = -1000;  // the tick its head last fired: its animation and its sound
     int dust_at = -1;     // the tick a cube or a kangaroo last threw up dust as it landed
+    float hover = 0;      // of a jet pack: its height above level 0, the one it makes for and the cell that is for
+    float hover_to = 0;
+    Tile hover_cell{-1, -1};
 };
 
 // A shot under way: a rocket or a bolt of the laser.
@@ -495,6 +499,7 @@ private:
     float range_of(const Robot& robot) const;
     void look(Robot& robot);
     void load_gates(const PakSet& paks, const Map& map);
+    void soar(Robot& robot);
     void move_gates();
 
     ProductionRules rules_;
@@ -528,6 +533,7 @@ private:
         int frames = 129, start = 67, end = 93, dust = 96;
     } hop_;
     int cube_pause_ = 0;  // adjust.ini: initial_cubek_timeout
+    int jet_height_ = 0;  // adjust.ini: jetpack_height
     Grid grid_;
     std::vector<int> occupant_;  // per cell the robot on it, -1 without
     std::vector<Robot> robots_;

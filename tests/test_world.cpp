@@ -567,6 +567,44 @@ RE_TEST_DATA(the_jet_pack_has_no_limit_but_its_mask) {
     check(rr::legs_mask(10) == 0xb538000, "with its own mask");
 }
 
+// rr_soft.exe 0x44e530: it rises 5 a tick until it is within 5 of jetpack_height (100) above what lies below it, over
+// an obstacle that high above the obstacle (0x44e320).
+RE_TEST_DATA(a_jet_pack_flies_100_above_ground_and_obstacles) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    int crossed = 0;
+    for (int level = 1; level <= 16; ++level) {
+        rr::World world(paks, 0, level);
+        const rr::Grid grid = world.grid();
+        // A low obstacle with open, level ground on both sides of it.
+        rr::Tile pipe{-1, -1};
+        for (int y = 1; y < grid.height - 1; ++y)
+            for (int x = 2; x < grid.width - 2 && pipe.x < 0; ++x) {
+                const bool low = (grid.at({x, y}) & rr::kStatic) && grid.free({x, y}, rr::legs_mask(rr::kJetPack)) &&
+                                 grid.top(x * 200.0f + 100, y * 200.0f + 100) > 20 &&
+                                 grid.top(x * 200.0f + 100, y * 200.0f + 100) < 200;
+                if (low && grid.at({x - 1, y}) == 0 && grid.at({x + 1, y}) == 0 && grid.at({x - 2, y}) == 0)
+                    pipe = {x, y};
+            }
+        if (pipe.x < 0) continue;
+        const size_t robot = world.place(0, 0, rr::kJetPack, {pipe.x - 1, pipe.y});
+        const auto hover = [&] { return world.robots()[robot].hover; };
+        check(hover() == 10, "it starts on the ground");
+        world.tick();
+        check(hover() == 15, "5 up in a tick");
+        for (int i = 0; i < 40; ++i) world.tick();
+        check(hover() == 95, "and hangs there, " + std::to_string(hover()));
+        if (!world.move(robot, pipe)) continue;
+        for (int i = 0; i < 300 && !world.robots()[robot].dead; ++i) world.tick();
+        if (tile_of(world.robots()[robot]) != pipe) continue;
+        // It stops up to a step short of the middle, over another quarter of the cell perhaps.
+        const float top = grid.top(world.robots()[robot].x, world.robots()[robot].y);
+        check(std::fabs(hover() - (top + 100)) <= 5, "A" + std::to_string(level) + ": above the obstacle, " +
+                                                         std::to_string(hover()) + " over " + std::to_string(top));
+        ++crossed;
+    }
+    check(crossed > 0, "an obstacle was crossed in some mission");
+}
+
 // rr_soft.exe 0x44ce70: a hop of the kangaroo takes kangaroo_frame_count (129) ticks; it is in the air from tick 67 to
 // 92 and flies the 400 units of a jump of two cells then.
 RE_TEST_DATA(a_kangaroo_hops_through_the_air_for_26_of_129_ticks) {

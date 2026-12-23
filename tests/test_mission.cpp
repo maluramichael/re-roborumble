@@ -764,6 +764,72 @@ RE_TEST_DATA(mission_a6_runs_the_tracks_of_a_caterpillar) {
     check(robot().stepping && moved > 50, "and run while it walks, " + std::to_string(moved) + " pixels");
 }
 
+// The flame below a jet pack (rr_soft.exe 0x44e7d0): a picture of its four every frame, only once the robot is more
+// than 10 up, and none below other legs. Only the count of the frames changes between the pictures, the world stands.
+RE_TEST_DATA(mission_a14_draws_the_flame_of_the_jet_pack) {
+    Pair pair(game_dir, 14);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    constexpr int kTires = 4;
+    // Open ground of 5 x 5 cells for each, the nearest to the base.
+    const auto put = [&](int legs) {
+        rr::Tile spot{-1, -1};
+        size_t robot = 0;
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+            const rr::World& world = *m->world();
+            const auto clear = [&](int x, int y) {
+                bool all = true;
+                for (int dx = -2; dx <= 2; ++dx)
+                    for (int dy = -2; dy <= 2; ++dy)
+                        all = all && world.grid().inside({x + dx, y + dy}) &&
+                              world.grid().free({x + dx, y + dy}, rr::legs_mask(kTires));
+                return all;
+            };
+            const rr::Tile at = world.base(0).at;
+            for (int ring = 0; ring < 30 && spot.x < 0; ++ring)
+                for (int y = at.y - ring; y <= at.y + ring && spot.x < 0; ++y)
+                    for (int x = at.x - ring; x <= at.x + ring && spot.x < 0; ++x)
+                        if (clear(x, y)) spot = {x, y};
+            check(spot.x >= 0, "open ground");
+            robot = m->world()->place(0, 0, legs, spot);
+        }
+        return robot;
+    };
+    // How much of the picture around the robot changes with the frame, and whether it is the same after four.
+    const auto flicker = [&](size_t index, const std::string& what) {
+        const rr::Robot robot = pair.software->world()->robots()[index];
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+            rr::Camera camera = m->camera();
+            camera.x = robot.x, camera.y = robot.y;
+            camera.heading = 0;  // from the side the flame shows to
+            m->look(camera);
+        }
+        const rr::Box box = pair.software->box_of(robot).value_or(rr::Box{});
+        const auto cut = [&](int frames) {
+            const rr::Image whole = pair.at(frames, what + "-" + std::to_string(frames % 16));
+            const int side = static_cast<int>(box.x2 - box.x1);
+            rr::Image part;
+            for (int y = std::max(0, static_cast<int>(box.y1)); y < std::min(480, static_cast<int>(box.y2) + side); ++y)
+                for (int x = std::max(0, static_cast<int>(box.x1)); x < std::min(640, static_cast<int>(box.x2)); ++x)
+                    part.pixels.push_back(whole.pixels.at(static_cast<size_t>(y) * 640 + x));
+            check(part.pixels.size() > 400, "the robot is in the picture");
+            return part;
+        };
+        const int frames = pair.software->frames() / 16 * 16 + 16;
+        const rr::Image first = cut(frames);
+        check(differences(first, cut(frames + 4)) == 0, what + ": the same after four frames");
+        return differences(first, cut(frames + 1));
+    };
+    const size_t pack = put(rr::kJetPack);
+    check(flicker(pack, "jet-ground") == 0, "no flame on the ground");
+    pair.run({}, 100);
+    const size_t flame = flicker(pack, "jet-flame");
+    check(flame > 30, "a flame in the air, " + std::to_string(flame) + " pixels");
+    const size_t tires = put(kTires);
+    pair.run({}, 100);
+    check(flicker(tires, "jet-tires") == 0, "none below other legs");
+}
+
 // As tools/oracle/scenarios/robots.txt: a robot at the base walks off, and a look at the robots of the enemy.
 RE_TEST_DATA(mission_a1_draws_its_robots) {
     Pair pair(game_dir);
