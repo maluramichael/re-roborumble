@@ -112,6 +112,7 @@
   "mission_5_draws_a_discharge_and_a_thrown_robot",
   "mission_8_draws_oil",
   "mission_a11_draws_the_cube_unfolding",
+  "mission_a11_draws_the_dust_of_a_cube",
   "mission_a1_acid_waves",
   "mission_a1_builds_a_robot",
   "mission_a1_draws_a_fight",
@@ -339,6 +340,14 @@
    1
   ],
   "camera cube-5 h 128.000000 p -35.000000 x 4100.000000 y 6491.666504 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera dust-before h 128.000000 p -35.000000 x 4100.000000 y 6491.666504 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera dust-landed h 128.000000 p -35.000000 x 4100.000000 y 6491.666504 z -1484.333374": [
    1,
    1
   ],

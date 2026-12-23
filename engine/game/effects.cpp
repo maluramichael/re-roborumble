@@ -89,7 +89,7 @@ constexpr float kRocketRange2 = 1500.0f * 1500, kRocketInner2 = 100.0f * 100;  /
 // dust1_min_level, dust1_max_level): four quads rising outwards about the spot, along x and y whatever the heading.
 constexpr float kDustNear = 20, kDustFar = 200, kDustHalf = 200, kDustLow = 5, kDustHigh = 50;
 constexpr float kHopDustAhead = 20, kHopDustScale = 0.6f;  // kangaroo_center_disp, kangaroo_dust_scale
-constexpr int kSoulDelay = 60, kSoulGrow = 14;                                 // soul_delay, ticks up to soul_max_scale
+constexpr int kSoulDelay = 60, kSoulGrow = 14;             // soul_delay, ticks up to soul_max_scale
 constexpr float kSoulStep = 0.3f, kSoulMax = 5, kSoulHeight = 100;
 
 uint32_t grey(int level) {
