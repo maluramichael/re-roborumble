@@ -1,0 +1,380 @@
+# The ribbon of the heat guided rocket in mission 2 (ROB-5612): the start of mission2.txt, three robots with the
+# homing missile, sent to the guards of the computer, then 60 pictures, each with its triangles. The triangles
+# matched the picture of the shot before them: overlay them before reading a picture. -Seconds 540 -Fps 200.
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 120
+key 13
+frames 10
+shot a-doors1
+frames 10
+shot a-doors2
+frames 10
+shot a-doors3
+frames 300
+shot b-prompt
+# No saving, then the report.
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I want to start the mission".
+click 115 435
+frames 250
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot m2-start
+
+# The build screen, the homing missile, one order.
+key 32
+frames 208
+shot m2-build
+click 80 250
+frames 60
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 60
+key 32
+frames 3000
+move 600 300
+frames 10
+shot built
+trace
+move 20 20
+ldown
+frames 4
+move 600 440
+frames 10
+lup
+frames 20
+click 580 75
+frames 30
+rclick 580 75
+frames 100
+move 600 300
+frames 500
+peek 535b30 1
+tris
+shot r00
+frames 25
+peek 535b30 1
+tris
+shot r01
+frames 25
+peek 535b30 1
+tris
+shot r02
+frames 25
+peek 535b30 1
+tris
+shot r03
+frames 25
+peek 535b30 1
+tris
+shot r04
+frames 25
+peek 535b30 1
+tris
+shot r05
+frames 25
+peek 535b30 1
+tris
+shot r06
+frames 25
+peek 535b30 1
+tris
+shot r07
+frames 25
+peek 535b30 1
+tris
+shot r08
+frames 25
+peek 535b30 1
+tris
+shot r09
+frames 25
+peek 535b30 1
+tris
+shot r10
+frames 25
+peek 535b30 1
+tris
+shot r11
+frames 25
+peek 535b30 1
+tris
+shot r12
+frames 25
+peek 535b30 1
+tris
+shot r13
+frames 25
+peek 535b30 1
+tris
+shot r14
+frames 25
+peek 535b30 1
+tris
+shot r15
+frames 25
+peek 535b30 1
+tris
+shot r16
+frames 25
+peek 535b30 1
+tris
+shot r17
+frames 25
+peek 535b30 1
+tris
+shot r18
+frames 25
+peek 535b30 1
+tris
+shot r19
+frames 25
+peek 535b30 1
+tris
+shot r20
+frames 25
+peek 535b30 1
+tris
+shot r21
+frames 25
+peek 535b30 1
+tris
+shot r22
+frames 25
+peek 535b30 1
+tris
+shot r23
+frames 25
+peek 535b30 1
+tris
+shot r24
+frames 25
+peek 535b30 1
+tris
+shot r25
+frames 25
+peek 535b30 1
+tris
+shot r26
+frames 25
+peek 535b30 1
+tris
+shot r27
+frames 25
+peek 535b30 1
+tris
+shot r28
+frames 25
+peek 535b30 1
+tris
+shot r29
+frames 25
+peek 535b30 1
+tris
+shot r30
+frames 25
+peek 535b30 1
+tris
+shot r31
+frames 25
+peek 535b30 1
+tris
+shot r32
+frames 25
+peek 535b30 1
+tris
+shot r33
+frames 25
+peek 535b30 1
+tris
+shot r34
+frames 25
+peek 535b30 1
+tris
+shot r35
+frames 25
+peek 535b30 1
+tris
+shot r36
+frames 25
+peek 535b30 1
+tris
+shot r37
+frames 25
+peek 535b30 1
+tris
+shot r38
+frames 25
+peek 535b30 1
+tris
+shot r39
+frames 25
+peek 535b30 1
+tris
+shot r40
+frames 25
+peek 535b30 1
+tris
+shot r41
+frames 25
+peek 535b30 1
+tris
+shot r42
+frames 25
+peek 535b30 1
+tris
+shot r43
+frames 25
+peek 535b30 1
+tris
+shot r44
+frames 25
+peek 535b30 1
+tris
+shot r45
+frames 25
+peek 535b30 1
+tris
+shot r46
+frames 25
+peek 535b30 1
+tris
+shot r47
+frames 25
+peek 535b30 1
+tris
+shot r48
+frames 25
+peek 535b30 1
+tris
+shot r49
+frames 25
+peek 535b30 1
+tris
+shot r50
+frames 25
+peek 535b30 1
+tris
+shot r51
+frames 25
+peek 535b30 1
+tris
+shot r52
+frames 25
+peek 535b30 1
+tris
+shot r53
+frames 25
+peek 535b30 1
+tris
+shot r54
+frames 25
+peek 535b30 1
+tris
+shot r55
+frames 25
+peek 535b30 1
+tris
+shot r56
+frames 25
+peek 535b30 1
+tris
+shot r57
+frames 25
+peek 535b30 1
+tris
+shot r58
+frames 25
+peek 535b30 1
+tris
+shot r59
+frames 25
+quit
