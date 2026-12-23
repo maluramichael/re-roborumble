@@ -101,7 +101,7 @@ Firepower chassis | Kangaroo | kangaroo_and_teleporter_jump_over_what_walkers_ca
 Firepower chassis | Caterpillar | the_caterpillar_walks_slowly_and_takes_more
 Firepower chassis | Tracks of the Caterpillar | mission_a6_runs_the_tracks_of_a_caterpillar
 Firepower chassis | 4-Tires | four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar
-Firepower chassis | Amphibian | hovercraft_and_amphibian_cross_deep_water_unharmed,mission_10_draws_a_force_field_and_what_floats,autopilot_wins_the_ninth_to_twelfth_missions
+Firepower chassis | Amphibian | hovercraft_and_amphibian_cross_deep_water_unharmed,mission_10_draws_a_force_field_and_what_floats,autopilot_wins_the_ninth_to_fourteenth_missions
 Firepower chassis | Propeller | -
 Firepower chassis | Snail | -
 
@@ -165,10 +165,10 @@ Firepower campaign | Mission 5 with its enemy behaviour | the_setup_of_red_star_
 Firepower campaign | Mission 6 with its enemy behaviour | the_computer_of_mission_6_waits_and_then_goes_for_the_base,autopilot_wins_the_sixth_mission
 Firepower campaign | Mission 7 with its enemy behaviour | red_star_7_starts_with_the_bonuses_and_the_third_base,the_third_base_builds_for_the_computer_and_gets_its_souls,the_computer_of_red_star_7_holds_the_gate_open_and_goes_out,autopilot_wins_the_seventh_and_eighth_missions
 Firepower campaign | Mission 8 with its enemy behaviour | red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base,autopilot_wins_the_seventh_and_eighth_missions
-Firepower campaign | Mission 9 with its enemy behaviour | the_computer_of_red_star_9_builds_robots_with_alien_bonuses,a_robot_of_red_star_9_runs_from_more_than_three,missions_9_and_10_draw_their_views,autopilot_wins_the_ninth_to_twelfth_missions
-Firepower campaign | Mission 10 with its enemy behaviour | the_computer_of_red_star_10_takes_its_posts_and_opens_the_gate,missions_9_and_10_draw_their_views,autopilot_wins_the_ninth_to_twelfth_missions
-Firepower campaign | Mission 11 with its enemy behaviour | the_computers_of_red_star_11_send_cubes_by_their_switches_to_the_base,missions_11_and_12_draw_their_views,autopilot_wins_the_ninth_to_twelfth_missions
-Firepower campaign | Mission 12 with its enemy behaviour | the_robots_of_red_star_12_flee_with_the_speed_bonus,missions_11_and_12_draw_their_views,autopilot_wins_the_ninth_to_twelfth_missions
+Firepower campaign | Mission 9 with its enemy behaviour | the_computer_of_red_star_9_builds_robots_with_alien_bonuses,a_robot_of_red_star_9_runs_from_more_than_three,missions_9_and_10_draw_their_views,autopilot_wins_the_ninth_to_fourteenth_missions
+Firepower campaign | Mission 10 with its enemy behaviour | the_computer_of_red_star_10_takes_its_posts_and_opens_the_gate,missions_9_and_10_draw_their_views,autopilot_wins_the_ninth_to_fourteenth_missions
+Firepower campaign | Mission 11 with its enemy behaviour | the_computers_of_red_star_11_send_cubes_by_their_switches_to_the_base,missions_11_and_12_draw_their_views,autopilot_wins_the_ninth_to_fourteenth_missions
+Firepower campaign | Mission 12 with its enemy behaviour | the_robots_of_red_star_12_flee_with_the_speed_bonus,missions_11_and_12_draw_their_views,autopilot_wins_the_ninth_to_fourteenth_missions
 Firepower campaign | Mission 13 with its enemy behaviour | -
 Firepower campaign | Mission 14 with its enemy behaviour | -
 Firepower campaign | Mission 15 with its enemy behaviour | -

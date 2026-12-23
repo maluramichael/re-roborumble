@@ -1004,6 +1004,152 @@ void corner_the_jets(Player& player) {
     }
 }
 
+// Mission 13: rail cars circle the base of the computer and run over what is on the track. Rocket launchers on kangaroo
+// legs, the fastest there are, wait south of the track and cross it six at a time right after a car has passed. There is
+// no money beyond what lost robots pay back, so those waiting at home shoot at whatever comes near the own base.
+void slip_past_the_cars(Player& player) {
+    Autopilot pilot{player};
+    for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
+    constexpr int kRocketLauncher = 1, kKangaroo = 2, kWave = 6;
+    constexpr rr::Tile kWait[] = {{26, 30}, {25, 30}, {27, 30}, {24, 30}, {28, 30}, {26, 31},
+                                  {25, 31}, {27, 31}, {24, 31}, {28, 31}, {23, 30}, {29, 30}};
+    std::set<size_t> sent;
+    size_t next_cell = 0;
+    const auto nearest_car = [&] {  // to where the track is crossed
+        float best = 1e9f;
+        for (const rr::Car& c : pilot.world().cars()) best = std::min(best, std::hypot(c.x - 5300.0f, c.y - 5700.0f));
+        return best;
+    };
+    for (int round = 0; round < 8000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+        const int cost = pilot.world().rules().cost(kRocketLauncher, kKangaroo);
+        if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
+            player.press(kSpaceKey);
+            player.click(80, 160);   // the rocket launcher
+            player.click(480, 247);  // the kangaroo legs
+            while (pilot.world().funds(0) >= cost && pilot.world().base(0).standing) player.press(kEnterKey);
+            player.press(kSpaceKey);
+        }
+        std::vector<size_t> waiting, idle;
+        int walking = 0, intruder = -1;
+        for (const size_t i : pilot.own()) {
+            const rr::Robot& r = pilot.world().robots()[i];
+            const float x = r.x / 200, y = r.y / 200;
+            if (sent.count(i)) {
+                if (r.siege != 1) idle.push_back(i);
+            } else if (x > 22 && x < 31 && y > 29.4f && y < 33) {
+                waiting.push_back(i);
+            } else {
+                ++walking;
+                if (r.next >= 0) continue;
+                pilot.select({i});
+                if (!pilot.mission().selected().empty()) pilot.click_cell(kWait[next_cell++ % std::size(kWait)]);
+            }
+        }
+        for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+            const rr::Robot& r = pilot.world().robots()[e];
+            const rr::Tile home = pilot.world().base(0).at;
+            if (!r.dead && r.player != 0 && std::hypot(r.x - home.x * 200.0f, r.y - home.y * 200.0f) < 2000)
+                intruder = static_cast<int>(e);
+        }
+        const bool last = pilot.world().funds(0) < cost && pilot.world().orders(0).empty() && walking == 0;
+        if (intruder >= 0 && !waiting.empty()) {
+            pilot.select(waiting);
+            pilot.scroll_to(pilot.world().robots()[intruder]);
+            if (const auto at = pilot.point_on(intruder); at && !pilot.mission().selected().empty())
+                player.click(at->first, at->second);
+        } else if (!waiting.empty() && (waiting.size() >= kWave || last)) {
+            pilot.select(waiting);
+            const rr::Tile base = pilot.world().base(1).at;
+            pilot.scroll_to(base.x * 200.0f + 100, base.y * 200.0f + 100);
+            float before = nearest_car();
+            for (int i = 0; i < 200; ++i) {
+                player.frames(1);
+                const float now = nearest_car();
+                if (now > before && now > 250 && now < 700) break;
+                before = now;
+            }
+            if (!pilot.mission().selected().empty()) {
+                pilot.click_base();
+                sent.insert(waiting.begin(), waiting.end());
+            }
+        }
+        if (!idle.empty() && round % 3 == 0) {
+            pilot.select(idle);
+            if (!pilot.mission().selected().empty() && pilot.world().base(1).standing) pilot.click_base();
+        }
+        player.frames(20);
+    }
+}
+
+// Mission 14: a moat lies around the middle of the map and the base of the computer beyond it. Nukes on kangaroo legs,
+// the fastest there are, walk to it one by one. Two force fields stay at home for whoever comes near; lost robots pay
+// their price back, so the funds last. With the base gone, everything left goes after what is left.
+void bomb_the_far_base(Player& player) {
+    Autopilot pilot{player};
+    for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
+    constexpr int kForceField = 6, kNuke = 7, kKangaroo = 2;
+    std::set<size_t> sent;
+    for (int round = 0; round < 6000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+        const bool far_base = pilot.world().base(1).standing;
+        std::vector<size_t> home, fresh, idle;
+        int guards = 0;
+        for (const auto& order : pilot.world().orders(0)) guards += order.weapon == kForceField;
+        for (const size_t i : pilot.own()) {
+            const rr::Robot& r = pilot.world().robots()[i];
+            if (r.weapon != kNuke || !far_base) home.push_back(i);
+            if (r.weapon != kNuke)
+                ++guards;
+            else if (!sent.count(i))
+                fresh.push_back(i);
+            else if (r.siege != 1 && r.fuse <= 0)
+                idle.push_back(i);
+        }
+        const int weapon = guards < 2 ? kForceField : kNuke, legs = guards < 2 ? 0 : kKangaroo;
+        if (pilot.world().base(0).standing && pilot.world().funds(0) >= pilot.world().rules().cost(weapon, legs)) {
+            player.press(kSpaceKey);
+            if (weapon == kNuke) {
+                player.click(184, 329);  // the nuke
+                player.click(480, 247);  // the kangaroo legs
+            } else {
+                player.click(171, 246);  // the force field
+                player.click(502, 62);   // two legs
+            }
+            player.press(kEnterKey);
+            player.press(kSpaceKey);
+        }
+        int intruder = -1;
+        for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+            const rr::Robot& r = pilot.world().robots()[e];
+            const rr::Tile at = pilot.world().base(0).at;
+            if (!r.dead && r.player != 0 && (!far_base || std::hypot(r.x - at.x * 200.0f, r.y - at.y * 200.0f) < 800))
+                intruder = static_cast<int>(e);
+        }
+        if (intruder >= 0 && round % 2 == 0) {
+            std::vector<size_t> who;
+            for (const size_t i : home)
+                if (pilot.world().robots()[i].order != intruder) who.push_back(i);
+            if (!who.empty()) {
+                pilot.select(who);
+                pilot.scroll_to(pilot.world().robots()[intruder]);
+                if (const auto at = pilot.point_on(intruder); at && !pilot.mission().selected().empty())
+                    player.click(at->first, at->second);
+            }
+        }
+        if (far_base && !fresh.empty()) {
+            pilot.select(fresh);
+            if (!pilot.mission().selected().empty()) {
+                pilot.click_base();
+                sent.insert(fresh.begin(), fresh.end());
+            }
+        }
+        if (far_base && !idle.empty() && round % 5 == 0) {
+            pilot.select(idle);
+            if (!pilot.mission().selected().empty()) pilot.click_base();
+        }
+        player.frames(20);
+    }
+}
+
 // Saves into the third slot when the advisor asks, after a mission that is won.
 void save_won_mission(Player& player, const char* name) {
     player.press(kEnterKey);
@@ -1374,6 +1520,37 @@ bool save_after_the_twelfth_mission(const rr::PakSet& paks, rr::Renderer& render
     return true;
 }
 
+// ... and missions 13 and 14, saved: mission 15 is next. A lost try is loaded again, as a player would do, and started a
+// little later.
+bool save_after_the_fourteenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
+                                       const std::wstring& shots) {
+    if (!save_after_the_twelfth_mission(paks, renderer, folder, shots)) return false;
+    for (const int level : {13, 14}) {
+        bool won = false;
+        for (int attempt = 0; attempt < 8 && !won; ++attempt) {
+            rr::Game game(paks, renderer, folder);
+            Player player{game, renderer, shots};
+            if (!load_and_start(player, level)) return false;
+            player.shot(level == 13 ? L"m13-start" : L"m14-start");
+            player.frames(attempt * 37);
+            if (level == 13)
+                slip_past_the_cars(player);
+            else
+                bomb_the_far_base(player);
+            const rr::World& world = *game.mission()->world();
+            std::printf("mission %d: %d ticks, %d lost, %d\n", level, world.ticks(), world.losses(),
+                        int(world.outcome()));
+            if (world.outcome() != rr::Outcome::kWon) continue;
+            player.shot(level == 13 ? L"m13-won" : L"m14-won");
+            save_won_mission(player, level == 13 ? "yz" : "ab");
+            won = game.menu().level() == level + 1;
+        }
+        check(won, "won by fighting within eight tries, the next mission is up");
+        if (!won) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
 // From the start of the program to the debriefing of the first mission, won by fighting: no cheat, no state set.
@@ -1436,12 +1613,12 @@ RE_TEST_DATA(autopilot_wins_the_seventh_and_eighth_missions) {
     check(save_after_the_eighth_mission(paks, *renderer, no_saves(L"rr-autopilot-7"), shots), "mission 9 is next");
 }
 
-RE_TEST_DATA(autopilot_wins_the_ninth_to_twelfth_missions) {
+RE_TEST_DATA(autopilot_wins_the_ninth_to_fourteenth_missions) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     const std::wstring shots = rr::test::exe_folder() + L"/autopilot-shots";
     rr::test::make_folder(shots);
-    check(save_after_the_twelfth_mission(paks, *renderer, no_saves(L"rr-autopilot-9"), shots), "mission 13 is next");
+    check(save_after_the_fourteenth_mission(paks, *renderer, no_saves(L"rr-autopilot-9"), shots), "mission 15 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_fifth_mission) {
