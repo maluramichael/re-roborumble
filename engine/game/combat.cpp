@@ -453,6 +453,12 @@ bool World::launch_homing(int robot, float to_x, float to_y, int victim) {
     return true;
 }
 
+void World::salute(size_t robot, float x, float y) {
+    Robot& r = robots_.at(robot);
+    r.turret = (direction(x - r.x, y - r.y) - r.heading) & 255;
+    shoot(static_cast<int>(robot), x, y, -1);
+}
+
 void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
@@ -1228,7 +1234,7 @@ void World::settle() {
         if (++soul.age >= soul.ticks) funds_[treasury(robots_[soul.robot].player)] += soul.refund;
     souls_.erase(std::remove_if(souls_.begin(), souls_.end(), [](const Soul& s) { return s.age >= s.ticks; }),
                  souls_.end());
-    if (outcome_ != Outcome::kRunning) return;
+    if (outcome_ != Outcome::kRunning || level_ == 0) return;  // the credits never end by the robots
     // rr_soft.exe 0x479a20: a player is out with neither a base nor a robot left.
     bool own = bases_[kHuman].standing, others = false;
     for (int i = 0; i < kPlayers; ++i) others |= i != kHuman && bases_[i].standing;

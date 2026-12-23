@@ -252,7 +252,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
     : renderer_(renderer), names_(material_table(paks)), owned_(bought.boosters) {
     if (since_warning) since_warning_ = since_warning;
     const std::string letter = side == 0 ? "a" : "b";
-    const std::string name = letter + (level < 10 ? "-0" : "-") + std::to_string(level);
+    const std::string name = level == 0 ? "credits" : letter + (level < 10 ? "-0" : "-") + std::to_string(level);
     const std::map<std::string, std::string> v = ini_values(paks.read("adjust.ini"));
     rules_ = parse_camera_rules(paks.read("adjust.ini"));
 
@@ -315,6 +315,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
             if (world_->offers_legs(i)) legs.insert(i);
         }
         if (level == 16) weapons.insert(kAlienHead), legs.insert(kAlienLegs);
+        if (level == 0) weapons.insert({1, 8, 9, 10, 14, 15}), legs.insert({1, 8});
         for (const int i : weapons) weapons_.emplace(i, load_part(paks, reflux, "Head" + std::to_string(i)));
         for (const int i : legs) legs_.emplace(i, load_part(paks, reflux, "Legs" + std::to_string(i)));
         // rr_soft.exe 0x477d60: the unfolding cube, at the LoadScale of its chassis.
@@ -621,13 +622,18 @@ void Mission::draw(float x, float y, float scale) {
     light_switches(spot_floor_, spot_side);
     floor.insert(floor.end(), spot_floor_.begin(), spot_floor_.end());
     side.insert(side.end(), spot_side.begin(), spot_side.end());
-    draw_scene(scene_, camera_, view, renderer_, floor, side);
+    if (ground_) draw_scene(scene_, camera_, view, renderer_, floor, side);
     draw_mark(view);
     lamps_ = lamps();
     lamps_.insert(lamps_.end(), spot_side.begin(), spot_side.end());
     draw_puddles(view);
     if (world_) draw_robots(*world_, view);
     if (world_) draw_cars(*world_, view);
+    for (const Prop& prop : props_) {
+        Scene::Batch lit = prop.batch;
+        light_up(lit.points, lamps_, prop.at);
+        draw_batch(lit, camera_, view, false, renderer_);
+    }
     for (int i = 0; i < kBases; ++i) {
         const Base& base = bases_[i];
         if (base.state == 0) continue;

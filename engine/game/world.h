@@ -361,6 +361,8 @@ public:
     // The attack order: robots()[robot] goes after the enemy and fires at it. False if one of them is gone or they are
     // of the same player.
     bool attack(size_t robot, size_t victim);
+    // The scripted shot of the credits (level 0): the head turns to the point and fires.
+    void salute(size_t robot, float x, float y);
 
     // Lost with neither a base nor a robot of the human left, won with neither left of all the others. In Red Star 1
     // also lost with more than two robots of the human destroyed.

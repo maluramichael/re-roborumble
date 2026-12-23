@@ -62,7 +62,11 @@ struct Box {
 // ponytail: heard or not, the original turns the sound down with the distance; this far from the camera it is silent.
 inline constexpr float kEarshot = 3000;
 
+class Credits;
+
 class Mission {
+    friend class Credits;  // the last pages of the game are played on a map of their own (level 0)
+
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). The textures go into the renderer, which also draws.
     // Throws std::runtime_error.
@@ -217,6 +221,13 @@ private:
     uint32_t light_at(float x, float y, float mult, float add) const;
     uint32_t robot_light(float x, float y) const;
     void draw_robots(const World& world, const View& view);
+    // Things that stand in the world and take the light of the fire like the robots: the letters of the credits.
+    struct Prop {
+        Scene::Batch batch;  // its points in the world
+        std::array<float, 3> at;
+    };
+    std::vector<Prop> props_;
+    bool ground_ = true;  // the credits show none, only black
     Stance stance(const World& world, const Robot& robot);
     float height_at(float x, float y) const;
     float stand(float x, float y) const;    // the z of a robot there

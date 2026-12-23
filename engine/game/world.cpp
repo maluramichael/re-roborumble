@@ -147,8 +147,10 @@ ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, c
 World::World(const PakSet& paks, int side, int level, const Purchases& bought) : bought_(bought), level_(level) {
     // What a mission gives is set by code in the original, not by its data.
     // ponytail: Red Star only; Terraflux gets its own table once it is built.
-    if (side != 0 || level < 1 || level > 16) throw std::runtime_error("no rules for this mission yet");
-    const Setup& setup = kRedStar[level - 1];
+    // Level 0 is the stage of the credits, maps/credits: no base and no rules.
+    if (side != 0 || level < 0 || level > 16) throw std::runtime_error("no rules for this mission yet");
+    constexpr Setup kStage{"--------", "--------", {}};
+    const Setup& setup = level == 0 ? kStage : kRedStar[level - 1];
     std::copy(std::begin(setup.funds), std::end(setup.funds), funds_.begin());
     weapons_ = offered(setup.weapons);
     legs_ = offered(setup.legs);
@@ -170,7 +172,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
         walk_speed_[i] = speed == values.end() ? 3.0f : static_cast<float>(std::atof(speed->second.c_str()));
         turn_speed_[i] = turn == values.end() ? 10 : std::atoi(turn->second.c_str());
     }
-    const std::string name = (level < 10 ? "a-0" : "a-") + std::to_string(level);
+    const std::string name = level == 0 ? "credits" : (level < 10 ? "a-0" : "a-") + std::to_string(level);
     const std::vector<Base> bases = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
     const Map map = load_map(paks, name);
     grid_ = load_grid(paks, map, bases);
@@ -191,6 +193,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
         bases_[i] = {
             {static_cast<int>(bases[i].x / kCell), static_cast<int>(bases[i].y / kCell)}, bases[i].state != 0, 3, full};
         bases_[i].full = full;
+        if (level == 0) bases_[i].standing = false;
         // The code of the last mission takes the computer's base away (0x5166b0), which lies where the own one does.
         if (level == 16 && i == 1) bases_[i].standing = false;
     }

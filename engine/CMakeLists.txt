@@ -10,6 +10,7 @@ add_library(rr_engine STATIC
   game/ai.cpp
   game/combat.cpp
   game/command.cpp
+  game/credits.cpp
   game/dialog.cpp
   game/effects.cpp
   game/films.cpp
