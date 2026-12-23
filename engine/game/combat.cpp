@@ -1,8 +1,8 @@
 // The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage and how the mission
 // ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
-// ponytail: only twelve heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 4 oiler,
-// 5 magnet, 7 nuke, 8 laser, 9 pulse gun, 10 eraser, 11 buzzer, 13 disturber); the other parts come with the missions
-// that need them.
+// ponytail: only fourteen heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 4 oiler,
+// 5 magnet, 7 nuke, 8 laser, 9 pulse gun, 10 eraser, 11 buzzer, 13 disturber, 14 holo, 15 infector); the other parts
+// come with the missions that need them.
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -55,6 +55,15 @@ constexpr float kHomingAhead = 100, kHomingSide = 40, kHomingReached = 100;
 constexpr int kHomingPast = 15;  // trailed_rocket_final_timeout
 // The soul of a destroyed robot: soul_delay, the ticks it grows to soul_max_scale and its soul_speed to the base.
 constexpr int kSoulDelay = 60, kSoulGrow = 14, kSoulSpeed = 60;
+// The whirlwind (rr_soft.exe 0x447610, 0x4a4d00): tornado_displacement and tornado_spread of adjust.ini, whirl_radius,
+// whirl_speed; what letting go takes, and how many times the way to its target it flies.
+constexpr float kWhirlAhead = 100, kWhirlSide = 10, kWhirlRadius = 30;
+constexpr int kWhirlSpeed = 15, kDropPower = 50, kWhirlWays = 3, kCarrySpin = 30;
+// The infector (0x446ec0, 0x4a1780): how far ahead and beside the head its two projectiles start and how far beside the
+// target they aim; infector_radius (the level with the weapon bonus), infector_infect_range, infector_main_base_damage.
+constexpr float kInfectAhead = 100, kInfectSide = 80, kInfectAim = 40, kInfectHit = 100;
+constexpr int kInfectLevel = 2, kInfectRange = 2, kInfectBaseDamage = 50, kInfectPower = 2;
+constexpr float kInfectFall = 0.97f;  // of its speed toward the target in what it sinks a tick (0xe55e98)
 
 int direction(float dx, float dy) {
     return static_cast<int>(std::lrint(std::atan2(dy, dx) * 128 * 0.31831015504887655)) & 255;
@@ -117,6 +126,11 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     homing_ = ammo("trailed_rocket");
     pulse_ = ammo("pulsar_rocket");
     eraser_ = ammo("eraser");
+    holo_ = ammo("tornado_params");
+    infector_ = ammo("infector_params");
+    const std::string infector = value("infector_params");
+    const size_t boosted = infector.find("bhs:");
+    infector_boosted_ = boosted == std::string::npos ? infector_.speed : std::atoi(infector.c_str() + boosted + 4);
     const auto real = [&](const char* key) { return static_cast<float>(std::atof(value(key).c_str())); };
     eraser_speed_ = real("eraser_start_speed");
     eraser_small_ = real("eraser_small_threshold");
@@ -261,7 +275,8 @@ bool World::attack(size_t robot, size_t victim) {
 bool World::targets(const Robot& from, const Robot& enemy) const {
     if (enemy.cloaked) return false;  // 0x4453f0
     if (from.weapon == kMines) return enemy.mine == 0;
-    if (from.weapon == kOiler) return !oiled(enemy, false);  // 0x4467a0
+    if (from.weapon == kInfector) return enemy.infected == 0;  // 0x447380
+    if (from.weapon == kOiler) return !oiled(enemy, false);    // 0x4467a0
     if (from.weapon != kEraser || from.has(kWeaponBonus) || enemy.next >= 0) return true;
     const Tile at = cell(from.x, from.y), to = cell(enemy.x, enemy.y);
     return std::abs(at.x - to.x) <= 1 && std::abs(at.y - to.y) <= 1;
@@ -311,7 +326,9 @@ void World::fight(int robot) {
     if (r.siege >= 0) {
         // The code of mission A7 calls a robot off the base for one it sees, so it keeps looking there.
         // So does that of A9 and A10.
-        if ((level_ == 7 || level_ == 9 || level_ == 10 || level_ == 13 || level_ == 14) && r.player != kHuman) look(r);
+        if ((level_ == 7 || level_ == 9 || level_ == 10 || level_ == 13 || level_ == 14 || level_ == 15) &&
+            r.player != kHuman)
+            look(r);
         const Tile at = bases_[r.siege].at;
         const float x = at.x * kCell + 100, y = at.y * kCell + 100;
         r.aim = -1;
@@ -429,7 +446,8 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
         r.weapon != kOiler && r.weapon != kMagnet && r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser &&
-        r.weapon != kBuzzer && r.weapon != kNukeHead && r.weapon != kDisturberHead)
+        r.weapon != kBuzzer && r.weapon != kNukeHead && r.weapon != kDisturberHead && r.weapon != kHolo &&
+        r.weapon != kInfector)
         return;
     if (oiled(r, false) || r.shut()) return;  // in oil of others no head fires, nor on a shut cube (0x444690)
     // The nuke only sets its fuse; it goes off in detonate().
@@ -514,6 +532,59 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
             shots_.push_back({r.player, pulse_.power, r.x, r.y, pulse_.speed * static_cast<float>(std::cos(way)),
                               pulse_.speed * static_cast<float>(std::sin(way)), 1e9f, 1, 0, true, 0, self, kPulse});
         }
+        return;
+    }
+    // The whirlwind starts before the head; fired at a robot it follows it (0x447720), at the ground not (0x447610).
+    if (r.weapon == kHolo) {
+        Shot shot{r.player,
+                  holo_.power,
+                  r.x + kWhirlAhead * ahead - kWhirlSide * across,
+                  r.y + kWhirlAhead * across + kWhirlSide * ahead,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  true,
+                  0,
+                  self,
+                  kHolo};
+        shot.from_x = shot.x;
+        shot.from_y = shot.y;
+        shot.length = std::max(std::sqrt(square(shot.x, shot.y, to_x, to_y)), 1.0f);
+        shot.dx = holo_.speed * (to_x - shot.x) / shot.length;
+        shot.dy = holo_.speed * (to_y - shot.y) / shot.length;
+        shot.chased = victim;
+        shots_.push_back(std::move(shot));
+        return;
+    }
+    // Two projectiles that sink onto the target, no wall stops them; with the weapon bonus one side a shot.
+    if (r.weapon == kInfector) {
+        for (const int side : {1, -1}) {
+            if (armed && side != (r.other_barrel ? 1 : -1)) continue;
+            const float x = r.x + kInfectAhead * ahead - side * kInfectSide * across;
+            const float y = r.y + kInfectAhead * across + side * kInfectSide * ahead;
+            const float aim_x = to_x - side * kInfectAim * across, aim_y = to_y + side * kInfectAim * ahead;
+            const float length = std::max(std::sqrt(square(x, y, aim_x, aim_y)), 1.0f);
+            const float speed = static_cast<float>(armed ? infector_boosted_ : infector_.speed);
+            Shot shot{r.player,
+                      infector_.power,
+                      x,
+                      y,
+                      speed * (aim_x - x) / length,
+                      speed * (aim_y - y) / length,
+                      length / kInfectFall,
+                      1,
+                      0,
+                      false,
+                      0,
+                      self,
+                      kInfector};
+            shot.length = length;
+            shot.side = armed ? kInfectLevel : 1;  // how ill it makes
+            shots_.push_back(std::move(shot));
+        }
+        if (armed) r.other_barrel = !r.other_barrel;
         return;
     }
     // Three projectiles from the side of the head to where the enemy is now (0x4a2fa0), no wall stops them.
@@ -631,6 +702,30 @@ void World::fly() {
             --shot.left;
             continue;
         }
+        if (shot.weapon == kHolo) {
+            whirl(shot);
+            continue;
+        }
+        // A base loses with every tick a projectile of the infector is near it; a robot it reaches falls ill and ends
+        // it (0x4a1780).
+        if (shot.weapon == kInfector) {
+            shot.x += shot.dx;
+            shot.y += shot.dy;
+            shot.left -= std::sqrt(shot.dx * shot.dx + shot.dy * shot.dy);
+            ++shot.age;
+            if (shot.x < 0 || shot.y < 0 || !grid_.inside(cell(shot.x, shot.y))) {
+                shot.left = -1;
+                continue;
+            }
+            hit_base(shot.x, shot.y, shot.player, kInfectBaseDamage);
+            const int hit = nearest();
+            if (hit >= 0 && square(shot.x, shot.y, robots_[hit].x, robots_[hit].y) < kInfectHit * kInfectHit) {
+                robots_[hit].infected = shot.side;
+                blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true, true});
+                shot.left = -1;
+            }
+            continue;
+        }
         // A beam of the boosted laser stands still and hurts what is there every few ticks (0x490c60).
         if (shot.beam) {
             if (++shot.age % beam_every_ == 0 && !hit_base(shot.x, shot.y, shot.player, shot.power)) {
@@ -703,6 +798,111 @@ void World::fly() {
         ++shot.age;
     }
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.left < 0; }), shots_.end());
+}
+
+// The whirlwind (rr_soft.exe 0x4a4d00 moves it, 0x488e70 flies it, 0x4a5080 is its hit): along the line to its target
+// and on, circling. The first robot of another player it meets it takes along; it drops that one, hurt, where the robot
+// could not stand, at a second robot, on a wall or at the end of its way. A base or the edge of the map only ends it.
+void World::whirl(Shot& shot) {
+    if (shot.carried >= 0 && robots_[shot.carried].dead) shot.carried = -1;
+    if (shot.chased >= 0 && robots_[shot.chased].dead) shot.chased = -1;
+    const float flown = static_cast<float>(holo_.speed * shot.age);
+    float x = shot.from_x + shot.dx * shot.age, y = shot.from_y + shot.dy * shot.age;
+    if (shot.chased >= 0 && shot.carried < 0) {
+        x = shot.from_x + (robots_[shot.chased].x - shot.from_x) * flown / shot.length;
+        y = shot.from_y + (robots_[shot.chased].y - shot.from_y) * flown / shot.length;
+    }
+    const double angle = (kWhirlSpeed * shot.age & 255) * kHalfTurn / 128;
+    shot.x = x + kWhirlRadius * static_cast<float>(std::cos(angle));
+    shot.y = y + kWhirlRadius * static_cast<float>(std::sin(angle));
+    ++shot.age;
+    const auto let_go = [&] {
+        if (shot.carried >= 0) robots_[shot.carried].carried = false;
+        shot.carried = -1;
+    };
+    const auto drop = [&] {
+        const int robot = shot.carried;
+        let_go();
+        if (robot >= 0) hurt(robot, kDropPower, static_cast<size_t>(-1));
+    };
+    const Tile at = cell(shot.x, shot.y);
+    if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) {
+        let_go();
+        shot.left = -1;
+        return;
+    }
+    const int there = occupant_[at.y * grid_.width + at.x];
+    if (shot.carried >= 0 && there >= 0 && there != shot.carried) {
+        drop();
+        hurt(there, shot.power, shot.from);
+        shot.left = -1;
+        return;
+    }
+    if (flown >= kWhirlWays * shot.length) {
+        drop();
+        shot.left = -1;
+        return;
+    }
+    if (shot.carried >= 0) {
+        Robot& r = robots_[shot.carried];
+        stop(shot.carried);
+        unmark(shot.carried);
+        const bool stands = at == cell(r.x, r.y) || grid_.free(at, legs_mask(r.legs));
+        if (stands) r.x = shot.x, r.y = shot.y, r.heading = (r.heading + kCarrySpin) & 255;
+        mark(shot.carried);
+        if (!stands) {
+            drop();
+            shot.left = -1;
+            return;
+        }
+    }
+    if (hit_base(shot.x, shot.y, shot.player, shot.power)) {
+        let_go();
+        shot.left = -1;
+        return;
+    }
+    int hit = -1;
+    float best = kHit * kHit;
+    for (size_t i = 0; i < robots_.size(); ++i) {
+        const Robot& r = robots_[i];
+        const float far = square(shot.x, shot.y, r.x, r.y);
+        if (!r.dead && r.player != shot.player && far < best) best = far, hit = static_cast<int>(i);
+    }
+    if (hit >= 0 && hit != shot.through && hit != shot.carried) {
+        if (shot.carried >= 0) {
+            drop();
+            shot.left = -1;
+        } else if (!robots_[hit].carried) {
+            shot.carried = hit;
+            robots_[hit].carried = true;
+            stop(hit);
+        }
+        shot.through = hit;
+        hurt(hit, shot.power, shot.from);
+        blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
+        if (shot.left < 0) return;
+    }
+    if (shot.age >= kWallAge && wall(at) && !base_cell(at)) {
+        drop();
+        blasts_.push_back({shot.x, shot.y, shot.from, false});
+        shot.left = -1;
+    }
+}
+
+// rr_soft.exe 0x439f80: an ill robot takes a little damage every other tick and stays ill; above the first level it
+// passes it on to the robots of its side around it (infector_infect_range), one level lower. adjust.ini names an
+// infector_timeout which nothing reads.
+void World::infect(int robot) {
+    const Robot& r = robots_[robot];
+    const Tile at = cell(r.x, r.y);
+    for (int y = at.y - kInfectRange; r.infected > 1 && y <= at.y + kInfectRange; ++y)
+        for (int x = at.x - kInfectRange; x <= at.x + kInfectRange; ++x) {
+            if (!grid_.inside({x, y})) continue;
+            const int there = occupant_[y * grid_.width + x];
+            if (there >= 0 && robots_[there].player == r.player && robots_[there].infected == 0)
+                robots_[there].infected = r.infected - 1;
+        }
+    if ((ticks_ & 1) != 0) hurt(robot, kInfectPower, static_cast<size_t>(-1));
 }
 
 void World::hurt(int robot, int power, size_t by, bool mined) {

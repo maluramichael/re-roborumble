@@ -61,9 +61,19 @@ constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2
 constexpr float kBurstHalf = 60 * kReach;                // a fire ball of size 60 (0x4620b4)
 constexpr float kHitSpread = 100;                        // how far beside the robot hit its burst may be (0x489fa0)
 // What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
-constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat", "wa-mine2", "wa-oiler",
-                                       "magnetic", nullptr,    "nuke",    "wb-laser", "wb-pulse",
-                                       "wb-erasr", "buzzer",   nullptr,   "disturb"};
+constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
+                                       nullptr,    "nuke",     "wb-laser", "wb-pulse", "wb-erasr", "buzzer",
+                                       nullptr,    "disturb",  "whirlsta", "infector"};
+// The ill robot (0x43e7c0; adjust.ini): infected_no sparks of infected_size within infected_radius, infected_level.
+constexpr int kIllSparks = 20;
+constexpr float kIllSize = 20, kIllRadius = 40, kIllHeight = 30;
+// The projectile of the infector (0x4a14e0): infector_glow_size and _alpha, its circle and how high it starts.
+constexpr float kOrbSize = 30, kOrbRadius = 30, kOrbStart = 60;
+// The whirlwind (0x4a4a90, 0x4a4fb0): tornado_start_scale and _scale_add, tornado_rotate_speed, the offset of its
+// model (0x40ec62), tornado_flash_color, tornado_light_range and the share of it that is at full strength.
+constexpr float kWhirlStart = 0.1f, kWhirlGrows = 0.03f, kWhirlLevel = 15, kWhirlOffX = 30, kWhirlOffY = -20;
+constexpr int kWhirlTurn = 20;
+constexpr float kWhirlRange = 1500, kWhirlInner = 0.0036f;
 constexpr int kBurstFrameTicks = 3;
 constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
 constexpr float kBoomRange = 1000;  // explosion_light_range
@@ -153,6 +163,9 @@ void Mission::load_effects(const PakSet& paks) {
     aura_.batch.adding = false, aura_.batch.oring = true;
     speed_bonus_ = load_animated(paks, "effect/aliensp", "effect/aliensp.msa", 1.2f, 15);
     weapon_bonus_ = load_animated(paks, "effect/boost_4", "effect/boost_4.msa", 1.0f, 15);
+    // adjust.ini: tornado_load_scale
+    tornado_ = load_animated(paks, "effect/tornado", "effect/tornado.msa", 1.0f, 15);
+    for (Scene::Batch& batch : tornado_.batches) batch.oring = true;
     // adjust.ini: chaingun_load_scale
     big_flash_ = load_part(paks, "effect/chaingun", "effect/chaingun.msa", 1.0f);
 }
@@ -188,6 +201,8 @@ void Mission::advance_effects() {
         if (r.weapon >= static_cast<int>(std::size(kShotSounds)) || !kShotSounds[r.weapon]) continue;
         const std::string name = std::string("wav/") + kShotSounds[r.weapon] + ".wav";
         if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(name);
+        // ponytail: once; the original loops it as long as the whirlwind flies.
+        if (r.weapon == kHolo) sounds_.push_back("wav/whirlwin.wav");
         if (r.weapon == kNukeHead) shake_ = std::max(shake_, kNukeShake);
     }
     for (const Robot& r : robots) {
@@ -290,6 +305,9 @@ void Mission::advance_effects() {
     }
     for (const Blast& blast : world.blasts()) {
         const Robot& robot = robots[blast.robot];
+        // ponytail: the original loops infect2 at an ill robot besides.
+        if (blast.ill && std::hypot(robot.x - camera_.x, robot.y - camera_.y) <= kEarshot)
+            sounds_.push_back("wav/infect1.wav");
         if (blast.hit) {
             bursts_.push_back(
                 {blast.x + random(kHitSpread), blast.y + random(kHitSpread), stand(robot) + kBurstHeight, 0});
@@ -352,6 +370,15 @@ std::vector<Flash> Mission::flashes() const {
     for (const Shot& shot : world_->shots()) {
         // The buzzer lights no ground: rr_soft.exe loads buzzer_light_* and never reads them.
         if (shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler) continue;
+        if (shot.weapon == kInfector) {
+            out.push_back({shot.x, shot.y, 0xFFB400u});  // 0x4a1710
+            continue;
+        }
+        if (shot.weapon == kHolo) {
+            const uint32_t part = static_cast<uint32_t>(255 * std::min(kWhirlStart + kWhirlGrows * shot.age, 1.0f));
+            out.push_back({shot.x, shot.y, part << 16 | part / 2 << 8 | part});
+            continue;
+        }
         // A rocket of the launcher flashes yellow, one in four red (ponytail: by its number, the original draws it at
         // random), the heat guided one blue (guided_rocket_flash_color). Both light the ground behind themselves.
         const bool blue = shot.weapon == kHoming || (shot.walls && shot.weapon != kPulse);  // pulsar: yellow
@@ -377,7 +404,14 @@ std::vector<Lamp> Mission::lamps() const {
     std::vector<Lamp> out;
     if (!world_) return out;
     for (const Shot& shot : world_->shots()) {
-        if (shot.walls || shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler) continue;
+        if (shot.weapon == kHolo) {
+            const float range = kWhirlRange * std::min(kWhirlStart + kWhirlGrows * shot.age, 1.0f);
+            out.push_back({shot.x, shot.y, stand(shot.x, shot.y) + kWhirlLevel, 255, 128, 255, range * range,
+                           range * range * kWhirlInner});
+            continue;
+        }
+        if (shot.walls || shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler || shot.weapon == kInfector)
+            continue;
         const float z = pose(world_->robots()[shot.from]).second + kRocketLevel;
         // guided_rocket_light_color and guided_rocket_light_range for the heat guided one.
         if (shot.weapon == kHoming)
@@ -612,6 +646,15 @@ void Mission::draw_effects(const View& view) {
                    (stand(r) + 70) * (1 - part) + eye[2] * part},
                   (160 + 15 * std::sin((frames_ * 8 & 255) * kTurn)) * 1000 / 640, 0xFFFFFF);
         }
+        if (r.infected > 0)
+            for (int k = 0; k < kIllSparks; ++k) {
+                const uint32_t at = noise(static_cast<uint32_t>(frames_ * 97 + i * 31 + k));
+                const float a = (at & 255) * kTurn, b = (at >> 8 & 255) * kTurn;
+                board(spark_, noise(at) % spark_.count,
+                      {r.x + kIllRadius * std::cos(a), r.y + kIllRadius * (std::cos(b) + std::sin(a)),
+                       stand(r) + kIllHeight + kIllRadius * std::sin(b)},
+                      kIllSize * kReach, 0xFFFFFF);
+            }
         if (r.struck)
             board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count, {r.x, r.y, stand(r) + kSparkHeight},
                   kSparkHalf, 0xFFFFFF);
@@ -734,6 +777,29 @@ void Mission::draw_effects(const View& view) {
                   {shot.x + kEraserGlowAhead * ax + kEraserGlowSide * ay,
                    shot.y + kEraserGlowAhead * ay - kEraserGlowSide * ax, height + kEraserGlowUp},
                   kEraserGlow, grey(kEraserAlpha));
+            continue;
+        }
+        // The whirlwind: its model grows as it flies and spins.
+        if (shot.weapon == kHolo) {
+            const float turn = (kWhirlTurn * shot.age & 255) * kTurn, c = std::cos(turn), s = std::sin(turn);
+            put(tornado_, frames_, shot.x + kWhirlOffX * c - kWhirlOffY * s, shot.y + kWhirlOffY * c + kWhirlOffX * s,
+                stand(shot.x, shot.y) + kWhirlLevel, turn + 128 * kTurn, 0xFFFFFF, true, camera_, view, false, nullptr,
+                std::min(kWhirlStart + kWhirlGrows * shot.age, 1.0f));
+            continue;
+        }
+        // Three glows that circle, one with the weapon bonus, sinking onto the target.
+        // ponytail: without the little models and trails the original hangs on them.
+        if (shot.weapon == kInfector) {
+            const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy));
+            const float sx = -shot.dy / way, sy = shot.dx / way;
+            const float height = stand(shot.x, shot.y) +
+                                 kOrbStart * std::min(std::max(shot.left, 0.0f) / std::max(shot.length, 1.0f), 1.0f);
+            const int count = shot.side > 1 ? 1 : 3;
+            for (int k = 0; k < count; ++k) {
+                const float a = ((shot.age * 14 + k * 85) & 255) * kTurn, out = kOrbRadius * std::cos(a);
+                board(shines_[0], 0, {shot.x + sx * out, shot.y + sy * out, height + kOrbRadius * std::sin(a)},
+                      kOrbSize * kReach, grey(128));
+            }
             continue;
         }
         const float length = std::hypot(shot.dx, shot.dy);

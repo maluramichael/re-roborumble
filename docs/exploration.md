@@ -755,7 +755,8 @@ Unterschiede und Vermutetes:
 | Rauchspur der Werfer-Rakete | `0x48b690` | `fire_trail_size` 75, je Ort mal 0,75 | `smokea` | ja, vorher nach Augenmaß |
 | Explosionsteile und ihre Spuren | `0x48b9d0`, `0x48bb90`, `0x48bd20` | `fire_trail2_size` 50 und andere | `smokea` | nein, die Teile ziehen in der Engine keine Spur |
 | Magnetfunken, Minenanzeige | `0x43e7c0`, `0x439474` | `infected_*`, `danger_*` | `magnet`, `glow`, `danger` | nein |
-| Schein des Infizierers, Rakete der Aliens | `0x4a14e0`, `0x47e100` | `infector_glow_size` 30, `alien_rocket_glow_size` 140 | `glow`, `flara*` | nein, die Köpfe fehlen |
+| Schein des Infizierers | `0x4a14e0` | `infector_glow_size` 30 | `glow` | ja |
+| Schein der Rakete der Aliens | `0x47e100` | `alien_rocket_glow_size` 140 | `flara*` | nein, der Kopf fehlt |
 | Rauch des Schadens, Vorschau | `0x490d80`, `0x455940` | 25 × 50, 10 und 15 | `smoke1`, `bigjebut` | nein, **nicht untersucht** |
 
 Höhe der Scheine über dem Netz der Rakete (das Netz liegt 25 über ihrem Ort): Werfer 40, zielsuchend 30. Der Schein des Erasers liegt 20 über seinem Geschoss, 25 voraus und 25 zur Seite.
@@ -1079,7 +1080,27 @@ Umgesetzt in `engine/game/taran.cpp`, `ai.cpp`, `combat.cpp`, `world.cpp`, `haza
 
 **Propeller** (`Legs6`): fliegt über Wasser und Säure, sein Rotor läuft mit dem Bildzähler. **Angenommen**: die Flughöhe von 50 über Boden oder Wasser; über Hindernisse hebt er noch nicht ab.
 
-**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_fourteenth_missions`): Geld gibt es in beiden Missionen nur als Rückerstattung für verlorene Robos. In Mission 13 warten Raketenwerfer auf Kängurus südlich der Gleise und gehen zu sechst hinüber, kurz nachdem ein Wagen vorbei ist; wer noch wartet, schießt auf Angreifer nahe der eigenen Basis. In Mission 14 laufen Nukes auf Kängurus einzeln zur Basis des Rechners, zwei Kraftfelder bleiben zu Hause.
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_fifteenth_missions`): Geld gibt es in beiden Missionen nur als Rückerstattung für verlorene Robos. In Mission 13 warten Raketenwerfer auf Kängurus südlich der Gleise und gehen zu sechst hinüber, kurz nachdem ein Wagen vorbei ist; wer noch wartet, schießt auf Angreifer nahe der eigenen Basis. In Mission 14 laufen Nukes auf Kängurus einzeln zur Basis des Rechners, zwei Kraftfelder bleiben zu Hause.
+
+## Mission 15: Wirbelsturm, Infector, Alien-Waffen (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/combat.cpp`, `ai.cpp`, `hazards.cpp`, `world.cpp`, `effects.cpp` und `mission.cpp`, geprüft in `tests/test_mission15.cpp`. Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
+
+**Aufbau** (`0x5013a0`): Geld 3500 gegen 15000, keine Startroboter, alle Köpfe und Beine im Angebot, sieben Waffenboni auf (10,37), (46,6), (47,6), (46,7), (47,7), (46,8), (47,8). Karte `a-15` mit den Basen auf (44,28) und (4,4) und zwei Toren: der Schalter (28,34) öffnet die Tür (42,18), der Schalter (43,36) die Tür (26,41). Der Rechner baut mit 6/10 der Bauzeit, und die Wellen einer platzenden Basisstufe gehören niemandem (`0x47bd20`).
+
+**Keine Schalterregel.** Handbuchseiten und Walkthroughs nennen einen Schalter, der besetzt bleiben muss. In der Exe gibt es dafür nichts: Sonderregeln (`0x47b980`) haben nur Mission 1 und die Brainpower-Missionen, das Missionsende (`0x479a20`) prüft Basis und Robos, und der Eintrag der Mission 15 in der Schaltertabelle (`0x52f590`) ist leer. Die Mission läuft auch ohne jemanden auf einem Schalter weiter. Die Engine hat deshalb keine solche Regel.
+
+**Rechner** (`0x500010`, `ai_a15.cpp`, `World::red_star_15`): bestellt ein Pulsgeschütz, einen Eraser, einen Infector (Reichweiten-Booster) und zwei Wirbelsturm-Werfer (Tempo-Booster) auf Zwei Beinen, danach bis 16 Robos mit gewürfeltem Kopf aus Laser, Puls, Eraser, Buzzer und Infector auf Zwei Beinen, Spinne, Jet Car oder Hovercraft. Neue Robos bekommen reihum eine Aufgabe: Wege zu festen Punkten mit Halt, Kampf unterwegs, Warten auf die offene Tür (42,18), Angriff auf die Basis, zwei bewachen den Schalter (28,34). Infector-Träger und drei weitere Trupps bekommen den Waffenbonus. Ohne Basis des Menschen greifen alle an.
+
+**Wirbelsturm** (`Head14`, `0x447610`, `0x447720`, `0x4a4820`, `0x4a4d00`, `0x4a5080`, `0x4a5214`): startet 100 voraus und 10 zur Seite, fliegt die dreifache Entfernung mit `hs` 26 aus `tornado_params` in einem Bogen (Radius 30, 15 je Takt). Er packt den ersten fremden Robo, den er trifft (Schaden 24), trägt ihn und lässt ihn mit 50 Schaden fallen, an einer Wand, am Ende des Wegs oder wo die Beine nicht stehen könnten. Ein getragener Robo tut nichts. Eine Basis oder der Kartenrand beenden ihn ohne Schaden. Bild: Netz `effect/tornado` (`0x4a4a90`), wächst von 0,1 um 0,03 je Takt, dreht 20 je Takt, violettes Licht (`0x4a4c10`). Das Netz wird verodert gezeichnet (Modus `0x20100`) und steht damit in voller Stärke da: der Grauwert `tornado_intensity` 128 dunkelt nichts ab (mit dem Orakel verglichen, Kopf in A1 per `copy` getauscht). **Angenommen**: der Waffenbonus ändert beim Wirbelsturm nichts.
+
+**Infector** (`Head15`, `0x446ec0`, `0x447290`, `0x4a1194`, `0x4a1780`, `0x4a14e0`): zwei Kugeln, 100 voraus und 80 zur Seite, Höhe 60, die zum Boden sinken; mit Waffenbonus abwechselnd eine. Eine fremde Basis in Reichweite verliert **in jedem Takt** 50 (mit dem Basisschutz 35), die Kugel fliegt weiter; Wände halten sie nicht auf. Ein Robo innerhalb 100 wird krank und die Kugel ist verbraucht. Ein kranker Robo verliert jeden zweiten Takt 2 Energie, ohne Ende (`infector_timeout` wird geladen und nie gelesen), mit Waffenbonus des Schützen steckt er außerdem eigene Robos innerhalb zwei Zellen an (`0x43a14f`). Am Kranken 20 weiße Sprites (`0x43e7c0`).
+
+**Ton:** `wav/whirlsta` beim Start, `wav/whirlwin` dazu (im Original als Schleife, in der Engine einmal), `wav/infector` beim Schuss, `wav/infect1` beim Treffer. Die Schleife `infect2` am Kranken fehlt.
+
+**Tarnung** verkauft der Professor ab dieser Mission, wenn genau ein Maximum-Booster vorhanden ist. Ein getarnter Robo wird weder gesehen noch beschossen, bis er selbst schießt (`0x4453f0`, `0x4448e0`). Ein eigenes Bild dafür hat das Original nach bisherigem Lesen nicht.
+
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_fifteenth_missions`): zehn Raketenwerfer auf Vier Beinen gehen sofort zur Basis des Rechners, danach halten sechs Ölwerfer auf Vier Reifen die eigene und Raketenwerfer gehen zu viert nach Norden. Gekauft wird nichts. Die Mission ist knapp: nicht jeder Versuch gelingt, ein verlorener wird neu geladen.
 
 ## Scheinwerfer (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen, ROB-5531)
 

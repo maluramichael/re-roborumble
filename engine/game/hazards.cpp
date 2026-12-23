@@ -456,6 +456,10 @@ void World::set_the_stage() {
     if (level_ == 12) drop_bonus(kWeaponBonus, {6, 29});  // 0x4fd560
     if (level_ == 14)                                     // 0x4ffef0
         for (const Tile at : {Tile{15, 10}, Tile{34, 10}, Tile{15, 13}, Tile{34, 13}}) drop_bonus(kSpeedBonus, at);
+    if (level_ == 15)  // 0x5013a0
+        for (const Tile at :
+             {Tile{10, 37}, Tile{46, 6}, Tile{47, 6}, Tile{46, 7}, Tile{47, 7}, Tile{46, 8}, Tile{47, 8}})
+            drop_bonus(kWeaponBonus, at);
 }
 
 }  // namespace rr

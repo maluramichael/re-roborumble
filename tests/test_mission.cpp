@@ -505,6 +505,53 @@ RE_TEST_DATA(missions_13_and_14_draw_their_views) {
     }
 }
 
+// As tools/oracle/scenarios/mission15.txt: the start of mission 15 and later the base of the computer with its guards.
+RE_TEST_DATA(mission_15_draws_its_views) {
+    Pair pair(game_dir, 15);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    pair.shot("m15-start");
+    pair.run({}, 4000);
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+        m->input({rr::Event::Type::kRightClick, 601, 107, 0}, {});
+    pair.run({}, 130);
+    pair.shot("m15-computer");
+}
+
+// A whirlwind with what it carries and an infected robot, on open ground of mission 15.
+RE_TEST_DATA(mission_15_draws_a_whirlwind_and_the_infected) {
+    Pair pair(game_dir, 15);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        m->world()->place(1, rr::kHolo, rr::kSnailLegs, {12, 31});
+        m->world()->place(0, rr::kForceField, 0, {15, 31});
+        m->world()->place(1, rr::kInfector, rr::kSnailLegs, {18, 31});
+        m->world()->place(0, rr::kForceField, 0, {20, 31});
+    }
+    const rr::World& world = *pair.software->world();
+    const auto carried = [&] {
+        for (const rr::Robot& r : world.robots())
+            if (r.carried) return true;
+        return false;
+    };
+    const auto ill = [&] {
+        for (const rr::Robot& r : world.robots())
+            if (!r.dead && r.infected > 0) return true;
+        return false;
+    };
+    for (int i = 0; i < 1200 && !carried(); ++i) pair.run({}, 1);
+    check(carried(), "one in the air");
+    look_at(pair, 15 * 200.0f, 31 * 200.0f + 100);
+    pair.run({}, 4);
+    pair.shot("m15-whirlwind");
+    for (int i = 0; i < 1200 && !ill(); ++i) pair.run({}, 1);
+    check(ill(), "one ill");
+    look_at(pair, 19 * 200.0f, 31 * 200.0f + 100);
+    pair.run({}, 4);
+    pair.shot("m15-infected");
+}
+
 // A beam between two force fields, an amphibian and a hovercraft on the water of mission 10.
 RE_TEST_DATA(mission_10_draws_a_force_field_and_what_floats) {
     Pair pair(game_dir, 10);

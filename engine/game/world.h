@@ -74,6 +74,8 @@ constexpr int kCubeLegs = 15;   // the chassis that rolls as a cube and unfolds 
 constexpr int kFolded = 30;     // its counter as a cube (rr_soft.exe robot+0x3a5), 0 unfolded
 constexpr int kNukeHead = 7;    // blows itself up with everything around it
 constexpr int kDisturberHead = 13;
+constexpr int kHolo = 14;      // the whirlwind (PartFile tornado): it takes a robot along and drops it
+constexpr int kInfector = 15;  // its two projectiles make a robot ill until it is gone
 constexpr int kPropellerLegs = 6, kSnailLegs = 7, kAntigravLegs = 14, kAlienLegs = 16;
 
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
@@ -136,7 +138,10 @@ struct Robot {
     Tile offset{};         // from the carrier, in the formation of a convoy
     bool passive = false;  // its head aims at nobody (the carrier of a convoy)
     bool cloaked = false;  // camouflage booster, until its first shot
-    bool unpaid = false;   // placed by the map or the mission: its soul brings nothing back
+    int infected = 0;      // above 1 it passes it on to its own side, one less
+    bool carried = false;  // held by a whirlwind: it does nothing
+    bool other_barrel = false;  // of an infector with the weapon bonus: it fires its two sides in turn
+    bool unpaid = false;        // placed by the map or the mission: its soul brings nothing back
 
     // For the debriefing: the tick it was built and destroyed at, and the enemies it destroyed.
     int born = 0, died = 0, kills = 0;
@@ -181,6 +186,8 @@ struct Shot {
     // ticks until it spills.
     float z = 0, vz = 0;
     int rest = -1;
+    // A whirlwind: the robot it holds and the one it was fired at and follows. It starts at (from_x, from_y).
+    int carried = -1, chased = -1;
     uint32_t id = 0;  // its own, from its first tick on: for what the picture keeps of a shot
 };
 
@@ -193,6 +200,7 @@ struct Blast {
     size_t robot;  // the destroyed one, the one hit, or the one that fired the shot
     bool death;
     bool hit = false;  // a bolt, pulse or projectile of the eraser on a robot; a rocket bursts where it ends
+    bool ill = false;  // a projectile of the infector made it ill
 };
 
 // A robot on an alien bonus, taking it. The intelligence bonus stays where it lies and is taken again every tick.
@@ -434,6 +442,7 @@ private:
     void drive_cars();
     void red_star_13();
     void red_star_14();
+    void red_star_15();
     void hurt(int robot, int power, size_t by, bool mined = false);
     bool mine_base(float x, float y, int by);
     bool burn_mine(int robot);
@@ -457,6 +466,8 @@ private:
     void blow_fans();
     void fling();
     void zap(const Shot& shot);
+    void whirl(Shot& shot);
+    void infect(int robot);
     void discharge(Tile start, size_t by);
     void lob(int robot, float x, float y);
     void roll(Shot& shot);
@@ -529,7 +540,8 @@ private:
     };
     std::array<Head, kParts> heads_{};
     std::array<int, kParts> energy_{};
-    Ammo chain_, rocket_, laser_, homing_, pulse_, eraser_;
+    Ammo chain_, rocket_, laser_, homing_, pulse_, eraser_, holo_, infector_;
+    int infector_boosted_ = 0;                   // the speed of an infector with the weapon bonus
     float swing_ = 0;                            // guided_rocket_amplitude
     float eraser_speed_ = 0, eraser_small_ = 0;  // adjust.ini: eraser_start_speed, eraser_small_threshold
     float eraser_wide_ = 0, eraser_narrow_ = 0, eraser_scale_ = 1;

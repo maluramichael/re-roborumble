@@ -58,7 +58,7 @@ Epic #5312, zerlegt am 19.12.2026 (#5313). Die Karten laufen in dieser Reihenfol
 | 9 | Missionen 9 und 10: Force Field, Amphibian, schwebende Festung (`ai_a9`, `ai_a10`) | #5466 |
 | 10 | Missionen 11 und 12: Cubes, Jagd ohne Basen (`ai_a11`) | #5547 |
 | 11 | Missionen 13 und 14: Nuke, Schienenwagen, Kangaroo, Snail (`ai_a13`, `ai_a14`) | #5548 |
-| 12 | Mission 15: besetzter Schalter, Alien-Waffen, Tarnung (`ai_a15`) | #5549 |
+| 12 | Mission 15: Alien-Waffen, Wirbelsturm, Infector, Tarnung (`ai_a15`) | #5549 |
 | 13 | Mission 16: Alien-Mission, Abspannfilme, Ende der Kampagne (`ai_alien`) | #5550 |
 
 Die Missionen 4, 6, 7 und 12 haben keine eigene KI-Datei in der Exe (belegt an den Dateinamen in `rr_soft.exe`, `exploration.md`).

@@ -165,7 +165,7 @@ Missionsnamen nennt keine Quelle; die Spielreihenfolge steht in `maps/levels.txt
 | 12 | Jagd: Gegner fliehen mit Alien-Speed (Kangaroos), wehren sich kaum. | Treiben, mit Force Field fangen | kein | 19:30 / ohne / 100 % (5M) |
 | 13 | Erasers als Gegner [M]. Schienenwagen kreist um die Gegnerbasis; vier Kreisschalter steuern sein Tempo [I]. | Nukes auf schnellen Rädern, Schalterwachen vorher ausschalten | 3900 | 20:05 / grün / 15 % (7M) |
 | 14 | Schmale Gänge, viele überlegene Gegner; Gegnerbasis regeneriert [I]. | In einem Zug alle Stufen wegnehmen; Force Fields durch die Basis legen [M] | n. a. | 20:40 / grün / 4 % (7M) |
-| 15 | Ständig Gegner mit Alien-Waffen; 7 Waffenboni auf der Karte [I]. Ein Schalter hinter einer Wand außerhalb der eigenen Basis muss besetzt bleiben, sonst verloren [M]. | Schalter halten, Force Fields paarweise; Explosionen treffen beide Seiten [I] | 3500 | 24:33 / grün / 46 % (7M) |
+| 15 | Ständig Gegner mit Alien-Waffen; 7 Waffenboni auf der Karte [I]. Laut [M] muss ein Schalter hinter einer Wand besetzt bleiben; die Exe hat keine solche Regel (siehe exploration.md, Mission 15). | Force Fields paarweise; Explosionen treffen beide Seiten [I] | 3500 | 24:33 / grün / 46 % (7M) |
 
 ### Brainpower
 

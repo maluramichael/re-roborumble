@@ -1150,6 +1150,90 @@ void bomb_the_far_base(Player& player) {
     }
 }
 
+// Mission 15: ten rocket launchers on four legs go at the base of the computer before its guard stands. Then six oilers
+// on four tires hold the own one, and rocket launchers go north in waves. Infectors are taken first. With the base of
+// the computer gone, everything left goes after what is left.
+void strike_first(Player& player) {
+    Autopilot pilot{player};
+    for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
+    constexpr int kRocketLauncher = 1, kOiler = 4, kFourLegs = 1, kFourTires = 4;
+    constexpr int kFirstStrike = 10, kGuard = 6, kWave = 4;
+    int built = 0;
+    bool marching = false;
+    for (int round = 0; round < 12000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+        const auto next = [&] {
+            int oilers = 0;
+            for (const size_t i : pilot.own()) oilers += pilot.world().robots()[i].weapon == kOiler;
+            for (const rr::Order& order : pilot.world().orders(0)) oilers += order.weapon == kOiler;
+            return built >= kFirstStrike && oilers < kGuard ? kOiler : kRocketLauncher;
+        };
+        const auto affordable = [&] {
+            return pilot.world().base(0).standing && pilot.world().orders(0).size() < 3 &&
+                   pilot.world().funds(0) >=
+                       pilot.world().rules().cost(next(), next() == kOiler ? kFourTires : kFourLegs);
+        };
+        if (affordable()) {
+            player.press(kSpaceKey);
+            while (affordable()) {
+                if (next() == kOiler) {
+                    player.click(153, 63);  // the oiler
+                    player.click(581, 64);  // four tires
+                } else {
+                    player.click(80, 160);   // the rocket launcher
+                    player.click(491, 151);  // four legs
+                }
+                player.press(kEnterKey);
+                ++built;
+            }
+            player.press(kSpaceKey);
+        }
+        const std::vector<size_t> mine = pilot.own();
+        int rockets = 0;
+        for (const size_t i : mine) rockets += pilot.world().robots()[i].weapon == kRocketLauncher;
+        if (built <= kFirstStrike)
+            marching = rockets > 0;
+        else if (rockets >= kWave)
+            marching = true;
+        else if (rockets < kWave / 2)
+            marching = false;
+        // Who needs which order: by the enemy to attack, -1 for the base of the computer.
+        const rr::Tile home = pilot.world().base(0).at;
+        const bool far_base = pilot.world().base(1).standing;
+        std::map<int, std::vector<size_t>> wanted;
+        for (const size_t i : mine) {
+            const rr::Robot& r = pilot.world().robots()[i];
+            const bool attacker = r.weapon == kRocketLauncher;
+            if (attacker && marching && far_base) {
+                if (r.siege != 1) wanted[-1].push_back(i);
+                continue;
+            }
+            int enemy = -1;
+            float best = 1e12f;
+            for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+                const rr::Robot& other = pilot.world().robots()[e];
+                if (other.dead || other.player == 0) continue;
+                float apart = std::hypot(other.x - r.x, other.y - r.y);
+                const float from_home = std::hypot(other.x - home.x * 200.0f, other.y - home.y * 200.0f);
+                if (far_base && from_home >= 2000 && apart >= 900) continue;
+                if (other.weapon == rr::kInfector) apart /= 4;
+                if (apart < best) best = apart, enemy = static_cast<int>(e);
+            }
+            if (enemy >= 0 && !(attacker && r.siege == 1 && far_base) && r.order != enemy) wanted[enemy].push_back(i);
+        }
+        for (const auto& [enemy, robots] : wanted) {
+            pilot.select(robots);
+            if (pilot.mission().selected().empty()) continue;
+            if (enemy < 0) {
+                pilot.click_base();
+            } else if (!pilot.world().robots()[enemy].dead) {
+                pilot.scroll_to(pilot.world().robots()[enemy]);
+                if (const auto at = pilot.point_on(enemy)) player.click(at->first, at->second);
+            }
+        }
+        player.frames(20);
+    }
+}
+
 // Saves into the third slot when the advisor asks, after a mission that is won.
 void save_won_mission(Player& player, const char* name) {
     player.press(kEnterKey);
@@ -1186,6 +1270,21 @@ void buy_upgrades(Player& player, const std::vector<const char*>& wanted) {
         player.click(200, 100);
     }
     player.click(320, 193);  // "never mind"
+}
+
+// Goes down with the keys to the answer that says `words` and takes it, once there are answers to choose from.
+bool choose(Player& player, const char* words) {
+    for (int i = 0; i < 16 && player.game.menu().talk().choices.size() < 2; ++i)
+        player.click(200, player.game.menu().banner().empty() ? 100 : 250);
+    int down = 0;
+    for (const rr::Choice& choice : player.game.menu().talk().choices) {
+        down += !choice.disabled;
+        if (choice.disabled || choice.lines.empty() || choice.lines.front().find(words) == std::string::npos) continue;
+        for (int i = 0; i < down; ++i) player.press(re::kVkDown);
+        player.press(kReturn);
+        return true;
+    }
+    return false;
 }
 
 // A new start of the program: the saved game in the third slot, the briefing and the mission.
@@ -1551,6 +1650,31 @@ bool save_after_the_fourteenth_mission(const rr::PakSet& paks, rr::Renderer& ren
     return true;
 }
 
+// ... and mission 15, saved: mission 16 is next. A lost try is loaded again, as a player would do, and started a little
+// later.
+bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
+                                      const std::wstring& shots) {
+    if (!save_after_the_fourteenth_mission(paks, renderer, folder, shots)) return false;
+    bool won = false;
+    for (int attempt = 0; attempt < 8 && !won; ++attempt) {
+        rr::Game game(paks, renderer, folder);
+        Player player{game, renderer, shots};
+        if (!load_and_start(player, 15)) return false;
+        player.shot(L"m15-start");
+        for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
+        player.frames(attempt * 37);
+        strike_first(player);
+        const rr::World& world = *game.mission()->world();
+        std::printf("mission 15: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+        if (world.outcome() != rr::Outcome::kWon) continue;
+        player.shot(L"m15-won");
+        save_won_mission(player, "cd");
+        won = game.menu().level() == 16;
+    }
+    check(won, "won by fighting within eight tries, the next mission is up");
+    return won;
+}
+
 }  // namespace
 
 // From the start of the program to the debriefing of the first mission, won by fighting: no cheat, no state set.
@@ -1613,12 +1737,12 @@ RE_TEST_DATA(autopilot_wins_the_seventh_and_eighth_missions) {
     check(save_after_the_eighth_mission(paks, *renderer, no_saves(L"rr-autopilot-7"), shots), "mission 9 is next");
 }
 
-RE_TEST_DATA(autopilot_wins_the_ninth_to_fourteenth_missions) {
+RE_TEST_DATA(autopilot_wins_the_ninth_to_fifteenth_missions) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     const std::wstring shots = rr::test::exe_folder() + L"/autopilot-shots";
     rr::test::make_folder(shots);
-    check(save_after_the_fourteenth_mission(paks, *renderer, no_saves(L"rr-autopilot-9"), shots), "mission 15 is next");
+    check(save_after_the_fifteenth_mission(paks, *renderer, no_saves(L"rr-autopilot-9"), shots), "mission 16 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_fifth_mission) {
@@ -1725,6 +1849,63 @@ RE_TEST_DATA(campaign_booster_is_bought_saved_loaded_and_built) {
     };
     for (int i = 0; i < 3000 && !boosted(); ++i) player.frames(1);
     check(boosted(), "built with it");
+}
+
+// The camouflage, from the professor before mission 15 to a robot that is not seen: all by input.
+RE_TEST_DATA(campaign_camouflage_is_bought_built_and_hides_the_robot) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::wstring folder = no_saves(L"rr-camouflage");
+    const std::wstring shots = rr::test::exe_folder() + L"/shop-shots";
+    rr::test::make_folder(shots);
+    // The maximum defense booster and its three parts: the camouflage is sold to who has exactly one maximum.
+    constexpr int kDefense = 1 << 0 | 1 << 1 | 1 << 5 | 1 << 8, kMoney = 20000000;
+    check(rr::write_save(folder, 3, {"camo", 0, kMoney, {{"CURRENT_LEVEL", 15}, {"BOOSTERS", kDefense}}}), "written");
+    rr::Game game(paks, *renderer, folder);
+    Player player{game, *renderer, shots};
+    for (int i = 0; i < 8; ++i) player.click(320, 440);
+    player.click(530, 130);
+    player.click(360, 435);
+    player.click(200, 250);
+    player.click(300, 120);  // load
+    player.click(300, 165);
+    player.doors();
+    check(game.menu().level() == 15, "loaded");
+
+    player.click(297, 437);  // the professor
+    for (int i = 0; i < 5; ++i) player.click(200, 100);
+    check(choose(player, "Booster"), "asked for a booster");
+    check(choose(player, "Tarnung"), "the camouflage is on his list");
+    check(choose(player, "Einverstanden"), "agreed");
+    check(game.menu().money() == kMoney - 15000000, "paid " + std::to_string(kMoney - game.menu().money()));
+    check(game.menu().boosters() == (kDefense | 1u << rr::kCloakBooster), "owned");
+    for (int i = 0; i < 16 && game.menu().talk().choices.size() < 2; ++i)
+        player.click(200, game.menu().banner().empty() ? 100 : 250);
+
+    player.click(116, 437);  // the representative
+    player.click(300, 142);  // the briefing
+    for (int i = 0; i < 6 && game.menu().talk().choices.size() < 2; ++i) player.click(200, 250);
+    player.click(300, 165);  // start
+    player.click(200, 250);
+    player.doors();
+    if (!game.mission() || !game.mission()->world()) return check(false, "mission 15 runs");
+    const rr::World& world = *game.mission()->world();
+    for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
+    player.press(kSpaceKey);  // the build screen
+    player.frames(20);
+    player.click(524, 436);  // the camouflage
+    check(game.mission()->chosen_booster() == rr::kCloakBooster, "chosen");
+    player.shot(L"camouflage-chosen");
+    player.click(320, 130);
+    check(!world.orders(0).empty() && world.orders(0).back().booster == rr::kCloakBooster, "ordered with it");
+    player.press(kSpaceKey);
+    const auto hidden = [&] {
+        for (const rr::Robot& r : world.robots())
+            if (!r.dead && r.player == 0 && r.booster == rr::kCloakBooster) return r.cloaked;
+        return false;
+    };
+    for (int i = 0; i < 3000 && !hidden(); ++i) player.frames(1);
+    check(hidden(), "built, and nobody sees it");
 }
 
 // The start of the original as the videos and rr_soft.exe show it (docs/exploration.md): logos, on the first start the

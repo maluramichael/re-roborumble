@@ -302,6 +302,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         if (level == 11) weapons.insert({9, 11}), legs.insert(kCubeLegs);
         if (level == 13) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({8, 9, 11});
         if (level == 14) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({0, 11});
+        if (level == 15) weapons.insert({8, 9, 10, 11, kHolo, kInfector}), legs.insert({8, 11, 12, 13});
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);

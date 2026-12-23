@@ -295,6 +295,7 @@ void World::drop_bonus(int bonus, Tile at) {
 }
 
 void World::update(int robot) {
+    if (robots_[robot].carried) return;  // a whirlwind has it (0x439f80)
     if (burn_mine(robot)) return;
     Robot& self = robots_[robot];
     if (self.shield > 0) --self.shield;
@@ -322,6 +323,10 @@ void World::update(int robot) {
     if (self.fuse > 0) {
         if (--self.fuse == 0) detonate(robot);
         return;
+    }
+    if (self.infected > 0) {
+        infect(robot);
+        if (robots_[robot].dead) return;
     }
     walk(robot);
     Robot& r = robots_[robot];
