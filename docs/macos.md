@@ -37,6 +37,7 @@ CMake picks the file, the rest of the code knows only the header.
 ## What only Windows checks
 
 - Direct3D 9 against the software renderer. `gfx_renderers_match` exists only there. The cases that run a mission in both renderers use a second software renderer on macOS: their pictures and rules count, their comparison says nothing.
+- That comparison is exact only on a graphics card: the CI runners draw with WARP, where up to 2 % of the pixels may differ.
 - The leak check, the 32 bit build with v141_xp and the oracle (`tools/oracle`, runs the original).
 - The recorded progress (`tools/progress.py --record` reads `.local/bin`, which only `tools/build.ps1` fills).
 
