@@ -21,7 +21,8 @@ app        command line, wiring, main loop, sound
 | `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt`, `map.cpp`: the files of a map and `obstcls.dat`, `mesh.cpp`: `.msh` and `.msa`, `avi.cpp`: the films' container, `indeo5.cpp`: their pictures | |
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
 | `engine/platform` | window, sounds, files: one implementation for Windows, one for macOS (`docs/macos.md`) | anvil |
-| `app` | switches (`options.cpp`), main loop (`main.cpp`) | everything above |
+| `app` | switches and `roborumble.ini` (`options.cpp`), main loop (`main.cpp`) | everything above |
+| `launcher` | `re-roborumble-launcher`: the launcher of anvil (`anvil::launcher`, `anvil::launcher_ui`) with the settings, switches, game folder check and box of this game; our own drawings in `art/` | app (`options.cpp`), assets, anvil |
 | `tests` | one program; cases with game data are skipped without it | everything |
 
 `tools/oracle` is not part of the engine: it runs the original with a stand-in `DDRAW.dll` that records its pictures (`docs/oracle.md`, German). Only there is anything hooked.
@@ -56,7 +57,7 @@ The contract between the program and a renderer is `engine/gfx/renderer.h`. Both
 | change selection, orders, the map display or the tooltip | `engine/game/command.cpp`, `minimap.cpp`, `tests/test_mission.cpp`, compare with `tools/oracle/scenarios/select.txt` |
 | change the end of a mission, the debriefing or saving | `engine/game/game.cpp`, `report.cpp`, `save.cpp`, `tests/test_game.cpp`, compare with `tools/oracle/scenarios/end-won.txt` and `end-lost.txt` |
 | change the films, their places or subtitles | `engine/game/films.cpp`, `tests/test_films.cpp`; the decoder: `engine/assets/indeo5.cpp`, `tests/test_video.cpp`, `tools/video_ref.py` |
-| add a command line switch | `app/options.cpp`, `tests/test_app.cpp` |
+| add a command line switch or a setting | `app/options.cpp`, `tests/test_app.cpp`, and its control in `launcher/roborumble_launcher.cpp` (`tests/test_launcher.cpp` fails without it) |
 | read another file format | `engine/assets/`, a case in `tests/` that reads every such file |
 | draw something new | `engine/gfx/renderer.h`, both backends |
 | add a test | `tests/test_<module>.cpp`, `RE_TEST(name)` or `RE_TEST_DATA(name)` |

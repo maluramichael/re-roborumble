@@ -7,7 +7,7 @@
 An own engine for Robo Rumble (Metropolis Software / TopWare, 1998), written in C++ for Windows XP and later. It reads the data files of your own copy of the game. It contains no code from the original executables and no game data.
 
 <!-- status:start -->
-**Features: 116 of 178 (65 %).** Data 7/8, Platform 4/5, Audio and video 3/8, Menus 8/14, Economy 9/9, Build screen 5/5, Battle 18/20, Camera 8/13, Firepower chassis 6/9, Brainpower chassis 6/8, Firepower weapons 8/9, Brainpower weapons 4/8, Boosters 9/9, Alien bonuses 4/4, Terrain 5/8, Firepower campaign 12/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 0/4. As of 2026-12-23 11:50, details in [docs/progress.md](docs/progress.md).
+**Features: 117 of 178 (66 %).** Data 7/8, Platform 4/5, Audio and video 3/8, Menus 8/14, Economy 9/9, Build screen 5/5, Battle 18/20, Camera 8/13, Firepower chassis 6/9, Brainpower chassis 6/8, Firepower weapons 8/9, Brainpower weapons 4/8, Boosters 9/9, Alien bonuses 4/4, Terrain 5/8, Firepower campaign 12/16, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 1/4. As of 2026-12-23 13:04, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -30,14 +30,18 @@ The first mission of Red Star can be played to its end. The first start begins w
 
 ## Running it
 
-Put `roborumble.exe` into your Robo Rumble folder and start it. It finds the data of an installed copy, the GOG version and the CD layout. The menu is played with the mouse; the arrow keys and `Enter` work too, `Esc` skips the president's talk, and in the briefing room it asks to quit.
+![The launcher: the box of the game with our own drawing, Play on it, and the settings beside it](docs/images/launcher.png)
+
+Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble folder and start the launcher. It finds the game, keeps the settings in `roborumble.ini` (films, side, renderer) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
+
+`roborumble.exe` works without the launcher too: put it into your Robo Rumble folder and start it. It finds the data of an installed copy, the GOG version and the CD layout. The menu is played with the mouse; the arrow keys and `Enter` work too, `Esc` skips the president's talk, and in the briefing room it asks to quit.
 
 The logos and intro films are skipped by default. Set `skip_intro = 0` in `roborumble.ini` next to the program to see them as the original shows them: the logos at every start, the intro on the first start and after "New campaign"; a click, `Esc` or `Space` ends the logos or the intro. The GOG version comes without films.
 
 | Switch | Effect |
 |---|---|
 | `-data <folder>` | game folder, if the program is somewhere else |
-| `-renderer d3d9\|gdi\|auto` | default `auto`: Direct3D 9, software if that fails |
+| `-renderer d3d9\|gdi\|auto` | default: `renderer` of `roborumble.ini`, else `auto`: Direct3D 9, software if that fails |
 | `-shot <file.png>` | write one frame to a PNG and quit, window hidden |
 | `-quit <frames>` | quit after that many frames, window hidden |
 | `-background` | window off screen, no dialogs; films run as in the original, every start is a first one and `roborumble.ini` is not read |

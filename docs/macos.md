@@ -10,6 +10,7 @@ sh tools/build-mac.sh                  # into .local/bin-mac
 sh tools/build-mac.sh -t               # and runs all tests, several at a time
 sh tools/build-mac.sh -t autopilot     # only the cases with this in their name
 .local/bin-mac/roborumble -data ~/Games/roborumble
+.local/bin-mac/re-roborumble-launcher -data ~/Games/roborumble   # the launcher, window by SDL
 ```
 
 The first configuration loads anvil (shared code, fixed tag in `CMakeLists.txt`) from GitHub. `ANVIL_DIR=<path>` takes a local checkout.

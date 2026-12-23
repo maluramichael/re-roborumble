@@ -200,5 +200,5 @@ Editor | Map editor | -
 
 Comfort | Modern controls | -
 Comfort | Free resolution with a scaled interface | -
-Comfort | Launcher with settings | -
+Comfort | Launcher with settings | launcher_every_switch_and_setting_has_a_control,launcher_keeps_ini_files_of_players,launcher_checks_the_game_folder,launcher_plays_the_game_with_the_settings
 Comfort | Installer | -
