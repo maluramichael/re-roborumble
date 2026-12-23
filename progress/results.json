@@ -43,7 +43,7 @@
   "autopilot_wins_the_fifth_mission",
   "autopilot_wins_the_first_mission",
   "autopilot_wins_the_fourth_mission",
-  "autopilot_wins_the_ninth_and_tenth_missions",
+  "autopilot_wins_the_ninth_to_twelfth_missions",
   "autopilot_wins_the_second_mission",
   "autopilot_wins_the_seventh_and_eighth_missions",
   "autopilot_wins_the_sixth_mission",
@@ -113,6 +113,7 @@
   "mission_a2_obstacles_move",
   "mission_a2_runs_as_the_original",
   "mission_a6_runs_the_tracks_of_a_caterpillar",
+  "missions_11_and_12_draw_their_views",
   "missions_5_and_6_draw_their_views",
   "missions_7_and_8_draw_their_views",
   "missions_9_and_10_draw_their_views",
@@ -157,6 +158,7 @@
   "the_computer_of_red_star_10_takes_its_posts_and_opens_the_gate",
   "the_computer_of_red_star_7_holds_the_gate_open_and_goes_out",
   "the_computer_of_red_star_9_builds_robots_with_alien_bonuses",
+  "the_computers_of_red_star_11_send_cubes_by_their_switches_to_the_base",
   "the_convoy_of_red_star_4_reaches_the_tunnel",
   "the_defense_bonus_takes_a_fifth_of_the_damage",
   "the_escort_of_red_star_4_walks_on_spider_legs",
@@ -170,6 +172,7 @@
   "the_own_base_is_lost",
   "the_power_booster_adds_three_tenths_of_damage",
   "the_range_booster_reaches_two_cells_further",
+  "the_robots_of_red_star_12_flee_with_the_speed_bonus",
   "the_setup_of_red_star_5_puts_six_buzzers_and_four_fans",
   "the_shield_booster_takes_three_tenths_of_the_damage",
   "the_speed_booster_walks_twice_as_far",
@@ -379,6 +382,22 @@
    1
   ],
   "camera m10-water h 128.000000 p -35.000000 x 1700.000000 y 2500.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m11-computer h 128.000000 p -35.000000 x 3950.000000 y 1100.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m11-start h 128.000000 p -35.000000 x 4100.000000 y 6900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m12-later h 128.000000 p -35.000000 x 3750.000000 y 2850.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m12-start h 128.000000 p -35.000000 x 3900.000000 y 5100.000000 z -1484.333374": [
    1,
    1
   ],
