@@ -458,7 +458,10 @@ void spot_lights(const Scene& scene, int frame, std::vector<Flash>& floor, std::
     const SpotRules& rules = scene.motion->spot;
     // The floor takes the light from a place rounded down to a quarter cell (0x4a4230).
     const auto on_floor = [&](float x, float y, uint32_t colour) {
-        const auto quarter = [](float v) { return static_cast<float>(std::lrint(v) / 50 * 50); };
+        const auto quarter = [](float v) {
+            const long quarters = std::lrint(v) / 50;  // whole ones
+            return static_cast<float>(quarters * 50);
+        };
         floor.push_back({quarter(x), quarter(y), colour});
     };
     // A lamp as far above level 0 as the level of the class says: the heights of the original count downwards.
