@@ -263,7 +263,7 @@ Offen:
 ## Missionsansicht (aus `rr_soft.exe` GOG 1.08 gelesen und am Bild verglichen)
 
 - Die Kamera beginnt nicht bei der ersten Kamera der `.seq`: sie fliegt von der Kartenmitte (Blickrichtung 128, Neigung -45, 1,5-facher Abstand) zur eigenen Basis (`camera_rot_angle`, `camera_view_angle`, `camera_z` aus `adjust.ini`), Schrittweite `camera_move_speed` je Bild, Verlauf als Sinus. Tasten wirken erst danach.
-- Schwenken mit Pfeiltasten oder am Bildrand (5 Pixel), Drehen mit Entf und Bild ab, Zoom mit Einfg und Bild auf, Neigen mit Pos1 und Ende (-35 bis -10). Die Werte stehen in `adjust.ini`.
+- Schwenken mit Pfeiltasten oder am Bildrand (5 Pixel), Drehen mit Entf und Bild ab, Zoom mit Einfg und Bild auf, Neigen mit Pos1 und Ende (-35 bis -10). Die Werte stehen in `adjust.ini`. Enter dreht die Kamera auf die nächste Vierteldrehung (`0x409d10`, 10 Bilder; die Engine nimmt den Flug der Sprünge, 15 Bilder).
 - `.lgd`: vier Sätze zu 0x8c Bytes, eine Hauptbasis je Satz. Byte 0 Zustand (0 keine, 3 mit Strudel), ab 0x0c drei Floats (x, y, z), ab 0x28 die Zahl der Ringe (i32).
 - Strudel: `effect/base/baza_r`, `baza_y`, `baza_g` mit `.msa`, ein Bild des Spiels je Animationsbild (Umlauf 200). Darüber `effect/romb/romb-1` bis `romb-4`, drehen um `cukierek_rotate_speed` je Bild.
 - Beide leuchten: der Texel wird in 16-Bit-Farbe bitweise mit dem Bild verodert, der Tiefenpuffer wird geprüft und nicht geschrieben (`Renderer::draw_glow`, `engine/gfx/glow.hlsl`).

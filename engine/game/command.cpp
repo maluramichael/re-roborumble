@@ -218,6 +218,14 @@ void Mission::input(const Event& event, const std::set<int>& held) {
             return world.decide(win ? Outcome::kWon : Outcome::kLost);
     }
     if (building_) return shop_input(world, event);
+    // Enter turns the camera to the nearest quarter, as after the shake of a blown base (rr_soft.exe 0x409d10).
+    // ponytail: as the jumps of the camera in 15 pictures, the original takes 10.
+    if (event.type == Event::Type::kKey && event.key == re::kVkReturn && !flying()) {
+        from_ = to_ = camera_;
+        to_.heading = static_cast<float>((static_cast<int>(camera_.heading) + 32) / 64 * 64 & 255);
+        flight_ = 0;
+        return;
+    }
     // The tip about the map goes with the next button that goes down.
     if ((event.type == Event::Type::kClick || event.type == Event::Type::kRightClick) && hint_ == 604) hint_ = 0;
     switch (event.type) {

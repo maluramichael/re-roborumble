@@ -257,7 +257,12 @@ struct Autopilot {
     Player& player;
     bool by_map = false;  // the camera jumps over the map display before it scrolls
 
-    rr::Mission& mission() { return *player.game.mission(); }
+    // Without the shake of a blown base (a_blown_base_draws_its_rings has it): the strategies here are tuned to the
+    // frame, and a turned camera changes when and where their clicks land.
+    rr::Mission& mission() {
+        player.game.mission()->hold_still();
+        return *player.game.mission();
+    }
     const rr::World& world() { return *mission().world(); }
 
     std::array<float, 3> on_screen(const rr::Robot& r) {

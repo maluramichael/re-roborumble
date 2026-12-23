@@ -279,9 +279,9 @@ RE_TEST_DATA(a_blown_base_draws_its_rings) {
         check(world.base(1).stages == stage - 1, "stage " + std::to_string(stage) + " blows up");
         check(world.waves().size() == (stage > 1 ? 3u : 4u), "its rings start");
         const std::string name = stage > 1 ? "wave-stage" + std::to_string(stage) : "wave-fall";
-        pair.run({}, 20);
+        pair.run({}, 24);
         pair.shot(name + "-a");
-        pair.run({}, 30);
+        pair.run({}, 26);
         check(red() > calm + 5000, "the rings are red: " + std::to_string(red()) + " after " + std::to_string(calm));
         pair.shot(name + "-b");
         pair.run({}, 200);
@@ -289,6 +289,10 @@ RE_TEST_DATA(a_blown_base_draws_its_rings) {
         check(red() < calm + 5000, "with their light: " + std::to_string(red()));
         if (stage == 3) check(pair.software->camera().heading != heading, "the camera has shaken");
     }
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->input({rr::Event::Type::kKey, 0, 0, 0x0D}, {});
+    pair.run({}, 30);
+    const float quarter = pair.software->camera().heading;
+    check(static_cast<int>(quarter) % 64 == 0, "Enter turns it to a quarter: " + std::to_string(quarter));
 }
 
 // As tools/oracle/scenarios/mission7.txt: the start of missions 7 and 8 and one later view of each.

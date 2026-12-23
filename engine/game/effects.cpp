@@ -294,7 +294,7 @@ void Mission::draw_waves(const View& view) {
 // rr_soft.exe 0x40b7c4: in each of those pictures the heading goes a step one way, the other or stays. It does not come
 // back to where it was.
 void Mission::shake_camera() {
-    if (shake_ <= 0) return;
+    if (shake_ <= 0 || !shakes_) return;
     --shake_;
     const int way = static_cast<int>(noise(++seed_) % 3);
     const int heading = static_cast<int>(camera_.heading) + (way == 0 ? -kShake : way == 1 ? kShake : 0);
