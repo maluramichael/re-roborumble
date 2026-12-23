@@ -1395,23 +1395,30 @@ bool save_after_the_third_mission(const rr::PakSet& paks, rr::Renderer& renderer
     return game.menu().level() == 4;
 }
 
-// ... and mission 4, saved: mission 5 is next.
+// ... and mission 4, saved: mission 5 is next. The fight wins about one start in three: the mine spreaders need no
+// line of sight and now and then mine the carrier of the prototype. A lost try is loaded again, as in mission 15.
 bool save_after_the_fourth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
                                    const std::wstring& shots) {
     if (!save_after_the_third_mission(paks, renderer, folder, shots)) return false;
-    rr::Game game(paks, renderer, folder);
-    Player player{game, renderer, shots};
-    if (!load_and_start(player, 4)) return false;
-    player.shot(L"m4-start");
-    ambush(player);
-    const rr::World& world = *game.mission()->world();
-    std::printf("mission 4: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
-    check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
-    if (world.outcome() != rr::Outcome::kWon) return false;
-    player.shot(L"m4-won");
-    save_won_mission(player, "gh");
-    check(player.says("Verlorene Robos") && game.menu().level() == 5, "the debriefing of the advisor");
-    return game.menu().level() == 5;
+    bool won = false;
+    for (int attempt = 0; attempt < 12 && !won; ++attempt) {
+        rr::Game game(paks, renderer, folder);
+        Player player{game, renderer, shots};
+        if (!load_and_start(player, 4)) return false;
+        player.shot(L"m4-start");
+        for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
+        player.frames(attempt * 37);
+        ambush(player);
+        const rr::World& world = *game.mission()->world();
+        std::printf("mission 4: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+        if (world.outcome() != rr::Outcome::kWon) continue;
+        player.shot(L"m4-won");
+        save_won_mission(player, "gh");
+        check(player.says("Verlorene Robos") && game.menu().level() == 5, "the debriefing of the advisor");
+        won = game.menu().level() == 5;
+    }
+    check(won, "won by fighting within twelve tries, the next mission is up");
+    return won;
 }
 
 // Mission 5: two legs do not get through the water between the bases. A robot walks against the fans over the switch,

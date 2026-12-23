@@ -230,10 +230,10 @@ bool World::reaches(const Robot& from, Tile to) const {
     return false;
 }
 
-// Whether a head sees a robot there (slot 0x3c of the heads, 0x444800). The eraser does not ask at all (0x445d70).
-// ponytail: nor does the mine spreader (0x4443d0), here it still does.
+// Whether a head sees a robot there (slot 0x3c of the heads, 0x444800). The eraser does not ask at all (0x445d70), and
+// the slot of the mine spreader is always true (0x4443d0).
 bool World::sees_robot(const Robot& from, float to_x, float to_y) const {
-    if (from.weapon == kEraser) return true;
+    if (from.weapon == kEraser || from.weapon == kMines) return true;
     if (from.weapon == kHoming) return reaches(from, cell(to_x, to_y));
     return line_free(from, to_x, to_y, 0);
 }

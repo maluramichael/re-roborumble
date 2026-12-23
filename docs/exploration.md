@@ -701,7 +701,7 @@ Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 | Zelle, also Basis | `0x40` (`0x444870`) | `0x419350`: ohne die letzten `can_see_ground_skip` (8) Viertelzellen | Angriffsbefehl (`0x440368` in `0x440260`), Anlaufen (`0x43b0fe`) und Schuss (`0x43c08c`) im Takt des Robos |
 
 - `0x419350` hat nur einen Aufrufer, `0x4448b2` in `0x444870`, und diesen Slot haben **alle** Köpfe. Die zielsuchende Rakete stellt `0x445370` davor: mit Weapon-Bonus sieht sie eine Basis immer, sonst gilt auch für sie die gerade Linie und nicht die Breitensuche.
-- Der Eraser fragt bei Robos gar nicht nach der Sicht (Slot `0x44` ist `0x445d70`), der Minenleger auch nicht (Slot `0x3c` ist `0x4443d0`, immer wahr; in der Engine **nicht nachgebaut**).
+- Der Eraser fragt bei Robos gar nicht nach der Sicht (Slot `0x44` ist `0x445d70`), der Minenleger auch nicht (Slot `0x3c` ist `0x4443d0`, immer wahr). Er vermint also Robos hinter Wänden.
 - Neben den Basen der 16 Missionen von Red Star liegt nichts, was den Unterschied zeigt (Umkreis von 4 Zellen um jede stehende Basis durchgerechnet). Der Test `every_head_shoots_at_a_base_past_a_wall_beside_it` stellt deshalb selbst ein Hindernis hin.
 
 **Zielen und Schießen.** Ohne Angriffsbefehl wird alle 30 Takte das nächste sichtbare Ziel gewählt. Der Kopf dreht sich mit seiner `TurnSpeed` (Vorgabe 10) und schießt, wenn er weniger als `targetting_tollerancy` (3) daneben zeigt, geladen ist und das Ziel in Reichweite sieht. 10 Takte nach dem Nachladen dreht er zurück.

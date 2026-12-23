@@ -107,6 +107,25 @@ RE_TEST_DATA(the_fan_switch_glows) {
     check(fading > 3 && fading < 100, "gone after " + std::to_string(fading) + " ticks");
 }
 
+// rr_soft.exe 0x4443d0: the mine spreader needs no look at a robot. A chain gun in the same place does not fire.
+// Its head reaches 399, so only the range booster takes it past a wall with a cell on each side.
+RE_TEST_DATA(a_mine_spreader_mines_a_robot_behind_a_wall) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const int weapon : {3, 0}) {
+        rr::World world(paks, 0, 2);
+        const rr::Tile base = world.base(1).at;  // open ground, four cells to each side
+        const auto cell = [&](int away) { return rr::Tile{base.x + away, base.y - away}; };
+        // World hands its map out to be read only, but this one is not const.
+        const_cast<rr::Grid&>(world.grid()).at(cell(2)) |= rr::kTaken;
+        const size_t robot = world.place(0, weapon, 0, cell(3), rr::kRangeBooster);
+        const size_t victim = world.place(1, 0, 0, cell(1));
+        ticks_until(world, 100, [&] { return world.robots()[victim].mine > 0; });
+        check((world.robots()[victim].mine > 0) == (weapon == 3), "weapon " + std::to_string(weapon));
+        check(weapon == 3 || world.shots_fired(0) == 0, "the chain gun has no line");
+        check(!world.robots()[robot].dead, "the shooter lives");
+    }
+}
+
 // rr_soft.exe 0x4a96b1: the gate hurts as a shot does (0x43faf0), which a folded cube and the alien chassis ignore.
 RE_TEST_DATA(a_closing_gate_spares_a_folded_cube_and_the_alien_chassis) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
