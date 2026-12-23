@@ -259,7 +259,8 @@ RE_TEST_DATA(mission_5_draws_a_discharge_and_a_thrown_robot) {
         if (!hopped && world.robots()[victim].lift > 10) pair.shot("magnet-thrown"), hopped = true;
         if (!zapped && discharging()) {
             pair.run({}, 4);
-            check(pink() > calm + 100, "the ribbon is pink: " + std::to_string(pink()) + " after " + std::to_string(calm));
+            check(pink() > calm + 100,
+                  "the ribbon is pink: " + std::to_string(pink()) + " after " + std::to_string(calm));
             pair.shot("buzzer");
             zapped = true;
         }

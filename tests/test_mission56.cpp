@@ -141,8 +141,8 @@ RE_TEST_DATA(a_magnet_throws_what_it_hits) {
     }
 }
 
-// The heights of rr_soft.exe 1.08 on the oracle (scenarios/magneton.txt): the robot's own tick puts it back on its stance
-// before every step of the throw, which adds the climb to that, so it sinks in a line and hops three times.
+// The heights of rr_soft.exe 1.08 on the oracle (scenarios/magneton.txt): the robot's own tick puts it back on its
+// stance before every step of the throw, which adds the climb to that, so it sinks in a line and hops three times.
 RE_TEST_DATA(a_thrown_robot_hops_and_spins_as_in_the_original) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 1);
@@ -152,7 +152,8 @@ RE_TEST_DATA(a_thrown_robot_hops_and_spins_as_in_the_original) {
         for (int x = 3; at.x < 0 && x < grid.width - 10; ++x) {
             bool fits = true;
             for (int i = 0; i < 9; ++i)
-                fits &= grid.free({x + i, y}, rr::legs_mask(0)) && world.depth((x + i) * 200 + 100.0f, y * 200 + 100.0f) == 0;
+                fits &= grid.free({x + i, y}, rr::legs_mask(0)) &&
+                        world.depth((x + i) * 200 + 100.0f, y * 200 + 100.0f) == 0;
             for (const rr::Robot& r : world.robots()) fits &= std::abs(tile_of(r).y - y) >= 12;
             for (int p = 0; p < 2; ++p) fits &= std::abs(world.base(p).at.y - y) >= 8;
             if (fits) at = {x, y};

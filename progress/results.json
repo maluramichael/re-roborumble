@@ -23,6 +23,7 @@
   "a_scaled_object_matrix_is_inverted",
   "a_standing_robot_steps_aside_and_comes_back",
   "a_teleporter_goes_after_90_ticks_and_is_done_after_180",
+  "a_thrown_robot_hops_and_spins_as_in_the_original",
   "a_tunnel_of_red_star_8_is_walked_through_between_its_walls",
   "a_turned_obstacle_lies_left_of_or_above_its_cell",
   "an_enemy_in_range_attacks_and_its_hit_bursts",
@@ -90,6 +91,7 @@
   "mission_3_holds_the_player_to_one_kind_of_robot",
   "mission_4_draws_a_mine",
   "mission_4_draws_its_gates",
+  "mission_5_draws_a_discharge_and_a_thrown_robot",
   "mission_8_draws_oil",
   "mission_a11_draws_the_cube_unfolding",
   "mission_a1_acid_waves",
@@ -290,6 +292,10 @@
    1,
    1
   ],
+  "camera buzzer h 128.000000 p -35.000000 x 5200.000000 y 5800.000000 z -1484.333374": [
+   1,
+   1
+  ],
   "camera cube-0 h 128.000000 p -35.000000 x 4100.000000 y 6491.666504 z -1484.333374": [
    1,
    1
@@ -475,6 +481,10 @@
    1
   ],
   "camera m9-start h 128.000000 p -35.000000 x 3500.000000 y 3700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera magnet-thrown h 128.000000 p -35.000000 x 5200.000000 y 5800.000000 z -1484.333374": [
    1,
    1
   ],
