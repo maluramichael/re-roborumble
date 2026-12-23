@@ -138,6 +138,37 @@ RE_TEST_DATA(a_base_is_shot_through_its_stages) {
     check(rr::make_report(world, {}, 2, 100).energy == 3, "the report has the stage of the own base");
 }
 
+// Every hit on a base bursts where the shot lands (rr_soft.exe 0x41e34d), at the height of the shot; laying a mine on
+// it does not.
+RE_TEST_DATA(a_hit_on_a_base_bursts) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    constexpr int kMines = 3;
+    for (const int weapon : {0, 1, 8, kMines}) {
+        rr::World world(paks, 0, 2);
+        const rr::Tile base = world.base(1).at;
+        const std::vector<size_t> squad = gather(world, 0, weapon, base, 4);
+        for (const size_t i : squad) world.move(i, {base.x + 1, base.y});
+        int bursts = 0, hits = 0;
+        for (int t = 0; t < 2000 && hits == 0 && world.base(1).mine == 0; ++t) {
+            world.tick();
+            hits += world.base(1).hit == world.ticks();
+            for (const rr::Blast& b : world.blasts()) {
+                if (!b.base) continue;
+                ++bursts;
+                const float x = b.x - (base.x * 200 + 100), y = b.y - (base.y * 200 + 100);
+                check(x * x + y * y < 220 * 220, "the burst is on the base");
+                // A rocket or bolt carries its shooter for the height; the chain gun hits the ground.
+                check((b.robot != rr::Blast::kNobody) == (weapon != 0),
+                      "who it is of, weapon " + std::to_string(weapon));
+            }
+        }
+        if (weapon == kMines)
+            check(world.base(1).mine > 0 && bursts == 0, "a mine is laid without a burst");
+        else
+            check(hits == 1 && bursts > 0, "the hit bursts, weapon " + std::to_string(weapon));
+    }
+}
+
 // The other way round: the computer's chain guns on the own base, which has one stage in mission 6.
 RE_TEST_DATA(the_own_base_is_lost) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));

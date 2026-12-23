@@ -665,7 +665,7 @@ void World::home_in(Shot& shot) {
         shot.x += shot.dx;
         shot.y += shot.dy;
         if (shot.x < 0 || shot.y < 0 || !grid_.inside(cell(shot.x, shot.y)) ||
-            hit_base(shot.x, shot.y, shot.player, shot.power * 8 / 10)) {
+            hit_base(shot.x, shot.y, shot.player, shot.power * 8 / 10, shot.from)) {
             shot.left = -1;
             return;
         }
@@ -717,7 +717,7 @@ void World::fly() {
                 shot.left = -1;
                 continue;
             }
-            hit_base(shot.x, shot.y, shot.player, kInfectBaseDamage);
+            hit_base(shot.x, shot.y, shot.player, kInfectBaseDamage, shot.from);
             const int hit = nearest();
             if (hit >= 0 && square(shot.x, shot.y, robots_[hit].x, robots_[hit].y) < kInfectHit * kInfectHit) {
                 robots_[hit].infected = shot.side;
@@ -728,7 +728,7 @@ void World::fly() {
         }
         // A beam of the boosted laser stands still and hurts what is there every few ticks (0x490c60).
         if (shot.beam) {
-            if (++shot.age % beam_every_ == 0 && !hit_base(shot.x, shot.y, shot.player, shot.power)) {
+            if (++shot.age % beam_every_ == 0 && !hit_base(shot.x, shot.y, shot.player, shot.power, shot.from)) {
                 const int hit = nearest();
                 if (hit >= 0) hurt(hit, shot.power, shot.from);
             }
@@ -771,7 +771,7 @@ void World::fly() {
             if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) shot.left = -1;
             if (shot.left < 0) break;
             // A shot that comes near a base of another player hits it (rr_soft.exe 0x488e70).
-            if (hit_base(shot.x, shot.y, shot.player, shot.power)) {
+            if (hit_base(shot.x, shot.y, shot.player, shot.power, shot.from)) {
                 shot.left = -1;
                 break;
             }
@@ -856,7 +856,7 @@ void World::whirl(Shot& shot) {
             return;
         }
     }
-    if (hit_base(shot.x, shot.y, shot.player, shot.power)) {
+    if (hit_base(shot.x, shot.y, shot.player, shot.power, shot.from)) {
         let_go();
         shot.left = -1;
         return;
@@ -955,14 +955,19 @@ int World::treasury(int player) const {
 }
 
 // rr_soft.exe 0x41e23c: the base of another player within main_base_radius loses base_damage percent of the power. A
-// stage that has less left than that blows up.
-bool World::hit_base(float x, float y, int by, int power) {
+// stage that has less left than that blows up. Every hit bursts where it lands, but for the beam of a force field.
+bool World::hit_base(float x, float y, int by, int power, size_t from, bool field) {
     for (int i = 0; i < kPlayers; ++i) {
         MainBase& b = bases_[i];
         const float radius = static_cast<float>(base_radius_);
         if (i == by || !b.standing || square(x, y, b.at.x * kCell + 100, b.at.y * kCell + 100) >= radius * radius)
             continue;
         b.hit = ticks_;
+        if (field)
+            blasts_.push_back(
+                {b.at.x * kCell + 100, b.at.y * kCell + 100, Blast::kNobody, false, false, false, true, true});
+        else
+            blasts_.push_back({x, y, from, false, false, false, true});
         b.energy -= damage_ * power / 100;
         if (b.energy < 0) blow(i);
         return true;

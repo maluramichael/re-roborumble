@@ -194,13 +194,17 @@ struct Shot {
 // Where a projectile of the eraser is after flying `flown` world units.
 std::array<float, 2> eraser_at(const Shot& shot, float flown);
 
-// What a tick has to show and nothing else keeps: a rocket that burst, a shot that hit or a robot that was destroyed.
+// What a tick has to show and nothing else keeps: a rocket that burst, a shot that hit, a base that was hit or a robot
+// that was destroyed.
 struct Blast {
+    static constexpr size_t kNobody = static_cast<size_t>(-1);
     float x, y;
-    size_t robot;  // the destroyed one, the one hit, or the one that fired the shot
+    size_t robot;  // the destroyed one, the one hit, or the one that fired the shot; kNobody: a base hit without one
     bool death;
-    bool hit = false;  // a bolt, pulse or projectile of the eraser on a robot; a rocket bursts where it ends
-    bool ill = false;  // a projectile of the infector made it ill
+    bool hit = false;    // a bolt, pulse or projectile of the eraser on a robot; a rocket bursts where it ends
+    bool ill = false;    // a projectile of the infector made it ill
+    bool base = false;   // on a main base: at the height of the shot, without one on the ground
+    bool field = false;  // the beam of a force field on a base: only now and then a fire ball, about the base
 };
 
 // A robot on an alien bonus, taking it. The intelligence bonus stays where it lies and is taken again every tick.
@@ -429,7 +433,8 @@ private:
     void shoot(int robot, float x, float y, int victim);
     bool launch_homing(int robot, float x, float y, int victim);
     void home_in(Shot& shot);
-    bool hit_base(float x, float y, int by, int power);
+    // `from` is the robot whose projectile it is, for the height of the fire ball.
+    bool hit_base(float x, float y, int by, int power, size_t from = Blast::kNobody, bool field = false);
     void blow(int player);
     void surge();
     void fly();

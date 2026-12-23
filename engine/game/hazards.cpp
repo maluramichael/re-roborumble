@@ -311,7 +311,8 @@ void World::burn_fields() {
                     there = -1;  // only its step reaches here
             }
             last = there;
-            if (!based) based = hit_base(x * 50.0f + 25, y * 50.0f + 25, a.player, field_base_damage_);
+            if (!based)
+                based = hit_base(x * 50.0f + 25, y * 50.0f + 25, a.player, field_base_damage_, Blast::kNobody, true);
         });
     }
 }
