@@ -6,6 +6,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 
@@ -31,6 +32,9 @@ constexpr int kSettle = 10;              // after_shot_return_time
 constexpr float kHit = 150;              // a shot hits a robot of another player this close
 constexpr float kRocketSide = 70;        // guided_rocket_spread
 constexpr int kSwingTicks = 16;          // a turn of the swing of a rocket
+constexpr int kSplitTicks = 10;          // with the weapon bonus, until a rocket splits (0x47c080)
+constexpr float kSplitRange = 1000;      // how far ahead the target of a rocket split off lies (0xe51224)
+constexpr float kPastTarget = 1.1f;      // rockets and bolts fly past their target by a tenth
 constexpr float kLaserAhead = 200;       // laser_displacement
 constexpr float kLaserSide = 60;         // laser_spread
 constexpr int kLaserDelay[2] = {2, 15};  // laser_delay1, laser_delay2
@@ -535,14 +539,18 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
                   y,
                   ammo.speed * ahead,
                   ammo.speed * across,
-                  1.1f * std::sqrt(square(x, y, to_x, to_y)),
+                  kPastTarget * std::sqrt(square(x, y, to_x, to_y)),
                   laser ? kLaserSteps : 1,
                   laser ? kLaserDelay[i] : 0,
                   laser,
                   0,
                   self,
                   r.weapon};
-        if (!laser) shot.side = i ? 1 : -1;
+        if (!laser) {
+            shot.side = i ? 1 : -1;
+            shot.heading = facing;
+            shot.split = armed ? kSplitTicks : 0;
+        }
         shots_.push_back(std::move(shot));
     }
 }
@@ -569,7 +577,26 @@ void World::home_in(Shot& shot) {
     if (shot.next < 0 && ++shot.past > kHomingPast) shot.left = -1;
 }
 
+// rr_soft.exe 0x47cac4: two more rockets from (x, y), turned by 15 to 46 of 256 to either side of the first, which
+// flies on. They do not swing, nor split again as long as super_booster of adjust.ini is 0. One whose target lies left
+// of or above the map is left out, its random number is drawn all the same.
+void World::split(Shot& shot, float x, float y, std::vector<Shot>& parts) {
+    shot.split = 0;
+    for (const int side : {1, -1}) {
+        const int heading = (shot.heading + side * (draw(32) + 15)) & 255;
+        const double angle = heading * kHalfTurn / 128;
+        const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
+        if (x + kSplitRange * ahead < 0 || y + kSplitRange * across < 0) continue;
+        const float speed = static_cast<float>(rocket_.speed);
+        Shot part{shot.player, shot.power, x,     y, speed * ahead, speed * across, kPastTarget * kSplitRange,
+                  1,           0,          false, 0, shot.from,     shot.weapon};
+        part.heading = heading;
+        parts.push_back(std::move(part));
+    }
+}
+
 void World::fly() {
+    std::vector<Shot> parts;  // of the rockets that split: they fly from the next tick on
     for (size_t s = 0; s < shots_.size(); ++s) {
         Shot& shot = shots_[s];
         if (shot.delay > 0) {
@@ -629,13 +656,17 @@ void World::fly() {
                 shot.x += shot.dx;
                 shot.y += shot.dy;
                 // The two rockets swing against each other for one turn, then fly straight (rr_soft.exe 0x47c930);
-                // the hits below are tested where they are. The last step, past the range, does not swing.
-                if (shot.weapon == kRockets && shot.age < kSwingTicks && shot.left >= 0) {
+                // the hits below are tested where they are. On the last step, past the range, it bursts before the
+                // swing, but still splits after it.
+                float x = shot.x, y = shot.y;
+                if (shot.weapon == kRockets && shot.age < kSwingTicks) {
                     const double turn = shot.age * kHalfTurn * 2 / kSwingTicks;
                     const float off = swing_ * static_cast<float>(shot.side) / step;
-                    shot.x -= off * shot.dy * static_cast<float>(std::cos(turn));
-                    shot.y += off * shot.dx * static_cast<float>(std::sin(turn));
+                    x -= off * shot.dy * static_cast<float>(std::cos(turn));
+                    y += off * shot.dx * static_cast<float>(std::sin(turn));
                 }
+                if (shot.left >= 0) shot.x = x, shot.y = y;
+                if (shot.split > 0 && --shot.split == 0) split(shot, x, y, parts);
             }
             const Tile at = cell(shot.x, shot.y);
             if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) shot.left = -1;
@@ -650,6 +681,8 @@ void World::fly() {
             const bool pulse = shot.weapon == kPulse;
             if (hit >= 0 && !(pulse && hit == shot.through)) {
                 hurt(hit, shot.power, shot.from);
+                // A rocket that has not split yet does so on the robot it hits (0x47bf50).
+                if (shot.split > 0) split(shot, shot.x, shot.y, parts);
                 // What hits a robot bursts on it (0x489fa0); a rocket does so where it ends, below.
                 if (shot.walls || shot.weapon == kEraser)
                     blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
@@ -668,6 +701,7 @@ void World::fly() {
         ++shot.age;
     }
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.left < 0; }), shots_.end());
+    std::move(parts.begin(), parts.end(), std::back_inserter(shots_));
 }
 
 void World::hurt(int robot, int power, size_t by, bool mined) {

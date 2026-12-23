@@ -206,9 +206,10 @@ void trace_rockets() {
         const bool guided = type == 0x0052f660, trailed = type == 0x0052f6c0 || type == 0x0052f6f0;
         if (!guided && !trailed) continue;
         const char* ammo = guided ? peek<const char*>(r + 0x58) : reinterpret_cast<const char*>(0x00b9abc8);
-        say("rocket %p %s x %.3f y %.3f z %.3f speed %.3f fp %d hs %.3f owner %p", r, guided ? "guided" : "trailed",
-            peek<float>(r + 0x18), peek<float>(r + 0x1c), peek<float>(r + 0x20), peek<float>(r + 0x50), peek<int>(ammo),
-            peek<float>(ammo + 4), peek<const char*>(r + 0x68));
+        say("rocket %p %s x %.3f y %.3f z %.3f speed %.3f fp %d hs %.3f owner %p heading %d side %g split %d", r,
+            guided ? "guided" : "trailed", peek<float>(r + 0x18), peek<float>(r + 0x1c), peek<float>(r + 0x20),
+            peek<float>(r + 0x50), peek<int>(ammo), peek<float>(ammo + 4), peek<const char*>(r + 0x68),
+            peek<int>(r + 0x28) & 255, static_cast<double>(peek<float>(r + 0x7c)), peek<int>(r + 0x84));
     }
 }
 

@@ -174,6 +174,8 @@ struct Shot {
     // ticks until it spills.
     float z = 0, vz = 0;
     int rest = -1;
+    // A rocket fired with the weapon bonus: the ticks until two more leave it, 0 once they have or without the bonus.
+    int split = 0;
 };
 
 // Where a projectile of the eraser is after flying `flown` world units.
@@ -357,6 +359,7 @@ private:
     bool hit_base(float x, float y, int by, int power);
     void blow(int player);
     void surge();
+    void split(Shot& shot, float x, float y, std::vector<Shot>& parts);
     void fly();
     void hurt(int robot, int power, size_t by, bool mined = false);
     bool mine_base(float x, float y, int by);

@@ -121,6 +121,62 @@ RE_TEST_DATA(the_weapon_bonus_changes_what_a_head_fires) {
     }
 }
 
+// Read from rr_soft.exe GOG 1.08 (0x47c080, 0x47cac4), not yet measured on the oracle.
+RE_TEST_DATA(rockets_split_with_the_weapon_bonus) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const auto turned = [](const rr::Shot& shot) {
+        return std::lround(std::atan2(shot.dy, shot.dx) * 128 / 3.14159265);
+    };
+    for (const bool armed : {false, true}) {
+        rr::World world(paks, 0, 1);
+        // Along the open column of rockets_swing_as_in_the_original, towards +y; head 14 never fires.
+        if (armed) world.drop_bonus(rr::kWeaponBonus, {12, 8});
+        world.place(0, 1, 0, {12, 8}, rr::kRangeBooster);
+        world.place(1, 14, 0, {12, 15});
+        for (int t = 0; world.shots().empty() && t < 600; ++t) world.tick();
+        ticks(world, 8);  // the tick that fired them has flown them once already
+        check(world.shots().size() == 2, "two rockets for nine ticks");
+        world.tick();
+        if (!armed) {
+            check(world.shots().size() == 2, "without the bonus they stay two");
+            continue;
+        }
+        check(world.shots().size() == 6, "four more with the tenth, " + std::to_string(world.shots().size()));
+        const std::vector<rr::Shot> then = world.shots();
+        for (size_t i = 2; i < then.size(); ++i) {
+            const rr::Shot& parent = then[(i - 2) / 2];
+            check(then[i].x == parent.x && then[i].y == parent.y, "from where the first one is");
+            const long off = (turned(then[i]) - turned(parent)) * (i % 2 == 0 ? 1 : -1);
+            check(off >= 15 && off <= 46, "turned by " + std::to_string(off));
+            check(then[i].side == 0 && then[i].split == 0 && then[i].power == parent.power, "no swing, no split");
+        }
+        world.tick();
+        check(world.shots().size() >= 6, "no more of them");
+        for (size_t i = 0; i < world.shots().size(); ++i) {
+            const rr::Shot& shot = world.shots()[i];
+            if (shot.side != 0) continue;
+            bool straight = false;
+            for (size_t k = 2; k < then.size(); ++k)
+                straight |= std::hypot(shot.x - then[k].x - then[k].dx, shot.y - then[k].y - then[k].dy) < 0.01f;
+            check(straight && std::fabs(std::hypot(shot.dx, shot.dy) - 70) < 0.01f, "straight on, 70 a tick");
+        }
+    }
+}
+
+RE_TEST_DATA(a_rocket_splits_on_the_robot_it_hits) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    world.drop_bonus(rr::kWeaponBonus, {12, 8});
+    world.place(0, 1, 0, {12, 8});
+    const size_t target = world.place(1, 14, 0, {12, 10});
+    for (int t = 0; world.shots().empty() && t < 600; ++t) world.tick();
+    for (int t = 0; lost(world, target) == 0 && t < 9; ++t) world.tick();
+    check(lost(world, target) > 0, "hit before the tenth tick");
+    size_t parts = 0;
+    for (const rr::Shot& shot : world.shots()) parts += shot.side == 0;
+    check(parts == 2 || parts == 4, "two for each that hit, " + std::to_string(parts));
+}
+
 RE_TEST_DATA(an_eraser_hits_what_walks_or_stands_beside_it) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     {
