@@ -60,6 +60,7 @@ Eine Anweisung je Zeile, `#` leitet einen Kommentar ein.
 | `trace` | ab jetzt jeden Robo in `game.log` schreiben, sobald er sich ändert: Ort, Blickrichtung (0 bis 255), nächster Wegpunkt, ausgewählt, Animationsbild der Beine, Höhe (z, nach unten), Zähler der Würfel-Verwandlung, Trefferpunkte; dazu jede fliegende Rakete je Bild: Ort (z nach oben), Tempo, Feuerkraft, Schütze |
 | `peek adresse n` | n Wörter des Spielspeichers ab der Adresse (hex) in `game.log` schreiben, als hex und als Float; `a*b` folgt dem Zeiger bei a und addiert b (`ac3c00*30*70`) |
 | `poke adresse wert` | ein Wort (dezimal) an die Adresse (wie bei `peek`) schreiben, für Proben, die keine Mission hergibt, etwa mehr Geld (`scenarios/limit.txt`) |
+| `copy von nach` | ein Wort von einer Adresse an eine andere kopieren (beide wie bei `peek`), etwa einen Zeiger (`scenarios/cube.txt`) |
 | `tris` | jedes Dreieck des nächsten Bildes mit Ecken und Texturkoordinaten in `game.log` schreiben (hängt sich dazu im Speicher in `rr_soft.exe` 0x4c1060 ein) |
 | `quit` | Spiel beenden |
 
@@ -116,6 +117,8 @@ Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle
 **Roboter im Bild (`scenarios/robots.txt`):** baut den ersten Robo, schickt ihn zweimal los und springt mit Rechtsklick auf die kleine Karte zu den Gegnern (Kamera danach bei 2900, 6052). Die Bilder vergleicht `exploration.md`, Abschnitt „Roboter im Bild“.
 
 **Auswählen und befehlen (`scenarios/select.txt`):** baut den ersten Robo, wählt ihn aus, schickt ihn los, zieht einen kurzen und einen langen Rahmen, speichert Gruppe 1 und ruft sie auf. Drücken und Loslassen sind dort getrennt (`ldown`, `lup`). Die Bilder vergleicht `exploration.md`, Abschnitt „Auswählen und befehlen“.
+
+**Würfel (`scenarios/cube.txt`):** A1 baut kein Würfel-Chassis, das Szenario biegt vorher mit `copy` den Beintyp 0 auf den des Würfels um. Die Spalte `morph` von `trace` ist der Zähler der Verwandlung. Ergebnis in `exploration.md`, Abschnitt „Würfel-Chassis“.
 
 **Absturz (beobachtet, Ursache unbekannt):** Ein Lauf mit einem anderen zweiten Ziel endete beide Male um Bild 7100 mit `0xC0000005`, mit und ohne `trace`. `scenarios/walk.txt` läuft durch.
 

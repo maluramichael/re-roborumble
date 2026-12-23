@@ -119,6 +119,7 @@ private:
         // Per frame a triangle list for every material, about the origin of the model.
         std::vector<std::vector<std::vector<Scene::Point>>> frames;
         std::vector<float> top;               // per frame the height of the highest vertex of the .msh
+        std::vector<float> lowest;            // per frame what stands it on the height it is drawn at
         std::vector<Scene::Batch> batches;    // one per material
         std::vector<std::vector<int>> owner;  // per material the object of the mesh each triangle belongs to
         uint32_t last = 0;                    // the material of the last face of the mesh
@@ -168,12 +169,16 @@ private:
     Animated load_animated(const PakSet& paks, const std::string& model, const std::string& animation, float scale,
                            int level) const;
     Part load_part(const PakSet& paks, const std::vector<uint8_t>& reflux, const std::string& section) const;
+    Part load_part(const PakSet& paks, const std::string& model, const std::string& animation, float scale) const;
+    // What stands for the legs of a robot and which of its pictures: those of an opening cube are a model of their own.
+    std::pair<Part*, int> legs_of(const Robot& robot);
     void load_commands(const PakSet& paks);
     // Where the weapon of the robot sits in this picture of its walk, and that picture.
     std::pair<int, float> pose(const Robot& robot) const;
     // One frame of the model, turned about its origin and put at (x, y, z).
     void put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
-             const Camera& camera, const View& view, bool shaded = false, std::vector<Scene::Batch>* skin = nullptr);
+             const Camera& camera, const View& view, bool shaded = false, std::vector<Scene::Batch>* skin = nullptr,
+             float size = 1);
     // The light of the ground at a point, scaled and raised.
     uint32_t light_at(float x, float y, float mult, float add) const;
     uint32_t robot_light(float x, float y) const;
@@ -243,6 +248,7 @@ private:
     std::vector<Animated> rings_, diamonds_;
     std::optional<World> world_;
     std::map<int, Part> weapons_, legs_;  // by their number in reflux.ini
+    Part cube_;                           // robots/cube.msh, what a cube unfolds to
     float light_mult_ = 0, ambient_ = 0;  // of the robots
     int ticks_due_ = 0;                   // eighths of a tick
 

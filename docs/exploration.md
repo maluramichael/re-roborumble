@@ -486,7 +486,7 @@ Abweichungen der Engine: Wird ein Känguru oder Teleporter mitten im Schritt ges
 
 Umgesetzt in `engine/game/mission.cpp`.
 
-**Aufbau (belegt am Bild).** Die Beine stehen am Ort des Robos, die Waffe (erstes Animationsbild) sitzt auf der ersten höchsten Ecke der `.msh` der Beine, so wie das jeweilige Animationsbild sie bewegt, dazu `PivotZ` beider Teile. Wie bei den Strudeln werden x und y vertauscht und jedes Modell auf seinen tiefsten Punkt gestellt, dann dreht es um (Blickrichtung + 128) * 2 pi / 256. Die Farbe des Spielers steckt in den Texturen der Teile (eigene rot, Gegner grün). `LoadScale`, `PivotZ`, `ShopLoopBegin` und `ShopLoopEnd` kommen aus `reflux.ini`.
+**Aufbau (belegt am Bild).** Die Beine stehen am Ort des Robos, die Waffe (erstes Animationsbild) sitzt auf der ersten höchsten Ecke der `.msh` der Beine, so wie das jeweilige Animationsbild sie bewegt, dazu `PivotZ` beider Teile. Die Matrix eines Objekts in der `.msh` ist seine Lage im Editor, ein Eckpunkt geht durch ihre Umkehrung in das Objekt: je Zeile durch das Quadrat ihrer Länge. Länger als 1 sind Zeilen bei den 4 Beinen (bis 1,68) und beim Boden des Würfels (0,81); die Engine hatte bis ROB-5498 mit der Länge malgenommen und die 4 Beine zu hoch gezeichnet (am Orakel belegt). Wie bei den Strudeln werden x und y vertauscht und jedes Modell auf seinen tiefsten Punkt gestellt, dann dreht es um (Blickrichtung + 128) * 2 pi / 256. Die Farbe des Spielers steckt in den Texturen der Teile (eigene rot, Gegner grün). `LoadScale`, `PivotZ`, `ShopLoopBegin` und `ShopLoopEnd` kommen aus `reflux.ini`.
 
 **Höhe (belegt am Speicher).** Alle Robos von A1 haben z = -10, das z der Exe zeigt nach unten: sie stehen 10 über dem Boden. Ohne diese 10 lag das Bild um 4 Pixel daneben.
 
@@ -503,7 +503,7 @@ Umgesetzt in `engine/game/mission.cpp`.
 | 64 bis 95 | nur noch diese zweite Lage, `a = 760 - 8t` |
 | ab 96 | der Robo, wie ihn der Boden beleuchtet |
 
-Ein eigenes Modell gibt es dabei nicht. Der Zähler bei Robo+0x3a5 (0 bis 30) gehört zum Würfel-Chassis (Legs_Cube, `robots/cube.msh` mit `cube_ex.msa`) und zählt dessen Verwandlung, die Engine zeigt sie noch nicht. Abgewandte Flächen gibt das Original nicht an den Rasterizer, geprüft mit der Flächennormale gegen eine Blickrichtung je Modell. Bei deckendem Zeichnen fällt das nicht auf, beim Verodern schon, deshalb sortiert die Engine sie für diesen Effekt aus.
+Ein eigenes Modell gibt es dabei nicht. Der Zähler bei Robo+0x3a5 gehört zum Würfel-Chassis (siehe „Würfel-Chassis“). Abgewandte Flächen gibt das Original nicht an den Rasterizer, geprüft mit der Flächennormale gegen eine Blickrichtung je Modell. Bei deckendem Zeichnen fällt das nicht auf, beim Verodern schon, deshalb sortiert die Engine sie für diesen Effekt aus.
 
 **Vergleich Erscheinen** (`scenarios/appear.txt` gegen `appear-1` bis `appear-4` aus `tests/test_mission.cpp`, Ausschnitt 88 x 118 um den Robo): Ort, Umriss, Farben und Verlauf stimmen. Bei 213 ms weichen die Pixel im Mittel um 13 von 255 ab (vor ROB-5436, mit gespiegeltem v, um 21). Ohne Versatz und Farbstich; 293, 480 und 720 ms sind seither nicht neu gemessen. Die große Zahl kommt aus der Texelwahl (siehe „Missionsansicht“): beim Verodern mehrerer Lagen ändert jeder andere Texel Bits. Weitere Unterschiede: die Engine zählt in Spieltakten zu 27 ms statt je Bild in Schritten von 8 ms, und die Startrobos aus `.ir` erscheinen ohne den Effekt (die Exe unterscheidet hier nicht, ob man ihn beim Laden je sieht, ist nicht gemessen).
 
@@ -513,6 +513,31 @@ Unterschiede:
 
 - Die Höhe ist fest 10. Ob sie im Wasser dem Boden folgt, ist nicht gemessen.
 - Einzelne Texel weichen ab wie im übrigen Bild (ganzzahlige u und v der Modelle, siehe „Missionsansicht“).
+
+## Würfel-Chassis (Legs_Cube, ROB-5498)
+
+`Legs15` (Typ `0xd7`, `Class=Legs_Cube`, `PartFile=cube02`) rollt als Würfel und klappt im Stehen auf. Gebaut in `world.cpp` (`World::transform`, `walk`, `mark`), `combat.cpp` und `mission.cpp`. Keine Mission der Roten baut ihn, gebraucht wird er erst ab Mission 11.
+
+Belegt (aus `rr_soft.exe` GOG 1.08 gelesen, Zeiten und Bilder am Orakel gemessen):
+
+- **Zähler** bei Robo+0x3a5: 30 gefaltet, 0 offen. Ein neuer Robo beginnt bei 30 (`0x439b2d`).
+- **Auslöser** (`0x44c790`, je Takt): Hat der Robo einen Weg (Wegindex bei Beine+0x6c nicht -1), ist das Ziel 30, sonst 0, und der Zähler geht je Takt um 1 darauf zu. Mit dem Aufklappen beginnt er nur, wenn die vier Zellen oben, unten, links und rechts frei sind. Am Basisrand von A1 bleibt er deshalb gefaltet. Während er erscheint, tut ein Robo nichts.
+- **Zellen** (`0x44cce0`, `0x44cac0`): Solange der Zähler nicht 30 ist, belegt er auch die vier Nachbarzellen.
+- **Rollen** (`0x44c990`, `0x44c5e0`): erst bei Zähler 30. Je Zelle 30 Takte gleichmäßig von Mitte zu Mitte, ohne `WalkSpeed` und `TurnSpeed`, danach liegt er `initial_cubek_timeout` = 90 Takte. Das Beinbild ist der Takt des Rollens. Am Ende wirbelt Staub auf (`0x4f4cb0`).
+- **Blickrichtung**: Der Schritt setzt sie sofort, aber von -y aus gezählt (N 0, O 64, S 128, W 192, jede Schräge `0x21`), während Läufer von +x aus zählen. Der Kopf eines Würfels steht deshalb eine Vierteldrehung neben der Rollrichtung.
+- **Feuer** (`0x444690`): nur bei Zähler 0.
+- **Als Ziel** (`0x444a00`): Die Köpfe suchen sich keinen Würfel aus, dessen Zähler nicht 0 ist. Die Frage „darf angreifen“ (`0x4453f0`) prüft den Zähler nicht.
+- **Schaden** (`0x43faf0`): Bei Zähler 30 nimmt er von Schüssen, Wellen der Basen, Öl, Säure und Geworfenem nichts. Nur die eigene Mine (`0x43fe20`, 10000000) trifft ihn.
+- **Bild** (`0x43d946` bis `0x43e53c`): Bei Zähler 0 bis 29 sind die Beine `robots/cube.msh` mit dem Bild `29 - Zähler` aus `cube_ex.msa` (`LoadScale` 0,78 wie das Chassis), bei 30 das Modell `cube02`. Die Waffe fehlt bei 30, sonst ist sie um den Ursprung ihres Modells auf `1 - Zähler / 30` verkleinert (`0x42bf50`) und sitzt auf der Höhe des Robos, nicht auf den Beinen.
+
+**Vergleich** (`scenarios/cube.txt`, A1 mit umgebogenem Beintyp; Engine mit einer vorübergehenden Änderung in A1 an derselben Stelle und mit derselben Kamera): Zeiten (30 Takte zum Falten und Klappen, 30 je Zelle, 90 Ruhe, Aufklappen ab dem Takt der Ankunft) wie im Original. Umriss, Lage und Waffe des offenen und halb offenen Würfels liegen übereinander. Beide Renderer liefern dieselben Bilder (`mission_a11_draws_the_cube_unfolding`).
+
+Abweichungen der Engine:
+
+- Die Seitenplatten und die vordere Platte des offenen Würfels liegen bis zu 1 Pixel anders als im Original. Bild 30 der Animation passt an den Seiten etwas besser, der Code zeichnet aber `29 - Zähler`; Ursache nicht gefunden.
+- Kein Staub beim Aufsetzen.
+- Wird er mitten im Rollen neu befehligt, endet die Rolle sofort auf der Zielzelle, wie bei Känguru und Teleporter.
+- Nur das Aufklappen wartet auf das Ende des Erscheinens; dass auch alle anderen Robos so lange stillstehen, ist nicht gebaut.
 
 ## Auswählen und befehlen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
 

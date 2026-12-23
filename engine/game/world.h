@@ -70,6 +70,8 @@ struct Purchases {
 };
 
 constexpr int kForceField = 6;  // the head that fires nothing but puts up beams
+constexpr int kCubeLegs = 15;   // the chassis that rolls as a cube and unfolds where it stands (type 0xd7)
+constexpr int kFolded = 30;     // its counter as a cube (rr_soft.exe robot+0x3a5), 0 unfolded
 
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
@@ -86,9 +88,13 @@ struct Robot {
         if (booster == kDefenseBooster) return kind == kSpeedBooster || kind == kTurnBooster || kind == kShieldBooster;
         return booster == kind;
     }
+    int morph = kFolded;  // of a cube: how far it is folded
+    int pause = 0;        // of a cube: the ticks it still lies before its next roll
+    // A cube that is not fully unfolded: its head does not fire and no head aims at it (0x444690, 0x444a00).
+    bool shut() const { return legs == kCubeLegs && morph != 0; }
     int heading = 0;      // 256 to a turn: 0 along x, 64 along y
     int stride = 0;       // of the legs' animation, in half frames: two a step, one a turn
-    int hop = 0;          // of a kangaroo or teleporter: the tick of its step, 0 while it stands
+    int hop = 0;          // of a kangaroo, teleporter or cube: the tick of its step, 0 while it stands
     float hop_speed = 0;  // of a kangaroo: what it flies a tick, once the legs are off the ground
 
     // The way it walks: the goal first. `next` is the cell of it walked to, -1 while the robot stands.
@@ -352,9 +358,10 @@ private:
     void blow(int player);
     void surge();
     void fly();
-    void hurt(int robot, int power, size_t by);
+    void hurt(int robot, int power, size_t by, bool mined = false);
     bool mine_base(float x, float y, int by);
     bool burn_mine(int robot);
+    void transform(int robot);
     void tick_bases();
     void think();
     void alarm();
@@ -413,6 +420,7 @@ private:
     struct {
         int frames = 129, start = 67, end = 93;
     } hop_;
+    int cube_pause_ = 0;  // adjust.ini: initial_cubek_timeout
     Grid grid_;
     std::vector<int> occupant_;  // per cell the robot on it, -1 without
     std::vector<Robot> robots_;

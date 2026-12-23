@@ -16,6 +16,10 @@ namespace {
 
 constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
+// The cube (rr_soft.exe 0x44c5e0) takes 30 ticks to roll into the next cell.
+constexpr int kRollTicks = 30;
+// What lies beside a cell, the cells the arms of an unfolded cube take.
+constexpr Tile kSides[4] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
 // The teleporter (rr_soft.exe 0x44df00): it is gone for 90 ticks, stands on the new cell for 90 more.
 constexpr int kTeleportJump = 90, kTeleportEnd = 180;
 constexpr int kHuman = 0;
@@ -152,6 +156,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     hop_.frames = number(adjust_ini, "kangaroo_frame_count", "adjust.ini");
     hop_.start = number(adjust_ini, "kangaroo_start", "adjust.ini");
     hop_.end = number(adjust_ini, "kangaroo_end", "adjust.ini");
+    cube_pause_ = number(adjust_ini, "initial_cubek_timeout", "adjust.ini");
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
     for (int i = 0; i < kParts; ++i) {
         const auto values = ini_values(reflux, "Legs" + std::to_string(i));
@@ -303,8 +308,8 @@ void World::update(int robot) {
     Robot& r = robots_[robot];
     // The timer of an order runs only while the robot is under way.
     if (r.next < 0) r.rethink = 0;
-    // A hop or a teleport is not broken off by it.
-    if (r.rethink > 0 && !(r.stepping && reach_of(r.legs) != Reach::kWalk)) {
+    // A hop, a teleport or a roll is not broken off by it.
+    if (r.rethink > 0 && !(r.stepping && (reach_of(r.legs) != Reach::kWalk || r.legs == kCubeLegs))) {
         --r.rethink;
         if (r.rethink == 0 && !plan(robot, r.target, false)) stop(robot);
     }
@@ -313,7 +318,29 @@ void World::update(int robot) {
         --r.back;
         if (r.back < 30) go_back(robot);
     }
+    transform(robot);
     fight(robot);
+}
+
+// rr_soft.exe 0x44c790: a cube that has a way folds up, one that stands unfolds, a step of the counter a tick. It
+// begins to unfold only with the four cells beside it free.
+void World::transform(int robot) {
+    Robot& r = robots_[robot];
+    const int to = r.next < 0 ? 0 : kFolded;
+    if (r.legs != kCubeLegs || r.morph == to) return;
+    // A built robot does nothing while it appears (robot+0x3a0, 768 ms).
+    // ponytail: the engine holds only the unfolding back, its other robots act at once.
+    if (r.born > 0 && (ticks_ - r.born) * 80 / 3 < 768) return;
+    if (r.morph == kFolded && !r.stepping) {
+        const Tile at = tile_of(r);
+        for (const Tile d : kSides) {
+            const Tile n{at.x + d.x, at.y + d.y};
+            if (!grid_.inside(n) || !grid_.free(n, legs_mask(r.legs))) return;
+        }
+    }
+    unmark(robot);
+    r.morph += to > r.morph ? 1 : -1;
+    mark(robot);
 }
 
 // rr_soft.exe 0x492160: a robot takes the bonus of the cell it is on, unless it has that one already.
@@ -353,19 +380,34 @@ void World::spawn(int player) {
     orders_[player].pop_front();
 }
 
+// The cells of the robot, and those beside it while a cube is not folded (rr_soft.exe 0x44cce0).
 void World::mark(int robot) {
     for (const Tile t : cells_of(robots_[robot])) {
         grid_.at(t) |= kTaken | kRobot;
         occupant_[t.y * grid_.width + t.x] = robot;
     }
+    if (robots_[robot].morph == kFolded) return;
+    for (const Tile d : kSides) {
+        const Tile at = tile_of(robots_[robot]), n{at.x + d.x, at.y + d.y};
+        if (!grid_.inside(n)) continue;
+        grid_.at(n) |= kTaken | kRobot;
+        int& there = occupant_[n.y * grid_.width + n.x];
+        if (there < 0) there = robot;
+    }
 }
 
 void World::unmark(int robot) {
-    for (const Tile t : cells_of(robots_[robot])) {
+    const auto leave = [&](Tile t) {
         int& there = occupant_[t.y * grid_.width + t.x];
-        if (there != robot) continue;
+        if (there != robot) return;
         there = -1;
         grid_.at(t) &= ~(grid_.at(t) & kStatic ? kRobot : kRobot | kTaken);
+    };
+    for (const Tile t : cells_of(robots_[robot])) leave(t);
+    if (robots_[robot].morph == kFolded) return;
+    for (const Tile d : kSides) {
+        const Tile at = tile_of(robots_[robot]), n{at.x + d.x, at.y + d.y};
+        if (grid_.inside(n)) leave(n);
     }
 }
 
@@ -373,9 +415,10 @@ void World::unmark(int robot) {
 void World::stop(int robot) {
     Robot& r = robots_[robot];
     unmark(robot);
-    // ponytail: the original finishes a hop or a teleport first; here it ends at once on the cell it goes to.
+    // ponytail: the original finishes a hop, a teleport or a roll first; here it ends at once on the cell it goes to.
     const Reach reach = reach_of(r.legs);
-    if (r.stepping && r.hop > 0 && (reach == Reach::kHop || (reach == Reach::kTeleport && r.hop >= kTeleportJump))) {
+    if (r.stepping && r.hop > 0 &&
+        (reach == Reach::kHop || r.legs == kCubeLegs || (reach == Reach::kTeleport && r.hop >= kTeleportJump))) {
         r.x = r.step[2].x * kCell + 100;
         r.y = r.step[2].y * kCell + 100;
     }
@@ -472,7 +515,6 @@ bool World::ask_aside(int asker, Tile cell) {
 // One cell up, down, left or right: a free one, else the cell of an own robot that makes room in turn.
 // ponytail: tries every chain of neighbours, as the original does; dozens of walled-in robots would make it slow.
 bool World::step_aside(int robot, std::vector<Tile>& asked) {
-    constexpr Tile kSides[4] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
     Robot& r = robots_[robot];
     const Tile at = tile_of(r);
     const uint32_t mask = legs_mask(r.legs);
@@ -483,7 +525,8 @@ bool World::step_aside(int robot, std::vector<Tile>& asked) {
     Tile to = at;
     for (const Tile d : kSides) {
         const Tile n{at.x + d.x, at.y + d.y};
-        if (open(n) && (grid_.at(n) & kTaken) == 0) {
+        // The arms of an unfolded cube are in nobody's way: it folds before it rolls.
+        if (open(n) && ((grid_.at(n) & kTaken) == 0 || occupant_[n.y * grid_.width + n.x] == robot)) {
             to = n;
             break;
         }
@@ -492,7 +535,7 @@ bool World::step_aside(int robot, std::vector<Tile>& asked) {
         const Tile n{at.x + kSides[i].x, at.y + kSides[i].y};
         if (!open(n)) continue;
         const int there = occupant_[n.y * grid_.width + n.x];
-        if (there < 0 || robots_[there].player != r.player) continue;
+        if (there < 0 || there == robot || robots_[there].player != r.player) continue;
         if (robots_[there].next < 0) step_aside(there, asked);
         if (robots_[there].next >= 0) to = n;
     }
@@ -540,8 +583,11 @@ int World::step(int robot, Tile to) {
     const auto near = [&] { return std::fabs(x - r.x) < 30 && std::fabs(y - r.y) < 30; };
     const auto on = [&](Tile t) { return occupant_[t.y * grid_.width + t.x]; };
 
+    const bool rolls = r.legs == kCubeLegs;
+    // A cube is not under way before it is folded up.
+    if (rolls && r.morph < kFolded) return 0;
     if (!r.stepping) {
-        turn(r, x, y, near() ? 0 : turns);
+        if (!rolls) turn(r, x, y, near() ? 0 : turns);
         const Tile from = tile_of(r);
         const bool jump = std::abs(to.x - from.x) > 1 || std::abs(to.y - from.y) > 1;
         bool clear = grid_.free(to, mask);
@@ -573,6 +619,12 @@ int World::step(int robot, Tile to) {
         r.hop_speed = std::hypot(x - r.x, y - r.y) / static_cast<float>(hop_.end - hop_.start);
         ++r.steps;
         mark(robot);
+        // 0x44c990 sets the heading at once, counted from -y where walkers count from +x: the head of a cube looks a
+        // quarter turn beside the way it rolled. Every diagonal is one and the same for it.
+        if (rolls)
+            r.heading = from.x != to.x && from.y != to.y
+                            ? 0x21
+                            : (angle(static_cast<float>(to.x - from.x), static_cast<float>(to.y - from.y)) + 64) & 255;
     }
 
     const auto land = [&] {
@@ -582,6 +634,21 @@ int World::step(int robot, Tile to) {
         mark(robot);
         return 1;
     };
+    // 0x44c5e0: a cube rolls from the middle of one cell to that of the next, neither speed nor turning counts, and
+    // it lies for a while before the next roll.
+    if (rolls) {
+        if (r.pause > 0) {
+            --r.pause;
+            return 0;
+        }
+        const float from_x = r.step[0].x * kCell + 100, from_y = r.step[0].y * kCell + 100;
+        const float part = static_cast<float>(++r.hop) / kRollTicks;
+        r.x = from_x + (x - from_x) * part;
+        r.y = from_y + (y - from_y) * part;
+        if (r.hop < kRollTicks) return 0;
+        r.pause = cube_pause_;
+        return land();
+    }
     const int times = near() ? 0 : turns;
     turn(r, x, y, times);
     if (reach == Reach::kTeleport) {

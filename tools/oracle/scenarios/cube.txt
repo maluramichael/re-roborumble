@@ -1,0 +1,222 @@
+# The cube chassis (ROB-5498). No mission of Red Star builds it, so A1 gets it: before the order the legs type of
+# part 0 (the table of pointers at 0xa87658) is replaced by that of part 15, Legs_Cube. "trace" writes the counter of
+# the transformation as "morph".
+
+frames 300
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Red Star.
+click 530 130
+frames 300
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+peek a87658 17
+copy a87694 a87658
+key 32
+frames 100
+click 320 130
+frames 60
+key 32
+trace
+# Built after about 1470 frames. Beside the base an obstacle stands north of it, so it stays folded there.
+frames 1810
+shot c01-blocked
+# Selected and sent three cells to an open spot: it rolls there and unfolds, then on: it folds up.
+click 320 140
+frames 60
+click 540 230
+# The view goes after it (the mouse at the right edge), then the cursor gets out of the way.
+move 638 240
+frames 7
+move 60 420
+frames 16
+shot d01
+frames 16
+shot d02
+frames 16
+shot d03
+frames 16
+shot d04
+frames 16
+shot d05
+frames 16
+shot d06
+frames 16
+shot d07
+frames 16
+shot d08
+frames 16
+shot d09
+frames 16
+shot d10
+frames 16
+shot d11
+frames 16
+shot d12
+frames 16
+shot d13
+frames 16
+shot d14
+frames 16
+shot d15
+frames 16
+shot d16
+frames 16
+shot d17
+frames 16
+shot d18
+frames 16
+shot d19
+frames 16
+shot d20
+frames 16
+shot d21
+frames 16
+shot d22
+frames 16
+shot d23
+frames 16
+shot d24
+frames 16
+shot d25
+frames 16
+shot d26
+frames 16
+shot d27
+frames 16
+shot d28
+frames 16
+shot d29
+frames 16
+shot d30
+frames 16
+shot d31
+frames 16
+shot d32
+frames 16
+shot d33
+frames 16
+shot d34
+frames 16
+shot d35
+frames 16
+shot d36
+frames 16
+shot d37
+frames 16
+shot d38
+frames 16
+shot d39
+frames 16
+shot d40
+frames 16
+shot d41
+frames 16
+shot d42
+frames 16
+shot d43
+frames 16
+shot d44
+frames 16
+shot d45
+frames 16
+shot d46
+frames 16
+shot d47
+frames 16
+shot d48
+frames 16
+shot d49
+frames 16
+shot d50
+frames 16
+shot d51
+frames 16
+shot d52
+frames 16
+shot d53
+frames 16
+shot d54
+frames 16
+shot d55
+frames 16
+shot d56
+frames 16
+shot d57
+frames 16
+shot d58
+frames 16
+shot d59
+frames 16
+shot d60
+frames 200
+shot c11-unfolded-there
+# It is still selected: the next click sends it off again, and it folds up first.
+click 200 330
+move 60 420
+frames 8
+shot f01
+frames 8
+shot f02
+frames 8
+shot f03
+frames 8
+shot f04
+frames 8
+shot f05
+frames 8
+shot f06
+frames 8
+shot f07
+frames 8
+shot f08
+quit

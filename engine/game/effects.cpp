@@ -203,8 +203,11 @@ void Mission::advance_effects() {
             }
         };
         const float turn = (robot.heading + 128) * kTurn;
-        shatter(legs_.at(robot.legs).model, frame, stand(robot), turn);
-        shatter(weapons_.at(robot.weapon).model, 0, height, turn + robot.turret * kTurn);
+        const auto [legs, picture] = legs_of(robot);
+        shatter(legs->model, picture, stand(robot), turn);
+        // A folded cube has no weapon to lose.
+        if (robot.legs != kCubeLegs || robot.morph < kFolded)
+            shatter(weapons_.at(robot.weapon).model, 0, height, turn + robot.turret * kTurn);
     }
 }
 

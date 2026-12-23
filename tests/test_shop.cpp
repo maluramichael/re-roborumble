@@ -23,6 +23,7 @@ using re::test::check;
 namespace {
 
 constexpr int kOther = 1, kRockets = 1, kNoHead = 14;  // a head the engine never fires
+constexpr int kTough = 11;                             // the spider, the walking chassis that takes most
 constexpr rr::Tile kHere{17, 12};                      // open ground to the east
 constexpr int kQuiet = 8;  // a mission whose computer has no robots of its own to get in the way
 
@@ -52,7 +53,7 @@ bool blow_a_stage(rr::World& world, int attacker, int victim) {
     const int sx = at.x > world.grid().width / 2 ? -1 : 1, sy = at.y > world.grid().height / 2 ? -1 : 1;
     for (const rr::Tile d : {rr::Tile{3, 0}, {3, 1}, {0, 3}, {1, 3}, {3, 2}, {2, 3}}) {
         const size_t robot =
-            world.place(attacker, kRockets, 15, {at.x + sx * d.x, at.y + sy * d.y}, rr::kShieldBooster);
+            world.place(attacker, kRockets, kTough, {at.x + sx * d.x, at.y + sy * d.y}, rr::kShieldBooster);
         world.move(robot, at);
     }
     for (int t = 0; t < 8000 && world.base(victim).stages == 3; ++t) world.tick();
@@ -89,7 +90,7 @@ void destroy(rr::World& world, size_t enemy) {
     for (const rr::Tile d : {rr::Tile{-2, 0}, {0, 2}, {0, -2}, {2, 0}, {-2, -2}, {2, 2}}) {
         if (world.robots()[enemy].dead) break;
         const rr::Robot& r = world.robots()[enemy];
-        world.place(0, 0, 15, {static_cast<int>(r.x) / 200 + d.x, static_cast<int>(r.y) / 200 + d.y});
+        world.place(0, 0, kTough, {static_cast<int>(r.x) / 200 + d.x, static_cast<int>(r.y) / 200 + d.y});
         for (int t = 0; t < 400 && !world.robots()[enemy].dead; ++t) world.tick();
     }
     check(world.robots()[enemy].dead, "the enemy is destroyed");
@@ -97,7 +98,7 @@ void destroy(rr::World& world, size_t enemy) {
 
 // An own robot an enemy chain gun robot has hit; others then destroy the enemy.
 size_t shot_at(rr::World& world, rr::Tile here) {
-    const size_t own = world.place(0, kNoHead, 15, here);
+    const size_t own = world.place(0, kNoHead, kTough, here);
     const size_t enemy = world.place(kOther, 0, 6, east(here, 2));
     for (int t = 0; t < 1000 && world.robots()[own].hp > world.robots()[own].max_hp - 40; ++t) world.tick();
     destroy(world, enemy);

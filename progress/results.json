@@ -5,7 +5,10 @@
   "a_base_is_shot_through_its_stages",
   "a_buzzer_discharges_over_several_ticks_and_through_water",
   "a_camouflaged_robot_is_not_seen_until_it_fires",
+  "a_cube_folds_up_to_roll",
+  "a_cube_unfolds_where_it_has_room",
   "a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes",
+  "a_folded_cube_takes_no_damage_and_does_not_fire",
   "a_force_field_with_the_weapon_bonus_holds_on_the_walk",
   "a_homing_missile_flies_round_a_wall",
   "a_kangaroo_hops_through_the_air_for_26_of_129_ticks",
@@ -16,6 +19,7 @@
   "a_pulse_goes_through_the_robots",
   "a_robot_of_red_star_9_runs_from_more_than_three",
   "a_robot_takes_the_bonus_of_its_cell",
+  "a_scaled_object_matrix_is_inverted",
   "a_standing_robot_steps_aside_and_comes_back",
   "a_teleporter_goes_after_90_ticks_and_is_done_after_180",
   "a_tunnel_of_red_star_8_is_walked_through_between_its_walls",
@@ -84,6 +88,7 @@
   "mission_4_draws_a_mine",
   "mission_4_draws_its_gates",
   "mission_8_draws_oil",
+  "mission_a11_draws_the_cube_unfolding",
   "mission_a1_acid_waves",
   "mission_a1_builds_a_robot",
   "mission_a1_draws_a_fight",
@@ -274,6 +279,22 @@
    1
   ],
   "camera build-ready h 128.000000 p -35.000000 x 7100.000000 y 900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera cube-0 h 128.000000 p -35.000000 x 4100.000000 y 6491.666504 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera cube-15 h 128.000000 p -35.000000 x 4100.000000 y 6491.666504 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera cube-25 h 128.000000 p -35.000000 x 4100.000000 y 6491.666504 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera cube-5 h 128.000000 p -35.000000 x 4100.000000 y 6491.666504 z -1484.333374": [
    1,
    1
   ],

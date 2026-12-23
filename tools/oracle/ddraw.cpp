@@ -135,6 +135,8 @@ void read_scenario(const char* path) {
             g_steps.push_back({"wait", "", x, 0});
         } else if (c == "shot") {
             g_steps.push_back({c, a, 0, 0});
+        } else if (c == "copy") {
+            g_steps.push_back({c, std::string(a) + " " + b, 0, 0});  // from and to, both addresses
         } else if (c == "peek" || c == "poke") {
             g_steps.push_back({c, a, y, 0});  // address in hex, number of 32 bit words or the word to write
         } else if (c == "move" || c == "trace" || c == "tris" || c == "quit") {
@@ -280,6 +282,15 @@ void poke_word(const char* address, int value) {
     say("poke %p %d", at, value);
 }
 
+// Copies one word of the memory of the game, "from to".
+void copy_word(const std::string& addresses) {
+    const size_t space = addresses.find(' ');
+    const char* from = resolve(addresses.substr(0, space).c_str());
+    const char* to = resolve(addresses.substr(space + 1).c_str());
+    if (!from || !to) return say("copy %s: null pointer", addresses.c_str());
+    poke_word(addresses.substr(space + 1).c_str(), peek<int>(from));
+}
+
 void run_steps(const uint16_t* front) {
     while (g_frame >= g_wait_until && !g_steps.empty()) {
         const Step s = g_steps.front();
@@ -294,6 +305,8 @@ void run_steps(const uint16_t* front) {
             peek_words(s.name.c_str(), s.a);
         } else if (s.cmd == "poke") {
             poke_word(s.name.c_str(), s.a);
+        } else if (s.cmd == "copy") {
+            copy_word(s.name);
         } else if (s.cmd == "trace") {
             g_trace = true;
         } else if (s.cmd == "move") {
