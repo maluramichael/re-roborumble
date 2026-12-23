@@ -1005,8 +1005,8 @@ void corner_the_jets(Player& player) {
 }
 
 // Mission 13: rail cars circle the base of the computer and run over what is on the track. Rocket launchers on kangaroo
-// legs, the fastest there are, wait south of the track and cross it six at a time right after a car has passed. There is
-// no money beyond what lost robots pay back, so those waiting at home shoot at whatever comes near the own base.
+// legs, the fastest there are, wait south of the track and cross it six at a time right after a car has passed. There
+// is no money beyond what lost robots pay back, so those waiting at home shoot at whatever comes near the own base.
 void slip_past_the_cars(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
@@ -1520,8 +1520,8 @@ bool save_after_the_twelfth_mission(const rr::PakSet& paks, rr::Renderer& render
     return true;
 }
 
-// ... and missions 13 and 14, saved: mission 15 is next. A lost try is loaded again, as a player would do, and started a
-// little later.
+// ... and missions 13 and 14, saved: mission 15 is next. A lost try is loaded again, as a player would do, and started
+// a little later.
 bool save_after_the_fourteenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
                                        const std::wstring& shots) {
     if (!save_after_the_twelfth_mission(paks, renderer, folder, shots)) return false;

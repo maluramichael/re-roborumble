@@ -48,7 +48,7 @@
   "autopilot_wins_the_fifth_mission",
   "autopilot_wins_the_first_mission",
   "autopilot_wins_the_fourth_mission",
-  "autopilot_wins_the_ninth_to_twelfth_missions",
+  "autopilot_wins_the_ninth_to_fourteenth_missions",
   "autopilot_wins_the_second_mission",
   "autopilot_wins_the_seventh_and_eighth_missions",
   "autopilot_wins_the_sixth_mission",
@@ -125,6 +125,7 @@
   "mission_a2_runs_as_the_original",
   "mission_a6_runs_the_tracks_of_a_caterpillar",
   "missions_11_and_12_draw_their_views",
+  "missions_13_and_14_draw_their_views",
   "missions_5_and_6_draw_their_views",
   "missions_7_and_8_draw_their_views",
   "missions_9_and_10_draw_their_views",
@@ -413,6 +414,22 @@
    1
   ],
   "camera m12-start h 128.000000 p -35.000000 x 3900.000000 y 5100.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m13-cars h 128.000000 p -35.000000 x 5250.000000 y 5250.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m13-start h 128.000000 p -35.000000 x 5900.000000 y 8900.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m14-computer h 128.000000 p -35.000000 x 4950.000000 y 8700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m14-start h 128.000000 p -35.000000 x 4900.000000 y 3100.000000 z -1484.333374": [
    1,
    1
   ],
