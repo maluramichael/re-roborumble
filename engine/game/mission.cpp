@@ -398,7 +398,7 @@ void Mission::put(Animated& model, int frame, float x, float y, float z, float t
         }
         if (shaded) shade(batch.points);
         if (skin) cull(batch.points, {eye[0] - x, eye[1] - y, eye[2] - z});
-        if (!glow) light_up(batch.points, lamps_);
+        if (!glow) light_up(batch.points, lamps_, {x, y, z});
         draw_batch(batch, camera, view, glow, renderer_);
     }
 }
@@ -416,11 +416,18 @@ uint32_t Mission::light_at(float x, float y, float mult, float add) const {
     const float fx = cx - column, fy = cy - row;
     const uint32_t* upper = &scene_.light.at(static_cast<size_t>(row) * (width_ + 1) + column);
     const uint32_t* lower = upper + width_ + 1;
+    // The light of the spotlights lies on the corners as that of the ground does (0x43cd85).
+    const float left = column * kCell, up = row * kCell;
+    const auto spotted = [&](uint32_t light, float at_x, float at_y) {
+        return flashed(light, at_x, at_y, width_, height_, spot_floor_);
+    };
+    const uint32_t corner[4] = {spotted(upper[0], left, up), spotted(upper[1], left + kCell, up),
+                                spotted(lower[0], left, up + kCell), spotted(lower[1], left + kCell, up + kCell)};
     uint32_t light = 0;
     for (int shift = 0; shift < 24; shift += 8) {
         const auto channel = [shift](uint32_t colour) { return static_cast<float>(colour >> shift & 255); };
-        const float top = channel(upper[0]) * (1 - fx) + channel(upper[1]) * fx;
-        const float bottom = channel(lower[0]) * (1 - fx) + channel(lower[1]) * fx;
+        const float top = channel(corner[0]) * (1 - fx) + channel(corner[1]) * fx;
+        const float bottom = channel(corner[2]) * (1 - fx) + channel(corner[3]) * fx;
         const float lit = (top * (1 - fy) + bottom * fy) * mult + add;
         light |= static_cast<uint32_t>(std::min(lit, 255.0f)) << shift;
     }
@@ -551,9 +558,16 @@ void Mission::draw(float x, float y, float scale) {
     if (world_)
         for (const Tile fan : world_->fans()) doors.push_back({fan.x, fan.y, world_->fan_frame()});
     animate(scene_, frames_, frames_ * 5 / 8, doors);
-    draw_scene(scene_, camera_, view, renderer_, flashes(), wave_lamps());
+    std::vector<Flash> floor = flashes();
+    std::vector<Lamp> side = wave_lamps(), spot_side;
+    spot_floor_.clear();
+    spot_lights(scene_, frames_, spot_floor_, spot_side);
+    floor.insert(floor.end(), spot_floor_.begin(), spot_floor_.end());
+    side.insert(side.end(), spot_side.begin(), spot_side.end());
+    draw_scene(scene_, camera_, view, renderer_, floor, side);
     draw_mark(view);
     lamps_ = lamps();
+    lamps_.insert(lamps_.end(), spot_side.begin(), spot_side.end());
     draw_puddles(view);
     if (world_) draw_robots(*world_, view);
     for (int i = 0; i < kBases; ++i) {

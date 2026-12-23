@@ -5,6 +5,8 @@
 #include <cctype>
 #include <climits>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <map>
 #include <memory>
@@ -15,6 +17,7 @@
 
 #include "assets/map.h"
 #include "assets/mesh.h"
+#include "assets/text.h"
 #include "assets/texture.h"
 #include "game/grid.h"
 #include "game/light.h"
@@ -28,11 +31,6 @@ constexpr float kLevel = 75;
 constexpr float kTurn = 6.2831853f / 256;
 // How far a corner of the ground is moved, by bytes 7 and 8 of its cell.
 constexpr std::array<float, 8> kJitter{0, -30, -20, -10, 10, 20, 30, 0};
-
-std::string lower(std::string text) {
-    for (char& c : text) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
-    return text;
-}
 
 // The colour of the palette nearest to a mean, the first of equally near ones. Any colour without a palette.
 uint32_t nearest(const std::vector<uint32_t>& palette, uint32_t mean) {
@@ -239,16 +237,23 @@ struct Corner {
 
 // The triangles of one part of an object where it stands, with a mask they also throw their shadow. The light of a
 // point is its place in the welds.
-void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, std::vector<Corner>& lit, const Model& model,
-                const Footprint& foot, const MapObject& object, float light_mult) {
+void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, std::vector<Corner>& lit,
+                std::vector<Position>& centres, const Model& model, const Footprint& foot, const MapObject& object,
+                float light_mult) {
     for (const MeshObject& part : model.objects) {
-        if (marker(part)) continue;
+        if (marker(part) || part.vertices.empty()) continue;
         std::vector<Position> corners;
         corners.reserve(part.vertices.size());
         for (const MeshVertex& v : part.vertices) {
             const std::array<float, 2> at = place(v, foot, object);
             corners.push_back({at[0], at[1], v.z * foot.scale_z - object.flags * kLevel});
         }
+        // The lamps light the whole part as they reach the middle of its box (0x4029e0).
+        Position low = corners.front(), high = corners.front();
+        for (const Position& at : corners)
+            for (int k = 0; k < 3; ++k) low[k] = std::min(low[k], at[k]), high[k] = std::max(high[k], at[k]);
+        const uint32_t centre = static_cast<uint32_t>(centres.size());
+        centres.push_back({(low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2});
         std::vector<uint32_t> places(corners.size());
         for (size_t i = 0; i < corners.size(); ++i) {
             places[i] = welds.add(corners[i]);
@@ -274,7 +279,7 @@ void add_object(Textures& textures, ShadowMask* shadow, Welds& welds, std::vecto
                 for (const uint16_t index : face.vertex) {
                     const Position& at = corners[index];
                     const MeshVertex& v = part.vertices[index];
-                    out.push_back({at[0], at[1], at[2], v.u, v.v, places[index]});
+                    out.push_back({at[0], at[1], at[2], v.u, v.v, places[index], 0, 0, 0, centre});
                 }
             }
             if (shadow) shadow->cast({corners[face.vertex[0]], corners[face.vertex[1]], corners[face.vertex[2]]});
@@ -296,9 +301,60 @@ struct Mover {
     bool resting;  // a gate, closed as long as no switch opens it
     int col, row;  // of its cell of the map
     SideLight light;
+    uint32_t centre = 0;  // of Scene::centres
 };
 
 constexpr size_t kNotDrawn = static_cast<size_t>(-1);
+
+// A spotlight (rr_soft.exe 0x4a9b80). SPOT1 sweeps a spot over the floor, SPOT2 has four lights circling above one,
+// SPOT3 pulses. None of them shows its beam: the original draws the socket only (0x4a9b10, 0x4a9b30).
+// ponytail: spot4 stands in no map of the game and throws no light here.
+struct Spot {
+    int kind;               // 1, 2 or 3
+    float x, y;             // the cell and the disp of its turn
+    float cos, sin, scale;  // of the turn alone, without the angle of the class
+    std::shared_ptr<const Moving> what;
+    size_t object = 0, vertex = 0;  // SPOT1: the lowest point of its model, the spot follows it
+};
+
+// adjust.ini, the values the exe reads; spot_color and spot3_color are loaded and never used.
+struct SpotRules {
+    uint32_t colour, colour2, colour3;     // spot_flash_color, spot4_flash_color, spot3_flash_color
+    float start, amplitude;                // spot3_start_val, spot3_amplitude
+    float range, full, level;              // spotlight_*
+    float radius2, range2, full2, level2;  // spot4_*, which SPOT2 takes
+    int disp, disp2;                       // spot_frame_disp, spot4_frame_disp
+};
+
+SpotRules spot_rules(const std::vector<uint8_t>& adjust_ini) {
+    const std::map<std::string, std::string> values = ini_values(adjust_ini);
+    const auto text = [&](const char* key) {
+        const auto found = values.find(key);
+        if (found == values.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
+        return found->second.c_str();
+    };
+    const auto real = [&](const char* key) { return static_cast<float>(std::atof(text(key))); };
+    const auto colour = [&](const char* key) {
+        unsigned r = 0, g = 0, b = 0;
+        if (std::sscanf(text(key), "%u,%u,%u", &r, &g, &b) != 3)
+            throw std::runtime_error(std::string("adjust.ini: bad ") + key);
+        return std::min(r, 255u) << 16 | std::min(g, 255u) << 8 | std::min(b, 255u);
+    };
+    return {colour("spot_flash_color"),
+            colour("spot4_flash_color"),
+            colour("spot3_flash_color"),
+            real("spot3_start_val"),
+            real("spot3_amplitude"),
+            real("spotlight_range"),
+            real("spotlight_full"),
+            real("spotlight_level"),
+            real("spot4_radius"),
+            real("spot4_range"),
+            real("spot4_full"),
+            real("spot4_level"),
+            std::atoi(text("spot_frame_disp")),
+            std::atoi(text("spot4_frame_disp"))};
+}
 
 void add_mover(std::vector<Scene::Batch>& batches, const Mover& mover, int tick, const std::vector<Posed>& posed) {
     const Model& model = mover.what->model;
@@ -346,7 +402,7 @@ void add_mover(std::vector<Scene::Batch>& batches, const Mover& mover, int tick,
             const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
             if (length > 0) n = {n[0] / length, n[1] / length, n[2] / length};
             points.push_back({mover.x + at[0], mover.y + at[1], mover.z + at[2] - lowest, part.vertices[k].u,
-                              part.vertices[k].v, shine_of(mover.light, n)});
+                              part.vertices[k].v, shine_of(mover.light, n), n[0], n[1], n[2], mover.centre});
         }
         for (const Face& face : part.faces) {
             if (face.material >= mover.batches.size() || mover.batches[face.material] == kNotDrawn) continue;
@@ -363,6 +419,8 @@ struct Motion {
     std::map<uint32_t, size_t> liquids;  // batch of each colour
     std::vector<size_t> moving;          // batches of the movers
     std::vector<Mover> movers;
+    std::vector<Spot> spots;
+    SpotRules spot{};  // read when the map has a spotlight
 };
 
 void animate(Scene& scene, int frame, int tick, const std::vector<Posed>& posed) {
@@ -378,6 +436,71 @@ void animate(Scene& scene, int frame, int tick, const std::vector<Posed>& posed)
                     ground, x, y, frame);
     for (const size_t batch : motion.moving) scene.batches[batch].points.clear();
     for (const Mover& mover : motion.movers) add_mover(scene.batches, mover, tick, posed);
+}
+
+void spot_lights(const Scene& scene, int frame, std::vector<Flash>& floor, std::vector<Lamp>& lamps) {
+    if (!scene.motion) return;
+    const SpotRules& rules = scene.motion->spot;
+    // The floor takes the light from a place rounded down to a quarter cell (0x4a4230).
+    const auto on_floor = [&](float x, float y, uint32_t colour) {
+        const auto quarter = [](float v) { return static_cast<float>(std::lrint(v) / 50 * 50); };
+        floor.push_back({quarter(x), quarter(y), colour});
+    };
+    // A lamp as far above level 0 as the level of the class says: the heights of the original count downwards.
+    const auto lamp = [&](float x, float y, float level, uint32_t colour, float range, float full) {
+        lamps.push_back({x, y, -level, static_cast<float>(colour >> 16 & 255), static_cast<float>(colour >> 8 & 255),
+                         static_cast<float>(colour & 255), range * range, full * full * range * range});
+    };
+    for (const Spot& spot : scene.motion->spots) {
+        const Animation& animation = spot.what->animation;
+        const int frames = static_cast<int>(animation.frames.size());
+        if (spot.kind == 1) {
+            const MeshObject& part = spot.what->model.objects[spot.object];
+            const auto name = std::find(animation.objects.begin(), animation.objects.end(), part.name);
+            if (name == animation.objects.end()) continue;
+            const Position at = frame_vertex(
+                part, animation.frames[(frame / 2 + rules.disp) % frames][name - animation.objects.begin()],
+                part.vertices[spot.vertex]);
+            const float x = spot.x + spot.scale * (spot.cos * at[0] + spot.sin * at[1]),
+                        y = spot.y + spot.scale * (spot.sin * at[0] - spot.cos * at[1]);
+            on_floor(x, y, rules.colour);
+            lamp(x, y, rules.level, rules.colour, rules.range, rules.full);
+        } else if (spot.kind == 2) {
+            on_floor(spot.x, spot.y, rules.colour2);
+            const int first = (frame / 2 + rules.disp2) * 256 / frames;
+            for (int i = 0; i < 4; ++i) {
+                const float a = ((first + 64 * i) & 255) * kTurn;
+                lamp(spot.x + rules.radius2 * std::cos(a), spot.y + rules.radius2 * std::sin(a), rules.level2,
+                     rules.colour2, rules.range2, rules.full2);
+            }
+        } else {
+            // Half a turn of the sine, so it swells and ebbs once in 64 pictures and never goes out.
+            const int strength =
+                static_cast<int>(std::lrint(rules.amplitude * std::sin((frame * 2 & 127) * kTurn) + rules.start));
+            uint32_t colour = 0;
+            for (int shift = 0; shift < 24; shift += 8)
+                colour |= std::min(255u, (rules.colour3 >> shift & 255) * strength >> 8) << shift;
+            on_floor(spot.x, spot.y, colour);
+            lamp(spot.x, spot.y, rules.level, colour, rules.range, rules.full);
+        }
+    }
+}
+
+uint32_t flashed(uint32_t light, float x, float y, int width, int height, const std::vector<Flash>& flashes) {
+    constexpr float kReach = 640;
+    // The last two rows of corners at the far edges of a map stay dark: 0x4a4230 ends each row and column before
+    // the last one the view reaches, and that is one short of the map's.
+    if (x > (width - 1.5f) * kCell || y > (height - 1.5f) * kCell) return light;
+    for (const Flash& flash : flashes) {
+        const float weight = 1 - std::hypot(x - flash.x, y - flash.y) / kReach;
+        if (weight <= 0) continue;
+        const uint32_t t = static_cast<uint32_t>(std::lrint(weight * 255));  // the steps of the table of spots.cpp
+        uint32_t out = 0;
+        for (int shift = 0; shift < 24; shift += 8)
+            out |= std::min(255u, (light >> shift & 255) + ((flash.colour >> shift & 255) * t >> 8)) << shift;
+        light = out;
+    }
+    return light;
 }
 
 std::vector<Camera> parse_seq(const std::string& text) {
@@ -510,20 +633,43 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         // What stands in a liquid throws no shadow.
         ShadowMask* mask = flooded(ground, object.x, object.y) ? nullptr : &shadow;
         for (size_t i = 0; i < loaded.parts.size(); ++i)
-            add_object(textures, mask, welds, lit, loaded.parts[i], loaded.foot, object,
+            add_object(textures, mask, welds, lit, objects.centres, loaded.parts[i], loaded.foot, object,
                        i == 0 ? loaded.light_mult : loaded.door_mult);
         // The moving part of the animated classes.
         const ObstacleClass& c = type->second;
         const std::string animation = "elements/" + c.model + ".msa";
-        // ponytail: that of the spotlights is their beam, which is light and not an obstacle: not drawn at all.
-        if (c.still.empty() || still_gate || lower(c.model).rfind("spot", 0) == 0 || !paks.contains(animation))
-            continue;
+        if (c.still.empty() || still_gate || !paks.contains(animation)) continue;
         std::shared_ptr<const Moving>& what = moving[type->first];
         if (!what)
             what = std::make_shared<Moving>(
                 Moving{load_drawn_model(paks, "elements/" + c.model + ".msh", "elemtxt/", names),
                        parse_animation(paks.read(animation))});
         if (what->animation.frames.empty()) continue;
+        const int turn = object.rotation & 3;
+        if (lower(c.model).rfind("spot", 0) == 0) {
+            // What moves of a spotlight is its beam, which the original never draws: only its light is left of it.
+            const int kind = c.model.find('2') != std::string::npos   ? 2
+                             : c.model.find('3') != std::string::npos ? 3
+                             : c.model.find('4') != std::string::npos ? 4
+                                                                      : 1;
+            if (kind == 4) continue;
+            if (motion->spots.empty()) motion->spot = spot_rules(paks.read("adjust.ini"));
+            Spot spot{kind,
+                      object.x * kCell + kCell / 2 + c.place[turn][0],
+                      object.y * kCell + kCell / 2 + c.place[turn][1],
+                      std::cos(turn * 64 * kTurn),
+                      std::sin(turn * 64 * kTurn),
+                      c.scale,
+                      what};
+            // The lowest point of the model, marker triangles included (0x4aa1e0): for SPOT1 that of one of them.
+            float lowest = std::numeric_limits<float>::max();
+            for (size_t i = 0; i < what->model.objects.size(); ++i)
+                for (size_t k = 0; k < what->model.objects[i].vertices.size(); ++k)
+                    if (what->model.objects[i].vertices[k].z < lowest)
+                        lowest = what->model.objects[i].vertices[k].z, spot.object = i, spot.vertex = k;
+            motion->spots.push_back(std::move(spot));
+            continue;
+        }
         Mover mover{what};
         for (const Material& material : what->model.materials) {
             if (material.name == "ANI-SMOKE") {
@@ -535,7 +681,6 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
             while (&parts.batches[at].points != points) ++at;
             mover.batches.push_back(at);
         }
-        const int turn = object.rotation & 3;
         const float heading = ((turn * 64 + c.angle + 64) & 255) * kTurn;
         mover.cos = std::cos(heading);
         mover.sin = std::sin(heading);
@@ -548,6 +693,9 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
         mover.x = x + c.center_x * mover.cos - c.center_y * mover.sin;
         mover.y = y + c.center_y * mover.cos + c.center_x * mover.sin;
         mover.z = floor - c.level;
+        // The moving part takes the lamps where it stands on the floor (0x4a8130).
+        mover.centre = static_cast<uint32_t>(objects.centres.size());
+        objects.centres.push_back({mover.x, mover.y, floor});
         mover.light =
             side_light(map.lights, map.settings.object_ambient, {x, y, -c.light_level}, c.light_mult, c.ambient);
         motion->movers.push_back(std::move(mover));
@@ -570,6 +718,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     Scene scene;
     motion->liquids = ground_batches(scene, ground, renderer);
     for (Scene::Batch& batch : objects.batches) scene.batches.push_back(std::move(batch));
+    scene.centres = std::move(objects.centres);
     const size_t first = scene.batches.size();
     for (Mover& mover : motion->movers)
         for (size_t& batch : mover.batches)
@@ -583,6 +732,7 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
     if (!gates_move)
         for (const Mover& mover : motion->movers) add_mover(scene.batches, mover, 0, {});
     scene.light = ground.light;
+    scene.width = ground.width, scene.height = ground.height;
     scene.heights = ground.heights;
     ground.textures.clear();
     motion->ground = std::move(ground);
@@ -827,38 +977,61 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
     if (batch.adding) renderer.set_adding(false);
 }
 
-// Each face by how much it is turned to a lamp, less from the inner range on and nothing beyond the outer one.
-void light_up(std::vector<Scene::Point>& points, const std::vector<Lamp>& lamps) {
+namespace {
+
+// What the lamps throw on a thing, taken at one point of it for all of it (0x4029e0, 0x4a8130, 0x43d4b0): a colour
+// for each side, full within the inner range, less from there on and nothing beyond the outer one. False when no lamp
+// reaches it.
+bool lamp_light(const Position& at, const std::vector<Lamp>& lamps, SideLight& sides) {
+    sides = {};
+    bool reached = false;
+    for (const Lamp& lamp : lamps) {
+        const float d[3] = {lamp.x - at[0], lamp.y - at[1], lamp.z - at[2]};
+        const float far = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        if (far >= lamp.range2 || far == 0) continue;
+        const float weight = far < lamp.inner2 ? 1 : 1 - (far - lamp.inner2) / (lamp.range2 - lamp.inner2);
+        reached = true;
+        for (int axis = 0; axis < 3; ++axis) {
+            const float part = d[axis] / std::sqrt(far) * weight;
+            // +x, -x, +y, -y, below, above.
+            auto& side = sides[2 * axis + ((part > 0) == (axis == 2) ? 1 : 0)];
+            const float colour[3] = {lamp.r, lamp.g, lamp.b};
+            for (int c = 0; c < 3; ++c) side[c] = std::min(255.0f, side[c] + colour[c] * std::abs(part));
+        }
+    }
+    return reached;
+}
+
+void add_light(Scene::Point& point, uint32_t added) {
+    uint32_t light = 0;
+    for (int shift = 0; shift < 24; shift += 8)
+        light |= std::min(255u, (point.light >> shift & 255) + (added >> shift & 255)) << shift;
+    point.light = light;
+}
+
+}  // namespace
+
+void light_up(std::vector<Scene::Point>& points, const std::vector<Lamp>& lamps, const std::array<float, 3>& at) {
+    SideLight sides;
+    if (!lamp_light(at, lamps, sides)) return;
     for (size_t t = 0; t + 2 < points.size(); t += 3) {
         const Scene::Point &a = points[t], &b = points[t + 1], &c = points[t + 2];
         const float ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, vx = c.x - a.x, vy = c.y - a.y, vz = c.z - a.z;
-        const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-        const float length = std::hypot(nx, ny, nz);
+        Position n{uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx};
+        const float length = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
         if (length == 0) continue;
-        for (size_t i = t; i < t + 3; ++i) {
-            Scene::Point& p = points[i];
-            for (const Lamp& lamp : lamps) {
-                const float dx = lamp.x - p.x, dy = lamp.y - p.y, dz = lamp.z - p.z;
-                const float far = dx * dx + dy * dy + dz * dz;
-                if (far >= lamp.range2 || far == 0) continue;
-                const float facing = (nx * dx + ny * dy + nz * dz) / (length * std::sqrt(far));
-                if (facing <= 0) continue;
-                const float weight =
-                    facing * (far < lamp.inner2 ? 1 : 1 - (far - lamp.inner2) / (lamp.range2 - lamp.inner2));
-                uint32_t light = 0;
-                const float colour[3] = {lamp.b, lamp.g, lamp.r};
-                for (int k = 0; k < 3; ++k)
-                    light |= std::min(255u, (p.light >> 8 * k & 255) + static_cast<uint32_t>(colour[k] * weight))
-                             << 8 * k;
-                p.light = light;
-            }
-        }
+        for (float& v : n) v /= length;
+        const uint32_t added = shine_of(sides, n);
+        for (size_t i = t; i < t + 3; ++i) add_light(points[i], added);
     }
 }
 
 void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer,
                 const std::vector<Flash>& flashes, const std::vector<Lamp>& lamps) {
-    constexpr float kReach = 640;
+    // What the lamps throw on each part of the obstacles; most parts are out of their reach.
+    std::vector<SideLight> sides(scene.centres.size());
+    std::vector<char> reached(scene.centres.size());
+    for (size_t i = 0; i < sides.size(); ++i) reached[i] = lamp_light(scene.centres[i], lamps, sides[i]);
     // What the flashes light is a copy of the batch.
     const size_t count = scene.batches.size();
     std::vector<Scene::Batch> lit(count);
@@ -870,20 +1043,22 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
         lit[at] = batch;
         source[at] = &lit[at];
         if (at >= scene.ground) {
-            light_up(lit[at].points, lamps);
+            for (Scene::Point& point : lit[at].points) {
+                if (point.part >= reached.size() || !reached[point.part]) continue;
+                const SideLight& side = sides[point.part];
+                if (point.nx != 0 || point.ny != 0 || point.nz != 0) {
+                    add_light(point, shine_of(side, {point.nx, point.ny, point.nz}));
+                    continue;
+                }
+                // What stands still has no normal: every corner of it takes the side towards +x, whichever way it
+                // looks (0x4029e0: the byte that picks the side is left 0).
+                uint32_t east = 0;
+                for (const float c : side[0]) east = east << 8 | static_cast<uint32_t>(std::lrint(c));
+                add_light(point, east);
+            }
             continue;
         }
-        for (Scene::Point& p : lit[at].points)
-            for (const Flash& flash : flashes) {
-                const float weight = 1 - std::hypot(p.x - flash.x, p.y - flash.y) / kReach;
-                if (weight <= 0) continue;
-                uint32_t light = 0;
-                for (int shift = 0; shift < 24; shift += 8) {
-                    const float added = static_cast<float>(flash.colour >> shift & 255) * weight;
-                    light |= std::min(255u, (p.light >> shift & 255) + static_cast<uint32_t>(added)) << shift;
-                }
-                p.light = light;
-            }
+        for (Scene::Point& p : lit[at].points) p.light = flashed(p.light, p.x, p.y, scene.width, scene.height, flashes);
     }
 
     // The triangles of a batch do not depend on one another, nor do the batches: the cores of the machine build the

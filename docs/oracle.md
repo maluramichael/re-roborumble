@@ -74,6 +74,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/mission3.txt` gewinnt die Missionen 1 und 2 per Cheat und hält in Mission 3 den Start, die Weapon-Boni, die Defense-Boni des Rechners und später dessen Wachen darauf fest; verglichen wird mit den Testfällen `mission_3_draws_*`. Der Lauf dauert länger als die Vorgabe von 120 Sekunden: mit `-Seconds 480` starten.
 
+`scenarios/spots.txt` hält die Scheinwerfer der Missionen 4 und 8 fest, jedes Bild mit dem Bildzähler (`peek 535b30 1`), denn Lauf und Puls hängen an ihm. Verglichen wird mit dem Testfall `spotlights_light_the_floor`. Mit `-Seconds 900` starten.
+
 `scenarios/bonus.txt` baut in A1 drei Robos mit MG, gibt dem neuesten mit `poke` die Alien-Boni (Liste der Robos ab `0xc234d0`, Defense `+0x484`, Speed `+0x488`, Weapon `+0x48a`) und hält ihn stehend (mit `trace` und Bildzähler), laufend mit Nachbildern und im Kampf mit dem großen Mündungsfeuer fest (`-Seconds 420 -Fps 200`).
 
 `scenarios/mission4.txt` gewinnt die Missionen 1 bis 3 per Cheat und hält in Mission 4 den Start und eine zweite Kameraposition mit den Toren fest (Testfall `mission_4_draws_its_gates`, `-Seconds 540`).

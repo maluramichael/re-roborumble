@@ -43,6 +43,9 @@ struct Scene {
     struct Point {
         float x, y, z, u, v;  // world units, z grows upwards
         uint32_t light = 0xFFFFFF;
+        // Of an obstacle, for the lamps: which of `centres` it belongs to, and the normal of the corner of what moves.
+        float nx = 0, ny = 0, nz = 0;
+        uint32_t part = 0;
     };
     struct Batch {
         int texture;
@@ -54,11 +57,13 @@ struct Scene {
         bool oring = false;         // ORed into what lies below it, in 16 bit colour, lit (liquids)
     };
     std::vector<Batch> batches;
+    std::vector<std::array<float, 3>> centres;  // where each part of the obstacles takes the light of the lamps
     // The first `ground` batches are the ground: everything after them stands on it and is never hidden by it, as in
     // the original.
     // The light of the corners of the ground, a row of them for every row of cells and one more.
     std::vector<uint32_t> light;
     std::vector<float> heights;  // of the same corners, z growing upwards
+    int width = 0, height = 0;   // of the map, in cells
     size_t ground = 0;
     // What moves while a mission runs, for animate(). The batches of the obstacles that move are empty until then.
     std::shared_ptr<const struct Motion> motion;
@@ -120,8 +125,13 @@ struct Flash {
 struct Lamp {
     float x, y, z, r, g, b, range2, inner2;
 };
-// Each triangle by how much it is turned to a lamp.
-void light_up(std::vector<Scene::Point>& points, const std::vector<Lamp>& lamps);
+// Each triangle by how much it is turned to the lamps, which light the whole thing as they reach its point `at`.
+void light_up(std::vector<Scene::Point>& points, const std::vector<Lamp>& lamps, const std::array<float, 3>& at);
+// The light with what the flashes add to a corner of the ground at (x, y) of a map of `width` times `height` cells.
+uint32_t flashed(uint32_t light, float x, float y, int width, int height, const std::vector<Flash>& flashes);
+// The light of the spotlights in picture `frame` of the mission: appends what they throw on the floor and the lamps
+// that shine on what stands about them. Their beams are not drawn, as in the original.
+void spot_lights(const Scene& scene, int frame, std::vector<Flash>& floor, std::vector<Lamp>& lamps);
 // The lamps light the obstacles, the flashes the ground.
 void draw_scene(const Scene& scene, const Camera& camera, const View& view, Renderer& renderer,
                 const std::vector<Flash>& flashes = {}, const std::vector<Lamp>& lamps = {});

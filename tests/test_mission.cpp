@@ -361,6 +361,48 @@ RE_TEST_DATA(missions_7_and_8_draw_their_views) {
     }
 }
 
+// As tools/oracle/scenarios/spots.txt: SPOT1 of mission 4 sweeps the floor, SPOT3 of mission 8 pulses orange. The
+// counts are those the oracle read from its frame counter.
+RE_TEST_DATA(spotlights_light_the_floor) {
+    const auto click = [](Pair& pair, int x, int y) {
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+            m->input({rr::Event::Type::kRightClick, x, y, 0}, {});
+        pair.run({}, 130);
+    };
+    // Pixels a good deal more orange than grey: the light of a SPOT3 on the floor.
+    const auto orange = [](const rr::Image& seen) {
+        return std::count_if(seen.pixels.begin(), seen.pixels.end(), [](uint32_t p) {
+            const int r = p >> 16 & 255, g = p >> 8 & 255, b = p & 255;
+            return r > 60 && r > 2 * b && r > g + 15;
+        });
+    };
+    {
+        Pair pair(game_dir, 4);
+        if (!pair.d3d9) return check(false, "Direct3D 9 device");
+        pair.run({}, 600);
+        pair.at(3149, "spot-m4-start");
+        click(pair, 571, 95);
+        const rr::Image first = pair.at(3289, "spot-m4");
+        const rr::Image later = pair.at(3349, "spot-m4-later");
+        check(differences(first, later) > 2000, "the spot sweeps: " + std::to_string(differences(first, later)));
+    }
+    Pair pair(game_dir, 8);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    pair.at(6757, "spot-m8-start");
+    click(pair, 570, 49);
+    pair.at(6897, "spot-m8-squad");
+    pair.at(6913, "spot-m8-squad-later");
+    click(pair, 559, 60);
+    pair.at(7053, "spot-m8-spot");
+    pair.at(7085, "spot-m8-spot-later");
+    // Strongest at a quarter of 64 pictures, weakest at 0.
+    const rr::Image bright = pair.at(64 * 100 + 32, "spot-m8-bright");
+    const rr::Image dim = pair.at(64 * 100, "spot-m8-dim");
+    check(orange(bright) > orange(dim) + 2000,
+          "the light pulses: " + std::to_string(orange(bright)) + " against " + std::to_string(orange(dim)));
+}
+
 // As tools/oracle/scenarios/mission9.txt: the start of missions 9 and 10 and the computer's base a while later.
 RE_TEST_DATA(missions_9_and_10_draw_their_views) {
     for (const auto& [level, x, y] : {std::tuple{9, 584, 55}, std::tuple{10, 581, 66}}) {

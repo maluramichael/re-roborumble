@@ -415,7 +415,7 @@ void Mission::draw_effects(const View& view) {
             p.z += shard.z;
             p.light = robot_light(shard.x, shard.y);
         }
-        light_up(batch.points, lamps_);
+        light_up(batch.points, lamps_, {shard.x, shard.y, shard.z});
         draw_batch(batch, camera_, view, false, renderer_);
     }
 

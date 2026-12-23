@@ -100,7 +100,7 @@ So stehen die Modelle auf der Karte (umgesetzt in `engine/game/preview.cpp`; Ma�
 - **Maßstab:** Bei Klassen mit Breite und Tiefe wird der Teil des Modells, der auf dem Boden steht (Ecken mit |z| < 2), auf Breite x 200 und Tiefe x 200 gestreckt und in die Ecke der Zelle geschoben; z mit dem größeren der beiden Faktoren. Bei `0,0` bleibt das Modell, wie es ist, die Größe in Zellen kommt aus seinen Teilen mit `box` im Namen. Diese Teile werden nie gezeichnet.
 - **Drehung:** in Vierteln um den Modellursprung (x' = -y, y' = x), dann zurückgeschoben um (Tiefe, 0), (1, Tiefe) oder (0, 1) Zellen. Nach halber und Dreivierteldrehung ist es nur eine Zelle statt der Modellgröße, so macht es das Original. Auch die belegten Zellen liegen dann links (Drehung 2) bzw. oberhalb (Drehung 3) der Kartenzelle (`0x45e7e0`, Zellen am Orakel mit `peek` gelesen, umgesetzt in `engine/game/grid.cpp`).
 - **Höhe:** nur die letzte Zahl der `.map`-Zeile, nicht der Boden darunter.
-- **Animierte Klassen** (mit Standbild): die Vorschau zeigt das Standbild. Das bewegliche Modell kommt im ersten Bild seiner `.msa` dazu, bei den Toren wie bei allen anderen (`v' = (v - Drehpunkt) * M + t`, Lage wie in „Bewegung“). In der Mission bewegt es sich mit dem Zustand des Tors (unten, „Tore und Bodenschalter“). `lightMult` gilt nur für das bewegliche Modell, das Standbild daneben bekommt 1 (**vermutet**, am Orakel an den Torrahmen von Mission 4 gesehen, in der Exe nicht nachgelesen). Geschütze sind eingefahren, bei `spot*` ist es der Lichtkegel (**vermutet**, dass er zum Licht gehört). In der Mission bewegt er sich (unten, „Bewegung“).
+- **Animierte Klassen** (mit Standbild): die Vorschau zeigt das Standbild. Das bewegliche Modell kommt im ersten Bild seiner `.msa` dazu, bei den Toren wie bei allen anderen (`v' = (v - Drehpunkt) * M + t`, Lage wie in „Bewegung“). In der Mission bewegt es sich mit dem Zustand des Tors (unten, „Tore und Bodenschalter“). `lightMult` gilt nur für das bewegliche Modell, das Standbild daneben bekommt 1 (**vermutet**, am Orakel an den Torrahmen von Mission 4 gesehen, in der Exe nicht nachgelesen). Geschütze sind eingefahren, bei `spot*` ist es der Scheinwerfer selbst, den das Original nicht zeichnet (unten, „Scheinwerfer“). In der Mission bewegt er sich (unten, „Bewegung“).
 - **Verdeckung:** Der Boden verdeckt nie ein Hindernis, auch wenn es in einer Senke oder darunter steht.
 
 ### Texturen, Bilder, Ton, Video
@@ -950,7 +950,7 @@ Umgesetzt in `engine/game/hazards.cpp`, `combat.cpp`, `ai.cpp` und `effects.cpp`
 
 **Tunnel** (`elements/tunel*.m`): `x` sperrt, `T` ist begehbar. Das Dach zählt nur für Beine, die springen, die bietet keine der beiden Missionen.
 
-**Vergleich** (`scenarios/mission7.txt`, Testfall `missions_7_and_8_draw_their_views`, 2026-12-20): abweichende Bildpunkte in Mission 7 am Start 14,6 % und am Tor 13,6 %, in Mission 8 am Start 9,6 % und bei der Gruppe 12,7 %; zum Maß: Missionen 5 und 6 7,5 bis 21,6 %. Sichtbar sind die Phase des Strudels, die Hinweiszeile und Wasser und Säure. Die Ansicht mit einer Gruppe in Mission 8 ist nur nach Augenmaß verglichen (andere Würfel). Die Renderer sind in allen Bildern gleich. Was fehlt: das farbige Licht, das die Scheinwerfer im Original auf den Boden werfen (bei der Gruppe in Mission 8 gut zu sehen). Ihren Lichtkegel (`spot*`, der bewegliche Teil) zeichnete die Missionsansicht bisher als schwarzen Körper, er wird jetzt gar nicht gezeichnet.
+**Vergleich** (`scenarios/mission7.txt`, Testfall `missions_7_and_8_draw_their_views`, 2026-12-20): abweichende Bildpunkte in Mission 7 am Start 14,6 % und am Tor 13,6 %, in Mission 8 am Start 9,6 % und bei der Gruppe 12,7 %; zum Maß: Missionen 5 und 6 7,5 bis 21,6 %. Sichtbar sind die Phase des Strudels, die Hinweiszeile und Wasser und Säure. Die Ansicht mit einer Gruppe in Mission 8 ist nur nach Augenmaß verglichen (andere Würfel). Die Renderer sind in allen Bildern gleich. Das Licht der Scheinwerfer fehlte damals, es kam mit ROB-5531 dazu (unten, „Scheinwerfer“).
 
 ## Missionen 9 und 10: Kraftfeld, Amphibie, Hovercraft und der Rechner (aus `rr_soft.exe` GOG 1.08 gelesen)
 
@@ -982,6 +982,27 @@ Umgesetzt in `engine/game/hazards.cpp`, `ai.cpp`, `combat.cpp`, `mission.cpp` un
 **Vergleich** (`scenarios/mission9.txt`, 2026-12-20, `m9-start`, `m9-computer`, `m10-start`, `m10-computer`, `m10-field` gegen die gleichnamigen Bilder aus `missions_9_and_10_draw_their_views` und `mission_10_draws_a_force_field_and_what_floats`): am Start weichen 8,4 und 8,9 % der Bildpunkte ab (Strudel in anderer Phase, Hinweiszeile), später 10,7 und 20,9 %, weil der Rechner würfelt und die Spieltakte beider Läufe nicht gleich laufen. Den Strahl zeigt das Original zwischen zwei gebauten Robos, die Engine in einer gestellten Aufstellung, verglichen nach Augenmaß: Farbe, Textur, Ansatz an den Köpfen passen. Beide Renderer liefern dieselben Bilder.
 
 **Nicht nachgebaut:** das grüne Leuchten eines gedrückten Bodenschalters (`switch_glow_*` in `adjust.ini`), am Orakel in Mission 10 gesehen; es fehlt seit Mission 4.
+
+## Scheinwerfer (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen, ROB-5531)
+
+Umgesetzt in `engine/game/preview.cpp` (`spot_lights`, `flashed`), geprüft in `tests/test_mission.cpp` (`spotlights_light_the_floor`). Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
+
+Ein bewegtes Modell mit `spot` im Namen ist ein Scheinwerfer (`0x4a6900`), die Ziffer wählt die Art (`0x4a7140`). Jeden Takt wirft er Licht (`0x4a9b80`): Flecken auf den Boden und Lampen auf das, was in der Nähe steht. **Er selbst und sein Strahl werden nie gezeichnet:** seine Zeichenfunktionen (`0x4a9b10`, `0x4a9b30`) malen nur das Standbild, das bewegte Modell dient nur der Trefferprüfung (`0x4a8690`). Die Orakelbilder zeigen auch keinen Strahl.
+
+| Art | Klassen in Karten | Licht |
+|---|---|---|
+| `SPOT1` | Missionen 3, 4, 10 und andere | ein Fleck und eine Lampe wandern: der Eckpunkt des Modells mit dem kleinsten z (`0x4aa1e0`, Markerdreiecke zählen mit) im Bild `(Bildzähler/2 + spot_frame_disp) % Bilder`, mal `loadScale`, um die Drehung der Zelle gedreht (ohne den Winkel der Klasse), plus Zellmitte und `disp`. Farbe `spot_flash_color`, Werte `spotlight_*` |
+| `SPOT2` | 15, b-07, dm3, dm9 | ein Fleck auf Zellmitte plus `disp`, vier Lampen auf einem Kreis mit `spot4_radius`, Winkel `(Bildzähler/2 + spot4_frame_disp) * 256 / Bilder` in 256 je Kreis, je 64 versetzt. Farbe `spot4_flash_color`, Werte `spot4_*` |
+| `SPOT3` | 4, 7, 8 und andere | ein Fleck und eine Lampe auf Zellmitte plus `disp`, sie pulsen: `spot3_flash_color * v / 256` mit `v = spot3_amplitude * sin + spot3_start_val`, Sinusindex `(Bildzähler * 2) & 127` bei 256 je Kreis (Periode 64 Bilder, nie ganz dunkel). Werte `spotlight_*` |
+| `spot4` | keine | vier Flecken und vier Lampen mit `big_spot4_*`, nicht nachgebaut |
+
+Die Lampen hängen `spotlight_level` (`spot4_level`) über dem Boden. `spot3_color`, `spot4_color`, `big_spot4_color`, `spot_color`, `spot_width` und `spot_alpha` werden aus `adjust.ini` geladen und nirgends gelesen, die Farben kommen aus den Werten mit `_flash_color`.
+
+**Bodenfleck** (`0x4a4230`, Tabelle `0x4a3fa0`, `spots.cpp`, dieselbe Funktion wie beim Bodenlicht der Schüsse): jede Ecke des Bodens im Umkreis von 640 bekommt `Farbe * t / 256` dazu, `t = 255 * (1 - Abstand/640)`, mit dem Ort des Flecks auf 50 abgerundet. Die letzten zwei Eckenreihen am fernen Rand der Karte (x und y) bleiben dunkel: jede Zeile und Spalte endet vor der letzten, die der Blick erreicht, und die liegt höchstens eins vor dem Kartenrand. Ein Roboter liest dieses Licht an seinem Ort mit (`0x43cd85`), er nimmt also die Farbe des Flecks an.
+
+**Lampen** (`g_lights` `0xa77640`): Hindernisse, bewegte Teile und Roboter summieren sie an **einem Punkt** je Körper in sechs Seiten (`0x4029e0`, `0x403340`, `0x4a7cb0`, `0x4a8130`, `0x43d4b0`). Bewegte Teile und Roboter verteilen das je Ecke nach der Normale. Stehende Hindernisse nehmen für jede Ecke die Seite nach +x: das Byte, das die Seite wählt, steht beim Laden auf 0 (**angenommen**, dass es nirgends sonst gesetzt wird, die Orakelbilder passen dazu). Welchen Punkt ein stehendes Hindernis nimmt, ist **angenommen** (die Mitte seines Teils).
+
+**Vergleich** (`scenarios/spots.txt`, 2026-12-23): in Mission 8 weichen im mittleren Bildstreifen (Zeilen 120 bis 440) 0,1 bis 0,8 % der Bildpunkte um mehr als 24 Stufen ab, am Start 2,6 %, in Mission 4 am Scheinwerfer 0,3 %. Beide Renderer liefern dieselben Bilder.
 
 ## Werkzeuge
 

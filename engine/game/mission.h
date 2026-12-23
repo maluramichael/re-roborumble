@@ -290,7 +290,8 @@ private:
     bool shakes_ = true;
     std::array<int, kPlayers> shown_stages_{3, 3, 3, 3};
     std::vector<Shard> shards_;
-    std::vector<Lamp> lamps_;  // only while the robots are drawn
+    std::vector<Lamp> lamps_;        // only while the robots are drawn
+    std::vector<Flash> spot_floor_;  // of this picture
     uint32_t seed_ = 0;
     float ring_x_ = 0, ring_y_ = 0, ring_z_ = 0, diamond_z_ = 0, diamond_speed_ = 0;
     int black_ = 0;
