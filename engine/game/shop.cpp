@@ -283,9 +283,13 @@ void Mission::say(std::string text, bool quiet) {
 void Mission::announce(const World& world) {
     const std::vector<Robot>& robots = world.robots();
     const MainBase& own = world.base(kHuman);
-    if (alarm_ > 0 && --alarm_ == 0) sounds_.push_back("wav/alarm2.wav");
+    if (alarm_ > 0) {
+        --alarm_;
+        if (alarm_ == 0) sounds_.push_back("wav/alarm2.wav");
+    }
     // A hit on the own base warns, unless the last warning is too fresh. The line is not repeated below itself.
-    if (++*since_warning_ > warning_pause_ && own.hit == world.ticks()) {
+    ++*since_warning_;
+    if (*since_warning_ > warning_pause_ && own.hit == world.ticks()) {
         *since_warning_ = 0;
         std::string line = lang_text(lang_, 18);
         if (messages_.empty() || messages_.back() != line) say(std::move(line));
