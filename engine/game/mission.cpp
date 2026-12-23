@@ -323,15 +323,9 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         for (int i = 0; i < kPlayers; ++i) shown_stages_[i] = world_->base(i).stages;
     }
 
-    // Above the own base (without one, as in Red Star 12, above the first own robot), turned as adjust.ini says: not as
-    // the first camera of the .seq, which the preview uses.
-    Base own = bases_[side];
-    if (own.state == 0 && world_)
-        for (const Robot& robot : world_->robots())
-            if (robot.player == side) {
-                own.x = robot.x, own.y = robot.y;
-                break;
-            }
+    // Above the own base, turned as adjust.ini says: not as the first camera of the .seq, which the preview uses.
+    // Without a base (Red Star 12) the .lgd still names the place (rr_soft.exe 0x411ad0).
+    const Base& own = bases_[side];
     to_ = {rules_.camera_rot_angle, rules_.camera_view_angle, own.x, own.y, rules_.camera_z};
     const int half_width = width_ / 2, half_height = height_ / 2;  // whole cells
     from_ = {kFlightHeading, kFlightPitch, static_cast<float>(half_width) * kCell,

@@ -167,8 +167,8 @@ Firepower campaign | Mission 7 with its enemy behaviour | red_star_7_starts_with
 Firepower campaign | Mission 8 with its enemy behaviour | red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base,autopilot_wins_the_seventh_and_eighth_missions
 Firepower campaign | Mission 9 with its enemy behaviour | the_computer_of_red_star_9_builds_robots_with_alien_bonuses,a_robot_of_red_star_9_runs_from_more_than_three,missions_9_and_10_draw_their_views,autopilot_wins_the_ninth_to_twelfth_missions
 Firepower campaign | Mission 10 with its enemy behaviour | the_computer_of_red_star_10_takes_its_posts_and_opens_the_gate,missions_9_and_10_draw_their_views,autopilot_wins_the_ninth_to_twelfth_missions
-Firepower campaign | Mission 11 with its enemy behaviour | -
-Firepower campaign | Mission 12 with its enemy behaviour | -
+Firepower campaign | Mission 11 with its enemy behaviour | the_computers_of_red_star_11_send_cubes_by_their_switches_to_the_base,missions_11_and_12_draw_their_views,autopilot_wins_the_ninth_to_twelfth_missions
+Firepower campaign | Mission 12 with its enemy behaviour | the_robots_of_red_star_12_flee_with_the_speed_bonus,missions_11_and_12_draw_their_views,autopilot_wins_the_ninth_to_twelfth_missions
 Firepower campaign | Mission 13 with its enemy behaviour | -
 Firepower campaign | Mission 14 with its enemy behaviour | -
 Firepower campaign | Mission 15 with its enemy behaviour | -

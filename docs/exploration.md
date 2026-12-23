@@ -1015,6 +1015,20 @@ Umgesetzt in `engine/game/hazards.cpp`, `ai.cpp`, `combat.cpp`, `mission.cpp` un
 
 **Vergleich** (`scenarios/mission9.txt`, 2026-12-20, `m9-start`, `m9-computer`, `m10-start`, `m10-computer`, `m10-field` gegen die gleichnamigen Bilder aus `missions_9_and_10_draw_their_views` und `mission_10_draws_a_force_field_and_what_floats`): am Start weichen 8,4 und 8,9 % der Bildpunkte ab (Strudel in anderer Phase, Hinweiszeile), später 10,7 und 20,9 %, weil der Rechner würfelt und die Spieltakte beider Läufe nicht gleich laufen. Den Strahl zeigt das Original zwischen zwei gebauten Robos, die Engine in einer gestellten Aufstellung, verglichen nach Augenmaß: Farbe, Textur, Ansatz an den Köpfen passen. Beide Renderer liefern dieselben Bilder.
 
+## Missionen 11 und 12: Würfelsturm und Jagd ohne Basen (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Umgesetzt in `engine/game/ai.cpp` und `mission.cpp`, geprüft in `tests/test_mission1112.cpp`. Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
+
+**Aufbau Mission 11** (`0x4fd480`): Geld 2400 gegen dreimal 1600. Karte `a-11` mit vier Basen, ohne Startroboter, drei Tore mit fünf Schaltern: die Schalter (9,13) und (29,13) stehen in den Höfen der Rechner, (17,15), (20,15) und (23,5) draußen.
+
+**Rechner Mission 11** (`0x4fc8d0`, `World::red_star_11`, drei Rechner). Jeder bestellt Würfel (`Legs15`) mit Reichweiten-Booster, der Kopf ist gewürfelt: `LogicRand & 1` wählt Buzzer oder Puls. Die nächste Bestellung folgt `a11_release_timeout` (90, geladen bei `0x4fd430`) Denkschritte, nachdem die letzte in der Fertigung ist. Ein Würfel geht zu seinem Schalter und wartet davor; je Rechner gehen ein erster und dann ein zweiter weiter, klappen nahe der Basis des Menschen auf und greifen sie an. Verloren ist die Mission mit der eigenen Basis. Das Geld der Rechner reicht für genau zwei Würfel je Seite.
+
+**Aufbau Mission 12** (`0x4fd560`): Geld 5000 und dreimal 2000, keine Basis. Karte `a-12` mit zehn Startrobotern: der Spieler hat zwei Raketenwerfer auf Kängurus und zwei Kraftfeld-Köpfe auf Zwei Beinen, der Rechner sechs Düsenwagen mit Puls, Eraser und Buzzer. Die Funktion setzt außerdem die Bits 7 bis 9 von `0x8ac7ec` auf 3; kein direkter Leser gefunden, **angenommen** ohne Wirkung.
+
+**Rechner Mission 12** (`0x4fd500`, `World::red_star_12`): jeder Robo des Rechners bekommt den Tempobonus und den Fluchtbefehl (oben, „Flucht“). Die Mission endet, wenn eine Seite keinen Robo mehr hat.
+
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_twelfth_missions`): In Mission 11 stellen sich sechs MG neben die Stellen, an denen die Würfel stehen bleiben, so dass diese nicht aufklappen können (nur mit vier freien Nachbarzellen) und nicht schießen; Raketenwerfer nehmen die Basen, danach lässt er die Würfel einzeln aufklappen. In Mission 12 steht ein Düsenwagen still, solange kein Robo näher als `min_escape_dist` ist: die beiden Kraftfeld-Köpfe stellen sich weit außen so auf, dass ihr Strahl durch ihn läuft, und wo keine solche Linie frei ist, treibt ein Raketenwerfer ihn weiter. Beides gewinnt nicht jedes Mal, deshalb lädt er den Spielstand neu und beginnt etwas später, höchstens acht Mal.
+
 ## Scheinwerfer (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen, ROB-5531)
 
 Umgesetzt in `engine/game/preview.cpp` (`spot_lights`, `flashed`), geprüft in `tests/test_mission.cpp` (`spotlights_light_the_floor`). Adressen und Zahlen sind gelesen, **angenommen** ist gekennzeichnet.
