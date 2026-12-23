@@ -39,6 +39,8 @@
   "a_tunnel_of_red_star_8_is_walked_through_between_its_walls",
   "a_turned_obstacle_lies_left_of_or_above_its_cell",
   "a_whirlwind_takes_a_robot_along_and_drops_it",
+  "an_alien_on_the_middle_switch_holds_the_group_for_good",
+  "an_alien_takes_no_damage",
   "an_enemy_in_range_attacks_and_its_hit_bursts",
   "an_eraser_hits_what_walks_or_stands_beside_it",
   "an_eraser_shoots_through_a_wall_far_from_its_target",
@@ -58,7 +60,7 @@
   "autopilot_wins_the_fifth_mission",
   "autopilot_wins_the_first_mission",
   "autopilot_wins_the_fourth_mission",
-  "autopilot_wins_the_ninth_to_fifteenth_missions",
+  "autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign",
   "autopilot_wins_the_second_mission",
   "autopilot_wins_the_seventh_and_eighth_missions",
   "autopilot_wins_the_sixth_mission",
@@ -71,10 +73,13 @@
   "campaign_booster_is_bought_saved_loaded_and_built",
   "campaign_camouflage_is_bought_built_and_hides_the_robot",
   "campaign_defeat_restarts_the_mission",
+  "campaign_losing_the_last_mission_plays_its_film",
   "campaign_values_and_saved_games",
   "campaign_wins_reports_saves_and_loads",
   "chassis_have_their_own_cell_masks",
   "corners_of_obstacles_share_their_light",
+  "credits_look_alike_in_both_renderers",
+  "credits_show_every_page_and_end",
   "deep_acid_hurts_and_flat_acid_does_not",
   "dialog_reads_and_runs_a_script",
   "dialogs_of_the_game_run",
@@ -82,6 +87,7 @@
   "every_head_shoots_at_a_base_past_a_wall_beside_it",
   "films_run_in_order_and_skip_by_group",
   "films_subtitle_lines",
+  "five_robots_on_the_last_switches_open_the_last_gate_and_the_goal_wins",
   "four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar",
   "gallery_pictures",
   "gfx_depth",
@@ -114,6 +120,8 @@
   "mission_10_draws_a_force_field_and_what_floats",
   "mission_15_draws_a_whirlwind_and_the_infected",
   "mission_15_draws_its_views",
+  "mission_16_cuts_its_map_until_its_first_gates_open",
+  "mission_16_draws_its_aliens_shield_switches_and_gates",
   "mission_3_draws_a_robot_with_both_bonuses",
   "mission_3_draws_its_bonuses",
   "mission_3_holds_the_player_to_one_kind_of_robot",
@@ -163,6 +171,7 @@
   "red_star_13_starts_with_erasers_on_the_switches_of_four_rail_cars",
   "red_star_15_is_not_lost_with_nobody_on_a_switch",
   "red_star_15_starts_with_two_bases_two_doors_and_seven_alien_weapons",
+  "red_star_16_starts_with_three_aliens_a_shield_and_five_shut_gates",
   "red_star_7_starts_with_the_bonuses_and_the_third_base",
   "red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base",
   "red_star_gives_the_funds_and_parts_of_the_original",
@@ -180,6 +189,8 @@
   "straight_line_ends_before_the_first_taken_cell",
   "texture_decodes_all",
   "texture_decodes_formats",
+  "the_alien_head_fires_two_rockets_and_a_fan_of_seventeen_bolts",
+  "the_aliens_open_the_gates_themselves_and_reach_the_goal",
   "the_bonuses_of_red_star_3_lie_where_its_code_puts_them",
   "the_caterpillar_walks_slowly_and_takes_more",
   "the_computer_base_of_mission_14_regenerates",
@@ -212,6 +223,7 @@
   "the_robots_of_red_star_12_flee_with_the_speed_bonus",
   "the_setup_of_red_star_5_puts_six_buzzers_and_four_fans",
   "the_shield_booster_takes_three_tenths_of_the_damage",
+  "the_shield_burns_what_stands_in_its_square",
   "the_speed_booster_walks_twice_as_far",
   "the_third_base_builds_for_the_computer_and_gets_its_souls",
   "the_turning_booster_turns_three_times_as_fast",
@@ -512,6 +524,26 @@
    1
   ],
   "camera m15-whirlwind h 128.000000 p -35.000000 x 3000.000000 y 6300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m16-alien h 128.000000 p -35.000000 x 14367.000000 y 2498.525391 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m16-gates h 128.000000 p -35.000000 x 8100.000000 y 12100.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m16-shield h 128.000000 p -35.000000 x 9900.000000 y 11300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m16-start h 128.000000 p -35.000000 x 700.000000 y 700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m16-switch h 128.000000 p -35.000000 x 8100.000000 y 14900.000000 z -1484.333374": [
    1,
    1
   ],

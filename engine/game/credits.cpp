@@ -83,7 +83,7 @@ void Credits::frame() {
     if (paused_ || done_) return;
     mission_.frame({});
     while (ticks_ < mission_.world()->ticks()) tick();
-    if (end_in_ > 0 && --end_in_ == 0) done_ = true;
+    if (end_in_ > 0) done_ = --end_in_ == 0;
 }
 
 // rr_soft.exe 0x5178a0, once a tick. A state above 0x400 is a late start. Below it, the hundreds name the corner and
