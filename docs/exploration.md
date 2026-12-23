@@ -469,7 +469,7 @@ Vermutet:
 - Die Wegsuche des Teleporters liest ihren Weg wie die Basissuche zurück (`0x4d751c` gleicht ihr bis auf die 16 Nachbarn).
 - Das Begradigen eines Kängurus verlangt, dass beide neuen Züge offen sind (`0x4ddce8`, ähnlich gelesen, nicht Zeile für Zeile verglichen).
 
-Abweichungen der Engine: Wird ein Känguru oder Teleporter mitten im Schritt gestoppt (neuer Befehl), endet der Schritt sofort auf der Zielzelle, das Original macht ihn vermutlich fertig. Die Neusuche 60 Takte nach einem Befehl wartet bis zum Ende des Schritts. Der Teleporter hat kein Alpha, das Känguru keinen Staub und keinen Ton. Hindernisse ohne Datei `.m` tragen kein Bit `0x20` (Lücke, siehe oben), das Känguru springt also auch über hohe Hindernisse, die nur als Modell vorliegen.
+Abweichungen der Engine: Wird ein Känguru oder Teleporter mitten im Schritt gestoppt (neuer Befehl), endet der Schritt sofort auf der Zielzelle, das Original macht ihn vermutlich fertig. Die Neusuche 60 Takte nach einem Befehl wartet bis zum Ende des Schritts. Der Teleporter hat kein Alpha, das Känguru keinen Ton. Ein Känguru, das mitten im Schritt gestoppt wird, wirft keinen Staub. Hindernisse ohne Datei `.m` tragen kein Bit `0x20` (Lücke, siehe oben), das Känguru springt also auch über hohe Hindernisse, die nur als Modell vorliegen.
 
 **Wegsuche** (`npath.cpp`): Suche von beiden Enden, acht Richtungen (Känguru und Teleporter 16, siehe oben), Bewertung Schritte plus Manhattan-Abstand, Halde mit höchstens 2000 Einträgen, danach werden Zickzacks begradigt. Die Reihenfolge der Richtungen und gleicher Einträge entscheidet zwischen gleich langen Wegen.
 
@@ -526,7 +526,7 @@ Belegt (aus `rr_soft.exe` GOG 1.08 gelesen, Zeiten und Bilder am Orakel gemessen
 - **Zähler** bei Robo+0x3a5: 30 gefaltet, 0 offen. Ein neuer Robo beginnt bei 30 (`0x439b2d`).
 - **Auslöser** (`0x44c790`, je Takt): Hat der Robo einen Weg (Wegindex bei Beine+0x6c nicht -1), ist das Ziel 30, sonst 0, und der Zähler geht je Takt um 1 darauf zu. Mit dem Aufklappen beginnt er nur, wenn die vier Zellen oben, unten, links und rechts frei sind. Am Basisrand von A1 bleibt er deshalb gefaltet. Während er erscheint, tut ein Robo nichts.
 - **Zellen** (`0x44cce0`, `0x44cac0`): Solange der Zähler nicht 30 ist, belegt er auch die vier Nachbarzellen.
-- **Rollen** (`0x44c990`, `0x44c5e0`): erst bei Zähler 30. Je Zelle 30 Takte gleichmäßig von Mitte zu Mitte, ohne `WalkSpeed` und `TurnSpeed`, danach liegt er `initial_cubek_timeout` = 90 Takte. Das Beinbild ist der Takt des Rollens. Am Ende wirbelt Staub auf (`0x4f4cb0`).
+- **Rollen** (`0x44c990`, `0x44c5e0`): erst bei Zähler 30. Je Zelle 30 Takte gleichmäßig von Mitte zu Mitte, ohne `WalkSpeed` und `TurnSpeed`, danach liegt er `initial_cubek_timeout` = 90 Takte. Das Beinbild ist der Takt des Rollens. Am Ende wirbelt Staub auf (siehe „Staub beim Landen“).
 - **Blickrichtung**: Der Schritt setzt sie sofort, aber von -y aus gezählt (N 0, O 64, S 128, W 192, jede Schräge `0x21`), während Läufer von +x aus zählen. Der Kopf eines Würfels steht deshalb eine Vierteldrehung neben der Rollrichtung.
 - **Feuer** (`0x444690`): nur bei Zähler 0.
 - **Als Ziel** (`0x444a00`): Die Köpfe suchen sich keinen Würfel aus, dessen Zähler nicht 0 ist. Die Frage „darf angreifen“ (`0x4453f0`) prüft den Zähler nicht.
@@ -538,9 +538,19 @@ Belegt (aus `rr_soft.exe` GOG 1.08 gelesen, Zeiten und Bilder am Orakel gemessen
 Abweichungen der Engine:
 
 - Die Seitenplatten und die vordere Platte des offenen Würfels liegen bis zu 1 Pixel anders als im Original. Bild 30 der Animation passt an den Seiten etwas besser, der Code zeichnet aber `29 - Zähler`; Ursache nicht gefunden.
-- Kein Staub beim Aufsetzen.
 - Wird er mitten im Rollen neu befehligt, endet die Rolle sofort auf der Zielzelle, wie bei Känguru und Teleporter.
 - Nur das Aufklappen wartet auf das Ende des Erscheinens; dass auch alle anderen Robos so lange stillstehen, ist nicht gebaut.
+
+## Staub beim Landen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
+
+- **Auslöser**: am Ende jeder Rolle des Würfels (`0x44c5e0`, am Ort des Robos, Maßstab 1) und beim Känguru im Takt `kangaroo_dust_start_frame` = 96 des Schritts (`0x44ce70`, `kangaroo_center_disp` = 20 in Blickrichtung voraus, Maßstab `kangaroo_dust_scale` = 0,6).
+- **Form** (`0x4f4da0`): vier Quads um den Punkt, nach -x, +x, -y und +y, die Blickrichtung dreht sie nicht. Jedes steigt nach außen an: innen `dust1_min_dist` 20 weit und 5 über dem Standpunkt (`dust1_min_level`, nicht skaliert), außen `dust1_max_dist` 200 weit und 50 hoch (`dust1_max_level`), zu jeder Seite `dust1_width` 200. Die erste Ecke des zweiten Quads wird zweimal mit dem Maßstab multipliziert (Fehler im Original, in der Engine nachgebaut; sichtbar nur beim Känguru).
+- **Bild** (`0x4f5290`): die erste animierte Textur, die das Spiel anmeldet, ist `ANI-SMOKE` von `AIR-SMOK` (`elemtxt/dymek/s1` bis `s26`). Je Takt zwei Bilder weiter, der erste Schritt schon im Takt des Aufsetzens: zu sehen sind `s3` bis `s25` in 12 Takten.
+- **Farbe**: verodert (`0x20100`). Das Original tönt mit Bodenlicht mal `dust_intensity`; im Software-Renderer zählt davon nur das Alpha (voll), die Engine zeichnet die Textur ungetönt.
+
+**Vergleich** (`scenarios/dust.txt`): die Ecken der Engine treffen mit angepasster Kamera die am Original mit `tris` mitgeschriebenen auf 0,04 Pixel (Würfel) und 0,07 Pixel (Känguru), das Bild des Würfels stimmt in Form und Helligkeit überein. Test: `mission_a11_draws_the_dust_of_a_cube`.
+
+Abweichung: `s25` ist nur halb so groß wie `s1`, mit dessen Texturkoordinaten das Original alle Bilder zeichnet. Was es im letzten Takt daraus macht, ist nicht geprüft; die Engine spannt das ganze Bild auf.
 
 ## Auswählen und befehlen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gemessen)
 

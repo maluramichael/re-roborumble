@@ -150,6 +150,7 @@ struct Robot {
     int fired = -1;       // ticks since the chain gun fired, as long as its flash shows, else -1
     bool struck = false;  // the chain gun hit it in the last tick
     int shot_at = -1000;  // the tick its head last fired: its animation and its sound
+    int dust_at = -1;     // the tick a cube or a kangaroo last threw up dust as it landed
 };
 
 // A shot under way: a rocket or a bolt of the laser.
@@ -502,9 +503,10 @@ private:
     float wave_start_ = 0, wave_end_ = 0, wave_unit_ = 0;  // unit: world units of the ring per scale
     std::array<float, kParts> walk_speed_{};
     std::array<int, kParts> turn_speed_{};
-    // adjust.ini kangaroo_frame_count, kangaroo_start and kangaroo_end: the ticks of a hop, and when it is in the air.
+    // adjust.ini kangaroo_frame_count, kangaroo_start and kangaroo_end: the ticks of a hop, and when it is in the air;
+    // kangaroo_dust_start_frame: when it throws up its dust.
     struct {
-        int frames = 129, start = 67, end = 93;
+        int frames = 129, start = 67, end = 93, dust = 96;
     } hop_;
     int cube_pause_ = 0;  // adjust.ini: initial_cubek_timeout
     Grid grid_;

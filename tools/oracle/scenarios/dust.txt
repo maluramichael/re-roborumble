@@ -1,0 +1,105 @@
+# The dust of a landing cube (ROB-5976): cube.txt up to its first roll, then a picture every 4 frames around the end
+# of it (frame 6765), two of them with their triangles.
+
+frames 300
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Red Star.
+click 530 130
+frames 300
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+peek a87658 17
+copy a87694 a87658
+key 32
+frames 100
+click 320 130
+frames 60
+key 32
+trace
+# Built after about 1470 frames. Beside the base an obstacle stands north of it, so it stays folded there.
+frames 1810
+shot c01-blocked
+# Selected and sent three cells to an open spot: it rolls there and unfolds, then on: it folds up.
+click 320 140
+frames 60
+click 540 230
+# The view goes after it (the mouse at the right edge), then the cursor gets out of the way.
+move 638 240
+frames 7
+move 60 420
+frames 16
+shot d01
+frames 32
+shot u00
+frames 4
+shot u01
+tris
+frames 4
+shot u02
+frames 4
+shot u03
+frames 4
+shot u04
+tris
+frames 4
+shot u05
+frames 4
+shot u06
+frames 4
+shot u07
+frames 4
+shot u08
+# The sequence the dust takes its pictures from: count and first texture.
+peek ac6bb8*c 1
+peek ac6bb8*18 1
+quit

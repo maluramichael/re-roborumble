@@ -579,6 +579,7 @@ RE_TEST_DATA(a_kangaroo_hops_through_the_air_for_26_of_129_ticks) {
     int ticks = 0;
     float before = x0, after = x0;
     bool held = false, released = false;
+    std::vector<int> dust;
     do {
         world.tick();
         ++ticks;
@@ -586,9 +587,11 @@ RE_TEST_DATA(a_kangaroo_hops_through_the_air_for_26_of_129_ticks) {
         if (ticks == 66) before = r.x, held = (world.grid().at({35, 2}) & rr::kRobot) != 0;
         if (ticks == 67) released = (world.grid().at({35, 2}) & rr::kRobot) == 0;
         if (ticks == 92) after = r.x;
+        if (r.dust_at == world.ticks()) dust.push_back(ticks);
     } while (world.robots()[robot].next >= 0 && ticks < 400);
     const rr::Robot& r = world.robots()[robot];
     check(ticks == 129, "129 ticks");
+    check(dust == std::vector<int>{96}, "it throws up its dust in tick 96, once");
     check(before == x0, "on the ground until tick 66");
     check(std::fabs(after - (x0 + 400)) < 1.0f, "in the air ends with tick 92");
     check(held && released, "the cell it left is held until tick 66 and free from tick 67");
@@ -672,7 +675,9 @@ RE_TEST_DATA(a_cube_folds_up_to_roll) {
     check(ticks_until(world, [&] { return robot().x < 32 * 200 + 100; }) == 31, "30 ticks to fold, then it moves");
     check(robot().morph == rr::kFolded && (world.grid().at({32, 4}) & rr::kTaken) == 0, "folded it takes no arms");
     check(robot().heading == 192, "rolling to -x it has the heading a walker has to -y");
+    check(robot().dust_at == -1, "no dust under way");
     check(ticks_until(world, [&] { return robot().x <= 31 * 200 + 100; }) == 29, "30 ticks a cell");
+    check(robot().dust_at == world.ticks(), "dust as it comes down");
     check(ticks_until(world, [&] { return robot().x < 31 * 200 + 100; }) == 91, "90 ticks on the cell between");
     ticks(world, 29);
     check(robot().next < 0 && robot().x == 30 * 200 + 100 && robot().y == 5 * 200 + 100, "there");

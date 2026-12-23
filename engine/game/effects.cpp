@@ -85,6 +85,10 @@ constexpr float kZapWobble = 30;
 constexpr int kZapPieces = 5;
 constexpr float kPulsarLevel = 30, kPulsarSize = 1.5f;  // pulsar_level, pulsar_max_size (below pulsar_size_mult)
 constexpr float kRocketRange2 = 1500.0f * 1500, kRocketInner2 = 100.0f * 100;  // as the original sets them
+// The dust of a landing (rr_soft.exe 0x4f4cb0, 0x4f4da0; adjust.ini dust1_min_dist, dust1_max_dist, dust1_width,
+// dust1_min_level, dust1_max_level): four quads rising outwards about the spot, along x and y whatever the heading.
+constexpr float kDustNear = 20, kDustFar = 200, kDustHalf = 200, kDustLow = 5, kDustHigh = 50;
+constexpr float kHopDustAhead = 20, kHopDustScale = 0.6f;  // kangaroo_center_disp, kangaroo_dust_scale
 constexpr int kSoulDelay = 60, kSoulGrow = 14;                                 // soul_delay, ticks up to soul_max_scale
 constexpr float kSoulStep = 0.3f, kSoulMax = 5, kSoulHeight = 100;
 
@@ -136,6 +140,12 @@ void Mission::load_effects(const PakSet& paks) {
     field_ = whole("effect/force");
     oil_ = whole("effect/oil");
     glue_ = whole("effect/glue");
+    // The first animated texture the original registers, the smoke of AIR-SMOK (26 pictures from s1): the dust takes
+    // every other one, a step a tick, the first step in the tick it lands (0x4f5290; `tris` on the oracle).
+    for (size_t i = 0; i < dust_.size(); ++i) {
+        dust_[i] = whole("elemtxt/dymek/s" + std::to_string(2 * i + 3));
+        dust_[i].batch.adding = false, dust_[i].batch.oring = true;
+    }
     rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
     // The bonuses on the ground; adjust.ini: spd_bst_load_scale, booster_load_scale.
     shield_ = whole("effect/shield");
@@ -159,6 +169,7 @@ void Mission::advance_effects() {
     };
     age(bursts_, fire_.count * kBurstFrameTicks);
     age(booms_, kBoomTicks);
+    age(dusts_, static_cast<int>(dust_.size()));
     age(shards_, kShardTicks);
     for (Shard& s : shards_) {
         s.x += s.dx, s.y += s.dy, s.z += s.dz;
@@ -178,6 +189,16 @@ void Mission::advance_effects() {
         const std::string name = std::string("wav/") + kShotSounds[r.weapon] + ".wav";
         if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(name);
         if (r.weapon == kNukeHead) shake_ = std::max(shake_, kNukeShake);
+    }
+    for (const Robot& r : robots) {
+        if (r.dead || r.dust_at != world.ticks()) continue;
+        if (r.legs == kCubeLegs) {
+            dusts_.push_back({r.x, r.y, stand(r), 1, 0});
+        } else {
+            const float turn = r.heading * kTurn;
+            dusts_.push_back({r.x + kHopDustAhead * std::cos(turn), r.y + kHopDustAhead * std::sin(turn), stand(r),
+                              kHopDustScale, 0});
+        }
     }
     past_.resize(robots.size());
     for (size_t i = 0; i < robots.size(); ++i) {
@@ -474,6 +495,34 @@ void Mission::draw_puddles(const View& view) {
     for (Sprite* sprite : {&oil_, &glue_}) {
         draw_batch(sprite->batch, camera_, view, false, renderer_);
         sprite->batch.points.clear();
+    }
+}
+
+void Mission::draw_dust(const View& view) {
+    for (const Dust& d : dusts_) {
+        const float s = d.scale, near = kDustNear * s, far = kDustFar * s, half = kDustHalf * s;
+        // Each quad: its outer corners, raised, then its inner ones, just over the ground.
+        // The original scales the first corner of the second quad twice.
+        const float quads[4][4][2] = {
+            {{-far, half}, {-far, -half}, {-near, -half}, {-near, half}},
+            {{far * s, half * s}, {far, -half}, {near, -half}, {near, half}},
+            {{-half, -far}, {half, -far}, {half, -near}, {-half, -near}},
+            {{-half, far}, {half, far}, {half, near}, {-half, near}},
+        };
+        Sprite& sprite = dust_[d.age];
+        for (const auto& quad : quads) {
+            const auto corner = [&](int k) {
+                const float u = k == 1 || k == 2 ? 1.0f : 0.0f, v = k < 2 ? 0.0f : 1.0f;
+                return Scene::Point{d.x + quad[k][0], d.y + quad[k][1], d.z + (k < 2 ? kDustHigh * s : kDustLow), u, v,
+                                    0xFFFFFF};
+            };
+            sprite.batch.points.insert(sprite.batch.points.end(),
+                                       {corner(0), corner(1), corner(2), corner(0), corner(2), corner(3)});
+        }
+    }
+    for (Sprite& sprite : dust_) {
+        draw_batch(sprite.batch, camera_, view, true, renderer_);
+        sprite.batch.points.clear();
     }
 }
 

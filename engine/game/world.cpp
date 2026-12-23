@@ -158,6 +158,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     hop_.frames = number(adjust_ini, "kangaroo_frame_count", "adjust.ini");
     hop_.start = number(adjust_ini, "kangaroo_start", "adjust.ini");
     hop_.end = number(adjust_ini, "kangaroo_end", "adjust.ini");
+    hop_.dust = number(adjust_ini, "kangaroo_dust_start_frame", "adjust.ini");
     cube_pause_ = number(adjust_ini, "initial_cubek_timeout", "adjust.ini");
     release_timeout_ = number(adjust_ini, "a11_release_timeout", "adjust.ini");
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
@@ -667,6 +668,7 @@ int World::step(int robot, Tile to) {
         r.y = from_y + (y - from_y) * part;
         if (r.hop < kRollTicks) return 0;
         r.pause = cube_pause_;
+        r.dust_at = ticks_;
         return land();
     }
     const int times = near() ? 0 : turns;
@@ -683,6 +685,7 @@ int World::step(int robot, Tile to) {
             // The legs are off the ground from tick `start` to `end` of the hop (0x44ce70).
             for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
                 if (++r.hop >= hop_.frames) return land();
+                if (r.hop == hop_.dust) r.dust_at = ticks_;
                 if (r.hop == hop_.start && r.step[0] != r.step[2]) {
                     unmark(robot);
                     r.step = {r.step[2], r.step[2], r.step[2]};

@@ -607,6 +607,7 @@ void Mission::draw(float x, float y, float scale) {
     }
     draw_waves(view);
     draw_switches(view);
+    draw_dust(view);
     draw_effects(view);
     lamps_.clear();
     if (hud_) {

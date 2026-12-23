@@ -76,6 +76,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/mission3.txt` gewinnt die Missionen 1 und 2 per Cheat und hält in Mission 3 den Start, die Weapon-Boni, die Defense-Boni des Rechners und später dessen Wachen darauf fest; verglichen wird mit den Testfällen `mission_3_draws_*`. Der Lauf dauert länger als die Vorgabe von 120 Sekunden: mit `-Seconds 480` starten.
 
+`scenarios/dust.txt` ist `cube.txt` bis zur ersten Rolle und hält um deren Ende Bilder und Dreiecke des Staubs fest (`exploration.md`, Abschnitt „Staub beim Landen“). Für das Känguru `copy a87660 a87658` statt des Würfels, dann den Robo bei (155, 165) wählen und nach (500, 250) schicken.
+
 `scenarios/spots.txt` hält die Scheinwerfer der Missionen 4 und 8 fest, jedes Bild mit dem Bildzähler (`peek 535b30 1`), denn Lauf und Puls hängen an ihm. Verglichen wird mit dem Testfall `spotlights_light_the_floor`. Mit `-Seconds 900` starten.
 
 `scenarios/ribbon.txt` baut in Mission 2 drei Robos mit der zielsuchenden Rakete, schickt sie zu den Wachen und hält 60 Bilder samt Dreiecken fest, für das Band hinter der Rakete (`exploration.md`, Abschnitt „Band“; `-Seconds 540 -Fps 200`).

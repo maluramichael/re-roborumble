@@ -172,6 +172,11 @@ private:
         float x, y, z;
         int age;  // ticks, below 0: not there yet
     };
+    // The dust a landing throws up, about that point.
+    struct Dust {
+        float x, y, z, scale;
+        int age;  // ticks
+    };
     // A piece of a destroyed robot: the triangles of one object of a mesh about their middle, on their way down.
     struct Shard {
         Scene::Batch* batch;  // of the model it comes from
@@ -192,6 +197,7 @@ private:
     void draw_switches(const View& view);
     void shake_camera();
     void draw_effects(const View& view);
+    void draw_dust(const View& view);
     void draw_puddles(const View& view);
     Animated load_animated(const PakSet& paks, const std::string& model, const std::string& animation, float scale,
                            int level) const;
@@ -312,6 +318,8 @@ private:
     // Per robot with the speed bonus how it stood after the last ticks, the newest first: its afterimages.
     std::vector<std::deque<Stance>> past_;
     std::vector<Spot> bursts_, booms_;
+    std::vector<Dust> dusts_;
+    std::array<Sprite, 12> dust_;  // every other picture of the smoke, elemtxt/dymek/s3 to s25
     // The ring of a shockwave: its mesh, and its texture at the palette levels a glow of 0 to 255 alpha can have.
     Animated wave_;
     Part switch_glow_;  // effect/sw-glow.msh

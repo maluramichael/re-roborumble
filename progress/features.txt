@@ -112,7 +112,7 @@ Brainpower chassis | Jet-Pack | the_jet_pack_has_no_limit_but_its_mask
 Brainpower chassis | Jet-Car | the_computer_of_mission_2_builds_guards_and_hunters,mission_a2_draws_the_jet_car
 Brainpower chassis | Hovercraft | hovercraft_and_amphibian_cross_deep_water_unharmed,mission_10_draws_a_force_field_and_what_floats
 Brainpower chassis | Antigraviton | -
-Brainpower chassis | Cube | a_cube_unfolds_where_it_has_room,a_cube_folds_up_to_roll,a_folded_cube_takes_no_damage_and_does_not_fire,mission_a11_draws_the_cube_unfolding
+Brainpower chassis | Cube | a_cube_unfolds_where_it_has_room,a_cube_folds_up_to_roll,a_folded_cube_takes_no_damage_and_does_not_fire,mission_a11_draws_the_cube_unfolding,mission_a11_draws_the_dust_of_a_cube
 
 Firepower weapons | Chain Gun | weapons_of_a1_do_the_damage_of_the_original
 Firepower weapons | Rocket Launcher | weapons_of_a1_do_the_damage_of_the_original
