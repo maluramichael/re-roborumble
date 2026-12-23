@@ -133,6 +133,22 @@ RE_TEST_DATA(a_disturber_holds_the_robots_around_it) {
     check(!world.robots()[head].dead, "the head stays");
 }
 
+// rr_soft.exe 0x49c86b calls 0x43fe20: a cube that is folded up is not safe from a nuke, the alien chassis is.
+RE_TEST_DATA(a_nuke_takes_a_folded_cube_but_not_the_alien_chassis) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 13);
+    const rr::Tile base = world.base(1).at;
+    const size_t bomb = world.place(kHuman, rr::kNukeHead, kLegs2B, {base.x - 1, base.y - 1});
+    check(world.move(bomb, base), "at the base");
+    for (int i = 0; i < 600 && world.robots()[bomb].fuse != 1; ++i) world.tick();
+    const size_t cube = world.place(kComputer, kChainGun, rr::kCubeLegs, {base.x - 1, base.y - 4});
+    const size_t alien = world.place(kComputer, kChainGun, rr::kAlienLegs, {base.x + 1, base.y - 3});
+    for (int i = 0; i < 2 && !world.robots()[bomb].dead; ++i) world.tick();
+    check(world.robots()[bomb].dead && world.robots()[cube].morph == rr::kFolded, "gone off, the cube folded");
+    check(world.robots()[cube].dead, "the cube is gone");
+    check(!world.robots()[alien].dead, "the alien is not");
+}
+
 // snail_walk_start 32 to snail_walk_end 54 of snail_frame_count 87: it lurches.
 RE_TEST_DATA(a_snail_gets_on_only_in_a_part_of_its_step) {
     const rr::PakSet paks = paks_of(game_dir);

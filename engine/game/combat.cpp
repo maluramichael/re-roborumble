@@ -710,7 +710,7 @@ void World::hurt(int robot, int power, size_t by, bool mined) {
     if (r.dead || r.legs == kAlienLegs) return;  // nothing harms the alien chassis (0x43faf0, 0x43fe20)
     r.hurt_at = ticks_;
     if (r.shield > 0) return;
-    // 0x43faf0: nothing but its mine (0x43fe20) harms a cube that is folded up, a closing gate does not either.
+    // 0x43faf0: nothing but a mine or a nuke (0x43fe20) harms a cube that is folded up, a closing gate does not either.
     if (!mined && r.legs == kCubeLegs && r.morph == kFolded) return;
     // 0x43faf0: any hit brings down a propeller that is under way, through shield booster and defense bonus as well.
     if (r.legs == kPropellerLegs && (r.next >= 0 || r.stepping)) power = kPropellerHit;
@@ -796,7 +796,8 @@ float World::wave_end(int owner) const {
 }
 
 // rr_soft.exe 0x49c3c0: at once every base of another player within nuke_range takes nuke_base_damage and every robot
-// of another player within it is destroyed, with the bearer. Own robots are spared.
+// of another player within it is destroyed, with the bearer. Own robots are spared. It hurts as a mine does (slot 0x20,
+// 0x49c86b): a folded cube is not safe from it.
 // ponytail: not the 150 craters it leaves, nor the four falling bombs of the weapon bonus, which no mission so far
 // gives the bearer of a nuke.
 void World::detonate(int robot) {
@@ -813,8 +814,8 @@ void World::detonate(int robot) {
     }
     for (size_t i = 0; i < robots_.size(); ++i)
         if (!robots_[i].dead && robots_[i].player != owner && within(robots_[i].x, robots_[i].y))
-            hurt(static_cast<int>(i), kNukeDamage, static_cast<size_t>(robot));
-    hurt(robot, kNukeDamage, static_cast<size_t>(-1));
+            hurt(static_cast<int>(i), kNukeDamage, static_cast<size_t>(robot), true);
+    hurt(robot, kNukeDamage, static_cast<size_t>(-1), true);
 }
 
 // rr_soft.exe 0x49dbf0: four rings leave the head one after the other. Their light is disturb_color, or

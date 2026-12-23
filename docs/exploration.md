@@ -647,7 +647,7 @@ Umgesetzt in `engine/game/combat.cpp`. Aus der Exe gelesen. Am Orakel nachgemess
 
 - `Legs6` (Propeller, Typ `0xce`): ist der Robo unterwegs (`legs+0x6c >= 0` oder `legs+0x20 != 0`), wird die Feuerkraft in `0x43faf0` durch 1000000 ersetzt, noch vor Boostern und Alien-Verteidigung. Jeder Treffer zerstört ihn also. Im Stand gilt der normale Schaden.
 - `Legs16` (Alien, Typ `0xd8`): `0x43faf0` und `0x43fe20` kehren sofort zurück, auch eine Mine schadet nicht.
-- `0x43faf0` (Slot `0x1c`) nehmen Schüsse, Druckwellen, Würfe, Säure, Wasser, Öl und ein sich schließendes Tor (`0x4a96b1`, Schaden 10000), `0x43fe20` (Slot `0x20`) die Mine und die Atombombe (`0x49c86b`, noch nicht in der Engine).
+- `0x43faf0` (Slot `0x1c`) nehmen Schüsse, Druckwellen, Würfe, Säure, Wasser, Öl und ein sich schließendes Tor (`0x4a96b1`, Schaden 10000), `0x43fe20` (Slot `0x20`) die Mine und die Atombombe (`0x49c86b`).
 - Propeller und Antigrav (`Legs14`) halten ihre Höhe selbst (`0x44daa0`): das Höhere aus Boden und Höhenkarte, darüber `propeller_height`. Über Gruben bleiben sie so über dem ebenen Boden, Säure und Wasser erreichen sie nicht.
 
 | Waffe | Treffer | Reichweite | Nachladen | Geschoss |
