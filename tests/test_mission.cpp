@@ -488,6 +488,23 @@ RE_TEST_DATA(missions_11_and_12_draw_their_views) {
     }
 }
 
+// As tools/oracle/scenarios/mission13.txt: the start of missions 13 and 14 and later the base of the computer, in 13
+// with the rail cars around it.
+RE_TEST_DATA(missions_13_and_14_draw_their_views) {
+    for (const auto& [level, x, y, wait, later] :
+         {std::tuple{13, 573, 78, 600, "m13-cars"}, std::tuple{14, 575, 55, 900, "m14-computer"}}) {
+        Pair pair(game_dir, level);
+        if (!pair.d3d9) return check(false, "Direct3D 9 device");
+        pair.run({}, 600);
+        pair.shot("m" + std::to_string(level) + "-start");
+        pair.run({}, wait);
+        for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+            m->input({rr::Event::Type::kRightClick, x, y, 0}, {});
+        pair.run({}, 130);
+        pair.shot(later);
+    }
+}
+
 // A beam between two force fields, an amphibian and a hovercraft on the water of mission 10.
 RE_TEST_DATA(mission_10_draws_a_force_field_and_what_floats) {
     Pair pair(game_dir, 10);
