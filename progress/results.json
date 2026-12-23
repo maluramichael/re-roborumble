@@ -136,6 +136,7 @@
   "shop_upgrade_and_invention_are_bought_by_input_and_survive_the_saved_game",
   "slot_machine_counts_alike_and_runs_twice",
   "snap_rounds_to_sixteenths_like_floor",
+  "spotlights_light_the_floor",
   "standing_robots_make_room_in_turn",
   "startup_runs_as_the_original",
   "straight_line_ends_before_the_first_taken_cell",
@@ -557,6 +558,46 @@
    1
   ],
   "camera speed-walking-without h 128.000000 p -35.000000 x 3500.000000 y 2500.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m4 h 128.000000 p -35.000000 x 5550.000000 y 2700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m4-later h 128.000000 p -35.000000 x 5550.000000 y 2700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m4-start h 128.000000 p -35.000000 x 1500.000000 y 4700.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m8-bright h 128.000000 p -35.000000 x 7550.000000 y 5750.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m8-dim h 128.000000 p -35.000000 x 7550.000000 y 5750.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m8-spot h 128.000000 p -35.000000 x 7550.000000 y 5750.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m8-spot-later h 128.000000 p -35.000000 x 7550.000000 y 5750.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m8-squad h 128.000000 p -35.000000 x 5900.000000 y 7400.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m8-squad-later h 128.000000 p -35.000000 x 5900.000000 y 7400.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera spot-m8-start h 128.000000 p -35.000000 x 3900.000000 y 3900.000000 z -1484.333374": [
    1,
    1
   ],
