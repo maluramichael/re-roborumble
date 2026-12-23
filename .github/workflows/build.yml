@@ -18,7 +18,13 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
+  # The check and the shipped build do not need each other: two runners, and one run shows the errors of both.
   windows:
+    name: windows (${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [check, build]
     # windows-2022 has Visual Studio 2022; windows-latest no longer has the generator "Visual Studio 17 2022".
     runs-on: windows-2022
     timeout-minutes: 60
@@ -49,6 +55,7 @@ jobs:
 
       # Format, lint of the changed files, tests with AddressSanitizer and the leak check.
       - name: Check the code
+        if: matrix.part == 'check'
         shell: pwsh
         env:
           BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -60,12 +67,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "tools/check.ps1 failed" }
 
       - name: Build and test
+        if: matrix.part == 'build'
         shell: pwsh
         run: |
           pwsh -File tools/build.ps1
           if ($LASTEXITCODE -ne 0) { throw "tools/build.ps1 failed" }
 
       - uses: actions/upload-artifact@v7
+        if: matrix.part == 'build'
         with:
           name: roborumble-windows
           path: .local/bin/roborumble.exe
