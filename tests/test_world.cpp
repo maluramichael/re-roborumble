@@ -365,8 +365,9 @@ RE_TEST_DATA(rockets_swing_as_in_the_original) {
                               3769.104f, 3806.060f, 3834.344f, 3849.651f, 3849.651f, 3834.344f, 3806.060f, 3769.104f};
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 1);
-    const size_t mine = world.place(0, 1, 0, {12, 8}, rr::kRangeBooster);  // an open column, seen seven cells away
-    world.place(1, 14, 0, {12, 15});  // head 14 never fires
+    // Along an open column, seen seven cells away; head 14 never fires.
+    const size_t mine = world.place(0, 1, 0, {12, 8}, rr::kRangeBooster);
+    world.place(1, 14, 0, {12, 15});
     for (int t = 0; world.shots().empty() && t < 600; ++t) world.tick();
     check(world.shots().size() == 2, "two rockets");
     const float x = world.robots()[mine].x, y = world.robots()[mine].y;

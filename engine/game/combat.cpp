@@ -529,9 +529,19 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     for (int i = 0; i < 2; ++i) {
         const float side = (i ? -1 : 1) * (laser ? kLaserSide : kRocketSide), lead = laser ? kLaserAhead : 0;
         const float x = r.x + lead * ahead - side * across, y = r.y + lead * across + side * ahead;
-        Shot shot{r.player, ammo.power, x, y, ammo.speed * ahead, ammo.speed * across,
-                  1.1f * std::sqrt(square(x, y, to_x, to_y)), laser ? kLaserSteps : 1,
-                  laser ? kLaserDelay[i] : 0, laser, 0, self, r.weapon};
+        Shot shot{r.player,
+                  ammo.power,
+                  x,
+                  y,
+                  ammo.speed * ahead,
+                  ammo.speed * across,
+                  1.1f * std::sqrt(square(x, y, to_x, to_y)),
+                  laser ? kLaserSteps : 1,
+                  laser ? kLaserDelay[i] : 0,
+                  laser,
+                  0,
+                  self,
+                  r.weapon};
         if (!laser) shot.side = i ? 1 : -1;
         shots_.push_back(std::move(shot));
     }
