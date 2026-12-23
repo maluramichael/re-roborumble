@@ -1,0 +1,221 @@
+// What Red Star 13 and 14 bring: the rail cars and their switches, the nuke, the disturber, the snail and the propeller,
+// and the computers of the two missions.
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "assets/pak.h"
+#include "game/world.h"
+#include "re/test.h"
+#include "support.h"
+
+using re::test::check;
+
+namespace {
+
+constexpr int kHuman = 0, kComputer = 1;
+constexpr int kChainGun = 0, kPulse = 9, kEraser = 10, kLegs2B = 0, kKangaroo = 2, kLegs2A = 8, kSpider = 11;
+
+rr::Tile tile_of(const rr::Robot& r) {
+    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
+}
+
+void run(rr::World& world, int ticks) {
+    for (int i = 0; i < ticks; ++i) world.tick();
+}
+
+rr::PakSet paks_of(const std::string& game_dir) {
+    return rr::PakSet(rr::find_pak_folder(rr::test::widen(game_dir)));
+}
+
+}  // namespace
+
+RE_TEST_DATA(red_star_13_starts_with_erasers_on_the_switches_of_four_rail_cars) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 13);
+    check(world.funds(kHuman) == 3900 && world.funds(kComputer) == 5000, "funds");
+    check(world.offers_weapon(rr::kNukeHead) && world.offers_legs(kKangaroo) && world.offers_legs(rr::kSnailLegs),
+          "nuke, kangaroo and snail");
+    check(!world.offers_legs(rr::kPropellerLegs), "no propeller yet");
+    check(world.robots().size() == 4, "four robots");
+    for (const rr::Robot& r : world.robots())
+        check(r.player == kComputer && r.weapon == kEraser && r.legs == kSpider && r.booster == rr::kRangeBooster,
+              "erasers on spiders");
+    check(world.cars().size() == 4, std::to_string(world.cars().size()) + " cars");
+    // The first think finds all four switches held: the cars run at their full speed.
+    run(world, 3);
+    check(std::fabs(world.car_speed() - 0.12f) < 1e-4f, std::to_string(world.car_speed()));
+    for (const rr::Robot& r : world.robots())
+        check(r.has(rr::kWeaponBonus) && r.has(rr::kDefenseBonus), "with both bonuses");
+    int glows = 0;
+    for (const rr::Glow& g : world.glows()) glows += g.phase > 0;
+    check(glows == 4, "the switches glow");
+    // A switch that is left slows them down.
+    check(world.move(0, {world.robots()[0].x > 4000 ? 31 : 21, 21}), "off its switch");
+    float slowest = 1;
+    for (int i = 0; i < 120; ++i) {
+        world.tick();
+        slowest = std::min(slowest, world.car_speed());
+    }
+    check(std::fabs(slowest - 0.09f) < 1e-4f, std::to_string(slowest));
+}
+
+// The cars go round a rectangle of the middle of the map and run over whoever stands on the track.
+RE_TEST_DATA(the_rail_cars_of_red_star_13_circle_and_run_over_robots) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 13);
+    std::vector<std::pair<float, float>> from;
+    for (const rr::Car& c : world.cars()) from.push_back({c.x, c.y});
+    float left = 1e9f, right = 0, top = 1e9f, bottom = 0;
+    int back = 0;
+    for (int i = 0; i < 2000; ++i) {
+        world.tick();
+        const rr::Car& c = world.cars().front();
+        left = std::min(left, c.x), right = std::max(right, c.x);
+        top = std::min(top, c.y), bottom = std::max(bottom, c.y);
+        back += i > 100 && std::hypot(c.x - from[0].first, c.y - from[0].second) < 100;
+    }
+    check(back > 0, "round and back");
+    check(left < 4000 && right > 6500 && top < 2500 && bottom > 5000,
+          "the whole circle: " + std::to_string(left) + " " + std::to_string(right) + " " + std::to_string(top) + " " +
+              std::to_string(bottom));
+    const size_t victim = world.place(kHuman, kChainGun, kLegs2B, {22, 10});
+    run(world, 400);
+    check(world.robots()[victim].dead, "run over");
+}
+
+// Nukes on both sides, which fire at nothing further than 400, so that only the one at the base goes off. The computer
+// of mission 13 leaves them where they stand.
+RE_TEST_DATA(a_nuke_goes_off_after_its_fuse_and_takes_what_is_near) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 13);
+    const rr::Tile base = world.base(1).at;
+    const auto nuke = [&](int player, int dx, int dy) {
+        return world.place(player, rr::kNukeHead, kLegs2B, {base.x + dx, base.y + dy});
+    };
+    const size_t bomb = nuke(kHuman, -1, -1), friendly = nuke(kHuman, -2, -1);
+    const size_t near = nuke(kComputer, -1, -4), far = nuke(kComputer, -10, 0);
+    const int energy = world.base(1).energy;
+    check(world.move(bomb, base), "at the base");
+    int lit = -1, gone = -1;
+    for (int i = 0; i < 600 && gone < 0; ++i) {
+        world.tick();
+        if (lit < 0 && world.robots()[bomb].fuse > 0) lit = i;
+        if (world.robots()[bomb].dead) gone = i;
+    }
+    check(lit >= 0 && gone - lit == 90, std::to_string(lit) + " to " + std::to_string(gone));
+    check(world.robots()[near].dead && !world.robots()[far].dead, "within 1000");
+    check(!world.robots()[friendly].dead, "its own are spared");
+    // nuke_base_damage 300, of which base_damage percent count.
+    check(world.base(1).energy == energy - 210, std::to_string(energy - world.base(1).energy));
+}
+
+RE_TEST_DATA(a_disturber_holds_the_robots_around_it) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 13);
+    const size_t head = world.place(kComputer, rr::kDisturberHead, kLegs2A, {14, 31});
+    const size_t held = world.place(kHuman, kChainGun, kLegs2B, {16, 31});
+    const size_t out = world.place(kHuman, kChainGun, kLegs2B, {19, 31});
+    bool rings = false;
+    for (int i = 0; i < 300 && world.robots()[held].dazed == 0; ++i) {
+        world.tick();
+
+        rings |= world.waves().size() == 4;
+    }
+    check(rings, "four rings");
+    check(world.robots()[held].dazed > 0 && world.robots()[out].dazed == 0, "within 600");
+    check(world.robots()[held].hp == world.robots()[held].max_hp, "unhurt");
+    const float x = world.robots()[held].x, y = world.robots()[held].y;
+    world.move(held, {16, 35});
+    run(world, 30);
+    check(world.robots()[held].x == x && world.robots()[held].y == y, "it stands");
+    check(!world.robots()[head].dead, "the head stays");
+}
+
+// snail_walk_start 32 to snail_walk_end 54 of snail_frame_count 87: it lurches.
+RE_TEST_DATA(a_snail_gets_on_only_in_a_part_of_its_step) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 13);
+    const size_t snail = world.place(kHuman, kChainGun, rr::kSnailLegs, {10, 31});
+    check(world.move(snail, {30, 31}), "a way");
+    float x = world.robots()[snail].x, y = world.robots()[snail].y, gone = 0, longest = 0;
+    int still = 0;
+    for (int i = 0; i < 870; ++i) {
+        world.tick();
+        const rr::Robot& r = world.robots()[snail];
+        const float step = std::hypot(r.x - x, r.y - y);
+        x = r.x, y = r.y;
+        gone += step;
+        longest = std::max(longest, step);
+        still += step == 0;
+    }
+    check(still > 500 && longest > 1.9f, std::to_string(still) + " ticks still, " + std::to_string(longest));
+    // 2 a tick in 23 of 87: a quarter of what a walk of speed 2 would be.
+    check(gone > 250 && gone < 500, std::to_string(gone));
+    check(world.robots()[snail].max_hp > 5 * world.robots()[world.place(kHuman, 0, kLegs2B, {6, 42})].max_hp,
+          "hard to destroy");
+}
+
+RE_TEST_DATA(a_propeller_hovers_over_water) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 14);
+    check(world.offers_legs(rr::kPropellerLegs) && world.offers_weapon(rr::kNukeHead), "all parts");
+    std::vector<rr::Tile> water;
+    for (int y = 1; y < world.grid().height - 1; ++y)
+        for (int x = 1; x < world.grid().width - 1; ++x)
+            if ((world.grid().at({x, y}) & rr::kWater) != 0 && world.depth(x * 200 + 100.0f, y * 200 + 100.0f) > 60 &&
+                (world.grid().at({x, y}) & rr::kTaken) == 0)
+                water.push_back({x, y});
+    check(water.size() > 1, "water on the map");
+    if (water.size() < 2) return;
+    const size_t flier = world.place(kHuman, kChainGun, rr::kPropellerLegs, water.front());
+    // The snail wades no water at all.
+    const size_t walker = world.place(kHuman, kChainGun, rr::kSnailLegs, water.back());
+    run(world, 600);
+    const auto hurt = [&](size_t i) { return world.robots()[i].hp < world.robots()[i].max_hp; };
+    check(!hurt(flier), "the propeller flies over it");
+    check(hurt(walker), "the walker drowns");
+}
+
+RE_TEST_DATA(the_computer_of_red_star_13_keeps_disturbers_on_their_rounds) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 13);
+    run(world, 6);
+    check(world.orders(kComputer).size() == 1, "an order");
+    if (world.orders(kComputer).empty()) return;
+    const rr::Order first = world.orders(kComputer).front();
+    check(first.weapon == rr::kDisturberHead && first.legs == kLegs2A && first.booster == rr::kSpeedBooster,
+          "a disturber first");
+    bool turned = false;
+    for (int i = 0; i < 40000 && !turned; ++i) {
+        world.tick();
+        for (const rr::Robot& r : world.robots())
+            turned |= r.weapon == rr::kDisturberHead && r.patrol % 10 == 3 && r.patrol >= 10 && r.patrol < 50;
+    }
+    check(turned, "three corners of a round done");
+}
+
+RE_TEST_DATA(the_computer_of_red_star_14_guards_its_edge_and_attacks_in_two_waves) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 14);
+    check(world.funds(kHuman) == 3000 && world.funds(kComputer) == 15000 && world.robots().empty(), "no robots");
+    for (const rr::Tile at : {rr::Tile{15, 10}, rr::Tile{34, 10}, rr::Tile{15, 13}, rr::Tile{34, 13}})
+        check((world.grid().at(at) & rr::kBonusMask) >> rr::kBonusShift == rr::kSpeedBonus, "speed bonuses");
+    run(world, 6);
+    check(world.orders(kComputer).size() == 1 && world.orders(kComputer).front().weapon == kPulse &&
+              world.orders(kComputer).front().legs == kLegs2B,
+          "a pulse gun first");
+    bool attacked = false;
+    for (int i = 0; i < 90000 && world.outcome() == rr::Outcome::kRunning; ++i) {
+        world.tick();
+        attacked |= world.base(kHuman).hit >= 0;
+    }
+    int pulses = 0, erasers = 0;
+    for (const rr::Robot& r : world.robots()) {
+        pulses += !r.dead && r.weapon == kPulse && tile_of(r).y >= 41;
+        erasers += !r.dead && r.weapon == kEraser && tile_of(r).y >= 41;
+    }
+    check(pulses >= 3 && erasers >= 1, std::to_string(pulses) + " and " + std::to_string(erasers) + " guards");
+    check(attacked && world.outcome() == rr::Outcome::kLost, "a human who does nothing loses");
+}

@@ -171,9 +171,10 @@ RE_TEST_DATA(upgrade_regeneration_heals_a_base_left_alone) {
     }
 }
 
-RE_TEST_DATA(the_computer_base_of_mission_13_regenerates) {
+// rr_soft.exe 0x41e194 compares the mission, counted from 0, with 13.
+RE_TEST_DATA(the_computer_base_of_mission_14_regenerates) {
     const rr::PakSet paks = game_paks(game_dir);
-    rr::World world(paks, 0, 13);
+    rr::World world(paks, 0, 14);
     const rr::Tile at = world.base(1).at;
     const size_t own = world.place(0, 0, 0, {at.x - 3, at.y}, rr::kShieldBooster);
     world.move(own, at);

@@ -1,7 +1,7 @@
 // What the computer does in a mission: what it builds and where it sends its robots. Read from rr_soft.exe
 // (docs/exploration.md, "Der Computergegner"): the computer thinks every third tick (0x47baf0), then runs the code of
 // the mission.
-// ponytail: only Red Star 1 to 12; every mission has code of its own. That of 5 does nothing but what its setup does
+// ponytail: only Red Star 1 to 14; every mission has code of its own. That of 5 does nothing but what its setup does
 // once (hazards.cpp).
 #include <algorithm>
 #include <array>
@@ -15,7 +15,7 @@ namespace {
 constexpr int kThinkEvery = 3;  // computer_ai_every
 constexpr int kHuman = 0, kComputer = 1, kNobody = 2;
 constexpr int kMagneton = 5, kLaser = 8, kPulse = 9, kEraser = 10, kBuzzer = 11;
-constexpr int kLegs2A = 8, kSpider = 11, kJetCar = 12, kHovercraft = 13;
+constexpr int kLegs2B = 0, kLegs2A = 8, kTeleport = 9, kSpider = 11, kJetCar = 12, kHovercraft = 13;
 
 // The flight of a robot of mission A9, of adjust.ini: min_escape_dist, check_penalty_radius,
 // available_penalty_threshold and available_penalty.
@@ -36,6 +36,36 @@ constexpr Leg kLegs10[] = {{10, {23, 28}}, {20, {22, 27}}, {21, {21, 27}}, {30, 
 constexpr std::array<Tile, 4> kWays11[kPlayers - 1] = {{{{9, 13}, {9, 15}, {18, 31}, {18, 35}}},
                                                        {{{9, 13}, {9, 15}, {22, 31}, {22, 35}}},
                                                        {{{29, 13}, {29, 15}, {23, 33}, {17, 33}}}};
+
+// Mission 13 (0x4fd610, ai_a13.cpp): the switches of the rail cars, which its erasers hold; the walks of its
+// teleporters, of which the first starts at the top of the list; and the rounds of its disturbers.
+constexpr Tile kSwitches13[4] = {{26, 14}, {26, 24}, {21, 19}, {31, 19}};
+struct Walk {
+    int length;
+    std::array<Tile, 6> cells;
+};
+constexpr Walk kWalks13[4] = {{6, {{{31, 20}, {33, 20}, {32, 24}, {34, 24}, {36, 24}, {31, 42}}}},
+                              {6, {{{31, 20}, {33, 20}, {32, 24}, {34, 24}, {36, 24}, {31, 45}}}},
+                              {4, {{{18, 15}, {16, 15}, {10, 42}, {27, 42}}}},
+                              {4, {{{21, 27}, {21, 29}, {6, 46}, {27, 46}}}}};
+constexpr std::array<Tile, 4> kRounds13[4] = {{{{30, 23}, {27, 23}, {30, 23}, {30, 20}}},
+                                              {{{22, 23}, {25, 23}, {22, 23}, {22, 20}}},
+                                              {{{22, 15}, {25, 15}, {22, 15}, {22, 18}}},
+                                              {{{30, 15}, {27, 15}, {30, 15}, {30, 18}}}};
+
+// Mission 14 (0x4ff1c0, ai_a14.cpp): the walks of its pulse guns and erasers by the state they begin with; the first
+// two of the pulse guns go to and fro, the others stay at their end.
+struct Guard {
+    int state;
+    Tile from, to;
+    bool round;
+};
+constexpr Guard kPulses14[4] = {{1, {39, 45}, {6, 45}, true},
+                                {11, {6, 47}, {39, 47}, true},
+                                {21, {26, 48}, {40, 48}, false},
+                                {31, {20, 46}, {5, 46}, false}};
+constexpr Tile kErasers14[2] = {{22, 44}, {27, 44}};  // states 21 and 31
+constexpr int kAttackRow = 41;                        // from this row on its guards go for an enemy one of them sees
 
 // Mission 3 (0x4f70c0): the posts of the four erasers, the cells of the defense bonuses.
 constexpr Tile kPosts[4] = {{7, 7}, {17, 6}, {20, 6}, {7, 14}};
@@ -121,6 +151,8 @@ void World::think() {
     if (level_ == 10) red_star_10();
     if (level_ == 11) red_star_11();
     if (level_ == 12) red_star_12();
+    if (level_ == 13) red_star_13();
+    if (level_ == 14) red_star_14();
 }
 
 // Order 5 (0x43c4a4): a standing robot with enemies within min_escape_dist walks to the cell up to three away that lies
@@ -753,6 +785,212 @@ void World::patrol(int robot) {
     const Tile to = way.cells[reached];
     if (r.next < 0) move(robot, to);
     if (cell_of(r) == to) ++r.patrol;
+}
+
+
+// Mission 13 (0x4fd610). The cars run the faster the more of its switches are held, by whomever (0x4fedd0). While the
+// base of the human stands the computer keeps four disturbers on their rounds and four erasers on the switches, and
+// sends teleporters with other heads on long walks before they attack. Then all attack whom they see.
+// patrol of a teleporter: 1000 + ten times its walk + the cells reached, 2000 attacking; of an eraser: 0 free, ten
+// times its switch, plus 1 once there; of a disturber: 0 free, ten times its round + the corner it makes for.
+void World::red_star_13() {
+    const auto held = std::count_if(plates_.begin(), plates_.end(), [](const Plate& p) { return p.held; });
+    if (!bases_[kHuman].standing) return hunt();
+    car_speed_ = car_min_ + static_cast<float>(held) * (car_max_ - car_min_) * 0.2f;
+
+    const auto count = [&](int weapon) {
+        int found = 0;
+        for (const Robot& r : robots_) found += !r.dead && r.player == kComputer && r.weapon == weapon;
+        for (const Order& order : orders_[kComputer]) found += order.weapon == weapon;
+        return found;
+    };
+    const bool few = count(kDisturberHead) < 4;
+    if (few && next_.weapon == 0) next_ = {kDisturberHead, kLegs2A, 0, kSpeedBooster};
+    if (count(kEraser) < 4) {
+        if (next_.weapon == 0) {
+            if (eraser_wait_ == 0) {
+                next_ = {kEraser, kSpider, 0, kRangeBooster};
+                eraser_wait_ = 50;
+            } else {
+                --eraser_wait_;
+            }
+        }
+    } else if (!few) {
+        auto robots = orders_[kComputer].size();
+        for (const Robot& r : robots_) robots += !r.dead && r.player == kComputer;
+        if (robots < 12 && next_.weapon == 0) next_ = {kLaser + draw(4), kTeleport, 0, draw(4)};
+    }
+
+    // The walks of the teleporters, one robot on each.
+    std::array<bool, 4> walked{};
+    for (const Robot& r : robots_)
+        if (!r.dead && r.player == kComputer && r.legs == kTeleport && r.patrol >= 1000 && r.patrol < 2000)
+            walked[(r.patrol - 1000) / 10] = true;
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer || r.legs != kTeleport) continue;
+        if (r.patrol < 0) {
+            for (int k = 0; r.patrol < 0 && k < 4; ++k)
+                if (!walked[k]) r.patrol = 1000 + 10 * k, walked[k] = true;
+        } else if (r.patrol >= 1000 && r.patrol < 2000) {
+            const Walk& walk = kWalks13[(r.patrol - 1000) / 10];
+            const int reached = r.patrol % 10;
+            if (reached < walk.length) {
+                if (r.next < 0) move(i, walk.cells[reached]);
+                if (cell_of(r) == walk.cells[reached]) ++r.patrol;
+            } else if (r.next < 0) {
+                r.patrol = 2000;
+            }
+        } else if (r.patrol == 2000) {
+            // With an enemy in sight it stands and fires, else it goes on to the base of the human.
+            if (nearest_seen(robots_, r) >= 0) {
+                if (r.next >= 0) r.order = r.siege = -1, stop(i);
+            } else if (r.order < 0 && r.siege < 0) {
+                move(i, bases_[kHuman].at);
+            }
+        }
+    }
+
+    // The erasers take the switches. Every one of them gets the weapon and the defense bonus.
+    std::array<bool, 4> manned{};
+    for (const Robot& r : robots_)
+        if (!r.dead && r.player == kComputer && r.weapon == kEraser && r.patrol >= 10 && r.patrol < 50)
+            manned[r.patrol / 10 - 1] = true;
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer || r.weapon != kEraser) continue;
+        if (r.patrol < 0) {
+            r.patrol = 0;
+            r.bonuses |= 1 << kWeaponBonus | 1 << kDefenseBonus;
+            for (int k = 0; k < 4; ++k)
+                if (cell_of(r) == kSwitches13[k]) r.patrol = 10 * (k + 1);
+        } else if (r.patrol == 0) {
+            for (int k = 0; r.patrol == 0 && k < 4; ++k)
+                if (!manned[k]) r.patrol = 10 * (k + 1), manned[k] = true;
+        } else if (r.patrol < 50 && r.patrol % 10 == 0) {
+            const Tile to = kSwitches13[r.patrol / 10 - 1];
+            if (r.next < 0) move(i, to);
+            if (cell_of(r) == to) ++r.patrol;
+        }
+    }
+
+    std::array<bool, 4> round{};
+    for (const Robot& r : robots_)
+        if (!r.dead && r.player == kComputer && r.weapon == kDisturberHead && r.patrol >= 10 && r.patrol < 50)
+            round[r.patrol / 10 - 1] = true;
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer || r.weapon != kDisturberHead) continue;
+        if (r.patrol < 0) {
+            r.patrol = 0;
+        } else if (r.patrol == 0) {
+            for (int k = 0; r.patrol == 0 && k < 4; ++k)
+                if (!round[k]) r.patrol = 10 * (k + 1), round[k] = true;
+        } else if (r.patrol < 50) {
+            const Tile to = kRounds13[r.patrol / 10 - 1][r.patrol % 10];
+            if (r.next < 0) move(i, to);
+            if (cell_of(r) == to) r.patrol = r.patrol / 10 * 10 + (r.patrol % 10 + 1) % 4;
+        }
+    }
+}
+
+// Mission 14 (0x4ff1c0): four pulse guns and two erasers guard the lower edge, then spiders with a laser, buzzer or
+// disturber gather in two boxes and attack once more than three stand in theirs.
+// patrol of a guard: the state its walk begins with, plus 1 or 2 on the way. Of the others: 100 or 200 on the way to
+// a box, plus 1 waiting there, 2 attacking.
+void World::red_star_14() {
+    int pulses = 0, erasers = 0, total = static_cast<int>(orders_[kComputer].size());
+    for (const Order& order : orders_[kComputer]) {
+        pulses += order.weapon == kPulse;
+        erasers += order.weapon == kEraser;
+    }
+    for (const Robot& r : robots_) {
+        if (r.dead || r.player != kComputer) continue;
+        pulses += r.weapon == kPulse;
+        erasers += r.weapon == kEraser;
+        ++total;
+    }
+    if (next_.weapon == 0) {
+        // assumption: a guard is ordered with the booster left over from the last order, the speed booster at first.
+        if (pulses < 4) {
+            next_ = {kPulse, kLegs2B, 0, booster_};
+        } else if (erasers < 2) {
+            next_ = {kEraser, kLegs2B, 0, booster_};
+        } else if (total < 14) {
+            constexpr int kHeads[3] = {kLaser, kBuzzer, kDisturberHead};
+            const int weapon = kHeads[draw(3)];
+            booster_ = draw(4);
+            next_ = {weapon, kSpider, 0, booster_};
+        }
+    }
+
+    const auto inside = [](const Robot& r, int left) {
+        const Tile at = cell_of(r);
+        return at.x >= left && at.x <= left + 4 && at.y >= 42 && at.y <= 46;
+    };
+    int gathered[2] = {};  // at 42 and at 2
+    std::array<bool, 4> watched{};
+    std::array<bool, 2> posted{};
+    int foe = -1, prey = -1;  // the enemy a pulse gun and an eraser of its sees
+    for (const Robot& r : robots_) {
+        if (r.dead || r.player != kComputer) continue;
+        gathered[0] += inside(r, 42);
+        gathered[1] += inside(r, 2);
+        if (r.weapon == kPulse) {
+            if (r.patrol > 0 && r.patrol <= 40) watched[(r.patrol - 1) / 10] = true;
+            if (foe < 0) foe = nearest_seen(robots_, r);
+        } else if (r.weapon == kEraser) {
+            if (r.patrol > 20 && r.patrol <= 40) posted[(r.patrol - 21) / 10] = true;
+            if (prey < 0) prey = nearest_seen(robots_, r);
+        }
+    }
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer) continue;
+        const bool guard = r.weapon == kPulse || r.weapon == kEraser;
+        const int enemy = r.weapon == kPulse ? foe : r.weapon == kEraser ? prey : -1;
+        if (guard && enemy >= 0 && cell_of(r).y >= kAttackRow) {
+            if (r.order != enemy) attack(i, enemy);
+            continue;
+        }
+        const auto walk = [&](Tile to) {
+            if (r.next < 0) move(i, to);
+            if (cell_of(r) == to) ++r.patrol;
+        };
+        if (r.weapon == kPulse) {
+            if (r.patrol < 0) {
+                for (int k = 0; r.patrol < 0 && k < 4; ++k)
+                    if (!watched[k]) r.patrol = kPulses14[k].state, watched[k] = true;
+                continue;
+            }
+            const Guard& at = kPulses14[(r.patrol - 1) / 10];
+            const int step = r.patrol - at.state;
+            if (step == 0)
+                walk(at.from);
+            else if (step == 1)
+                walk(at.to);
+            else if (at.round)
+                r.patrol = at.state;
+        } else if (r.weapon == kEraser) {
+            if (r.patrol < 0) {
+                for (int k = 0; r.patrol < 0 && k < 2; ++k)
+                    if (!posted[k]) r.patrol = 21 + 10 * k, posted[k] = true;
+            } else if (r.patrol % 10 == 1) {
+                walk(kErasers14[(r.patrol - 21) / 10]);
+            }
+        } else if (r.patrol < 0) {
+            r.patrol = draw(2) != 0 ? 100 : 200;
+        } else if (const int left = r.patrol < 200 ? 42 : 2; r.patrol % 100 == 0) {
+            if (r.next < 0) move(i, {left + draw(5), 42 + draw(5)});
+            if (inside(r, left)) ++r.patrol;
+        } else if (r.patrol % 100 == 1) {
+            if (gathered[r.patrol / 100 - 1] > 3) ++r.patrol;
+        } else if (r.order < 0 && r.siege < 0) {
+            if (bases_[kHuman].standing) move(i, bases_[kHuman].at);
+        } else if (const int seen = nearest_seen(robots_, r); seen >= 0 && seen != r.order) {
+            attack(i, seen);
+        }
+    }
 }
 
 }  // namespace rr

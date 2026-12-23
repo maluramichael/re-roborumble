@@ -54,6 +54,7 @@ constexpr int kBursts = 10, kBurstDelay = 30;       // explosion_no, explosion_d
 // here as many fire balls as a robot gives, spread as wide as the cloud looks on the oracle.
 constexpr float kRuinSpread = 130;
 constexpr int kShakePictures = 30;                       // after a lost stage (0x41e54e)
+constexpr int kNukeShake = 20;                           // nuke_earth_quake_len
 constexpr int kShake = 2;                                // earthquake_delta, in 256ths of a turn
 constexpr float kWaveLight = 35;                         // disturber_light_scale: the reach of the light per scale
 constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2, explosion_level
@@ -61,7 +62,8 @@ constexpr float kBurstHalf = 60 * kReach;                // a fire ball of size 
 constexpr float kHitSpread = 100;                        // how far beside the robot hit its burst may be (0x489fa0)
 // What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
 constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
-                                       nullptr,    nullptr,    "wb-laser", "wb-pulse", "wb-erasr", "buzzer"};
+                                       nullptr,    "nuke",     "wb-laser", "wb-pulse", "wb-erasr", "buzzer",
+                                       nullptr,    "disturb"};
 constexpr int kBurstFrameTicks = 3;
 constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
 constexpr float kBoomRange = 1000;  // explosion_light_range
@@ -175,6 +177,7 @@ void Mission::advance_effects() {
         if (r.weapon >= static_cast<int>(std::size(kShotSounds)) || !kShotSounds[r.weapon]) continue;
         const std::string name = std::string("wav/") + kShotSounds[r.weapon] + ".wav";
         if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(name);
+        if (r.weapon == kNukeHead) shake_ = std::max(shake_, kNukeShake);
     }
     past_.resize(robots.size());
     for (size_t i = 0; i < robots.size(); ++i) {
@@ -370,13 +373,18 @@ std::vector<Lamp> Mission::lamps() const {
     return out;
 }
 
-// mega_disturb_color, full within three quarters of its reach (0x49e870).
+// mega_disturb_color, full within three quarters of its reach (0x49e870). The light of a disturber's or a nuke's ring
+// has its own colour and fades with the ring (0x49e350, 0x49d230).
 std::vector<Lamp> Mission::wave_lamps() const {
     std::vector<Lamp> out;
     if (!world_) return out;
     for (const Wave& wave : world_->waves()) {
+        if (wave.delay > 0) continue;
         const float range = wave.scale * kWaveLight;
-        out.push_back({wave.x, wave.y, wave.height, 255, 0, 0, range * range, 0.5625f * range * range});
+        const float alpha = wave.kind == Wave::kBase ? 1 : world_->left_of(wave);
+        const auto part = [&](int shift) { return alpha * static_cast<float>(wave.colour >> shift & 255); };
+        out.push_back(
+            {wave.x, wave.y, wave.height, part(16), part(8), part(0), range * range, 0.5625f * range * range});
     }
     return out;
 }
@@ -412,6 +420,7 @@ void Mission::draw_switches(const View& view) {
 void Mission::draw_waves(const View& view) {
     if (!world_) return;
     for (const Wave& wave : world_->waves()) {
+        if (wave.delay > 0) continue;
         const int alpha = static_cast<int>(std::nearbyint(255 * world_->left_of(wave)));
         const int level = alpha >> 5 | (alpha >> 4 & 8);  // of the palette, as for every glow with an alpha
         if (level == 0) continue;

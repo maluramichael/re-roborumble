@@ -1,7 +1,8 @@
 // The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage and how the mission
 // ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
-// ponytail: only ten heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 4 oiler,
-// 5 magnet, 8 laser, 9 pulse gun, 10 eraser, 11 buzzer); the other parts come with the missions that need them.
+// ponytail: only twelve heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 4 oiler,
+// 5 magnet, 7 nuke, 8 laser, 9 pulse gun, 10 eraser, 11 buzzer, 13 disturber); the other parts come with the missions
+// that need them.
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -19,6 +20,16 @@ constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
 constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kMines = 3, kOiler = 4, kMagnet = 5, kLaser = 8, kPulse = 9,
               kEraser = 10, kBuzzer = 11;
+// The nuke (rr_soft.exe 0x4467e0, 0x49c3c0; adjust.ini): the ticks from the shot to the blast, nuke_range,
+// nuke_base_damage and its ring of nuke_start_scale to nuke_end_scale.
+constexpr int kFuse = 90;
+constexpr float kNukeRange = 1000, kNukeEnd = 80, kNukeGrows = 3.3f, kNukeLevel = 150;
+constexpr int kNukeBaseDamage = 300, kNukeDamage = 10000;
+// The disturber (0x446d10, 0x49dbf0, 0x49f330): disturb_ring_no rings disturb_ring_delay apart, each slower by
+// disturb_ring_scale, grown to disturber_end_scale; disturber_kill_range, disturber_main_base_power and
+// initial_malfunction_timeout. A head without the weapon bonus reaches that far (0x446e90).
+constexpr int kRings = 4, kRingDelay = 10, kRingBaseDamage = 5, kDazed = 60;
+constexpr float kRingSlower = 0.9f, kRingEnd = 40, kRingRange = 600, kRingLevel = 50;
 constexpr int kMineBaseHit = 3;         // what a shot at a base with a mine takes off it (0x41e23c)
 constexpr int kMineBlast = 10000000;    // of the mine on a robot (0x439f80)
 constexpr int kFan = 40, kFanStep = 5;  // the pulses with the weapon bonus, in 256th of a turn
@@ -256,6 +267,9 @@ bool World::targets(const Robot& from, const Robot& enemy) const {
 }
 
 float World::range_of(const Robot& r) const {
+    // ponytail: with the weapon bonus the original takes the range of reflux.ini and turns the enemy to its side for
+    // 3000 ticks (0x49f330). No mission with rules so far gives a disturber that bonus.
+    if (r.weapon == kDisturberHead) return kRingRange;
     // The range booster is worth two cells (0x444bd0). The buzzer with the weapon bonus has a range of its own, which
     // the original stretches for the defense booster where one would look for the attack booster (0x446cc0).
     const bool long_buzz = r.weapon == kBuzzer && r.has(kWeaponBonus);
@@ -296,7 +310,8 @@ void World::fight(int robot) {
     if (r.siege >= 0) {
         // The code of mission A7 calls a robot off the base for one it sees, so it keeps looking there.
         // So does that of A9 and A10.
-        if ((level_ == 7 || level_ == 9 || level_ == 10) && r.player != kHuman) look(r);
+        if ((level_ == 7 || level_ == 9 || level_ == 10 || level_ == 13 || level_ == 14) && r.player != kHuman)
+            look(r);
         const Tile at = bases_[r.siege].at;
         const float x = at.x * kCell + 100, y = at.y * kCell + 100;
         r.aim = -1;
@@ -414,9 +429,14 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
         r.weapon != kOiler && r.weapon != kMagnet && r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser &&
-        r.weapon != kBuzzer)
+        r.weapon != kBuzzer && r.weapon != kNukeHead && r.weapon != kDisturberHead)
         return;
     if (oiled(r, false) || r.shut()) return;  // in oil of others no head fires, nor on a shut cube (0x444690)
+    // The nuke only sets its fuse; it goes off in detonate().
+    if (r.weapon == kNukeHead) {
+        if (r.fuse < 0) r.fuse = kFuse;
+        return;
+    }
     const bool armed = r.has(kWeaponBonus);
     if (r.weapon == kHoming) {
         bool fired = false;
@@ -445,6 +465,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     ++fired_[r.player];
     if (r.weapon == kHoming || r.weapon == kMines) return;
     if (r.weapon == kOiler) return lob(robot, to_x, to_y);
+    if (r.weapon == kDisturberHead) return disturb(robot);
     const size_t self = static_cast<size_t>(robot);
     // The magnetic head hits at once and throws what is left of the robot away from it (0x446a20); a base only takes
     // magnetic_damage (0x446980).
@@ -765,18 +786,84 @@ void World::blow(int player) {
     const float x = b.at.x * kCell + 100, y = b.at.y * kCell + 100;
     const int waves = falls ? 4 : 3, hitting = falls ? 3 : 0;
     for (int i = 0; i < waves; ++i)
-        waves_.push_back({owner, x, y, 2.0f - 0.2f * i, i == hitting, 50.0f + 5 * i, wave_start_});
+        waves_.push_back({owner, x, y, 2.0f - 0.2f * i, i == hitting, 50.0f + 5 * i, wave_start_, wave_end(owner)});
 }
 
 float World::wave_end(int owner) const {
     return owner == kHuman && owns(kWiderBlast) ? wave_end_ * 1.3f : wave_end_;
 }
 
+// rr_soft.exe 0x49c3c0: at once every base of another player within nuke_range takes nuke_base_damage and every robot
+// of another player within it is destroyed, with the bearer. Own robots are spared.
+// ponytail: not the 150 craters it leaves, nor the four falling bombs of the weapon bonus, which no mission so far
+// gives the bearer of a nuke.
+void World::detonate(int robot) {
+    Robot& r = robots_[robot];
+    const float x = r.x, y = r.y;
+    const int owner = r.player;
+    r.shot_at = ticks_;
+    ++fired_[owner];
+    waves_.push_back(
+        {owner, x, y, kNukeGrows, false, kNukeLevel, wave_start_, kNukeEnd, Wave::kNuke, 0x40FFFF});
+    const auto within = [&](float to_x, float to_y) { return square(x, y, to_x, to_y) < kNukeRange * kNukeRange; };
+    for (int i = 0; i < kPlayers; ++i) {
+        const float base_x = bases_[i].at.x * kCell + 100, base_y = bases_[i].at.y * kCell + 100;
+        if (bases_[i].standing && within(base_x, base_y)) hit_base(base_x, base_y, owner, kNukeBaseDamage);
+    }
+    for (size_t i = 0; i < robots_.size(); ++i)
+        if (!robots_[i].dead && robots_[i].player != owner && within(robots_[i].x, robots_[i].y))
+            hurt(static_cast<int>(i), kNukeDamage, static_cast<size_t>(robot));
+    hurt(robot, kNukeDamage, static_cast<size_t>(-1));
+}
+
+// rr_soft.exe 0x49dbf0: four rings leave the head one after the other. Their light is disturb_color, or
+// disturb_base_color with a base of another player within their reach.
+void World::disturb(int robot) {
+    const Robot& r = robots_[robot];
+    uint32_t colour = 0x40FFFF;
+    for (int i = 0; i < kPlayers; ++i)
+        if (i != r.player && bases_[i].standing &&
+            square(r.x, r.y, bases_[i].at.x * kCell + 100, bases_[i].at.y * kCell + 100) < kRingRange * kRingRange)
+            colour = 0xFFFF00;
+    float speed = 1;
+    for (int i = 0; i < kRings; ++i, speed *= kRingSlower)
+        waves_.push_back({r.player, r.x, r.y, speed, false, kRingLevel, wave_start_, kRingEnd, Wave::kDisturber,
+                          colour, i * kRingDelay});
+}
+
+// rr_soft.exe 0x49f330: a ring of a disturber that is full grown. Bases of others within reach take a little damage;
+// only without one the robots of others around it are held for a while (it looks at two cells each way).
+void World::jam(const Wave& ring) {
+    bool base = false;
+    const auto within = [&](float x, float y) { return square(ring.x, ring.y, x, y) < kRingRange * kRingRange; };
+    for (int i = 0; i < kPlayers; ++i) {
+        const float x = bases_[i].at.x * kCell + 100, y = bases_[i].at.y * kCell + 100;
+        if (bases_[i].standing && within(x, y)) base |= hit_base(x, y, ring.owner, kRingBaseDamage);
+    }
+    if (base) return;
+    const Tile middle = cell(ring.x, ring.y);
+    for (Robot& r : robots_) {
+        const Tile at = cell(r.x, r.y);
+        if (!r.dead && r.player != ring.owner && std::abs(at.x - middle.x) <= 2 && std::abs(at.y - middle.y) <= 2 &&
+            within(r.x, r.y))
+            r.dazed = kDazed;
+    }
+}
+
 // rr_soft.exe 0x49e870: a tick of every wave. What lies in its ring is hit once a tick.
 void World::surge() {
     for (size_t w = 0; w < waves_.size(); ++w) {
         Wave wave = waves_[w];  // a hit may add waves
+        if (wave.delay > 0) {
+            --waves_[w].delay;
+            continue;
+        }
         wave.scale += wave.speed;
+        if (wave.kind != Wave::kBase) {
+            waves_[w] = wave;
+            if (wave.kind == Wave::kDisturber && wave.scale >= wave.end) jam(wave);
+            continue;
+        }
         const float radius = wave.scale * wave_unit_, inner = radius - wave_width_;
         const auto reaches = [&](float x, float y) {
             const float far = square(wave.x, wave.y, x, y);
@@ -806,9 +893,8 @@ void World::surge() {
         }
         waves_[w] = wave;
     }
-    waves_.erase(
-        std::remove_if(waves_.begin(), waves_.end(), [&](const Wave& w) { return w.scale > wave_end(w.owner); }),
-        waves_.end());
+    waves_.erase(std::remove_if(waves_.begin(), waves_.end(), [](const Wave& w) { return w.scale >= w.end; }),
+                 waves_.end());
 }
 
 // A base takes a mine like a robot; with one on it already a shot takes a little off it instead. False if nothing was
@@ -835,7 +921,7 @@ bool World::burn_mine(int robot) {
 }
 
 // The mines on the bases, and the energy a base gains once no hit has come for a while (0x41e140): the player's with
-// the upgrade, the computer's in mission 13 of Red Star by its code.
+// the upgrade, the computer's in mission 14 of Red Star by its code.
 void World::tick_bases() {
     for (int i = 0; i < kPlayers; ++i) {
         MainBase& b = bases_[i];
@@ -843,7 +929,7 @@ void World::tick_bases() {
             --b.mine;
             if (b.mine == 0 && b.standing) hit_base(b.at.x * kCell + 100, b.at.y * kCell + 100, -1, mine_damage_);
         }
-        const bool grows = i == kHuman ? owns(kRegeneration) : level_ == 13;
+        const bool grows = i == kHuman ? owns(kRegeneration) : level_ == 14;
         if (grows && b.standing && b.hit + recharge_timeout_ < ticks_)
             b.energy = std::min(b.energy + recharge_speed_, b.full);
     }

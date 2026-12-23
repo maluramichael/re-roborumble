@@ -27,6 +27,7 @@ add_library(rr_engine STATIC
   game/report.cpp
   game/save.cpp
   game/shop.cpp
+  game/taran.cpp
   game/world.cpp
   gfx/png.cpp
   gfx/soft_renderer.cpp

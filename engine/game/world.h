@@ -72,6 +72,9 @@ struct Purchases {
 constexpr int kForceField = 6;  // the head that fires nothing but puts up beams
 constexpr int kCubeLegs = 15;   // the chassis that rolls as a cube and unfolds where it stands (type 0xd7)
 constexpr int kFolded = 30;     // its counter as a cube (rr_soft.exe robot+0x3a5), 0 unfolded
+constexpr int kNukeHead = 7;    // blows itself up with everything around it
+constexpr int kDisturberHead = 13;
+constexpr int kPropellerLegs = 6, kSnailLegs = 7, kAntigravLegs = 14;
 
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
@@ -95,6 +98,8 @@ struct Robot {
     int heading = 0;      // 256 to a turn: 0 along x, 64 along y
     int stride = 0;       // of the legs' animation, in half frames: two a step, one a turn
     int hop = 0;          // of a kangaroo, teleporter or cube: the tick of its step, 0 while it stands
+    int fuse = -1;        // of a nuke: the ticks until it goes off, -1 not set
+    int dazed = 0;        // ticks a disturber holds it: it neither walks nor fires, its head spins
     float hop_speed = 0;  // of a kangaroo: what it flies a tick, once the legs are off the ground
 
     // The way it walks: the goal first. `next` is the cell of it walked to, -1 while the robot stands.
@@ -217,14 +222,37 @@ struct MainBase {
     int hit = -1;  // the tick of the last hit
 };
 
-// The ring of pressure that leaves a base which has lost a stage (disturb.cpp of the original).
+// A ring that spreads from a point: the wave of a base which has lost a stage, one of the four of a disturber head, or
+// that of a nuke (disturb.cpp and nuke.cpp of the original).
 struct Wave {
+    enum Kind { kBase, kDisturber, kNuke };
     int owner;  // whose robots and base it spares
     float x, y, speed;
     bool bases;    // one wave of a blow hits the other bases
     float height;  // of the ring over the ground of level 0 (mega_disturber_level and 10 to 25 more)
     float scale;
-    unsigned struck = 0;  // a bit per base it has hit
+    float end;  // the scale it is gone at
+    Kind kind = kBase;
+    uint32_t colour = 0xFF0000;  // of its light
+    int delay = 0;               // ticks until it starts to spread
+    unsigned struck = 0;         // a bit per base it has hit
+};
+
+// A piece of the track of the rail cars of mission 13, from the objects tr_tor, tor2 and tr_rite of the map (taran.cpp
+// of the original). A car is at t from 0 to 1 on it.
+struct Track {
+    std::array<float, 2> from, to;  // the ends at t = 0 and t = 1; of a curve `from` is its centre
+    int turn = 0;                   // of the object, 0 to 3
+    bool curved = false;
+    float pace = 1;               // the short straight piece is run four times as fast
+    int next = -1, previous = -1;  // beyond t = 1 and t = 0, -1 where the car turns back
+};
+
+struct Car {
+    int piece = 0, way = 1;  // way: 1 up t, -1 down
+    float t = 0.5f;
+    float x = 0, y = 0;
+    int heading = 0;  // of its model, 256 to a turn
 };
 
 // A gate that floor switches open. It starts shut.
@@ -334,8 +362,10 @@ public:
     const std::vector<Wave>& waves() const { return waves_; }
     // What is left of a wave, 1 as it starts and 0 at its end (the alpha of rr_soft.exe 0x49e870).
     float left_of(const Wave& wave) const {
-        return std::max(0.0f, (wave_end(wave.owner) - wave.scale) / (wave_end(wave.owner) - wave_start_));
+        return std::max(0.0f, (wave.end - wave.scale) / (wave.end - wave_start_));
     }
+    const std::vector<Car>& cars() const { return cars_; }
+    float car_speed() const { return car_speed_; }  // in pieces of track a tick
     const std::vector<Field>& fields() const { return fields_; }
     // The ticks the head of a weapon needs between two shots.
     int reload_time(int weapon, int booster = -1) const;
@@ -396,6 +426,15 @@ private:
     void blow(int player);
     void surge();
     void fly();
+    void detonate(int robot);
+    void disturb(int robot);
+    void jam(const Wave& ring);
+    // engine/game/taran.cpp
+    void load_track(const Map& map, const std::vector<uint8_t>& adjust_ini);
+    void place_car(Car& car) const;
+    void drive_cars();
+    void red_star_13();
+    void red_star_14();
     void hurt(int robot, int power, size_t by, bool mined = false);
     bool mine_base(float x, float y, int by);
     bool burn_mine(int robot);
@@ -455,6 +494,11 @@ private:
     int level_;
     std::vector<Wave> waves_;
     float wave_end(int owner) const;
+    std::vector<Track> track_;
+    std::vector<Car> cars_;
+    float car_speed_ = 0, car_min_ = 0, car_max_ = 0;  // adjust.ini: taran_speed, a13_taran_*
+    int eraser_wait_ = 0;                              // thinks until mission 13 builds an eraser again
+    int booster_ = kSpeedBooster;                      // of the last robot the computer of mission 14 drew
     int recharge_speed_ = 0, recharge_timeout_ = 0;  // of a base left alone
     int full_energy_ = 0, base_radius_ = 0, blow_power_ = 0, wave_power_ = 0, wave_width_ = 0;
     float wave_start_ = 0, wave_end_ = 0, wave_unit_ = 0;  // unit: world units of the ring per scale

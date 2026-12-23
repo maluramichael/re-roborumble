@@ -117,9 +117,11 @@ float World::depth(float x, float y) const {
 bool World::soaks(const Robot& robot) const {
     const uint32_t flags = grid_.at(cell(robot.x, robot.y));
     const float below = depth(robot.x, robot.y) - kRobotZ;
-    if ((flags & kAcid) != 0 && below > kAcidDepth) return true;
+    const bool hovers = robot.legs == kPropellerLegs || robot.legs == kAntigravLegs;
+    if ((flags & kAcid) != 0 && below > kAcidDepth && !hovers) return true;
     // The hovercraft rides 30 above the water and never gets wet (0x44dde0).
-    if ((flags & kWater) == 0 || below < 0 || robot.legs == kHovercraft) return false;
+    // Propeller and antigrav hover over whatever lies there (0x44daa0).
+    if ((flags & kWater) == 0 || below < 0 || robot.legs == kHovercraft || hovers) return false;
     const int deep = 1 + ((flags & 0x10000) != 0) + ((flags & 0x20000) != 0) + ((flags & 0x1000000) != 0);
     return deep > wade_[robot.legs];
 }
@@ -452,6 +454,8 @@ void World::set_the_stage() {
         drop_bonus(kWeaponBonus, {36, 37});
     }
     if (level_ == 12) drop_bonus(kWeaponBonus, {6, 29});  // 0x4fd560
+    if (level_ == 14)                                     // 0x4ffef0
+        for (const Tile at : {Tile{15, 10}, Tile{34, 10}, Tile{15, 13}, Tile{34, 13}}) drop_bonus(kSpeedBonus, at);
 }
 
 }  // namespace rr

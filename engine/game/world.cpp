@@ -33,6 +33,8 @@ constexpr Lying kBonuses3[9] = {{kDefenseBonus, {7, 7}},  {kDefenseBonus, {20, 6
                                 {kDefenseBonus, {7, 14}}, {kWeaponBonus, {35, 2}},  {kWeaponBonus, {33, 28}},
                                 {kWeaponBonus, {27, 28}}, {kWeaponBonus, {33, 22}}, {kWeaponBonus, {27, 22}}};
 
+constexpr int kSnailFrames = 87, kSnailStart = 32, kSnailEnd = 54;
+
 // The cells around a base on which a built robot appears, one of them by the random number of the logic.
 constexpr Tile kSpawns[16] = {{-2, -2}, {-1, -2}, {0, -2}, {1, -2}, {2, -2}, {2, -1}, {2, 0},  {2, 1},
                               {2, 2},   {1, 2},   {0, 2},  {-1, 2}, {-2, 2}, {-2, 1}, {-2, 0}, {-2, -1}};
@@ -176,6 +178,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
         for (const Lying& b : kBonuses3) drop_bonus(b.bonus, b.at);
     load_combat(reflux, paks.read("adjust.ini"));
     load_hazards(reflux, paks.read("adjust.ini"));
+    load_track(map, paks.read("adjust.ini"));
     levels_.reserve(map.field.cells.size());
     for (const Cell& cell : map.field.cells) levels_.push_back(cell.level);
     // The energy and stages of the .lgd are overwritten as the original does (0x410d34): every base starts full.
@@ -274,6 +277,7 @@ void World::tick() {
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i)
         // With the speed bonus its whole tick runs four times (0x439f80).
         for (int n = robots_[i].has(kSpeedBonus) ? 4 : 1; n > 0 && !robots_[i].dead; --n) update(i);
+    drive_cars();
     move_gates();
     fling();
     fly();
@@ -306,6 +310,16 @@ void World::update(int robot) {
     if (oiled(self, true)) {
         self.turret = draw(256);
         if ((ticks_ & 31) == 0) hurt(robot, 5, static_cast<size_t>(-1));
+        return;
+    }
+    // Held by a disturber it does nothing else, nor does a nuke whose fuse burns.
+    if (self.dazed > 0) {
+        --self.dazed;
+        self.turret = draw(256);
+        return;
+    }
+    if (self.fuse > 0) {
+        if (--self.fuse == 0) detonate(robot);
         return;
     }
     walk(robot);
@@ -688,10 +702,16 @@ int World::step(int robot, Tile to) {
         const float along = static_cast<float>(std::cos(r.heading * kHalfTurn / 128));
         const float across = static_cast<float>(std::sin(r.heading * kHalfTurn / 128));
         for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
+            // The snail lurches: it gets on only in the pictures snail_walk_start to snail_walk_end of its
+            // snail_frame_count (rr_soft.exe 0x44c4a0, adjust.ini).
+            if (r.legs == kSnailLegs) {
+                r.stride = (r.stride + 2) % (2 * kSnailFrames);
+                if (r.stride / 2 < kSnailStart || r.stride / 2 > kSnailEnd) continue;
+            }
             r.x += speed * along;
             r.y += speed * across;
         }
-        r.stride += 2;
+        if (r.legs != kSnailLegs) r.stride += 2;
     }
     if ((x - r.x) * (x - r.x) + (y - r.y) * (y - r.y) >= 50) return 0;
     unmark(robot);

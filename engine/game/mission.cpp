@@ -300,6 +300,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         if (level == 9) weapons.insert({8, 9, 10, 11}), legs.insert({8, 11, 12, 13});
         if (level == 10) weapons.insert({8, 9, 10, 11}), legs.insert({11, 13});
         if (level == 11) weapons.insert({9, 11}), legs.insert(kCubeLegs);
+        if (level == 13) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({8, 9, 11});
+        if (level == 14) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({0, 11});
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
@@ -311,6 +313,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         load_commands(paks);
         load_shop(paks);
         load_effects(paks);
+        // rr_soft.exe 0x4ee044: the rail cars of mission 13, the first picture of their animation.
+        if (!world_->cars().empty()) car_ = load_part(paks, "effect/taran", "effect/taran.msa", 1.0f);
         // rr_soft.exe 0x40dfxx loads the mesh at switch_load_scale, 0x4eb760 reads the rest.
         switch_glow_ = load_part(paks, "effect/sw-glow", "effect/sw-glow.msa", value(v, "switch_load_scale"));
         switch_ = {value(v, "switch_dx"), value(v, "switch_dy"), value(v, "switch_glow_level"),
@@ -437,7 +441,9 @@ std::pair<int, float> Mission::pose(const Robot& robot) const {
     // The weapon of a cube sits at the height of the robot itself (rr_soft.exe 0x43f7c7).
     if (robot.legs == kCubeLegs) return {robot.hop, stand(robot)};
     const Part& legs = legs_.at(robot.legs);
-    const int length = std::max(1, legs.loop_end - legs.loop_begin), step = (robot.stride + 1) / 2;
+    // The rotor of the propeller turns whether it flies or not (0x44daa0).
+    const int step = robot.legs == kPropellerLegs && world_ ? world_->ticks() : (robot.stride + 1) / 2;
+    const int length = std::max(1, legs.loop_end - legs.loop_begin);
     const int frame = step < legs.loop_end ? step : legs.loop_begin + (step - legs.loop_begin) % length;
     return {frame, stand(robot) + legs.model.top[frame % legs.model.top.size()] + weapons_.at(robot.weapon).pivot_z +
                        legs.pivot_z};
@@ -460,6 +466,9 @@ float Mission::stand(float x, float y) const {
 float Mission::stand(const Robot& robot) const {
     if (robot.lift != 0) return stand(robot.x, robot.y) + robot.lift;  // thrown by the magnetic head
     const float z = stand(robot.x, robot.y);
+    // Propeller and antigrav hover propeller_height over the ground or water (0x44daa0).
+    // ponytail: not lifted over obstacles, the original takes the higher of ground and obstacle.
+    if (robot.legs == kPropellerLegs || robot.legs == kAntigravLegs) return std::max(z, 10.0f) + 50;
     if (!world_) return z;
     const Grid& grid = world_->grid();
     const Tile at{static_cast<int>(robot.x / 200), static_cast<int>(robot.y / 200)};
@@ -478,6 +487,13 @@ Mission::Stance Mission::stance(const World& world, const Robot& robot) {
     const float size = robot.legs == kCubeLegs ? 1 - static_cast<float>(robot.morph) / kFolded : 1;
     return {robot.x, robot.y, stand(robot), pose(robot).second, turn, turn + robot.turret * kTurn, size,
             legs,    frame,   swing};
+}
+
+// rr_soft.exe 0x4ee2f0: effect/taran at taran_level over the level ground, lit like the robots.
+// ponytail: without its shadow.
+void Mission::draw_cars(const View& view) {
+    for (const Car& car : world_->cars())
+        put(car_.model, 0, car.x, car.y, 30, car.heading * kTurn, robot_light(car.x, car.y), false, camera_, view);
 }
 
 // The legs, and the weapon on their highest vertex. The original casts no shadow of them. The weapon of a cube grows
@@ -569,6 +585,7 @@ void Mission::draw(float x, float y, float scale) {
     lamps_.insert(lamps_.end(), spot_side.begin(), spot_side.end());
     draw_puddles(view);
     if (world_) draw_robots(*world_, view);
+    if (world_) draw_cars(view);
     for (int i = 0; i < kBases; ++i) {
         const Base& base = bases_[i];
         if (base.state == 0) continue;

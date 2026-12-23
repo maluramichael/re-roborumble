@@ -186,6 +186,7 @@ private:
     // The light of the shockwaves of the bases, on robots and obstacles.
     std::vector<Lamp> wave_lamps() const;
     void draw_waves(const View& view);
+    void draw_cars(const View& view);
     // The green glows over pressed floor switches: their light, and their mesh.
     void light_switches(std::vector<Flash>& floor, std::vector<Lamp>& lamps) const;
     void draw_switches(const View& view);
@@ -314,6 +315,7 @@ private:
     // The ring of a shockwave: its mesh, and its texture at the palette levels a glow of 0 to 255 alpha can have.
     Animated wave_;
     Part switch_glow_;  // effect/sw-glow.msh
+    Part car_;          // effect/taran.msh
     struct {
         float dx = 0, dy = 0, level = 0, turn = 0, range = 0;  // adjust.ini: switch_*
     } switch_;

@@ -414,7 +414,7 @@ Ein Robo trägt höchstens einen Booster, gewählt auf dem Baubildschirm; am Rob
 | 1 | 10 s unverwundbar | 9 Mio. | ein neuer Robo nimmt 300 Takte keinen Schaden |
 | 2 | Selbstreparatur | 4 Mio. | nach 1800 Takten ohne Treffer 20 Punkte je Takt |
 
-**Abweichung mit Absicht:** Ausbau 2 und Erfindung 0 wirken in der Engine so, wie der Professor sie verkauft (Basis 1320 statt 1200; Ziel ist der Gegner in Reichweite mit den wenigsten Punkten). Nicht nachgeprüft ist, ob eine andere Fassung als GOG 1.08 die beiden Merker liest. Dieselbe Funktion `0x41e140` lädt auch die Basis des Computers in Mission 13 von Red Star, das ist mit umgesetzt.
+**Abweichung mit Absicht:** Ausbau 2 und Erfindung 0 wirken in der Engine so, wie der Professor sie verkauft (Basis 1320 statt 1200; Ziel ist der Gegner in Reichweite mit den wenigsten Punkten). Nicht nachgeprüft ist, ob eine andere Fassung als GOG 1.08 die beiden Merker liest. Dieselbe Funktion `0x41e140` lädt auch die Basis des Computers in Mission 14 von Red Star (Vergleich mit 13 bei `0x41e194`, die Variable zählt ab 0), das ist mit umgesetzt.
 
 ### Spielautomat (`bandit.cpp` der Exe, ROB-5463)
 
