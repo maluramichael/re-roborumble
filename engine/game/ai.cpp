@@ -31,8 +31,8 @@ constexpr Leg kLegs10[] = {{10, {23, 28}}, {20, {22, 27}}, {21, {21, 27}}, {30, 
                            {50, {26, 21}}, {60, {18, 24}}, {61, {16, 24}}, {80, {18, 24}}, {81, {16, 24}},
                            {82, {6, 12}},  {83, {37, 12}}, {84, {37, 36}}, {85, {6, 36}}};
 
-// Mission 11 (0x4fc8d0, ai_a11.cpp), for each of the three computer players: the switch of a gate, the cell before it and
-// where the first and the second of its two attacking cubes unfold.
+// Mission 11 (0x4fc8d0, ai_a11.cpp), for each of the three computer players: the switch of a gate, the cell before it
+// and where the first and the second of its two attacking cubes unfold.
 constexpr std::array<Tile, 4> kWays11[kPlayers - 1] = {{{{9, 13}, {9, 15}, {18, 31}, {18, 35}}},
                                                        {{{9, 13}, {9, 15}, {22, 31}, {22, 35}}},
                                                        {{{29, 13}, {29, 15}, {23, 33}, {17, 33}}}};
@@ -288,10 +288,10 @@ void World::red_star_10() {
 }
 
 // Mission A11 (0x4fc8d0): three computer players without start robots build cubes with a pulse gun or a buzzer and the
-// range booster, the next one a11_release_timeout thinks after the last is in the production. A cube walks by the switch
-// of a gate and waits before it; one of each player and then a second one go on to unfold near the base of the human and
-// attack it. Lost with the base.
-// patrol: -1 new, 0 and 1 to the switch, 2 waiting, 3 and 6 on the way, 4 and 7 unfolding, 5 and 8 attacking.
+// range booster, the next one a11_release_timeout thinks after the last is in the production. A cube walks by the
+// switch of a gate and waits before it; one of each player and then a second one go on to unfold near the base of the
+// human and attack it. Lost with the base. patrol: -1 new, 0 and 1 to the switch, 2 waiting, 3 and 6 on the way, 4 and
+// 7 unfolding, 5 and 8 attacking.
 void World::red_star_11() {
     if (!bases_[kHuman].standing) return decide(Outcome::kLost);
     for (int player = 1; player < kPlayers; ++player) {
