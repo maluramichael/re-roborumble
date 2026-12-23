@@ -1,0 +1,357 @@
+# The sprites of a fight in A1 (ROB-5532): the robots of fight.txt, and every tenth second or so all triangles of a
+# picture ("tris", with depth and color) with the rockets ("trace"), to measure the size of each sprite of 0x460820.
+# -Seconds 420 -Fps 200.
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+# Three robots with a chain gun, three with a rocket launcher.
+key 32
+frames 100
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 80 160
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+key 32
+frames 3000
+move 600 300
+frames 10
+shot 07-built
+
+
+trace
+# The texture number of each sprite (+0x18 of the sprite objects): spark, smokea, flara1a to 6a, blast1, 3, 5, 6.
+peek ac67c0*18 1
+peek ac6808*18 1
+peek ac67e8*18 1
+peek ac67ec*18 1
+peek ac67f0*18 1
+peek ac67f4*18 1
+peek ac67f8*18 1
+peek ac67fc*18 1
+peek ac6820*18 1
+peek ac6828*18 1
+peek ac6830*18 1
+peek ac6834*18 1
+# A frame over the whole view selects all; a click on the small map sends them to the computer's robots.
+move 20 20
+ldown
+frames 4
+move 600 440
+frames 10
+lup
+frames 20
+click 590 58
+frames 30
+rclick 590 58
+move 320 470
+frames 10
+frames 1500
+peek 535b30 1
+tris
+shot s00
+frames 43
+peek 535b30 1
+tris
+shot s01
+frames 43
+peek 535b30 1
+tris
+shot s02
+frames 43
+peek 535b30 1
+tris
+shot s03
+frames 43
+peek 535b30 1
+tris
+shot s04
+frames 43
+peek 535b30 1
+tris
+shot s05
+frames 43
+peek 535b30 1
+tris
+shot s06
+frames 43
+peek 535b30 1
+tris
+shot s07
+frames 43
+peek 535b30 1
+tris
+shot s08
+frames 43
+peek 535b30 1
+tris
+shot s09
+frames 43
+peek 535b30 1
+tris
+shot s10
+frames 43
+peek 535b30 1
+tris
+shot s11
+frames 43
+peek 535b30 1
+tris
+shot s12
+frames 43
+peek 535b30 1
+tris
+shot s13
+frames 43
+peek 535b30 1
+tris
+shot s14
+frames 43
+peek 535b30 1
+tris
+shot s15
+frames 43
+peek 535b30 1
+tris
+shot s16
+frames 43
+peek 535b30 1
+tris
+shot s17
+frames 43
+peek 535b30 1
+tris
+shot s18
+frames 43
+peek 535b30 1
+tris
+shot s19
+frames 43
+peek 535b30 1
+tris
+shot s20
+frames 43
+peek 535b30 1
+tris
+shot s21
+frames 43
+peek 535b30 1
+tris
+shot s22
+frames 43
+peek 535b30 1
+tris
+shot s23
+frames 43
+peek 535b30 1
+tris
+shot s24
+frames 43
+peek 535b30 1
+tris
+shot s25
+frames 43
+peek 535b30 1
+tris
+shot s26
+frames 43
+peek 535b30 1
+tris
+shot s27
+frames 43
+peek 535b30 1
+tris
+shot s28
+frames 43
+peek 535b30 1
+tris
+shot s29
+frames 43
+peek 535b30 1
+tris
+shot s30
+frames 43
+peek 535b30 1
+tris
+shot s31
+frames 43
+peek 535b30 1
+tris
+shot s32
+frames 43
+peek 535b30 1
+tris
+shot s33
+frames 43
+peek 535b30 1
+tris
+shot s34
+frames 43
+peek 535b30 1
+tris
+shot s35
+frames 43
+peek 535b30 1
+tris
+shot s36
+frames 43
+peek 535b30 1
+tris
+shot s37
+frames 43
+peek 535b30 1
+tris
+shot s38
+frames 43
+peek 535b30 1
+tris
+shot s39
+frames 43
+peek 535b30 1
+tris
+shot s40
+frames 43
+peek 535b30 1
+tris
+shot s41
+frames 43
+peek 535b30 1
+tris
+shot s42
+frames 43
+peek 535b30 1
+tris
+shot s43
+frames 43
+peek 535b30 1
+tris
+shot s44
+frames 43
+peek 535b30 1
+tris
+shot s45
+frames 43
+peek 535b30 1
+tris
+shot s46
+frames 43
+peek 535b30 1
+tris
+shot s47
+frames 43
+peek 535b30 1
+tris
+shot s48
+frames 43
+peek 535b30 1
+tris
+shot s49
+frames 43
+peek 535b30 1
+tris
+shot s50
+frames 43
+peek 535b30 1
+tris
+shot s51
+frames 43
+peek 535b30 1
+tris
+shot s52
+frames 43
+peek 535b30 1
+tris
+shot s53
+frames 43
+peek 535b30 1
+tris
+shot s54
+frames 43
+peek 535b30 1
+tris
+shot s55
+frames 43
+peek 535b30 1
+tris
+shot s56
+frames 43
+peek 535b30 1
+tris
+shot s57
+frames 43
+peek 535b30 1
+tris
+shot s58
+frames 43
+peek 535b30 1
+tris
+shot s59
+quit

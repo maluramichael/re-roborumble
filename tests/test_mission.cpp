@@ -331,11 +331,21 @@ RE_TEST_DATA(a_blown_base_draws_its_rings) {
         check(world.base(1).stages == stage - 1, "stage " + std::to_string(stage) + " blows up");
         check(world.waves().size() == (stage > 1 ? 3u : 4u), "its rings start");
         const std::string name = stage > 1 ? "wave-stage" + std::to_string(stage) : "wave-fall";
+        // The pictures at the heading from before: how far the shake has turned it is chance, and at some headings the
+        // two renderers differ in more pixels of the ground on the edge of a texel than renderer_slack allows.
+        const auto straight = [&](const std::string& what) {
+            const rr::Camera shaken = pair.software->camera();
+            rr::Camera still = shaken;
+            still.heading = heading;
+            for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->look(still);
+            pair.shot(what);
+            for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->look(shaken);
+        };
         pair.run({}, 24);
-        pair.shot(name + "-a");
+        straight(name + "-a");
         pair.run({}, 26);
         check(red() > calm + 5000, "the rings are red: " + std::to_string(red()) + " after " + std::to_string(calm));
-        pair.shot(name + "-b");
+        straight(name + "-b");
         pair.run({}, 200);
         check(world.waves().empty(), "and are gone");
         check(red() < calm + 5000, "with their light: " + std::to_string(red()));

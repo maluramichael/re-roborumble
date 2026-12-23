@@ -701,7 +701,7 @@ Umgesetzt in `engine/game/effects.cpp`, das Bodenlicht in `preview.cpp`. Die Zah
 
 **Mündungsfeuer (aus der Exe).** 35 Takte lang (`shooting_frames_no`) in jedem zweiten Bild: zwei Mündungen, 103 voraus und je 112 zur Seite, 55 über dem Sitz der Waffe, je zwei gekreuzte Quadrate mit `effect/gunfire/crossf01`, bis 120 groß, am Anfang und Ende kleiner und blasser. Am getroffenen Robo ein Funke (`effect/spark`, 140 hoch).
 
-**Rakete.** Netz `effect/rocket`, 70 dahinter ein Schein (`effect/flara3a`), eine Spur aus Rauchwolken (`effect/SMOKE1/smokea`), 100 über dem Sitz der Waffe (`guided_rocket_level`; Schein und Blitz nimmt das Original aus den Werten `trailed_rocket_*`). Laserbolzen: ein geneigtes Quadrat von 100 (`txt/laser1`), 37 über dem Sitz.
+**Rakete.** Netz `effect/rocket`, 70 dahinter ein Schein, eine Rauchspur (beides unten unter „Sprites“), 100 über dem Sitz der Waffe (`guided_rocket_level`; Schein und Blitz nimmt das Original aus den Werten `trailed_rocket_*`). Laserbolzen: ein geneigtes Quadrat von 100 (`txt/laser1`), 37 über dem Sitz.
 
 **Einschlag und Zerstörung.** Eine Rakete platzt, wo sie endet, als Feuerball (`effect/bigjebut`, 14 Bilder zu je 3 Takten). Auch Laserbolzen, Puls und Eraser-Geschoss platzen so auf jedem Robo, den sie treffen (`0x489fa0`: Schaden, dann `0x45fdac`, Explosion Typ 7, Größe 60): am Robo, bis 99 zur Seite, 100 über ihm (`explosion_level`). Bolzen und Puls platzen ebenso am Hindernis (`0x48919e`, Methode `0x489f50`). Ohne diesen Feuerball sieht man die Laser des Rechners kaum (ROB-5581). Ob Geschosse auf einer Basis platzen, siehe „Hauptbasen“ (am Orakel ja, in der Engine noch nicht), der Strahl des verstärkten Lasers ist **nicht untersucht**.
 
@@ -721,10 +721,33 @@ Ein zerstörter Robo gibt 10 Feuerbälle (`explosion_no`) im Umkreis von 200, bi
 
 Unterschiede und Vermutetes:
 
+**Sprites** (`0x460820`, Vtable `0x52f0b0`; aus der Exe und mit `tris` am Orakel gemessen, `scenarios/sprites.txt`, ROB-5532). Ein Sprite ist ein Quadrat vor der Kamera, das **nach jeder Seite Größe * 1000 / 640** Welteinheiten reicht (auf dem Bildschirm Größe * 1000 / Tiefe Pixel). Es wird immer verodert (Zeichenmodus `0x20100`): der Software-Renderer nimmt aus der Farbe nur das Alpha als Palettenstufe (`a>>5 | (a>>4 & 8)`), die Farbwerte sieht man nicht. Alle Zeichenaufrufe und ihr Gegenstück in der Engine:
+
+| Sprite | Zeichnet | Größe | Bilder | in der Engine |
+|---|---|---|---|---|
+| Feuerball | `0x4620b4` | 60 | `bigjebut` | ja |
+| Leuchten beim Weapon-Bonus | `0x43f594` | 160 ± 15 | `robot` | ja (ROB-5465) |
+| Funke am getroffenen Robo | `0x43e7c0` | `spark_scale` 50 | `spark` | ja, vorher ein Drittel zu klein |
+| Schein der Werfer-Rakete | `0x47c6c0` | `trailed_rocket_glow_size` 100 | zufällig `flara5a`, `flara3a`, `flara4a`, `blast1` | ja, vorher Halbseite 50 statt 156 |
+| Schein der zielsuchenden Rakete | `0x47d2b0` | `guided_rocket_glow_size` 50 | zufällig `flara1a`, `flara2a`, `blast3`, `blast5`, `blast6` | ja, vorher 50 statt 78 |
+| Schein des Eraser-Geschosses | `0x4a1f70` | `eraser_glow_size` 120, Alpha 128 | zufällig `flara6a`, `flara3a`, `flara4a` | ja, vorher gar nicht |
+| Rauchspur der Werfer-Rakete | `0x48b690` | `fire_trail_size` 75, je Ort mal 0,75 | `smokea` | ja, vorher nach Augenmaß |
+| Explosionsteile und ihre Spuren | `0x48b9d0`, `0x48bb90`, `0x48bd20` | `fire_trail2_size` 50 und andere | `smokea` | nein, die Teile ziehen in der Engine keine Spur |
+| Magnetfunken, Minenanzeige | `0x43e7c0`, `0x439474` | `infected_*`, `danger_*` | `magnet`, `glow`, `danger` | nein |
+| Schein des Infizierers, Rakete der Aliens | `0x4a14e0`, `0x47e100` | `infector_glow_size` 30, `alien_rocket_glow_size` 140 | `glow`, `flara*` | nein, die Köpfe fehlen |
+| Rauch des Schadens, Vorschau | `0x490d80`, `0x455940` | 25 × 50, 10 und 15 | `smoke1`, `bigjebut` | nein, **nicht untersucht** |
+
+Höhe der Scheine über dem Netz der Rakete (das Netz liegt 25 über ihrem Ort): Werfer 40, zielsuchend 30. Der Schein des Erasers liegt 20 über seinem Geschoss, 25 voraus und 25 zur Seite.
+
+**Rauchspur** (`0x48b5e0` Konstruktor, `0x48b910` Takt, `0x48b690` Zeichnen). Die Spur hält die letzten 8 Orte der Rakete (am Anfang achtmal den Startort). Jeder Ort steigt je Takt um einen eigenen Wert von 0 bis 3. Gezeichnet wird ab dem dritten Ort (die zwei neuesten fehlen), je Ort zwei Sprites: auf halbem Weg zum neueren Nachbarn und am Ort, Bild 2i und 2i + 1 modulo 4. Die Größe ist 75 * 0,75^i, also 42,2 bis 10,0; genau diese Werte stehen in den Dreiecken des Originals. Ist die Rakete fort, löst sich die Spur von ihr (`0x419f50`), nimmt je Takt den letzten Ort noch einmal auf und lässt einen Ort mehr weg, bis keiner bleibt (`0x48a920`). Die zielsuchende Rakete und der Eraser ziehen statt dessen ein Band (`0x48a950`, `0x48aa80`); die Engine nimmt dafür weiter ihre Wolken beziehungsweise Lichter (**vereinfacht**).
+
+**`draw_glow` mit beliebigen Dreiecken** (ROB-5532): Direct3D und Software-Renderer zeigen auch bei überlappenden Fächern dasselbe. Einzelne Pixel weichen ab, wenn eine affine Texturkoordinate genau auf der Kante eines Texels liegt; dasselbe Dreieck weicht dann auch mit `draw` ab (an zufälligen Fächern nachgestellt). Das deckt `renderer_slack` in den Tests ab, es sind also nicht nur Vierecke sicher.
+
+Unterschiede und Vermutetes (weiter):
+
 - Welches Bild ein Feuerball zeigt, zieht das Original aus dem Zufall; die Engine nimmt immer `bigjebut`.
 - Tempo und Schwerkraft der fliegenden Teile sind nach Augenmaß gesetzt. Ihnen fehlen die Feuerspuren, und das Modell `effect/xplode` wird nicht gezeichnet.
-- Länge, Größe und Helligkeit der Rauchspur sind nach Augenmaß gesetzt; die Spur im Original ist heller und unregelmäßiger.
-- Das Original hat für den Schein und die Farbe des Bodenlichts einer Rakete den Zufall, die Engine die Nummer des Schützen.
+- Das Original zieht Schein und Farbe des Bodenlichts einer Rakete aus dem Zufall, die Engine nimmt die laufende Nummer des Geschosses.
 - Die Winkel des Mündungsfeuers wandern im Original in kleinen Schritten, in der Engine springen sie.
 - Die Seele schwillt im Original zusätzlich seitlich (`soul_xamp`, `soul_yamp`).
 - Die Geschosse haben keine Höhe über dem Gelände: sie fliegen in der Höhe des Robos, der sie abgefeuert hat.
