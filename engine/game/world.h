@@ -73,6 +73,9 @@ constexpr int kForceField = 6;  // the head that fires nothing but puts up beams
 constexpr int kCubeLegs = 15;   // the chassis that rolls as a cube and unfolds where it stands (type 0xd7)
 constexpr int kFolded = 30;     // its counter as a cube (rr_soft.exe robot+0x3a5), 0 unfolded
 
+// Chassis with rules of their own (Legs6, Legs14 and Legs16 of reflux.ini).
+constexpr int kPropellerLegs = 6, kAntigravLegs = 14, kAlienLegs = 16;
+
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);
 

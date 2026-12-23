@@ -21,6 +21,7 @@ constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kMines = 3, kOiler = 4, 
               kEraser = 10, kBuzzer = 11;
 constexpr int kMineBaseHit = 3;         // what a shot at a base with a mine takes off it (0x41e23c)
 constexpr int kMineBlast = 10000000;    // of the mine on a robot (0x439f80)
+constexpr int kPropellerHit = 1000000;  // of any hit on a propeller under way (0x43faf0)
 constexpr int kFan = 40, kFanStep = 5;  // the pulses with the weapon bonus, in 256th of a turn
 constexpr int kEraserSteps = 4;         // at a near target twice as many of half the length
 constexpr float kEraserSide = 50;       // eraser_spread
@@ -650,11 +651,13 @@ void World::fly() {
 
 void World::hurt(int robot, int power, size_t by, bool mined) {
     Robot& r = robots_[robot];
-    if (r.dead) return;
+    if (r.dead || r.legs == kAlienLegs) return;  // nothing harms the alien chassis (0x43faf0, 0x43fe20)
     r.hurt_at = ticks_;
     if (r.shield > 0) return;
     // 0x43faf0: nothing but its mine (0x43fe20) harms a cube that is folded up.
     if (!mined && r.legs == kCubeLegs && r.morph == kFolded) return;
+    // 0x43faf0: any hit brings down a propeller that is under way, through shield booster and defense bonus as well.
+    if (r.legs == kPropellerLegs && (r.next >= 0 || r.stepping)) power = kPropellerHit;
     // The boosters of shooter and target, 1.3 and 0.7 as doubles in the exe: a half goes up there, down here.
     if (by < robots_.size() && robots_[by].boosted(kPowerBooster)) power = (power * 13 + 5) / 10;
     if (r.boosted(kShieldBooster)) power = (power * 7 + 4) / 10;
