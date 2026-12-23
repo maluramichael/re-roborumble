@@ -1,8 +1,9 @@
-// Sounds that overlap, as the original mixes them: PlaySound knows only one at a time.
+// Sounds that overlap, as the original mixes them, and the sound of a film.
 #pragma once
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace rr {
@@ -15,6 +16,8 @@ struct Sample {
     size_t size = 0;
 };
 Sample parse_wav(const std::vector<uint8_t>& file);
+// Loudest sample of 16 bit sound, 0 to 32768.
+int peak_of(const Sample& sample);
 
 class Voices {
 public:
@@ -29,7 +32,10 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-// The sound of a film, in place of the one before; an empty one stops it.
-void play_film_sound(std::vector<uint8_t> wav);
+// The sound of the film `name`, in place of the one before; an empty one stops it. The one that ends is logged:
+// how much of it the device took. Silent in background mode, but the device takes it all the same.
+void play_film_sound(std::vector<uint8_t> wav, const std::string& name);
+// That log line.
+void log_film_sound(const std::string& name, const Sample& sample, double seconds_played, int peak);
 
 }  // namespace rr

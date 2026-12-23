@@ -4,6 +4,7 @@
 #include <mmsystem.h>
 #endif
 
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -147,6 +148,33 @@ RE_TEST_DATA(app_normal_launch_lands_on_the_main_menu) {
     // The doors take a quarter of a second and take no clicks.
     code = click_to_quit(args, kQuit, 1500);
     check(code == 0, "the second start is in the main menu, got " + std::to_string(code));
+}
+
+// The sound of a film in the program itself, not in Films alone: what its own start hands to the device, which is
+// silent in the background and takes the samples all the same. The log of a film is written when the next one starts.
+RE_TEST_DATA(app_film_sound_reaches_the_device) {
+    const std::wstring film = rr::find_pak_folder(rr::test::widen(game_dir)) + L"/../PAK2/topware.avi";
+    if (!rr::file_exists(film)) return;  // GOG's version comes without films
+    // A click after 3 s ends the logos, the first of which (12 s) is still running. The game ends itself after 600
+    // frames, at least 9 s.
+    check(click_to_quit({L"-data", rr::test::widen(game_dir), L"-quit", L"600"}, {{320, 440}}, 3000) == 0,
+          "exit code 0");
+    const std::vector<uint8_t> data = rr::test::read_file(rr::test::exe_folder() + L"/roborumble.log");
+    const std::string log(data.begin(), data.end());
+    const size_t at = log.find("film sound topware: ");
+    check(at != std::string::npos, "the log says what became of the first film's sound");
+    if (at == std::string::npos) return;
+    float given = 0, played = 0;
+    int peak = 0;
+    check(std::sscanf(log.c_str() + at, "film sound topware: %f s given, %f s played, peak %d", &given, &played,
+                      &peak) == 3,
+          "in the known form");
+    check(given > 1 && peak > 1000, "a film with something to hear");
+    bool device = true;
+#ifdef _WIN32
+    device = waveOutGetNumDevs() != 0;
+#endif
+    check(!device || (played > 1.5f && played <= given + 0.1f), "the device took it: " + std::to_string(played) + " s");
 }
 
 RE_TEST_DATA(app_starts_and_quits) {

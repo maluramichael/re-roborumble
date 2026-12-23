@@ -25,7 +25,7 @@ Audio and video | Sound effects of impacts and explosions | -
 Audio and video | Positional sound in the mission | -
 Audio and video | Music tracks | -
 Audio and video | Voices of the menu characters | -
-Audio and video | Logos and intro films with subtitles (Indeo 5) | video_films_as_ffmpeg_decodes_them,films_run_in_order_and_skip_by_group
+Audio and video | Logos and intro films with subtitles (Indeo 5) | video_films_as_ffmpeg_decodes_them,films_run_in_order_and_skip_by_group,app_film_sound_reaches_the_device
 Audio and video | Outro and alien films in the campaign | -
 Audio and video | Skip intro setting | app_setting_skip_intro,app_options,app_clicks_to_quit
 Menus | Start as the original: main menu on every start after the first | app_normal_launch_lands_on_the_main_menu,startup_runs_as_the_original

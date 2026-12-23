@@ -114,7 +114,8 @@ int run(const rr::Options& options) {
         }
         window.show_pointer(game.system_pointer());
         play(paks, game.take_sounds());
-        if (auto wav = game.take_film_sound(); wav && !rr::background_mode()) rr::play_film_sound(std::move(*wav));
+        if (auto wav = game.take_film_sound())
+            rr::play_film_sound(std::move(*wav), game.films() ? game.films()->name() : std::string());
         for (const std::string& what : game.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
 
         if (renderer->begin_frame(width, height, 0)) {

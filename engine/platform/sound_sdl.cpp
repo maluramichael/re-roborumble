@@ -67,17 +67,23 @@ public:
         tracks_.push_back(track);
     }
 
-    void stop() {
+    // Returns how far the track that sounded last got, in its own frames.
+    double stop() {
         const std::lock_guard<std::mutex> lock(mutex_);
         tracks_.clear();
+        return std::exchange(taken_, 0);
     }
 
 private:
     void render(int16_t* out, size_t frames) {
         const std::lock_guard<std::mutex> lock(mutex_);
         sums_.assign(frames * 2, 0);
-        tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(), [this](Track& t) { return !t.add(sums_); }),
-                      tracks_.end());
+        const auto ended = [this](Track& t) {
+            const bool goes_on = t.add(sums_);
+            taken_ = std::min(t.at, static_cast<double>(t.frames));
+            return !goes_on;
+        };
+        tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(), ended), tracks_.end());
         std::transform(sums_.begin(), sums_.end(), out,
                        [](int v) { return static_cast<int16_t>(std::clamp(v, -32768, 32767)); });
     }
@@ -85,6 +91,7 @@ private:
     std::mutex mutex_;
     std::vector<Track> tracks_;
     std::vector<int> sums_;
+    double taken_ = 0;
     // Last: it starts at once and ends first.
     re::sdl::AudioOutput output_{kRate, [this](int16_t* out, size_t frames) { render(out, frames); },
                                  "ROBORUMBLE_BACKGROUND"};
@@ -108,13 +115,24 @@ bool Voices::play(const std::vector<uint8_t>& wav) {
     return track.data != nullptr;
 }
 
-void play_film_sound(std::vector<uint8_t> wav) {
+// The output of anvil is silent in background mode and takes the samples all the same.
+void play_film_sound(std::vector<uint8_t> wav, const std::string& name) {
     static std::vector<uint8_t> playing;  // the mixer reads the memory while it plays
+    static Sample sample;
+    static std::string sounding;
+    static int peak = 0;
     static Mixer mixer;
-    mixer.stop();
+    const double frames = mixer.stop();
+    if (sample.data) {
+        uint32_t rate = 0;
+        std::memcpy(&rate, sample.format + 4, 4);
+        log_film_sound(sounding, sample, rate ? frames / rate : 0, peak);
+    }
     playing = std::move(wav);
-    const Sample sample = parse_wav(playing);
+    sounding = name;
+    sample = parse_wav(playing);
     if (!sample.data) return;
+    peak = peak_of(sample);
     const Track track(sample);
     if (track.data) mixer.play(track, 1);
 }
