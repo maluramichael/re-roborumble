@@ -1,7 +1,7 @@
 // What the computer does in a mission: what it builds and where it sends its robots. Read from rr_soft.exe
 // (docs/exploration.md, "Der Computergegner"): the computer thinks every third tick (0x47baf0), then runs the code of
 // the mission.
-// ponytail: only Red Star 1 to 10; every mission has code of its own. That of 5 does nothing but what its setup does
+// ponytail: only Red Star 1 to 12; every mission has code of its own. That of 5 does nothing but what its setup does
 // once (hazards.cpp).
 #include <algorithm>
 #include <array>
@@ -30,6 +30,12 @@ struct Leg {
 constexpr Leg kLegs10[] = {{10, {23, 28}}, {20, {22, 27}}, {21, {21, 27}}, {30, {17, 27}}, {40, {23, 20}},
                            {50, {26, 21}}, {60, {18, 24}}, {61, {16, 24}}, {80, {18, 24}}, {81, {16, 24}},
                            {82, {6, 12}},  {83, {37, 12}}, {84, {37, 36}}, {85, {6, 36}}};
+
+// Mission 11 (0x4fc8d0, ai_a11.cpp), for each of the three computer players: the switch of a gate, the cell before it and
+// where the first and the second of its two attacking cubes unfold.
+constexpr std::array<Tile, 4> kWays11[kPlayers - 1] = {{{{9, 13}, {9, 15}, {18, 31}, {18, 35}}},
+                                                       {{{9, 13}, {9, 15}, {22, 31}, {22, 35}}},
+                                                       {{{29, 13}, {29, 15}, {23, 33}, {17, 33}}}};
 
 // Mission 3 (0x4f70c0): the posts of the four erasers, the cells of the defense bonuses.
 constexpr Tile kPosts[4] = {{7, 7}, {17, 6}, {20, 6}, {7, 14}};
@@ -113,6 +119,8 @@ void World::think() {
     if (level_ == 8) red_star_8();
     if (level_ == 9) red_star_9();
     if (level_ == 10) red_star_10();
+    if (level_ == 11) red_star_11();
+    if (level_ == 12) red_star_12();
 }
 
 // Order 5 (0x43c4a4): a standing robot with enemies within min_escape_dist walks to the cell up to three away that lies
@@ -276,6 +284,64 @@ void World::red_star_10() {
                 if (prey >= 0) attack(i, prey);
             }
         }
+    }
+}
+
+// Mission A11 (0x4fc8d0): three computer players without start robots build cubes with a pulse gun or a buzzer and the
+// range booster, the next one a11_release_timeout thinks after the last is in the production. A cube walks by the switch
+// of a gate and waits before it; one of each player and then a second one go on to unfold near the base of the human and
+// attack it. Lost with the base.
+// patrol: -1 new, 0 and 1 to the switch, 2 waiting, 3 and 6 on the way, 4 and 7 unfolding, 5 and 8 attacking.
+void World::red_star_11() {
+    if (!bases_[kHuman].standing) return decide(Outcome::kLost);
+    for (int player = 1; player < kPlayers; ++player) {
+        Order& next = cubes_[player];
+        if (next.weapon != 0 && enqueue(player, next.weapon, next.legs, next.booster)) next = {};
+        if (next.weapon == 0) {
+            if (release_[player] > 0) {
+                --release_[player];
+            } else {
+                next = {draw(2) != 0 ? kPulse : kBuzzer, kCubeLegs, 0, kRangeBooster};
+                release_[player] = release_timeout_;
+            }
+        }
+        int first = 0, second = 0;  // on their way or attacking
+        for (const Robot& r : robots_) {
+            if (r.dead || r.player != player) continue;
+            first += r.patrol >= 3 && r.patrol <= 5;
+            second += r.patrol >= 6 && r.patrol <= 8;
+        }
+        const std::array<Tile, 4>& way = kWays11[player - 1];
+        for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+            Robot& r = robots_[i];
+            if (r.dead || r.player != player) continue;
+            if (r.patrol < 0) {
+                r.patrol = 0;
+            } else if (r.patrol == 2) {
+                if (first == 0)
+                    r.patrol = 3, first = 1;
+                else if (second == 0)
+                    r.patrol = 6;
+            } else if (r.patrol == 4 || r.patrol == 7) {
+                r.patrol += r.morph == 0;
+            } else if (r.patrol == 5 || r.patrol == 8) {
+                if (r.siege < 0) move(i, bases_[kHuman].at);
+            } else {
+                const Tile to = way[r.patrol < 2 ? r.patrol : r.patrol == 3 ? 2 : 3];
+                if (r.next < 0) move(i, to);
+                if (cell_of(r) == to) ++r.patrol;
+            }
+        }
+    }
+}
+
+// Mission A12 (0x4fd500): no base on either side. The robots of the computer have the speed bonus and flee.
+void World::red_star_12() {
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer) continue;
+        r.bonuses |= 1 << kSpeedBonus;
+        flee(i);
     }
 }
 
