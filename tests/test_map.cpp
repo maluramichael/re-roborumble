@@ -37,6 +37,16 @@ bool rejects(Parse parse) {
 
 }  // namespace
 
+// The object matrix leads out of the object, so a vertex goes through its inverse: a row of length 2 halves.
+RE_TEST(a_scaled_object_matrix_is_inverted) {
+    rr::MeshObject part;
+    part.point = {1, 1, 1};
+    part.matrix = {0, 2, 0, -1, 0, 0, 0, 0, 1};
+    const std::array<float, 12> still{1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 20, 30};
+    const std::array<float, 3> at = rr::frame_vertex(part, still, rr::MeshVertex{5, 7, 9, 0, 0});
+    check(at[0] == 13 && at[1] == 16 && at[2] == 38, "by the inverse, then moved");
+}
+
 RE_TEST(mesh_reads_the_text_form) {
     const std::string text =
         "Mesh: box\r\nVertices: 3\r\n"

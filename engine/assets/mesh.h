@@ -29,7 +29,7 @@ struct MeshObject {
     std::string name;
     std::vector<MeshVertex> vertices;
     std::vector<Face> faces;
-    std::array<float, 9> matrix{1, 0, 0, 0, 1, 0, 0, 0, 1};  // probably the axes of the object
+    std::array<float, 9> matrix{1, 0, 0, 0, 1, 0, 0, 0, 1};  // the axes of the object, frame_vertex inverts it
     std::array<float, 3> point{};                            // probably its pivot
 };
 

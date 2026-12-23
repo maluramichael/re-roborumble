@@ -211,8 +211,13 @@ std::array<float, 3> frame_vertex(const MeshObject& part, const std::array<float
                                   const MeshVertex& vertex) {
     const float d[3] = {vertex.x - part.point[0], vertex.y - part.point[1], vertex.z - part.point[2]};
     float local[3];
-    for (int i = 0; i < 3; ++i)
-        local[i] = d[0] * part.matrix[3 * i] + d[1] * part.matrix[3 * i + 1] + d[2] * part.matrix[3 * i + 2];
+    // The matrix of an object is where it stood in the editor, so its inverse leads into the object. The rows are at
+    // right angles, some longer than 1 (four legs up to 1.68, the floor of the cube 0.81): divided by the square.
+    for (int i = 0; i < 3; ++i) {
+        const float a = part.matrix[3 * i], b = part.matrix[3 * i + 1], c = part.matrix[3 * i + 2];
+        const float square = a * a + b * b + c * c;
+        local[i] = square > 0 ? (d[0] * a + d[1] * b + d[2] * c) / square : 0;
+    }
     std::array<float, 3> at;
     for (int i = 0; i < 3; ++i)
         at[i] = local[0] * frame[i] + local[1] * frame[3 + i] + local[2] * frame[6 + i] + frame[9 + i];
