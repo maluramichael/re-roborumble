@@ -1234,6 +1234,44 @@ void strike_first(Player& player) {
     }
 }
 
+// Mission 16: nothing hurts the three aliens, and they open the way themselves. Eight hover robots wait in the lower
+// left, out of the way, until the first gates open, then five stand on the second switches and the others walk in.
+void open_the_way(Player& player) {
+    Autopilot pilot{player};
+    for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
+    constexpr int kRobots = 8;
+    constexpr rr::Tile kWait{14, 73}, kGoal{40, 87}, kSwitches[] = {{40, 73}, {39, 74}, {40, 74}, {41, 74}, {40, 75}};
+    player.press(kSpaceKey);
+    player.click(72, 64);    // the chain gun
+    player.click(481, 247);  // the third chassis
+    for (int i = 0; i < kRobots; ++i) player.press(kEnterKey);
+    player.press(kSpaceKey);
+    bool open = false;
+    for (int round = 0; round < 6000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+        open = open || !(pilot.world().grid().at({40, 61}) & 0x800000);
+        std::vector<size_t> mine = pilot.own();
+        std::vector<size_t> idle;
+        for (size_t k = 0; k < mine.size(); ++k) {
+            const rr::Robot& r = pilot.world().robots()[mine[k]];
+            if (r.next >= 0) continue;
+            const rr::Tile at{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
+            if (!open) {
+                if (at.y < 70) idle.push_back(mine[k]);
+                continue;
+            }
+            const rr::Tile to = k < std::size(kSwitches) ? kSwitches[k] : kGoal;
+            if (at == to) continue;
+            pilot.select({mine[k]});
+            if (pilot.mission().selected().count(mine[k])) pilot.click_cell(to);
+        }
+        if (!idle.empty()) {
+            pilot.select(idle);
+            if (!pilot.mission().selected().empty()) pilot.click_cell(kWait);
+        }
+        player.frames(open ? 10 : 120);
+    }
+}
+
 // Saves into the third slot when the advisor asks, after a mission that is won.
 void save_won_mission(Player& player, const char* name) {
     player.press(kEnterKey);
@@ -1675,6 +1713,55 @@ bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& rend
     return won;
 }
 
+// From the saved campaign after mission 15 to its end: the film before mission 16, the mission won by mouse and
+// keyboard, the outro, the credits and the hideout that follows. No cheat and no state set.
+void finish_the_campaign(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
+                         const std::wstring& shots, const std::wstring& films) {
+    const bool filmed = rr::file_exists(films + L"/outro.avi");
+    rr::Game game(paks, renderer, folder, films);
+    Player player{game, renderer, shots};
+    for (int i = 0; i < 3 && game.films(); ++i) player.press(re::kVkEscape);  // logos and intro
+    check(load_and_start(player, 16), "mission 16 is loaded and started");
+    if (!game.mission()) return;
+    if (filmed) {
+        check(game.films() && game.films()->name() == "aliens", "the film before the last mission");
+        player.frames(3 * rr::kFramesPerSecond);
+        player.shot(L"m16-film-aliens");
+        player.press(re::kVkEscape);
+    }
+    open_the_way(player);
+    const rr::World& world = *game.mission()->world();
+    std::printf("mission 16: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
+    check(world.outcome() == rr::Outcome::kWon, "a robot reaches the super weapon");
+    if (world.outcome() != rr::Outcome::kWon) return;
+    player.shot(L"m16-won");
+    player.press(kEnterKey);
+    player.frames(20);
+    player.shot(L"m16-doors");
+    for (int i = 0; i < 200 && !game.films() && !game.credits(); ++i) player.frames(1);
+    if (filmed) {
+        check(game.films() && game.films()->name() == "outro", "the outro behind the doors");
+        player.frames(3 * rr::kFramesPerSecond);
+        player.shot(L"m16-film-outro");
+        player.press(re::kVkEscape);
+    }
+    player.frames(1);
+    check(game.credits() != nullptr, "then the credits");
+    player.frames(10 * rr::kFramesPerSecond);
+    player.shot(L"m16-credits");
+    int frames = 0;
+    while (game.credits() && ++frames < 600 * rr::kFramesPerSecond) player.frames(1);
+    check(!game.credits(), "they come to their end");
+    player.doors();
+    check(!game.mission() && game.menu().level() == 17 && player.says("speichern"), "back in the hideout");
+    player.click(200, 250);
+    player.click(300, 168);  // no saving
+    check(player.says("Verlorene Robos"), "the report of the advisor");
+    player.click(116, 437);  // the representative
+    check(player.says("Retter"), "her words on the end of the war");
+    player.shot(L"m16-ending");
+}
+
 }  // namespace
 
 // From the start of the program to the debriefing of the first mission, won by fighting: no cheat, no state set.
@@ -1737,12 +1824,44 @@ RE_TEST_DATA(autopilot_wins_the_seventh_and_eighth_missions) {
     check(save_after_the_eighth_mission(paks, *renderer, no_saves(L"rr-autopilot-7"), shots), "mission 9 is next");
 }
 
-RE_TEST_DATA(autopilot_wins_the_ninth_to_fifteenth_missions) {
+RE_TEST_DATA(autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     const std::wstring shots = rr::test::exe_folder() + L"/autopilot-shots";
     rr::test::make_folder(shots);
-    check(save_after_the_fifteenth_mission(paks, *renderer, no_saves(L"rr-autopilot-9"), shots), "mission 16 is next");
+    const std::wstring folder = no_saves(L"rr-autopilot-9");
+    const bool saved = save_after_the_fifteenth_mission(paks, *renderer, folder, shots);
+    check(saved, "mission 16 is next");
+    const std::wstring films = rr::find_pak_folder(rr::test::widen(game_dir)) + L"/../PAK2";
+    if (saved) finish_the_campaign(paks, *renderer, folder, shots, films);
+}
+
+RE_TEST_DATA(campaign_losing_the_last_mission_plays_its_film) {
+    const std::wstring data = rr::find_pak_folder(rr::test::widen(game_dir));
+    const rr::PakSet paks(data);
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    rr::test::make_folder(shots);
+    const std::wstring folder = no_saves(L"rr-lost-16");
+    check(rr::write_save(folder, 3, {"ef", 0, 100, {{"CURRENT_LEVEL", 16}}}), "written");
+    const std::wstring films = data + L"/../PAK2";
+    if (!rr::file_exists(films + L"/outro2.avi")) return;
+    rr::Game game(paks, *renderer, folder, films);
+    Player player{game, *renderer, shots};
+    for (int i = 0; i < 3 && game.films(); ++i) player.press(re::kVkEscape);
+    check(load_and_start(player, 16) && game.films(), "started, behind the film of the aliens");
+    if (!game.mission()) return;
+    player.press(re::kVkEscape);
+    player.cheat('L', 'S');
+    player.press(kEnterKey);
+    for (int i = 0; i < 200 && !game.films(); ++i) player.frames(1);
+    check(game.films() && game.films()->name() == "outro2", "the film of the lost war");
+    player.frames(3 * rr::kFramesPerSecond);
+    player.shot(L"m16-film-outro2");
+    player.press(re::kVkEscape);
+    player.doors();
+    check(!game.films() && game.mission() && game.mission()->world()->outcome() == rr::Outcome::kRunning,
+          "the mission starts again");
 }
 
 RE_TEST_DATA(autopilot_wins_the_fifth_mission) {

@@ -23,8 +23,16 @@ struct Show {
     int group;     // what one Esc ends
 };
 constexpr Show kShow[] = {
-    {"topware", false, 0, 80, 405, 0, 0}, {"logo", false, 80, 112, 405, 0, 0}, {"rr-logo", true, 0, 60, 405, 0, 0},
-    {"intro0", true, 0, 60, 405, 0, 1},   {"intro", true, 0, 40, 420, 0, 1},   {"intro1", true, 0, 60, 360, 240, 1},
+    {"topware", false, 0, 80, 405, 0, 0},
+    {"logo", false, 80, 112, 405, 0, 0},
+    {"rr-logo", true, 0, 60, 405, 0, 0},
+    {"intro0", true, 0, 60, 405, 0, 1},
+    {"intro", true, 0, 40, 420, 0, 1},
+    {"intro1", true, 0, 60, 360, 240, 1},
+    // rr_soft.exe 0x4e40e0, 0x4e4460, 0x4e47e0.
+    {"aliens", true, 0, 60, 405, 0, 2},
+    {"outro", true, 0, 60, 405, 0, 3},
+    {"outro2", true, 0, 60, 450, 0, 4},
 };
 
 std::vector<uint8_t> read_whole(const std::wstring& path) {
@@ -89,7 +97,7 @@ Films::Films(const PakSet& paks, std::wstring folder, int first, int end)
       font_(paks.read("eusml1.pcx"), paks.read("eusml1.fnt")),
       picture_{kWidth, kHeight, std::vector<uint32_t>(kWidth * kHeight, 0xFF000000u), {}},
       end_(end) {
-    static_assert(std::size(kShow) == kShows);
+    static_assert(std::size(kShow) == kAll);
     load(first);
 }
 

@@ -1,6 +1,7 @@
-// The films the original shows at its start, before the talk of the president: three logos, then the intro in three
-// parts with its subtitles. Order, places and subtitle timing are those of rr_soft.exe (docs/exploration.md). Like the
-// menu it composes a 640x480 picture and says what sound to play; no window of its own.
+// The films of the original: at its start, before the talk of the president, three logos, then the intro in three
+// parts with its subtitles; before the last mission and at its end one each. Order, places and subtitle timing are
+// those of rr_soft.exe (docs/exploration.md). Like the menu it composes a 640x480 picture and says what sound to play;
+// no window of its own.
 #pragma once
 #include <cstdint>
 #include <optional>
@@ -26,6 +27,8 @@ std::vector<Subtitle> parse_subtitles(const std::string& dsc);
 class Films {
 public:
     static constexpr int kIntro = 3, kShows = 6;  // three logos, then the intro in three films
+    // One film each: before mission 16, after it is won and after it is lost.
+    static constexpr int kAliens = 6, kOutro = 7, kOutro2 = 8, kAll = 9;
 
     // folder holds the .avi files. Shows the films from first up to, not including, end: all of them, the logos (0 to
     // kIntro) or the intro. A film that is missing or broken is left out. paks outlives this.

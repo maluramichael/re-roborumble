@@ -77,6 +77,10 @@ void Game::input(const Event& event) {
         }
         return;
     }
+    if (credits_) {
+        if (event.type == Event::Type::kKey && !repeated) credits_->key(event.key);
+        return;
+    }
     if (doors()) return;
     if (mission_) {
         if (!repeated) mission_->input(event, held_);
@@ -106,7 +110,9 @@ void Game::shut_doors(int level, Behind behind) {
     Image door = decode_tga(paks_.read("effect/door.tga"));
     const std::vector<uint8_t> lang = paks_.read("lang.ini");
     char text[64];
-    std::snprintf(text, sizeof(text), lang_text("\n" + std::string(lang.begin(), lang.end()), 505).c_str(), level);
+    // rr_soft.exe 0x4113a0: the last mission and what follows it have words of their own.
+    const int words = level == 16 ? 508 : level == 17 ? 509 : 505;
+    std::snprintf(text, sizeof(text), lang_text("\n" + std::string(lang.begin(), lang.end()), words).c_str(), level);
     big_.draw(door, 320 - big_.width(text) / 2, kLevelBaseline, text);
     renderer_.update_texture(door_texture_, door);
     step_ = 0;
@@ -128,6 +134,7 @@ void Game::frame() {
         end_films();
         return;
     }
+    if (credits_due_) return roll_credits();
     if (doors()) {
         ++step_;
         if (closing_ && covered() >= 320 && behind_ == Behind::kIntro) {
@@ -138,10 +145,17 @@ void Game::frame() {
             }
         } else if (closing_ && covered() >= 320) {
             if (behind_ == Behind::kRestart) {
+                // rr_soft.exe 0x4d39a0: losing the last mission has a film of its own.
+                if (level_ == 16) start_films(Films::kOutro2, Films::kOutro2 + 1);
                 start_mission(level_);
             } else if (behind_ == Behind::kDebriefing) {
                 mission_.reset();
                 menu_.won(*report_);
+                // 0x411230: outro and credits, then the hideout.
+                if (level_ == 16) {
+                    credits_due_ = true;
+                    start_films(Films::kOutro, Films::kOutro + 1);
+                }
             }
             closing_ = false;
             step_ = 0;
@@ -162,7 +176,19 @@ void Game::frame() {
     clock_ += 1000;
     menu_.tick(clock_ / kFramesPerSecond);
     clock_ %= kFramesPerSecond;
-    if (const int level = menu_.take_start()) start_mission(level);
+    if (const int level = menu_.take_start()) {
+        start_mission(level);
+        // 0x404580: a film before the briefing of the last mission.
+        if (level == 16) start_films(Films::kAliens, Films::kAliens + 1);
+    }
+}
+
+void Game::roll_credits() {
+    if (!credits_) credits_ = std::make_unique<Credits>(paks_, renderer_);
+    credits_->frame();
+    if (!credits_->done()) return;
+    credits_.reset();
+    credits_due_ = false;
 }
 
 void Game::draw(float x, float y, float scale) {
@@ -171,6 +197,7 @@ void Game::draw(float x, float y, float scale) {
         renderer_.draw_quad(film_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
         return;
     }
+    if (credits_) return credits_->draw(x, y, scale);
     if (mission_) {
         mission_->draw(x, y, scale);
     } else {
@@ -202,6 +229,8 @@ void Game::draw_doors(float x, float y, float scale) {
 std::vector<std::string> Game::take_sounds() {
     std::vector<std::string> out = std::exchange(sounds_, {});
     for (std::string& sound : menu_.take_sounds()) out.push_back(std::move(sound));
+    if (credits_)
+        for (std::string& sound : credits_->take_sounds()) out.push_back(std::move(sound));
     if (mission_)
         for (std::string& sound : mission_->take_sounds()) out.push_back(std::move(sound));
     return out;

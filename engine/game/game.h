@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "game/credits.h"
 #include "game/films.h"
 #include "game/menu.h"
 #include "game/mission.h"
@@ -30,8 +31,9 @@ public:
     void draw(float x = 0, float y = 0, float scale = 1);
 
     Menu& menu() { return menu_; }
-    const Films* films() const { return films_.get(); }  // null once they are over
-    Mission* mission() { return mission_.get(); }        // null in the menu
+    const Films* films() const { return films_.get(); }        // null once they are over
+    const Credits* credits() const { return credits_.get(); }  // after the last mission
+    Mission* mission() { return mission_.get(); }              // null in the menu
     bool doors() const { return step_ >= 0; }
     bool quit() const { return menu_.quit(); }
     // A mission without rules yet has no pointer of its own and shows the system's.
@@ -50,6 +52,7 @@ private:
     void shut_doors(int level, Behind behind);
     int covered() const;  // how far each half of the door is in, 0 to 320
     void draw_doors(float x, float y, float scale);
+    void roll_credits();  // once the outro is over
 
     const PakSet& paks_;
     Renderer& renderer_;
@@ -58,6 +61,8 @@ private:
     std::wstring films_folder_;
     std::unique_ptr<Films> films_;
     std::optional<std::vector<uint8_t>> film_sound_;
+    std::unique_ptr<Credits> credits_;
+    bool credits_due_ = false;  // the last mission is won: outro, credits, then the doors open
     std::unique_ptr<Mission> mission_;
     // Ticks since the own base was last reported under attack. The original counts them from its start, over all
     // missions.

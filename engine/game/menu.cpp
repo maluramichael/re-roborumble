@@ -205,6 +205,13 @@ void Menu::talk_to(int character) {
     std::string label = dialogs_[character].first();
     // The representative introduces herself in the first mission only.
     if (character == kRepresentative && level() > 1 && level() <= kMissions) label = "R_briefing";
+    // After the last mission everyone has a talk of their own (rr_soft.exe 0x4d0600).
+    if (level() > kMissions) {
+        // ponytail: side b hears pres_ending only after a game of side a in the same run, not rebuilt.
+        if (character == kRepresentative) label = side_ == 0 ? "pres_ending" : "pres_ending2";
+        if (character == kAdvisor) label = "advisor_ending";
+        if (character == kRobo) label = "robo_ending";
+    }
     // The spy sells once a mission, the professor has a talk of its own for the first visit of each.
     if (character == kSpy) {
         if (variables_["SPY_BOUGHT"]) label = "close_spy";
@@ -236,7 +243,7 @@ void Menu::say(std::string label) {
     // Actions of the engine that only lead to another label.
     if (label == "R_run_briefing") label = "R_briefing_" + std::to_string(variables_["CURRENT_LEVEL"]);
     if (label == "advisor_random_funny_fact") label = "advisor_funny_fact_" + std::to_string(std::rand() % 8 + 1);
-    if (label == "advisor_goto_level") label = "A_" + std::to_string(level());
+    if (label == "advisor_goto_level") label = level() > kMissions ? "advisor_ending" : "A_" + std::to_string(level());
     const auto wanted = [&label](const char* prefix, Ware& ware, int& item, Ware of) {
         const size_t length = std::strlen(prefix);
         if (label.compare(0, length, prefix) != 0) return false;
