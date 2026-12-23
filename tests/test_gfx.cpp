@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -78,9 +80,20 @@ RE_TEST(gfx_renderers_match) {
         const rr::Image left = scene(*soft, a, 100, height), right = scene(*d3d9, b, 100, height);
         check(left.height == height && right.width == 100 && right.height == height, "both read the frame back");
         size_t differ = 0;
-        for (size_t i = 0; i < left.pixels.size() && i < right.pixels.size(); ++i)
-            differ += left.pixels[i] != right.pixels[i];
-        check(differ == 0, "same picture, " + std::to_string(differ) + " pixels differ");
+        int most = 0;  // the largest step in one colour
+        std::string first;
+        for (size_t i = 0; i < left.pixels.size() && i < right.pixels.size(); ++i) {
+            const uint32_t l = left.pixels[i], r = right.pixels[i];
+            if (l == r) continue;
+            for (const int shift : {0, 8, 16})
+                most = std::max(most, std::abs(static_cast<int>(l >> shift & 255) - static_cast<int>(r >> shift & 255)));
+            char text[64];
+            std::snprintf(text, sizeof(text), " %d,%d %06X/%06X", static_cast<int>(i % 100), static_cast<int>(i / 100),
+                          l & 0xFFFFFF, r & 0xFFFFFF);
+            if (++differ <= 12) first += text;
+        }
+        check(differ == 0, "same picture, " + std::to_string(differ) + " pixels differ by up to " +
+                               std::to_string(most) + ":" + first);
     }
 }
 #endif
