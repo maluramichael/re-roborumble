@@ -39,6 +39,8 @@ public:
     // A mission without rules yet has no pointer of its own and shows the system's.
     bool system_pointer() const { return mission_ && !mission_->world(); }
     std::vector<std::string> take_sounds();
+    // What goes on beside them (the rain); null for none.
+    const char* ambience() const;
     std::vector<std::string> take_unbuilt() { return menu_.take_unbuilt(); }
     // The sound of the films as a WAV file, when it changes; empty for silence.
     std::optional<std::vector<uint8_t>> take_film_sound() { return std::exchange(film_sound_, std::nullopt); }

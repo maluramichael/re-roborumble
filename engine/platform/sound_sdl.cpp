@@ -16,9 +16,12 @@ constexpr uint32_t kRate = 44100;
 
 // One sound on its way: samples of 8 bits without a sign or 16 with one, mono or stereo.
 struct Track {
+    Track() = default;
+
     const uint8_t* data = nullptr;
     size_t frames = 0, channels = 1, bytes = 1;
     double at = 0, step = 1;  // in frames
+    bool repeats = false;
 
     explicit Track(const Sample& sample) {
         uint16_t count = 0, bits = 0;
@@ -45,6 +48,7 @@ struct Track {
     // Adds itself to the stereo sums; false once it has ended.
     bool add(std::vector<int>& sums) {
         for (size_t i = 0; i + 1 < sums.size(); i += 2, at += step) {
+            if (repeats && at >= static_cast<double>(frames)) at -= static_cast<double>(frames);
             const size_t now = static_cast<size_t>(at);
             if (now >= frames) return false;
             const size_t next = std::min(now + 1, frames - 1);
@@ -67,6 +71,12 @@ public:
         tracks_.push_back(track);
     }
 
+    // The one track that repeats beside the voices; none if it has no data.
+    void repeat(const Track& track) {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        loop_ = track;
+    }
+
     // Returns how far the track that sounded last got, in its own frames.
     double stop() {
         const std::lock_guard<std::mutex> lock(mutex_);
@@ -84,6 +94,7 @@ private:
             return !goes_on;
         };
         tracks_.erase(std::remove_if(tracks_.begin(), tracks_.end(), ended), tracks_.end());
+        if (loop_.data) loop_.add(sums_);
         std::transform(sums_.begin(), sums_.end(), out,
                        [](int v) { return static_cast<int16_t>(std::clamp(v, -32768, 32767)); });
     }
@@ -91,6 +102,7 @@ private:
     std::mutex mutex_;
     std::vector<Track> tracks_;
     std::vector<int> sums_;
+    Track loop_;
     double taken_ = 0;
     // Last: it starts at once and ends first.
     re::sdl::AudioOutput output_{kRate, [this](int16_t* out, size_t frames) { render(out, frames); },
@@ -101,11 +113,24 @@ private:
 
 struct Voices::Impl {
     Mixer mixer;
+    const std::vector<uint8_t>* looping = nullptr;
 };
 
 Voices::Voices() : impl_(std::make_unique<Impl>()) {}
 
 Voices::~Voices() = default;
+
+void Voices::ambient(const std::vector<uint8_t>* wav) {
+    if (wav == impl_->looping) return;
+    impl_->looping = wav;
+    Track track;
+    if (wav) {
+        const Sample sample = parse_wav(*wav);
+        if (sample.data) track = Track(sample);
+    }
+    track.repeats = true;
+    impl_->mixer.repeat(track);
+}
 
 bool Voices::play(const std::vector<uint8_t>& wav) {
     const Sample sample = parse_wav(wav);

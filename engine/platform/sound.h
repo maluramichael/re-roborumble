@@ -26,6 +26,8 @@ public:
     // Starts the .wav beside what still plays; with all voices taken the oldest gives way. `wav` has to stay as long
     // as the Voices do. False if it is no wave file or there is nothing to play it on.
     bool play(const std::vector<uint8_t>& wav);
+    // Repeats `wav` beside all voices for as long as it is asked for; null ends it. To be called every frame.
+    void ambient(const std::vector<uint8_t>* wav);
 
 private:
     struct Impl;

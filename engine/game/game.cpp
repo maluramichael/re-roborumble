@@ -226,6 +226,10 @@ void Game::draw_doors(float x, float y, float scale) {
     strip(640 - in, 0.5f, (320 + in) / 640.0f);
 }
 
+const char* Game::ambience() const {
+    return mission_ && !films_ ? mission_->ambience() : nullptr;
+}
+
 std::vector<std::string> Game::take_sounds() {
     std::vector<std::string> out = std::exchange(sounds_, {});
     for (std::string& sound : menu_.take_sounds()) out.push_back(std::move(sound));

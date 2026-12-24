@@ -19,6 +19,7 @@
 #include "assets/mesh.h"
 #include "assets/pak.h"
 #include "game/preview.h"
+#include "game/rain.h"
 #include "game/snow.h"
 #include "game/world.h"
 #include "platform/window.h"
@@ -103,6 +104,9 @@ public:
 
     const Camera& camera() const { return camera_; }
     const Snow* snow() const { return snow_ ? &*snow_ : nullptr; }
+    const Rain* rain() const { return rain_ ? &*rain_ : nullptr; }
+    // The sound that goes on as long as it is asked for, as a name in the archives; null for none.
+    const char* ambience() const { return rain_ ? "wav/rain1.wav" : nullptr; }
     bool flying() const { return flight_ < 1; }
     // Puts the camera somewhere and ends the flight.
     void look(const Camera& camera);
@@ -382,6 +386,8 @@ private:
     } car_light_;               // adjust.ini: taran_light_radius, taran_static_light_mult, taran_ambient
     std::optional<Snow> snow_;  // of Red Star 14
     Sprite flake_;              // effect/snow, four pictures
+    std::optional<Rain> rain_;  // of Red Star 5
+    Sprite drop_, splash_;      // effect/ice for a drop, effect/rain with four pictures where it lands
     struct {
         float dx = 0, dy = 0, level = 0, turn = 0, range = 0;  // adjust.ini: switch_*
     } switch_;

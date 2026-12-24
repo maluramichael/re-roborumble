@@ -340,6 +340,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         if (!world_->cars().empty()) car_ = load_part(paks, "effect/taran", "effect/taran.msa", 1.0f);
         // enable_snow, set by the setup of mission 14 (rr_soft.exe 0x4ffef0).
         if (level == 14) snow_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1));
+        // enable_rain, set by the setup of mission 5 (rr_soft.exe 0x4f8910); only the second campaign has another.
+        if (level == 5) rain_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1), world_->fans());
         // rr_soft.exe 0x40dfxx loads the mesh at switch_load_scale, 0x4eb760 reads the rest.
         switch_glow_ = load_part(paks, "effect/sw-glow", "effect/sw-glow.msa", value(v, "switch_load_scale"));
         switch_ = {value(v, "switch_dx"), value(v, "switch_dy"), value(v, "switch_glow_level"),

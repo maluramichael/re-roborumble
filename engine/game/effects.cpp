@@ -189,6 +189,9 @@ void Mission::load_effects(const PakSet& paks) {
     // ponytail: added to the picture; rr_dx5.exe screens it (ONE, INVSRCCOLOR), a little darker over bright ground.
     flake_ = whole("effect/snow");
     flake_.columns = flake_.count = 4;
+    drop_ = whole("effect/ice");
+    splash_ = whole("effect/rain");
+    splash_.columns = splash_.count = 4;
     bolt_ = whole("txt/laser1");
     long_beam_ = whole("effect/laser");
     long_beam_.batch.adding = false, long_beam_.batch.oring = true;
@@ -238,6 +241,10 @@ void Mission::advance_effects() {
     age(bursts_, fire_.count * kBurstFrameTicks);
     age(booms_, kBoomTicks);
     if (snow_) snow_->tick(camera_);
+    if (rain_) {
+        rain_->tick(camera_, world.grid());
+        if (rain_->thunder()) sounds_.push_back("wav/thunder" + std::to_string(rain_->thunder()) + ".wav");
+    }
     age(dusts_, static_cast<int>(dust_.size()));
     age(shards_, kShardTicks);
     for (size_t i = 0; i < shards_.size(); ++i) {
@@ -559,6 +566,7 @@ std::vector<std::array<float, 3>> Mission::orbs(const std::vector<Robot>& robots
 // What lights the ground: every rocket and bolt in flight, and every force field.
 std::vector<Flash> Mission::flashes() const {
     std::vector<Flash> out;
+    if (rain_ && rain_->flash()) out.push_back({0, 0, rain_->ground_flash(), true});
     if (!world_) return out;
     for (const Shot& shot : world_->shots()) {
         // The buzzer lights no ground: rr_soft.exe loads buzzer_light_* and never reads them.
@@ -646,6 +654,8 @@ std::vector<Lamp> Mission::wave_lamps() const {
         out.push_back(
             {wave.x, wave.y, wave.height, part(16), part(8), part(0), range * range, 0.5625f * range * range});
     }
+    // Lightning lights the robots and the obstacles like a wave.
+    if (rain_ && rain_->flash()) out.push_back(rain_->lamp());
     return out;
 }
 
@@ -1192,6 +1202,50 @@ void Mission::draw_effects(const View& view) {
                  {up[0] * c - right[0] * s, up[1] * c - right[1] * s, up[2] * c - right[2] * s}, snow_->colour());
         }
 
+    if (rain_) {
+        const Raindrops& look = rain_->look();
+        const View pixels = game_view(0, 0, 1);
+        // A wedge from where the drop was a tick ago, black there, to two corners at its front (0x4f2fe0). The corners
+        // take those of the texture in turn, as the vertex buffer of the original holds them.
+        constexpr float kU[4] = {0, 1, 1, 0}, kV[4] = {0, 0, 1, 1};
+        size_t next = 0;
+        for (const Drop& d : rain_->drops()) {
+            if (d.fresh) continue;
+            const std::array<float, 3> front = project(camera_, pixels, d.x, d.y, d.z);
+            const std::array<float, 3> back = project(camera_, pixels, d.x - d.vx, d.y - d.vy, d.z - d.vz);
+            // As wide across the picture for a steep drop, up and down it for a flat one.
+            const std::array<float, 3>& side =
+                std::abs(front[1] - back[1]) <= std::abs(front[0] - back[0]) ? up : right;
+            const float half = look.width * front[2] / static_cast<float>(pixels.width);
+            const auto corner = [&](float x, float y, float z, uint32_t light) {
+                drop_.batch.points.push_back({x, y, z, kU[next % 4], kV[next % 4], light});
+                ++next;
+            };
+            corner(d.x - d.vx, d.y - d.vy, d.z - d.vz, 0);
+            for (const float s : {half, -half})
+                corner(d.x + side[0] * s, d.y + side[1] * s, d.z + side[2] * s, look.drop_colour);
+        }
+        // A ring where it lands, its far edge shorter and nearer the middle than the near one (0x4f38a0).
+        for (const Splash& splash : rain_->splashes()) {
+            const float wide = splash.water ? look.water_splash : look.splash;
+            const float top = wide * (1 - look.perspective * st);
+            const int picture = splash.age / 2;  // two ticks each
+            const float u = static_cast<float>(picture) / splash_.columns;
+            const auto corner = [&](float across, float high, float at_u, float at_v) {
+                return Scene::Point{splash.x + right[0] * across + up[0] * high,
+                                    splash.y + right[1] * across + up[1] * high,
+                                    splash.z + right[2] * across + up[2] * high,
+                                    at_u,
+                                    at_v,
+                                    look.splash_colour};
+            };
+            const float next_u = u + 1.0f / splash_.columns;
+            const Scene::Point a = corner(-top, top, u, 0), b = corner(top, top, next_u, 0),
+                               c = corner(wide, -wide, next_u, 1), e = corner(-wide, -wide, u, 1);
+            splash_.batch.points.insert(splash_.batch.points.end(), {a, b, c, a, c, e});
+        }
+    }
+
     // The souls on their way home: the two meshes of the robot, grey, added to the picture, grown and then shrinking.
     for (const Soul& soul : world_->souls()) {
         const int grown = soul.age - kSoulDelay, under_way = grown - kSoulGrow;
@@ -1229,8 +1283,9 @@ void Mission::draw_effects(const View& view) {
         draw_batch(sprite.batch, camera_, view, false, renderer_);
         sprite.batch.points.clear();
     };
-    for (Sprite* sprite : {&muzzle_, &spark_, &magnet_, &glow_, &danger_, &bolt_, &pulsar_, &zap_, &ribbon_, &smoke_,
-                           &fire_, &shield_, &aura_, &oil_, &field_, &flake_, &long_beam_, &beam_smoke_})
+    for (Sprite* sprite :
+         {&muzzle_, &spark_,  &magnet_, &glow_, &danger_, &bolt_,   &pulsar_, &zap_,   &ribbon_,    &smoke_,
+          &fire_,   &shield_, &aura_,   &oil_,  &field_,  &splash_, &drop_,   &flake_, &long_beam_, &beam_smoke_})
         flush(*sprite);
     for (Sprite& sprite : shines_) flush(sprite);
 }

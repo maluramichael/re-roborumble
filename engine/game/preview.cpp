@@ -532,7 +532,7 @@ uint32_t flashed(uint32_t light, float x, float y, int width, int height, const 
     // the last one the view reaches, and that is one short of the map's.
     if (x > (width - 1.5f) * kCell || y > (height - 1.5f) * kCell) return light;
     for (const Flash& flash : flashes) {
-        const float weight = 1 - std::hypot(x - flash.x, y - flash.y) / kReach;
+        const float weight = flash.everywhere ? 1 : 1 - std::hypot(x - flash.x, y - flash.y) / kReach;
         if (weight <= 0) continue;
         const uint32_t t = static_cast<uint32_t>(std::lrint(weight * 255));  // the steps of the table of spots.cpp
         uint32_t out = 0;

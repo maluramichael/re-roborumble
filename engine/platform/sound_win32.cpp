@@ -20,7 +20,7 @@ struct Voice {
     WAVEFORMATEX format{};
 
     // False if there is nothing to play it on. waveOut only reads the samples, they have to stay.
-    bool open(const Sample& sample) {
+    bool open(const Sample& sample, bool repeat = false) {
         close();
         format = {};
         std::memcpy(&format, sample.format, std::min<size_t>(sample.format_size, sizeof(format)));
@@ -32,9 +32,9 @@ struct Voice {
         head = {};
         head.lpData = reinterpret_cast<LPSTR>(const_cast<uint8_t*>(sample.data));
         head.dwBufferLength = static_cast<DWORD>(sample.size);
-        if (waveOutPrepareHeader(out, &head, sizeof(head)) != MMSYSERR_NOERROR ||
-            waveOutWrite(out, &head, sizeof(head)) != MMSYSERR_NOERROR)
-            close();
+        if (waveOutPrepareHeader(out, &head, sizeof(head)) != MMSYSERR_NOERROR) close();
+        if (out && repeat) head.dwFlags |= WHDR_BEGINLOOP | WHDR_ENDLOOP, head.dwLoops = 0xFFFFFFFF;
+        if (out && waveOutWrite(out, &head, sizeof(head)) != MMSYSERR_NOERROR) close();
         return out != nullptr;
     }
 
@@ -63,12 +63,24 @@ struct Voice {
 struct Voices::Impl {
     std::array<Voice, 8> voices;
     size_t next = 0;
+    Voice loop;
+    const std::vector<uint8_t>* looping = nullptr;
 };
 
 Voices::Voices() : impl_(std::make_unique<Impl>()) {}
 
 Voices::~Voices() {
     for (Voice& v : impl_->voices) v.close();
+    impl_->loop.close();
+}
+
+void Voices::ambient(const std::vector<uint8_t>* wav) {
+    if (wav == impl_->looping) return;
+    impl_->looping = wav;
+    impl_->loop.close();
+    if (!wav) return;
+    const Sample sample = parse_wav(*wav);
+    if (sample.data) impl_->loop.open(sample, true);
 }
 
 bool Voices::play(const std::vector<uint8_t>& wav) {

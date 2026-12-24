@@ -124,10 +124,11 @@ void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> triangle, int widt
 void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, Renderer& renderer,
                 bool paired = false);
 // A flash that lights the ground about (x, y) for one picture: its colour is added to the light of the corners, less
-// the farther away they are, nothing from 640 units on.
+// the farther away they are, nothing from 640 units on. One that is everywhere (lightning) lights all corners alike.
 struct Flash {
     float x, y;
     uint32_t colour;
+    bool everywhere = false;
 };
 // A light on the side of what faces it, full within the inner range, gone beyond the outer one (both squared).
 struct Lamp {

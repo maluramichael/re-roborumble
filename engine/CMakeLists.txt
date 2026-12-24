@@ -26,6 +26,7 @@ add_library(rr_engine STATIC
   game/mission.cpp
   game/path.cpp
   game/preview.cpp
+  game/rain.cpp
   game/report.cpp
   game/save.cpp
   game/shop.cpp

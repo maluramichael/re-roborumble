@@ -22,61 +22,85 @@ constexpr float kFocal = 637;  // of the picture across: a flake is snow_scale /
 
 }  // namespace
 
+float ini_number(const std::map<std::string, std::string>& values, const char* key) {
+    const auto found = values.find(key);
+    if (found == values.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
+    return std::stof(found->second);
+}
+
+uint32_t ini_colour(const std::map<std::string, std::string>& values, const char* key) {
+    const auto found = values.find(key);
+    int red = 0, green = 0, blue = 0;
+    if (found == values.end() || std::sscanf(found->second.c_str(), "%d,%d,%d", &red, &green, &blue) != 3)
+        throw std::runtime_error(std::string("adjust.ini: bad ") + key);
+    return static_cast<uint32_t>(red << 16 | green << 8 | blue);
+}
+
+// Its own seed per weather: nothing else in the game draws from it.
+int sky_random(uint32_t& seed) {
+    seed = seed * 214013u + 2531011u;
+    return static_cast<int>(seed >> 16 & 0x7fff);
+}
+
+Sky snow_sky(const std::map<std::string, std::string>& values) {
+    const auto number = [&](const char* key) { return ini_number(values, key); };
+    // The original counts heights downwards.
+    return {number("snow_z_min"),
+            number("snow_z_scale"),
+            number("snow_z_start"),
+            -number("snow_init_z"),
+            static_cast<int>(number("snow_angle")),
+            number("snow_remove_dist")};
+}
+
+// About the ground seen at the top of the picture: up to 2448 towards the eye and 500 beyond, within 28 degrees of the
+// line to it.
+std::array<float, 3> Sky::place(const Camera& camera, const View& view, uint32_t& seed) const {
+    const Ray top = ray_through(camera, view, view.x + view.width * view.scale / 2, view.y);
+    // The camera never looks up so far that the top of the picture misses the ground; a level ray would.
+    const float along = top.step[2] < -0.01f ? -top.from[2] / top.step[2] : 3000;
+    const float x = top.from[0] + top.step[0] * along, y = top.from[1] + top.step[1] * along;
+    const float way = std::max(1.0f, std::hypot(top.from[0] - x, top.from[1] - y));
+    const float dx = (top.from[0] - x) / way, dy = (top.from[1] - y) / way;
+    const float turn = static_cast<float>((((sky_random(seed) - 16384) >> 6) * angle) >> 8) * kTurn;
+    const float length = (start + static_cast<float>(sky_random(seed))) * reach;
+    const float c = std::cos(turn), s = std::sin(turn);
+    return {x + (dx * c - dy * s) * length + dx * back, y + (dx * s + dy * c) * length + dy * back,
+            height - static_cast<float>(sky_random(seed) >> 6)};
+}
+
+bool Sky::gone(const Camera& camera, const View& view, float x, float y, float z) const {
+    const std::array<float, 3> at = project(camera, view, x, y, z);
+    const float width = view.width * view.scale, tall = view.height * view.scale;
+    const float edge = margin * width / std::max(1.0f, at[2]);
+    return at[2] <= 0 || at[0] < view.x - edge || at[0] > view.x + width + edge || at[1] < view.y - edge ||
+           at[1] > view.y + tall + edge;
+}
+
 Snow::Snow(const std::vector<uint8_t>& adjust_ini, const View& view) : view_(view) {
     const std::map<std::string, std::string> values = ini_values(adjust_ini);
-    const auto text = [&](const char* key) {
-        const auto found = values.find(key);
-        if (found == values.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
-        return found->second;
-    };
-    const auto number = [&](const char* key) { return std::stof(text(key)); };
+    const auto number = [&](const char* key) { return ini_number(values, key); };
     const auto whole = [&](const char* key) { return static_cast<int>(number(key)); };
     count_ = std::clamp(whole("num_snow_drops"), 0, 4096);
     speed_ = number("snow_speed");
     speed_spread_ = number("snow_speed_difference");
     gravity_ = number("snow_gravity");
     drift_ = number("snow_dist");
-    angle_ = whole("snow_angle");
-    near_ = number("snow_z_min");
-    reach_ = number("snow_z_scale");
-    back_ = number("snow_z_start");
-    height_ = -number("snow_init_z");  // the original counts heights downwards
+    sky_ = snow_sky(values);
     spin_ = whole("snow_rot_speed");
     spin_spread_ = whole("snow_rot_speed_diff");
     change_ = whole("snow_change_timeout");
-    margin_ = number("snow_remove_dist");
     half_ = number("snow_scale") / kFocal;
     wind_ = number("wind_speed");
     wind_push_ = number("wind_speed_diff");
     wind_pace_ = std::max(1, whole("wind_update_speed"));
     wind_pause_ = whole("wind_recharge");
-    int red = 0, green = 0, blue = 0;
-    if (std::sscanf(text("snow_color").c_str(), "%d,%d,%d", &red, &green, &blue) != 3)
-        throw std::runtime_error("adjust.ini: bad snow_color");
-    colour_ = static_cast<uint32_t>(red << 16 | green << 8 | blue);
+    colour_ = ini_colour(values, "snow_color");
 }
 
-// The rand() of the original's C library, its own seed: nothing else in the game draws from it.
-int Snow::random() {
-    seed_ = seed_ * 214013u + 2531011u;
-    return static_cast<int>(seed_ >> 16 & 0x7fff);
-}
-
-// A flake comes in about the ground seen at the top of the picture: up to 2448 towards the eye and 500 beyond, within
-// 28 degrees of the line to it.
 void Snow::place(Flake& flake, const Camera& camera) {
-    const Ray top = ray_through(camera, view_, view_.x + view_.width * view_.scale / 2, view_.y);
-    // The camera never looks up so far that the top of the picture misses the ground; a level ray would.
-    const float along = top.step[2] < -0.01f ? -top.from[2] / top.step[2] : 3000;
-    const float x = top.from[0] + top.step[0] * along, y = top.from[1] + top.step[1] * along;
-    const float way = std::max(1.0f, std::hypot(top.from[0] - x, top.from[1] - y));
-    const float dx = (top.from[0] - x) / way, dy = (top.from[1] - y) / way;
-    const float turn = static_cast<float>((((random() - 16384) >> 6) * angle_) >> 8) * kTurn;
-    const float reach = (near_ + static_cast<float>(random())) * reach_;
-    const float c = std::cos(turn), s = std::sin(turn);
-    flake.x = x + (dx * c - dy * s) * reach + dx * back_;
-    flake.y = y + (dx * s + dy * c) * reach + dy * back_;
-    flake.z = height_ - static_cast<float>(random() >> 6);
+    const std::array<float, 3> at = sky_.place(camera, view_, seed_);
+    flake.x = at[0], flake.y = at[1], flake.z = at[2];
 }
 
 // A new flake high up: its speed, spin and picture.
@@ -141,15 +165,8 @@ void Snow::tick(const Camera& camera) {
         ++ticks_;
     }
     // What left the picture by more than snow_remove_dist comes in again, keeping its speed.
-    for (Flake& f : flakes_) {
-        const std::array<float, 3> at = project(camera, view_, f.x, f.y, f.z);
-        const float width = view_.width * view_.scale, height = view_.height * view_.scale;
-        const float margin = margin_ * width / std::max(1.0f, at[2]);
-        if (at[2] > 0 && at[0] >= view_.x - margin && at[0] <= view_.x + width + margin && at[1] >= view_.y - margin &&
-            at[1] <= view_.y + height + margin)
-            continue;
-        place(f, camera);
-    }
+    for (Flake& f : flakes_)
+        if (sky_.gone(camera, view_, f.x, f.y, f.z)) place(f, camera);
 }
 
 }  // namespace rr

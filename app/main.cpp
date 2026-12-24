@@ -38,17 +38,20 @@ int fail(int code, const std::string& what) {
     return code;
 }
 
-// Sounds play over each other. Silent in background mode.
-void play(const rr::PakSet& paks, const std::vector<std::string>& sounds) {
+// Sounds play over each other, `loop` (null for none) goes on beside them. Silent in background mode.
+void play(const rr::PakSet& paks, const std::vector<std::string>& sounds, const char* loop) {
     static std::map<std::string, std::vector<uint8_t>> loaded;  // a voice reads the memory while it plays
     static rr::Voices voices;                                   // after the samples: it closes first
     if (rr::background_mode()) return;
-    for (const std::string& name : sounds) {
-        if (!paks.contains(name)) continue;
+    const auto sample = [&](const std::string& name) -> const std::vector<uint8_t>* {
+        if (!paks.contains(name)) return nullptr;
         std::vector<uint8_t>& data = loaded[name];
         if (data.empty()) data = paks.read(name);
-        voices.play(data);
-    }
+        return &data;
+    };
+    for (const std::string& name : sounds)
+        if (const std::vector<uint8_t>* data = sample(name)) voices.play(*data);
+    voices.ambient(loop ? sample(loop) : nullptr);
 }
 
 // The films, the menu and the missions, at the largest whole scale that fits.
@@ -117,7 +120,7 @@ int run(const rr::Options& options) {
             rr::set_ini_number(ini, "last_side", last_side);
         }
         window.show_pointer(game.system_pointer());
-        play(paks, game.take_sounds());
+        play(paks, game.take_sounds(), game.ambience());
         if (auto wav = game.take_film_sound())
             rr::play_film_sound(std::move(*wav), game.films() ? game.films()->name() : std::string());
         for (const std::string& what : game.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
