@@ -36,13 +36,17 @@ if (-not (Test-Path (Join-Path $build "CMakeCache.txt"))) {
 	if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed" }
 }
 # At most two heavy builds on the machine at once.
-$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
-if (-not $gate.WaitOne(1800000)) { throw "two other builds are still running after 30 min" }
+# Two slots shared by all re repos, so keep the names. Mutexes, not a semaphore: a semaphore slot is lost for good
+# when its holder is killed before finally runs, the mutex of a dead process passes on as "abandoned" (NFS-6203).
+$slots = [System.Threading.WaitHandle[]]@([System.Threading.Mutex]::new($false, "re-build-slot-1"), [System.Threading.Mutex]::new($false, "re-build-slot-2"))
+try { $slot = [System.Threading.WaitHandle]::WaitAny($slots, 1800000) }
+catch [System.Threading.AbandonedMutexException] { $slot = $_.Exception.MutexIndex }   # ours now
+if ($slot -eq [System.Threading.WaitHandle]::WaitTimeout) { $slots | ForEach-Object Dispose; throw "two other builds are still running after 30 min" }
 try {
 	Invoke-Limited "Build" $BuildTimeout "cmake" @("--build", $build, "--config", "Release", "-j", "4", "--",
 		"/nologo", "/v:minimal", "/nr:false", "/p:XPDeprecationWarning=false")
 }
-finally { $null = $gate.Release(); $gate.Dispose() }
+finally { $slots[$slot].ReleaseMutex(); $slots | ForEach-Object Dispose }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
 # The license of the fonts inside the launcher goes with it.
