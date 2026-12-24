@@ -357,7 +357,7 @@ private:
     Animated beam_;
     float beam_stretch_ = 0, beam_shift_ = 0;
     std::array<float, 3> beam_levels_{};
-    Part car_;  // effect/taran.msh
+    Part car_;                  // effect/taran.msh
     std::optional<Snow> snow_;  // of Red Star 14
     Sprite flake_;              // effect/snow, four pictures
     struct {

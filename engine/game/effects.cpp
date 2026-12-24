@@ -60,9 +60,9 @@ constexpr float kWaveLight = 35;                         // disturber_light_scal
 constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2, explosion_level
 // rr_soft.exe 0x49c3c0: num_nuke_bombs, nuke_range, nuke_display_delay.
 constexpr int kNukeBursts = 150, kNukeBurstRange = 1000, kNukeBurstDelay = 40;
-constexpr float kNukeBurstLift = 100;  // over the bearer, before explosion_level
-constexpr float kBurstHalf = 60 * kReach;                // a fire ball of size 60 (0x4620b4)
-constexpr float kHitSpread = 100;                        // how far beside the robot hit its burst may be (0x489fa0)
+constexpr float kNukeBurstLift = 100;      // over the bearer, before explosion_level
+constexpr float kBurstHalf = 60 * kReach;  // a fire ball of size 60 (0x4620b4)
+constexpr float kHitSpread = 100;          // how far beside the robot hit its burst may be (0x489fa0)
 // What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
 constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
                                        nullptr,    "nuke",     "wb-laser", "wb-pulse", "wb-erasr", "buzzer",

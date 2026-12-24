@@ -679,8 +679,8 @@ int World::step(int robot, Tile to) {
         if (r.legs == kJetPack)
             r.hover_to = std::max({below(x, y), grid_.top(r.x, r.y), 0.0f}) + static_cast<float>(jet_height_);
         else if (flies(r.legs))  // 0x44d8b0: high over everything for as long as it is under way
-            r.hover_to = std::max({below(x, y), grid_.top(x, y), grid_.top(r.x, r.y), propeller_flight_}) +
-                         propeller_height_;
+            r.hover_to =
+                std::max({below(x, y), grid_.top(x, y), grid_.top(r.x, r.y), propeller_flight_}) + propeller_height_;
         // 0x44c990 sets the heading at once, counted from -y where walkers count from +x: the head of a cube looks a
         // quarter turn beside the way it rolled. Every diagonal is one and the same for it.
         if (rolls)
