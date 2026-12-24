@@ -74,6 +74,10 @@ jobs:
           pwsh -File tools/build.ps1
           if ($LASTEXITCODE -ne 0) { throw "tools/build.ps1 failed" }
 
+      - name: Runs on Windows XP
+        if: matrix.part == 'build'
+        run: python -I tools/xp_check.py .local/bin/roborumble.exe .local/bin/re-roborumble-launcher.exe
+
       - uses: actions/upload-artifact@v7
         if: matrix.part == 'build'
         with:
