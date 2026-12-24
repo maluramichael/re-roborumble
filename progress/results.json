@@ -183,6 +183,7 @@
   "robots_block_each_other",
   "rockets_split_with_the_weapon_bonus",
   "rockets_swing_as_in_the_original",
+  "rows_leave_no_gap_at_a_level_edge",
   "shop_slot_machine_changes_the_price",
   "shop_upgrade_and_invention_are_bought_by_input_and_survive_the_saved_game",
   "slot_machine_counts_alike_and_runs_twice",
