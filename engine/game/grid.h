@@ -23,7 +23,8 @@ constexpr uint32_t kWater = 0x8000;      // any depth; 0x10000, 0x20000 and 0x10
 constexpr uint32_t kAcid = 0x100000;
 constexpr uint32_t kPit = 0x200000;  // lower ground: does not block a diagonal step
 constexpr uint32_t kRobot = 0x400000;
-constexpr uint32_t kStatic = 0x800000;  // stays taken when a robot leaves
+constexpr uint32_t kStatic = 0x800000;    // stays taken when a robot leaves
+constexpr uint32_t kTooHigh = 0x8000000;  // an obstacle too high for the jet pack
 // An alien bonus lying on the cell, its number (world.h) in these three bits. It stops no legs.
 constexpr uint32_t kBonusShift = 7, kBonusMask = 0x380;
 

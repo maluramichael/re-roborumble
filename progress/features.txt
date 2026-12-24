@@ -109,7 +109,7 @@ Firepower chassis | Snail | a_snail_gets_on_only_in_a_part_of_its_step
 Brainpower chassis | 2-Legs | -
 Brainpower chassis | Spider Legs | the_escort_of_red_star_4_walks_on_spider_legs
 Brainpower chassis | Teleporter | kangaroo_and_teleporter_jump_over_what_walkers_cannot,a_teleporter_goes_after_90_ticks_and_is_done_after_180
-Brainpower chassis | Jet-Pack | the_jet_pack_has_no_limit_but_its_mask,a_jet_pack_flies_100_above_ground_and_obstacles,mission_a14_draws_the_flame_of_the_jet_pack
+Brainpower chassis | Jet-Pack | the_jet_pack_has_no_limit_but_its_mask,a_jet_pack_flies_100_above_ground_and_obstacles,a_jet_pack_walks_on_only_at_its_height,obstacles_above_200_stop_the_jet_pack,mission_a14_draws_the_flame_of_the_jet_pack
 Brainpower chassis | Jet-Car | the_computer_of_mission_2_builds_guards_and_hunters,mission_a2_draws_the_jet_car
 Brainpower chassis | Hovercraft | hovercraft_and_amphibian_cross_deep_water_unharmed,mission_10_draws_a_force_field_and_what_floats
 Brainpower chassis | Antigraviton | -

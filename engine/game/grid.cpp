@@ -97,25 +97,55 @@ void mark_ground(Grid& grid, const Battlefield& field) {
         }
 }
 
-// rr_soft.exe 0x4f34a0: every quarter cell a face touches is at least as high as the face is there.
-// ponytail: found by points on the face half a quarter cell apart, not by its rows and columns.
+// rr_soft.exe 0x4f34a0: a face raises the quarter cells of its rows. Its corners are whole quarters and whole units of
+// height (0x4f3950), x and height go along the edges in 16.16 cut towards 0, and the edge from the first row to the
+// last is divided by one row more than it has.
 void raise_tops(Grid& grid, const std::array<std::array<float, 3>, 3>& face) {
-    constexpr float kQuarter = kCell / 4;
-    float longest = 0;
-    for (int i = 0; i < 3; ++i)
-        for (int axis = 0; axis < 2; ++axis)
-            longest = std::max(longest, std::fabs(face[i][axis] - face[(i + 1) % 3][axis]));
-    const int steps = 1 + static_cast<int>(longest / (kQuarter / 2));
-    for (int i = 0; i <= steps; ++i)
-        for (int j = 0; i + j <= steps; ++j) {
-            const float a = static_cast<float>(i) / steps, b = static_cast<float>(j) / steps, c = 1 - a - b;
-            const auto at = [&](int axis) { return face[0][axis] * a + face[1][axis] * b + face[2][axis] * c; };
-            const int x = static_cast<int>(std::floor(at(0) / kQuarter));
-            const int y = static_cast<int>(std::floor(at(1) / kQuarter));
-            if (x < 0 || y < 0 || x >= grid.width * 4 || y >= grid.height * 4) continue;
-            float& top = grid.tops[static_cast<size_t>(y) * grid.width * 4 + x];
-            top = std::max(top, at(2));
+    struct Corner {
+        int x, row, height;
+    };
+    std::array<Corner, 3> corners;
+    for (int i = 0; i < 3; ++i) {
+        const auto quarter = [](float value) { return static_cast<int>(std::lround(value / 50.0)); };
+        corners[i] = {quarter(face[i][0]) * 65536, quarter(face[i][1]),
+                      static_cast<int>(std::lrint(face[i][2])) * 65536};
+    }
+    const Corner *first = &corners[0], *middle = &corners[1], *last = &corners[2];
+    if (middle->row < first->row) std::swap(first, middle);
+    if (last->row < middle->row) std::swap(middle, last);
+    if (middle->row < first->row) std::swap(first, middle);
+
+    const auto step = [](int by, int rows) { return static_cast<int>(std::lrint(static_cast<float>(by) / rows)); };
+    int y = first->row;
+    const int rows = last->row - y + 1;
+    const int long_x = (last->x - first->x) / rows, long_height = step(last->height - first->height, rows);
+    Corner far{first->x, 0, first->height}, near = far;  // on the long edge and on the two short ones
+    const auto raise = [&](int x, double height) {
+        if (x < 0 || y < 0 || x >= grid.width * 4 || y >= grid.height * 4) return;
+        float& top = grid.tops[static_cast<size_t>(y) * grid.width * 4 + x];
+        top = std::max(top, static_cast<float>(height / 65536));
+    };
+    // The rows up to but not including `end`, the near side going on by `dx` and `dh` a row.
+    const auto rows_to = [&](int end, int dx, int dh) {
+        for (; y < end; ++y) {
+            const bool left = (near.x >> 16) < (far.x >> 16);
+            const Corner &from = left ? near : far, &to = left ? far : near;
+            const int x0 = from.x >> 16, x1 = to.x >> 16;
+            if (x0 == x1) raise(x0, far.height);
+            for (int x = x0; x <= x1 && x0 != x1; ++x)
+                raise(x, from.height + static_cast<double>(to.height - from.height) * (x - x0) / (x1 - x0));
+            near.x += dx, near.height += dh;
+            far.x += long_x, far.height += long_height;
         }
+    };
+    if (middle->row > y) {
+        const int upper = middle->row - y;
+        rows_to(middle->row, (middle->x - first->x) / upper, step(middle->height - first->height, upper));
+    } else {
+        near = *middle;
+    }
+    const int lower = last->row - y + 1;
+    rows_to(last->row + 1, (last->x - near.x) / lower, step(last->height - near.height, lower));
 }
 
 }  // namespace
@@ -255,6 +285,15 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
             for (int y = 0; y < 3; ++y)
                 for (int x = 0; x < 2; ++x) add({object.x + x, object.y + y}, mask_flags('H'));
     }
+    // rr_soft.exe 0x45ae20: an obstacle above 200 on one of the nine inner quarters of a cell stops the jet pack,
+    // unless a mask says 'L'.
+    for (int y = 0; y < grid.height; ++y)
+        for (int x = 0; x < grid.width; ++x) {
+            if (grid.at({x, y}) & mask_flags('L')) continue;
+            for (int row = 1; row <= 3; ++row)
+                for (int column = 1; column <= 3; ++column)
+                    if (grid.top((x * 4 + column) * 50.0f, (y * 4 + row) * 50.0f) > 200) grid.at({x, y}) |= kTooHigh;
+        }
     return grid;
 }
 

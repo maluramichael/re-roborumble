@@ -1,5 +1,6 @@
 // The rules of a mission: costs, funds and production, without graphics.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -594,7 +595,19 @@ RE_TEST_DATA(a_jet_pack_flies_100_above_ground_and_obstacles) {
         for (int i = 0; i < 40; ++i) world.tick();
         check(hover() == 95, "and hangs there, " + std::to_string(hover()));
         if (!world.move(robot, pipe)) continue;
-        for (int i = 0; i < 300 && !world.robots()[robot].dead; ++i) world.tick();
+        // rr_soft.exe 0x44e470: a step goes on only at the height it makes for, before that it rises on the spot.
+        int risen = 0;
+        for (int i = 0; i < 300 && !world.robots()[robot].dead; ++i) {
+            const float x = world.robots()[robot].x, y = world.robots()[robot].y;
+            world.tick();
+            const rr::Robot& r = world.robots()[robot];
+            if (r.x != x || r.y != y)
+                check(std::fabs(r.hover - r.hover_to) <= 5,
+                      "walks at " + std::to_string(r.hover) + " making for " + std::to_string(r.hover_to));
+            else if (r.stepping && r.hover < r.hover_to - 5)
+                ++risen;
+        }
+        check(risen > 0 || grid.top(pipe.x * 200.0f + 100, pipe.y * 200.0f + 100) <= 10, "it rose first");
         if (tile_of(world.robots()[robot]) != pipe) continue;
         // It stops up to a step short of the middle, over another quarter of the cell perhaps.
         const float top = grid.top(world.robots()[robot].x, world.robots()[robot].y);
@@ -603,6 +616,46 @@ RE_TEST_DATA(a_jet_pack_flies_100_above_ground_and_obstacles) {
         ++crossed;
     }
     check(crossed > 0, "an obstacle was crossed in some mission");
+}
+
+// Measured on rr_soft.exe in A1: a jet pack whose height is taken away while it walks stands until it is within 5 of
+// it again, and goes on in that very tick. The same from the ground, where it climbs from 10 up.
+RE_TEST_DATA(a_jet_pack_walks_on_only_at_its_height) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t robot = world.place(0, 0, rr::kJetPack, {35, 2});
+    check(world.move(robot, {37, 2}), "has a way");
+    const float x0 = world.robots()[robot].x;
+    int ticks = 0;
+    do world.tick(), ++ticks;
+    while (world.robots()[robot].x == x0 && ticks < 100);
+    check(ticks == 17 && world.robots()[robot].hover == 95,
+          "under way in tick " + std::to_string(ticks) + " at " + std::to_string(world.robots()[robot].hover));
+}
+
+// rr_soft.exe 0x45ae20: what reaches above 200 on an inner quarter of a cell stops the jet pack unless its mask says
+// 'L'. The heights and the number of cells are read from the running original.
+RE_TEST_DATA(obstacles_above_200_stop_the_jet_pack) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const auto too_high = [](const rr::Grid& grid) {
+        return std::count_if(grid.flags.begin(), grid.flags.end(),
+                             [](uint32_t flags) { return (flags & rr::kTooHigh) != 0; });
+    };
+    const rr::Grid a1 = rr::World(paks, 0, 1).grid();
+    check(too_high(a1) == 79, "A1: " + std::to_string(too_high(a1)));
+    for (const auto& [x, y, height] : {std::array{156, 20, 331}, std::array{160, 20, 295}, std::array{156, 24, 302},
+                                       std::array{158, 16, 167}, std::array{157, 16, 110}}) {
+        const float top = a1.top(x * 50.0f, y * 50.0f);
+        check(std::fabs(top - height) <= 1,
+              "quarter " + std::to_string(x) + "," + std::to_string(y) + ": " + std::to_string(top));
+    }
+    const rr::Grid a2 = rr::World(paks, 0, 2).grid();
+    check(too_high(a2) == 92, "A2: " + std::to_string(too_high(a2)));
+    const rr::Grid a3 = rr::World(paks, 0, 3).grid();
+    check(!a3.free({25, 11}, rr::legs_mask(rr::kJetPack)), "a tall obstacle of A3");
+    const rr::Grid a4 = rr::World(paks, 0, 4).grid();
+    check(a4.top(40 * 200.0f + 100, 17 * 200.0f + 100) > 200 && (a4.at({40, 17}) & rr::kTooHigh) == 0,
+          "what a mask marks 'L' stays open");
 }
 
 // rr_soft.exe 0x44ce70: a hop of the kangaroo takes kangaroo_frame_count (129) ticks; it is in the air from tick 67 to

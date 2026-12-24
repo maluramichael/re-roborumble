@@ -158,9 +158,8 @@ struct Robot {
     bool struck = false;  // the chain gun hit it in the last tick
     int shot_at = -1000;  // the tick its head last fired: its animation and its sound
     int dust_at = -1;     // the tick a cube or a kangaroo last threw up dust as it landed
-    float hover = 0;      // of a jet pack: its height above level 0, the one it makes for and the cell that is for
+    float hover = 0;      // of a jet pack: its height above level 0 and the one it makes for
     float hover_to = 0;
-    Tile hover_cell{-1, -1};
 };
 
 // A shot under way: a rocket or a bolt of the laser.
@@ -510,6 +509,7 @@ private:
     void look(Robot& robot);
     void load_gates(const PakSet& paks, const Map& map);
     void soar(Robot& robot);
+    float below(float x, float y) const;  // the ground or obstacle a jet pack flies above
     void move_gates();
     void set_alien_stage();
     void work_alien_switches();

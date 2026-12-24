@@ -18,6 +18,7 @@ constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
 // The cube (rr_soft.exe 0x44c5e0) takes 30 ticks to roll into the next cell.
 constexpr int kRollTicks = 30;
+constexpr float kClimb = 5;  // of a jet pack in a tick, and how close to its height it walks
 // What lies beside a cell, the cells the arms of an unfolded cube take.
 constexpr Tile kSides[4] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
 // The teleporter (rr_soft.exe 0x44df00): it is gone for 90 ticks, stands on the new cell for 90 more.
@@ -399,29 +400,20 @@ size_t World::place(int player, int weapon, int legs, Tile at, int booster) {
 }
 
 // rr_soft.exe 0x44e530 and 0x44e320: a jet pack flies jetpack_height above the ground or the obstacle below it. With a
-// step it makes for the higher of the two cells, never lower than over level 0, 5 a tick and no closer than that.
-// ponytail: the original also holds a step until the height is reached (0x44e470), here it only shows in the picture.
-void World::soar(Robot& r) {
-    constexpr float kClimb = 5;
-    const auto below = [&](float x, float y) {
-        const auto middle = [](float v) {
-            const long quarter = std::lrint(v) / 50;
-            return static_cast<float>(quarter * 50 + 25);
-        };
-        const float ground = -depth(middle(x), middle(y));
-        const Tile cell{static_cast<int>(x / kCell), static_cast<int>(y / kCell)};
-        return (grid_.at(cell) & kStatic) != 0 ? std::max(ground, grid_.top(x, y)) : ground;
+// step it makes for the higher of the two cells, never lower than over level 0.
+float World::below(float x, float y) const {
+    const auto middle = [](float v) {
+        const long quarter = std::lrint(v) / 50;
+        return static_cast<float>(quarter * 50 + 25);
     };
-    if (r.stepping) {
-        const Tile to = r.step[2];
-        if (to != r.hover_cell)
-            r.hover_to = std::max({below(to.x * kCell + 100, to.y * kCell + 100), grid_.top(r.x, r.y), 0.0f}) +
-                         static_cast<float>(jet_height_);
-        r.hover_cell = to;
-    } else {
-        r.hover_cell = {-1, -1};
-        if (r.next < 0) r.hover_to = below(r.x, r.y) + static_cast<float>(jet_height_);
-    }
+    const float ground = -depth(middle(x), middle(y));
+    const Tile cell{static_cast<int>(x / kCell), static_cast<int>(y / kCell)};
+    return (grid_.at(cell) & kStatic) != 0 ? std::max(ground, grid_.top(x, y)) : ground;
+}
+
+// It climbs or sinks 5 a tick and no closer than that; only standing does it follow what is below it.
+void World::soar(Robot& r) {
+    if (r.next < 0 && !r.stepping) r.hover_to = below(r.x, r.y) + static_cast<float>(jet_height_);
     if (r.hover < r.hover_to - kClimb)
         r.hover += kClimb;
     else if (r.hover > r.hover_to + kClimb)
@@ -679,6 +671,8 @@ int World::step(int robot, Tile to) {
         r.hop_speed = std::hypot(x - r.x, y - r.y) / static_cast<float>(hop_.end - hop_.start);
         ++r.steps;
         mark(robot);
+        if (r.legs == kJetPack)
+            r.hover_to = std::max({below(x, y), grid_.top(r.x, r.y), 0.0f}) + static_cast<float>(jet_height_);
         // 0x44c990 sets the heading at once, counted from -y where walkers count from +x: the head of a cube looks a
         // quarter turn beside the way it rolled. Every diagonal is one and the same for it.
         if (rolls)
@@ -743,7 +737,11 @@ int World::step(int robot, Tile to) {
         const float speed = walk_speed_[r.legs] * (oiled(r, false) ? 0.01f : wet ? 0.5f : 1);
         const float along = static_cast<float>(std::cos(r.heading * kHalfTurn / 128));
         const float across = static_cast<float>(std::sin(r.heading * kHalfTurn / 128));
-        for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
+        int strides = r.boosted(kSpeedBooster) ? 2 : 1;
+        // rr_soft.exe 0x44e470: a jet pack gets on only within 5 of the height it makes for, after the climb of the
+        // tick. soar() runs after the walk here, hence a climb more.
+        if (r.legs == kJetPack && std::fabs(r.hover - r.hover_to) > 2 * kClimb) strides = 0;
+        for (int i = strides; i > 0; --i) {
             // The snail lurches: it gets on only in the pictures snail_walk_start to snail_walk_end of its
             // snail_frame_count (rr_soft.exe 0x44c4a0, adjust.ini).
             if (r.legs == kSnailLegs) {
