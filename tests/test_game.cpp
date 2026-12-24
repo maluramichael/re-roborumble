@@ -637,99 +637,188 @@ void storm(Player& player) {
     }
 }
 
-// Mission 9: the computer's robots take a fifth of every hit. They never aim at the base of the human: it only loses
-// energy to shots that miss a robot beside it. Two oilers to one rocket launcher (a robot in oil holds its fire): the
-// first ones fetch the alien bonuses, the others hold posts south of the own base and all go for the enemy that comes
-// closest to it. Once eighteen stand, all but four march on the base of the computer. That wins about one time in
-// three.
+// Mission 9: the computer's robots take a fifth of every hit, run four times as fast as they look and do shoot at the
+// base of the human. The alien bonuses lie in the open, so the first robot built, homing missiles on a spider with the
+// power booster, fetches three of them: defense, speed and weapon. It then besieges the base of the computer, and once
+// badly hurt waits north of its own base until the wave of a blown stage heals it. Oilers hold posts around the own base
+// meanwhile (a robot in oil holds its fire), twelve at most: oil kills nothing, so whatever else is built is a rocket
+// launcher. That wins 49 of 64 start times.
 void hold_the_ring(Player& player) {
     Autopilot pilot{player, true};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kRocketLauncher = 1, kOiler = 4, kEnough = 18, kTooFew = 2, kKeep = 4, kBase = -1;
-    constexpr float kEngage = 600;  // of a marcher to an enemy on its way, and of the own base to one at home
+    constexpr int kRocketLauncher = 1, kHoming = 2, kTwoLegs = 0, kSpider = 1, kBase = -1, kParty = -50, kRally = -60;
+    static constexpr int kOiler = 4, kFirstOilers = 9, kMostOilers = 12;
+    static constexpr float kLeash = 2400;  // of an oiler's enemy from the own base
+    constexpr rr::Tile kBonuses[] = {{22, 10}, {6, 23}, {21, 1}};  // defense, speed, weapon
+    constexpr rr::Tile kBooster{203, 427};                         // the power booster on the build screen
     const rr::Tile home = pilot.world().base(0).at;
+    const rr::Tile shelter{home.x, home.y - 4};
     std::vector<rr::Tile> posts;
-    for (const rr::Tile d : {rr::Tile{1, 1}, {-1, 1}, {1, 2}, {-1, 2}, {0, 2}, {2, 1}, {-2, 1}, {2, 2}})
-        posts.push_back({home.x + d.x, home.y + d.y});
-    int built = 0;
-    bool marching = false;
+    for (const rr::Tile d : {rr::Tile{-12, -1}, {12, -1}, {-9, -9}, {7, -7}, {0, -7}, {-12, 7}, {12, 7}, {-16, 0}})
+        posts.push_back({std::clamp(home.x + d.x, 2, 47), std::clamp(home.y + d.y, 2, 47)});
+    int built = 0, champion = -1;
+    bool boosted = false, resting = false;  // boosted: the booster is switched on on the build screen
+    std::set<size_t> marching;
     for (int round = 0; round < 30000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        const auto next = [&] { return built % 3 == 2 ? kRocketLauncher : kOiler; };
+        const auto next = [&] {
+            if (built == 0) return kHoming;
+            int oilers = 0;
+            for (const size_t i : pilot.own()) oilers += pilot.world().robots()[i].weapon == kOiler;
+            for (const rr::Order& order : pilot.world().orders(0)) oilers += order.weapon == kOiler;
+            const bool oiler = oilers < kMostOilers && pilot.world().base(1).standing &&
+                               (built < kFirstOilers || (built - kFirstOilers) % 4 != 3);
+            return oiler ? kOiler : kRocketLauncher;
+        };
         const auto affordable = [&] {
-            return pilot.world().base(0).standing && pilot.world().funds(0) >= pilot.world().rules().cost(next(), 0);
+            return pilot.world().base(0).standing && pilot.world().orders(0).size() < 3 &&
+                   pilot.world().funds(0) >= pilot.world().rules().cost(next(), next() == kOiler ? kTwoLegs : kSpider);
         };
         if (affordable()) {
             player.press(kSpaceKey);
             while (affordable()) {
-                if (next() == kOiler)
+                const int weapon = next();
+                // only the champion is boosted
+                if (boosted != (built == 0)) {
+                    player.click(kBooster.x, kBooster.y);
+                    boosted = !boosted;
+                }
+                if (weapon == kOiler)
                     player.click(153, 63);
+                else if (weapon == kHoming)
+                    player.click(94, 245);
                 else
                     player.click(80, 160);
+                if (weapon == kOiler)
+                    player.click(502, 62);
+                else
+                    player.click(491, 150);
                 player.press(kEnterKey);
                 ++built;
             }
             player.press(kSpaceKey);
         }
-        const std::vector<size_t> mine = pilot.own();
-        if (static_cast<int>(mine.size()) >= kEnough) marching = true;
-        if (static_cast<int>(mine.size()) < kTooFew) marching = false;
-        // The alien bonuses still lying: defense, two of the weapon, speed.
-        std::vector<rr::Tile> bonuses;
-        for (const rr::Tile at : {rr::Tile{22, 10}, {37, 31}, {21, 1}, {6, 23}})
-            if (pilot.world().grid().at(at) & rr::kBonusMask) bonuses.push_back(at);
+        std::vector<size_t> mine = pilot.own();
         const bool stands = pilot.world().base(1).standing;
         const auto square = [](float x, float y) { return x * x + y * y; };
         const auto from_home = [&](const rr::Robot& r) {
             return square(r.x - (home.x * 200.0f + 100), r.y - (home.y * 200.0f + 100));
         };
-        // The enemy closest to the own base, if it is at home.
-        int threat = -1;
-        float nearest_home = kEngage * kEngage;
-        for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
-            const rr::Robot& other = pilot.world().robots()[e];
-            if (!other.dead && other.player != 0 && from_home(other) < nearest_home)
-                nearest_home = from_home(other), threat = static_cast<int>(e);
-        }
-        // Who needs which order: by the enemy to attack, -1 for the base of the computer, below that for a post, and
-        // from -100 down for a bonus.
+        const auto oiled = [&](const rr::Robot& r) {
+            for (const rr::Puddle& p : pilot.world().puddles())
+                if (p.player == 0 && p.left > 90 && std::abs(int(p.x) / 200 - int(r.x) / 200) <= 1 &&
+                    std::abs(int(p.y) / 200 - int(r.y) / 200) <= 1)
+                    return true;
+            return false;
+        };
+        // Who needs which order: by the enemy to attack, -1 for the base of the computer, below that for a place.
         std::map<int, std::vector<size_t>> wanted;
-        for (size_t k = 0; k < mine.size(); ++k) {
-            const rr::Robot& r = pilot.world().robots()[mine[k]];
-            const int x = static_cast<int>(r.x) / 200, y = static_cast<int>(r.y) / 200;
-            if (k < bonuses.size()) {
-                if (r.next < 0 && (x != bonuses[k].x || y != bonuses[k].y))
-                    wanted[-100 - static_cast<int>(k)] = {mine[k]};
-                continue;
-            }
-            const bool marcher = marching && static_cast<int>(k) >= kKeep;
-            int enemy = threat;
-            if (marcher || !stands) {
-                // With the base of the computer gone, what is left of it is hunted down.
-                enemy = -1;
-                float best = stands ? kEngage * kEngage : 1e12f;
-                for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
-                    const rr::Robot& other = pilot.world().robots()[e];
-                    if (other.dead || other.player == 0) continue;
-                    const float apart = square(other.x - r.x, other.y - r.y);
-                    if (apart < best) best = apart, enemy = static_cast<int>(e);
+        if (champion < 0 && !mine.empty()) champion = static_cast<int>(mine.front());
+        if (champion >= 0) {
+            mine.erase(std::remove(mine.begin(), mine.end(), static_cast<size_t>(champion)), mine.end());
+            const rr::Robot& c = pilot.world().robots()[champion];
+            const auto walk_to = [&](rr::Tile to) {
+                pilot.select({static_cast<size_t>(champion)});
+                if (!pilot.mission().selected().empty()) pilot.click_cell(to);
+            };
+            if (!c.dead) {
+                int step = 0;
+                while (step < 3 && !(pilot.world().grid().at(kBonuses[step]) & rr::kBonusMask)) ++step;
+                if (c.hp < 350) resting = true;
+                if (c.hp >= 480) resting = false;
+                if (resting) {
+                    const int away = std::abs(int(c.x) / 200 - shelter.x) + std::abs(int(c.y) / 200 - shelter.y);
+                    if ((c.next < 0 || c.siege >= 0 || c.order >= 0) && away > 1) walk_to(shelter);
+                } else if (step < 3) {
+                    if (c.next < 0 || round % 20 == 0) walk_to(kBonuses[step]);
+                } else if (stands) {
+                    if (c.siege != 1) wanted[kBase].push_back(static_cast<size_t>(champion));
+                } else {
+                    int enemy = -1;
+                    float best = 1e12f;
+                    for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+                        const rr::Robot& other = pilot.world().robots()[e];
+                        const float apart = square(other.x - c.x, other.y - c.y);
+                        if (!other.dead && other.player != 0 && apart < best) best = apart, enemy = static_cast<int>(e);
+                    }
+                    if (enemy >= 0 && c.order != enemy) wanted[enemy].push_back(static_cast<size_t>(champion));
                 }
             }
-            const int post = static_cast<int>(k % posts.size());
+        }
+        std::vector<size_t> oil, shooters;
+        for (const size_t i : mine) (pilot.world().robots()[i].weapon == kOiler ? oil : shooters).push_back(i);
+        // The rocket launchers march in parties of three or more.
+        std::vector<size_t> waiting;
+        for (const size_t i : shooters)
+            if (!marching.count(i)) waiting.push_back(i);
+        if (waiting.size() >= 3) marching.insert(waiting.begin(), waiting.end());
+        float cx = 0, cy = 0;
+        int n = 0;
+        for (const size_t i : shooters)
+            if (marching.count(i)) cx += pilot.world().robots()[i].x, cy += pilot.world().robots()[i].y, ++n;
+        // Four oilers walk with them, while nine are left at home.
+        std::vector<size_t> escorts;
+        while (n > 0 && escorts.size() < 4 && oil.size() > kFirstOilers) {
+            escorts.push_back(oil.back());
+            oil.pop_back();
+        }
+        std::set<int> taken;  // one oiler to an enemy
+        const auto pick = [&](const rr::Robot& me, const auto& accept) {
+            int enemy = -1;
+            float best = 1e12f;
+            for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
+                const rr::Robot& other = pilot.world().robots()[e];
+                if (other.dead || other.player == 0 || taken.count(static_cast<int>(e)) || !accept(other)) continue;
+                const float apart = square(other.x - me.x, other.y - me.y);
+                if (apart < best) best = apart, enemy = static_cast<int>(e);
+            }
+            return enemy;
+        };
+        for (size_t k = 0; k < oil.size(); ++k) {
+            const rr::Robot& r = pilot.world().robots()[oil[k]];
+            const int enemy = pick(r, [&](const rr::Robot& other) {
+                return !oiled(other) && (!stands || from_home(other) < kLeash * kLeash);
+            });
             if (enemy >= 0) {
-                if (r.order != enemy) wanted[enemy].push_back(mine[k]);
-            } else if (marcher && stands) {
-                if (r.siege != 1) wanted[kBase].push_back(mine[k]);
-            } else if (r.next < 0 && std::abs(x - posts[post].x) + std::abs(y - posts[post].y) > 1) {
-                wanted[-2 - post].push_back(mine[k]);
+                taken.insert(enemy);
+                if (r.order != enemy) wanted[enemy].push_back(oil[k]);
+                continue;
+            }
+            const int post = static_cast<int>(k % posts.size());
+            if (r.next < 0 && std::abs(int(r.x) / 200 - posts[post].x) + std::abs(int(r.y) / 200 - posts[post].y) > 1)
+                wanted[-2 - post].push_back(oil[k]);
+        }
+        for (const size_t i : escorts) {
+            const rr::Robot& r = pilot.world().robots()[i];
+            const int enemy = pick(r, [&](const rr::Robot& other) {
+                return !oiled(other) && square(other.x - cx / n, other.y - cy / n) < 1600.0f * 1600;
+            });
+            if (enemy >= 0) {
+                taken.insert(enemy);
+                if (r.order != enemy) wanted[enemy].push_back(i);
+            } else if (r.next < 0 && square(r.x - cx / n, r.y - cy / n) > 600.0f * 600) {
+                wanted[kParty].push_back(i);
+            }
+        }
+        for (const size_t i : shooters) {
+            const rr::Robot& r = pilot.world().robots()[i];
+            if (!stands) {
+                // With the base of the computer gone, what is left of it is hunted down.
+                const int enemy = pick(r, [](const rr::Robot&) { return true; });
+                if (enemy >= 0 && r.order != enemy) wanted[enemy].push_back(i);
+            } else if (marching.count(i)) {
+                if (r.siege != 1) wanted[kBase].push_back(i);
+            } else if (r.next < 0 && std::abs(int(r.y) / 200 - (home.y + 2)) + std::abs(int(r.x) / 200 - home.x) > 2) {
+                wanted[kRally].push_back(i);
             }
         }
         for (const auto& [order, robots] : wanted) {
             pilot.select(robots);
             if (pilot.mission().selected().empty()) continue;
             if (order < 0) {
-                const rr::Tile to = order <= -100    ? bonuses[-100 - order]
-                                    : order == kBase ? pilot.world().base(1).at
-                                                     : posts[-2 - order];
+                const rr::Tile to = order == kBase    ? pilot.world().base(1).at
+                                    : order == kParty ? rr::Tile{static_cast<int>(cx / n) / 200, static_cast<int>(cy / n) / 200}
+                                    : order == kRally ? rr::Tile{home.x, home.y + 2}
+                                                      : posts[-2 - order];
                 const auto [x, y] = pilot.on_map(to.x * 200.0f + 100, to.y * 200.0f + 100);
                 player.click(x, y);
             } else if (!pilot.world().robots()[order].dead) {
@@ -1340,7 +1429,9 @@ void buy_upgrades(Player& player, const std::vector<const char*>& wanted) {
     player.click(297, 437);  // the professor
     for (int i = 0; i < 5; ++i) player.click(200, 100);
     for (const char* words : wanted) {
-        player.click(320, 145);  // a base upgrade
+        const bool booster = std::strncmp(words, "B:", 2) == 0;
+        if (booster) words += 2;
+        player.click(320, booster ? 120 : 145);  // a booster, or a base upgrade
         player.click(200, 100);
         int y = 72;
         bool listed = false;
@@ -1639,32 +1730,27 @@ bool save_after_the_eighth_mission(const rr::PakSet& paks, rr::Renderer& rendere
 }
 
 // ... and missions 9 and 10, saved: mission 11 is next. Before mission 9 the professor's money goes into the base: four
-// more upgrades make it last longer and build faster. Mission 9 is close, so a lost try is loaded again, as a player
-// would do, and started a little later.
+// more upgrades make it last longer and build faster, and one booster arms the first robot.
 bool save_after_the_tenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const std::wstring& folder,
                                   const std::wstring& shots) {
     if (!save_after_the_eighth_mission(paks, renderer, folder, shots)) return false;
-    bool won = false;
-    for (int attempt = 0; attempt < 30 && !won; ++attempt) {
+    {
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots};
         if (!load_and_start(player, 9,
-                            {"Produktionszeit", "Basisenergie", "Automatische Regeneration", "laden Spieler"}))
+                            {"Produktionszeit", "Basisenergie", "Automatische Regeneration", "laden Spieler",
+                             "B:Feuerkraft"}))
             return false;
         player.shot(L"m9-start");
-        for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
-        player.frames(attempt * 7);
         hold_the_ring(player);
         const rr::World& world = *game.mission()->world();
         std::printf("mission 9: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
-        won = world.outcome() == rr::Outcome::kWon;
-        if (!won) continue;
+        check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
+        if (world.outcome() != rr::Outcome::kWon) return false;
         player.shot(L"m9-won");
         save_won_mission(player, "qr");
         check(game.menu().level() == 10, "mission 10 is next");
     }
-    check(won, "won by fighting within a hundred tries");
-    if (!won) return false;
     rr::Game game(paks, renderer, folder);
     Player player{game, renderer, shots};
     if (!load_and_start(player, 10)) return false;
