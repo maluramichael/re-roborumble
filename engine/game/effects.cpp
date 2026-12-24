@@ -58,6 +58,9 @@ constexpr int kNukeShake = 20;                           // nuke_earth_quake_len
 constexpr int kShake = 2;                                // earthquake_delta, in 256ths of a turn
 constexpr float kWaveLight = 35;                         // disturber_light_scale: the reach of the light per scale
 constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2, explosion_level
+// rr_soft.exe 0x49c3c0: num_nuke_bombs, nuke_range, nuke_display_delay.
+constexpr int kNukeBursts = 150, kNukeBurstRange = 1000, kNukeBurstDelay = 40;
+constexpr float kNukeBurstLift = 100;  // over the bearer, before explosion_level
 constexpr float kBurstHalf = 60 * kReach;                // a fire ball of size 60 (0x4620b4)
 constexpr float kHitSpread = 100;                        // how far beside the robot hit its burst may be (0x489fa0)
 // What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
@@ -162,6 +165,9 @@ void Mission::load_effects(const PakSet& paks) {
         return out;
     };
     muzzle_ = whole("effect/gunfire/crossf01");
+    // ponytail: added to the picture; rr_dx5.exe screens it (ONE, INVSRCCOLOR), a little darker over bright ground.
+    flake_ = whole("effect/snow");
+    flake_.columns = flake_.count = 4;
     bolt_ = whole("txt/laser1");
     // Drawn like a glow, its texels lit by the grey of the corners (0x48aa80 with the light byte 0xc42f58 set).
     ribbon_ = whole("effect/bluetr");
@@ -203,6 +209,7 @@ void Mission::advance_effects() {
     };
     age(bursts_, fire_.count * kBurstFrameTicks);
     age(booms_, kBoomTicks);
+    if (snow_) snow_->tick(camera_);
     age(dusts_, static_cast<int>(dust_.size()));
     age(shards_, kShardTicks);
     for (size_t i = 0; i < shards_.size(); ++i) {
@@ -336,6 +343,18 @@ void Mission::advance_effects() {
         booms_.push_back({x, y, stand(x, y) + 60, 0});
     }
     for (const Blast& blast : world.blasts()) {
+        if (blast.nuke) {
+            // Its own noise: seed_ stays as it was, so that nothing else in the picture moves.
+            const float z = stand(robots[blast.robot]) + kNukeBurstLift + kBurstHeight;
+            uint32_t n = static_cast<uint32_t>(world.ticks() * 977 + blast.robot * 31);
+            for (int i = 0; i < kNukeBursts; ++i) {
+                const float turn = static_cast<float>(noise(n++) % 256) * kTurn;
+                const float reach = static_cast<float>(noise(n++) % kNukeBurstRange);
+                bursts_.push_back({blast.x + reach * std::cos(turn), blast.y + reach * std::sin(turn), z,
+                                   -static_cast<int>(noise(n++) % kNukeBurstDelay)});
+            }
+            continue;
+        }
         if (blast.field) {
             // Ten draws of one in thirty, up to 100 beside the base (rr_soft.exe 0x4a315c).
             for (int n = 0; n < kBursts; ++n)
@@ -995,6 +1014,15 @@ void Mission::draw_effects(const View& view) {
     for (const Spot& burst : bursts_)
         if (burst.age >= 0)
             board(fire_, burst.age / kBurstFrameTicks, {burst.x, burst.y, burst.z}, kBurstHalf, 0xFFFFFF);
+    if (snow_)
+        for (const Flake& flake : snow_->flakes()) {
+            // Turned in the plane of the picture (rr_dx5.exe 0x4f4da0).
+            const float c = std::cos(flake.turn * kTurn) * snow_->half();
+            const float s = std::sin(flake.turn * kTurn) * snow_->half();
+            quad(flake_, flake.picture, {flake.x, flake.y, flake.z},
+                 {right[0] * c + up[0] * s, right[1] * c + up[1] * s, right[2] * c + up[2] * s},
+                 {up[0] * c - right[0] * s, up[1] * c - right[1] * s, up[2] * c - right[2] * s}, snow_->colour());
+        }
 
     // The souls on their way home: the two meshes of the robot, grey, added to the picture, grown and then shrinking.
     for (const Soul& soul : world_->souls()) {
@@ -1034,7 +1062,7 @@ void Mission::draw_effects(const View& view) {
         sprite.batch.points.clear();
     };
     for (Sprite* sprite : {&muzzle_, &spark_, &magnet_, &glow_, &danger_, &bolt_, &pulsar_, &zap_, &ribbon_, &smoke_,
-                           &fire_, &shield_, &aura_, &oil_, &field_})
+                           &fire_, &shield_, &aura_, &oil_, &field_, &flake_})
         flush(*sprite);
     for (Sprite& sprite : shines_) flush(sprite);
 }

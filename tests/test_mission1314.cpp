@@ -6,7 +6,10 @@
 #include <vector>
 
 #include "assets/pak.h"
+#include "game/mission.h"
 #include "game/world.h"
+#include "gfx/png.h"
+#include "platform/window.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -235,4 +238,75 @@ RE_TEST_DATA(the_computer_of_red_star_14_guards_its_edge_and_attacks_in_two_wave
     }
     check(pulses >= 3 && erasers >= 1, std::to_string(pulses) + " and " + std::to_string(erasers) + " guards");
     check(attacked && world.outcome() == rr::Outcome::kLost, "a human who does nothing loses");
+}
+
+// Only mission 14 sets enable_snow; rr_dx5.exe lets num_snow_drops 500 flakes fall. ROBORUMBLE_SHOTS saves the picture.
+RE_TEST_DATA(red_star_14_has_snow_and_red_star_13_none) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::Window window(L"test", 640, 480);
+    const auto soft = rr::make_soft_renderer(nullptr);
+    const auto d3d9 = rr::test::other_renderer(window.handle());
+    if (!d3d9) {
+        check(false, "Direct3D 9 device");
+        return;
+    }
+    rr::Mission calm(paks, 0, 13, *soft);
+    calm.frame({});
+    calm.frame({});
+    check(!calm.snow(), "none in mission 13");
+    std::vector<rr::Image> pictures;
+    for (rr::Renderer* renderer : {soft.get(), d3d9.get()}) {
+        rr::Mission mission(paks, 0, 14, *renderer);
+        for (int i = 0; i < 600; ++i) mission.frame({});
+        check(mission.snow() && mission.snow()->flakes().size() == 500, "500 flakes");
+        if (!mission.snow()) return;
+        int above = 0;
+        for (const rr::Flake& flake : mission.snow()->flakes()) above += flake.z >= 0 && flake.z <= 1400;
+        check(above == 500, std::to_string(above) + " between the ground and where they start");
+        rr::Image picture;
+        check(renderer->begin_frame(1280, 960, 0xFF000000u), "a frame");
+        mission.draw(0, 0, 2);
+        renderer->end_frame(&picture);
+        pictures.push_back(picture);
+    }
+    size_t differ = 0;
+    for (size_t i = 0; i < pictures[0].pixels.size(); ++i) differ += pictures[0].pixels[i] != pictures[1].pixels[i];
+    check(differ <= rr::test::renderer_slack(pictures[0].pixels.size()),
+          "both renderers: " + std::to_string(differ) + " pixels differ");
+    if (const char* folder = std::getenv("ROBORUMBLE_SHOTS"))
+        check(rr::write_png(rr::test::widen(folder) + L"/snow14.png", pictures[0]), "picture written");
+}
+
+// Measured on rr_soft.exe in A1 (tools/oracle/scenarios/propeller.txt): 45 over the floor when built, 345 before it
+// moves off, 55 once it has arrived.
+RE_TEST_DATA(a_propeller_climbs_high_before_it_moves_off) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 14);
+    // Open floor: nothing on it, nothing beside it.
+    const auto open = [&](int x, int y) {
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                if (world.grid().at({x + dx, y + dy}) != 0 ||
+                    world.grid().top((x + dx) * 200 + 100.0f, (y + dy) * 200 + 100.0f) > 0)
+                    return false;
+        return true;
+    };
+    rr::Tile from{0, 0};
+    for (int y = world.grid().height - 3; y > 8 && !from.x; --y)
+        for (int x = 3; x < world.grid().width - 3 && !from.x; ++x)
+            if (open(x, y) && open(x, y - 4)) from = {x, y};
+    check(from.x > 0, "open floor");
+    const size_t flier = world.place(kHuman, kChainGun, rr::kPropellerLegs, from);
+    // Looked up each time: what the computer builds moves the list.
+    const auto r = [&]() -> const rr::Robot& { return world.robots()[flier]; };
+    run(world, 40);
+    check(r().hover == 45, "stands at " + std::to_string(r().hover));
+    const float x = r().x, y = r().y;
+    check(world.move(flier, {from.x, from.y - 4}), "sent off");
+    int ticks = 0;
+    while (ticks < 200 && r().x == x && r().y == y) world.tick(), ++ticks;
+    check(r().hover == 345 && ticks > 55, "off at " + std::to_string(r().hover) + " after " + std::to_string(ticks));
+    for (int i = 0; i < 900 && (r().next >= 0 || r().stepping); ++i) world.tick();
+    run(world, 100);
+    check(!r().dead && r().hover == 55, "down at " + std::to_string(r().hover));
 }

@@ -78,6 +78,10 @@ constexpr int kDisturberHead = 13;
 constexpr int kHolo = 14;      // the whirlwind (PartFile tornado): it takes a robot along and drops it
 constexpr int kInfector = 15;  // its two projectiles make a robot ill until it is gone
 constexpr int kPropellerLegs = 6, kSnailLegs = 7, kAntigravLegs = 14, kAlienLegs = 16;
+// The chassis that keeps a height of its own.
+constexpr bool flies(int legs) {
+    return legs == kJetPack || legs == kPropellerLegs || legs == kAntigravLegs;
+}
 constexpr int kAlienHead = 16;
 
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
@@ -158,7 +162,7 @@ struct Robot {
     bool struck = false;  // the chain gun hit it in the last tick
     int shot_at = -1000;  // the tick its head last fired: its animation and its sound
     int dust_at = -1;     // the tick a cube or a kangaroo last threw up dust as it landed
-    float hover = 0;      // of a jet pack: its height above level 0 and the one it makes for
+    float hover = 0;      // of what flies(): its height above level 0 and the one it makes for
     float hover_to = 0;
 };
 
@@ -211,6 +215,7 @@ struct Blast {
     bool ill = false;    // a projectile of the infector made it ill
     bool base = false;   // on a main base: at the height of the shot, without one on the ground
     bool field = false;  // the beam of a force field on a base: only now and then a fire ball, about the base
+    bool nuke = false;   // the head of a nuke went off: fire balls all around
 };
 
 // A robot on an alien bonus, taking it. The intelligence bonus stays where it lies and is taken again every tick.
@@ -547,6 +552,8 @@ private:
     } hop_;
     int cube_pause_ = 0;  // adjust.ini: initial_cubek_timeout
     int jet_height_ = 0;  // adjust.ini: jetpack_height
+    // adjust.ini: propeller_height, and propeller_fly_height upwards.
+    float propeller_height_ = 0, propeller_flight_ = 0;
     Grid grid_;
     std::vector<int> occupant_;  // per cell the robot on it, -1 without
     std::vector<Robot> robots_;

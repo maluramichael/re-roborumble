@@ -332,6 +332,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         load_effects(paks);
         // rr_soft.exe 0x4ee044: the rail cars of mission 13, the first picture of their animation.
         if (!world_->cars().empty()) car_ = load_part(paks, "effect/taran", "effect/taran.msa", 1.0f);
+        // enable_snow, set by the setup of mission 14 (rr_soft.exe 0x4ffef0).
+        if (level == 14) snow_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1));
         // rr_soft.exe 0x40dfxx loads the mesh at switch_load_scale, 0x4eb760 reads the rest.
         switch_glow_ = load_part(paks, "effect/sw-glow", "effect/sw-glow.msa", value(v, "switch_load_scale"));
         switch_ = {value(v, "switch_dx"), value(v, "switch_dy"), value(v, "switch_glow_level"),
@@ -522,11 +524,8 @@ float Mission::stand(float x, float y) const {
 // ponytail: the hovercraft is up at once, the original lifts it 5 a tick.
 float Mission::stand(const Robot& robot) const {
     if (robot.lift != 0) return stand(robot.x, robot.y) + robot.lift;  // thrown by the magnetic head
-    if (robot.legs == kJetPack) return robot.hover;
+    if (flies(robot.legs)) return robot.hover;
     const float z = stand(robot.x, robot.y);
-    // Propeller and antigrav hover propeller_height over the ground or water (0x44daa0).
-    // ponytail: not lifted over obstacles, the original takes the higher of ground and obstacle.
-    if (robot.legs == kPropellerLegs || robot.legs == kAntigravLegs) return std::max(z, 10.0f) + 50;
     if (!world_) return z;
     const Grid& grid = world_->grid();
     const Tile at{static_cast<int>(robot.x / 200), static_cast<int>(robot.y / 200)};

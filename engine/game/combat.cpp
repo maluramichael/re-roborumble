@@ -1097,6 +1097,7 @@ void World::detonate(int robot) {
     const int owner = r.player;
     r.shot_at = ticks_;
     ++fired_[owner];
+    blasts_.push_back({x, y, static_cast<size_t>(robot), false, false, false, false, false, true});
     waves_.push_back({owner, x, y, kNukeGrows, false, kNukeLevel, wave_start_, kNukeEnd, Wave::kNuke, 0x40FFFF});
     const auto within = [&](float to_x, float to_y) { return square(x, y, to_x, to_y) < kNukeRange * kNukeRange; };
     for (int i = 0; i < kPlayers; ++i) {

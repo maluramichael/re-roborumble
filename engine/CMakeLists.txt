@@ -22,6 +22,7 @@ add_library(rr_engine STATIC
   game/menu.cpp
   game/bandit.cpp
   game/minimap.cpp
+  game/snow.cpp
   game/mission.cpp
   game/path.cpp
   game/preview.cpp

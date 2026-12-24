@@ -165,6 +165,8 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     cube_pause_ = number(adjust_ini, "initial_cubek_timeout", "adjust.ini");
     release_timeout_ = number(adjust_ini, "a11_release_timeout", "adjust.ini");
     jet_height_ = number(adjust_ini, "jetpack_height", "adjust.ini");
+    propeller_height_ = static_cast<float>(number(adjust_ini, "propeller_height", "adjust.ini"));
+    propeller_flight_ = static_cast<float>(-number(adjust_ini, "propeller_fly_height", "adjust.ini"));
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
     for (int i = 0; i < kParts; ++i) {
         const auto values = ini_values(reflux, "Legs" + std::to_string(i));
@@ -336,7 +338,7 @@ void World::update(int robot) {
     }
     walk(robot);
     Robot& r = robots_[robot];
-    if (r.legs == kJetPack) soar(r);
+    if (flies(r.legs)) soar(r);
     // The timer of an order runs only while the robot is under way.
     if (r.next < 0) r.rethink = 0;
     // A hop, a teleport or a roll is not broken off by it.
@@ -411,9 +413,12 @@ float World::below(float x, float y) const {
     return (grid_.at(cell) & kStatic) != 0 ? std::max(ground, grid_.top(x, y)) : ground;
 }
 
-// It climbs or sinks 5 a tick and no closer than that; only standing does it follow what is below it.
+// It climbs or sinks 5 a tick and no closer than that; only standing does it follow what is below it. Propeller and
+// antigrav stand propeller_height over the higher of ground and obstacle (0x44daa0).
 void World::soar(Robot& r) {
-    if (r.next < 0 && !r.stepping) r.hover_to = below(r.x, r.y) + static_cast<float>(jet_height_);
+    if (r.next < 0 && !r.stepping)
+        r.hover_to = r.legs == kJetPack ? below(r.x, r.y) + static_cast<float>(jet_height_)
+                                        : std::max(below(r.x, r.y), grid_.top(r.x, r.y)) + propeller_height_;
     if (r.hover < r.hover_to - kClimb)
         r.hover += kClimb;
     else if (r.hover > r.hover_to + kClimb)
@@ -673,6 +678,9 @@ int World::step(int robot, Tile to) {
         mark(robot);
         if (r.legs == kJetPack)
             r.hover_to = std::max({below(x, y), grid_.top(r.x, r.y), 0.0f}) + static_cast<float>(jet_height_);
+        else if (flies(r.legs))  // 0x44d8b0: high over everything for as long as it is under way
+            r.hover_to = std::max({below(x, y), grid_.top(x, y), grid_.top(r.x, r.y), propeller_flight_}) +
+                         propeller_height_;
         // 0x44c990 sets the heading at once, counted from -y where walkers count from +x: the head of a cube looks a
         // quarter turn beside the way it rolled. Every diagonal is one and the same for it.
         if (rolls)
@@ -740,7 +748,8 @@ int World::step(int robot, Tile to) {
         int strides = r.boosted(kSpeedBooster) ? 2 : 1;
         // rr_soft.exe 0x44e470: a jet pack gets on only within 5 of the height it makes for, after the climb of the
         // tick. soar() runs after the walk here, hence a climb more.
-        if (r.legs == kJetPack && std::fabs(r.hover - r.hover_to) > 2 * kClimb) strides = 0;
+        // Propeller and antigrav the same (0x44d9e0): they get on only once they are up there.
+        if (flies(r.legs) && std::fabs(r.hover - r.hover_to) > 2 * kClimb) strides = 0;
         for (int i = strides; i > 0; --i) {
             // The snail lurches: it gets on only in the pictures snail_walk_start to snail_walk_end of its
             // snail_frame_count (rr_soft.exe 0x44c4a0, adjust.ini).

@@ -19,6 +19,7 @@
 #include "assets/mesh.h"
 #include "assets/pak.h"
 #include "game/preview.h"
+#include "game/snow.h"
 #include "game/world.h"
 #include "platform/window.h"
 
@@ -97,6 +98,7 @@ public:
     size_t ribbons() const { return ribbons_.size(); }  // behind heat guided rockets, for the tests
 
     const Camera& camera() const { return camera_; }
+    const Snow* snow() const { return snow_ ? &*snow_ : nullptr; }
     bool flying() const { return flight_ < 1; }
     // Puts the camera somewhere and ends the flight.
     void look(const Camera& camera);
@@ -356,6 +358,8 @@ private:
     float beam_stretch_ = 0, beam_shift_ = 0;
     std::array<float, 3> beam_levels_{};
     Part car_;  // effect/taran.msh
+    std::optional<Snow> snow_;  // of Red Star 14
+    Sprite flake_;              // effect/snow, four pictures
     struct {
         float dx = 0, dy = 0, level = 0, turn = 0, range = 0;  // adjust.ini: switch_*
     } switch_;
