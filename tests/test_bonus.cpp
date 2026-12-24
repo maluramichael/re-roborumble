@@ -355,9 +355,9 @@ RE_TEST_DATA(a_rocket_gives_one_fire_ball_and_a_bolt_bursts_on_a_wall) {
                 plain += !b.ground && !b.hit && !b.death;
             }
         }
-        check(down + hits == 2 && plain == 0 && (hits > 0) == target,
-              "two rockets: " + std::to_string(down) + " down, " + std::to_string(hits) + " hits, " +
-                  std::to_string(plain) + " others");
+        check(down + hits == 2 && plain == 0 && (hits > 0) == target, "two rockets: " + std::to_string(down) +
+                                                                          " down, " + std::to_string(hits) + " hits, " +
+                                                                          std::to_string(plain) + " others");
     }
     rr::World world(paks, 0, 1);
     const rr::Grid& grid = world.grid();

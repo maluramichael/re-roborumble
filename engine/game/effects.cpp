@@ -392,16 +392,15 @@ void Mission::advance_effects() {
         if (blast.weapon == kHoming) {
             // The heat guided rocket lifts no ball (rr_soft.exe 0x47d540): where it runs out at its own height, on a
             // robot at height 0.
-            bursts_.push_back(
-                {blast.x, blast.y, blast.hit ? 0 : pose(robots[blast.robot]).second + kRocketLevel, 0});
+            bursts_.push_back({blast.x, blast.y, blast.hit ? 0 : pose(robots[blast.robot]).second + kRocketLevel, 0});
             continue;
         }
         if (blast.ground) {
             // rocket_explosion_displacement: up to 65 to the side (rr_soft.exe 0x489e00), over the ground under the
             // eraser or over a rocket of the launcher.
             const float x = blast.x + random(65.5f), y = blast.y + random(65.5f);
-            const float z = blast.robot == Blast::kNobody ? stand(x, y)
-                                                          : pose(robots[blast.robot]).second + kRocketLevel;
+            const float z =
+                blast.robot == Blast::kNobody ? stand(x, y) : pose(robots[blast.robot]).second + kRocketLevel;
             bursts_.push_back({x, y, z + kBurstHeight, 0});
             continue;
         }
