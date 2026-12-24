@@ -383,9 +383,9 @@ RE_TEST_DATA(a_blown_base_draws_its_rings) {
             pair.shot(what);
             for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) m->look(shaken);
         };
-        pair.run({}, 24);
+        pair.run({}, 23);
         straight(name + "-a");
-        pair.run({}, 26);
+        pair.run({}, 27);
         check(red() > calm + 5000, "the rings are red: " + std::to_string(red()) + " after " + std::to_string(calm));
         straight(name + "-b");
         pair.run({}, 200);

@@ -63,6 +63,10 @@ constexpr int kNukeShake = 20;                           // nuke_earth_quake_len
 constexpr int kShake = 2;                                // earthquake_delta, in 256ths of a turn
 constexpr float kWaveLight = 35;                         // disturber_light_scale: the reach of the light per scale
 constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2, explosion_level
+// 0x45fdac puts a fire ball this much over what it is given (bitmap_effect_level_adjust): for a projectile its own
+// height, which is the seat of the weapon for bolts and rockets (a laser bolt is drawn laser_level above that).
+constexpr float kBurstLift = 70;
+constexpr float kHomingBurst = 100;  // the heat guided rocket asks for this much more (0x47d540)
 // rr_soft.exe 0x49c3c0: num_nuke_bombs, nuke_range, nuke_display_delay.
 constexpr int kNukeBursts = 150, kNukeBurstRange = 1000, kNukeBurstDelay = 40;
 constexpr float kNukeBurstLift = 100;      // over the bearer, before explosion_level
@@ -389,19 +393,24 @@ void Mission::advance_effects() {
             }
             continue;
         }
+        // Where a projectile is: bolts and rockets fly at the seat of the weapon that fired them.
+        const auto level = [&](int weapon) {
+            if (weapon == kPulse) return stand(blast.x, blast.y) + kPulsarLevel;
+            if (weapon == kHolo) return stand(blast.x, blast.y) + kWhirlLevel;
+            return pose(robots[blast.robot]).second;
+        };
         if (blast.weapon == kHoming) {
-            // The heat guided rocket lifts no ball (rr_soft.exe 0x47d540): where it runs out at its own height, on a
-            // robot at height 0.
-            bursts_.push_back({blast.x, blast.y, blast.hit ? 0 : pose(robots[blast.robot]).second + kRocketLevel, 0});
+            // Over the rocket where it runs out, at a fixed height where it hits a robot (rr_soft.exe 0x47d540).
+            const float z = blast.hit ? 0 : level(kHoming);
+            bursts_.push_back({blast.x, blast.y, z + kHomingBurst + kBurstLift, 0});
             continue;
         }
         if (blast.ground) {
             // rocket_explosion_displacement: up to 65 to the side (rr_soft.exe 0x489e00), over the ground under the
             // eraser or over a rocket of the launcher.
             const float x = blast.x + random(65.5f), y = blast.y + random(65.5f);
-            const float z =
-                blast.robot == Blast::kNobody ? stand(x, y) : pose(robots[blast.robot]).second + kRocketLevel;
-            bursts_.push_back({x, y, z + kBurstHeight, 0});
+            const float z = blast.robot == Blast::kNobody ? stand(x, y) + kBurstHeight : level(kRockets) + kBurstLift;
+            bursts_.push_back({x, y, z, 0});
             continue;
         }
         if (blast.field) {
@@ -414,12 +423,9 @@ void Mission::advance_effects() {
             continue;
         }
         if (blast.base) {
-            // At the height the projectile flies, explosion_level above it (0x45fdac).
-            float z = stand(blast.x, blast.y);
-            if (blast.robot != Blast::kNobody)
-                z = pose(robots[blast.robot]).second +
-                    (robots[blast.robot].weapon == kLaser ? kLaserLevel : kRocketLevel);
-            bursts_.push_back({blast.x, blast.y, z + kBurstHeight, 0});
+            const float z = blast.robot == Blast::kNobody ? stand(blast.x, blast.y) + kBurstHeight
+                                                          : level(robots[blast.robot].weapon) + kBurstLift;
+            bursts_.push_back({blast.x, blast.y, z, 0});
             continue;
         }
         const Robot& robot = robots[blast.robot];
@@ -428,15 +434,11 @@ void Mission::advance_effects() {
             sounds_.push_back("wav/infect1.wav");
         if (blast.hit) {
             bursts_.push_back(
-                {blast.x + random(kHitSpread), blast.y + random(kHitSpread), stand(robot) + kBurstHeight, 0});
+                {blast.x + random(kHitSpread), blast.y + random(kHitSpread), pose(robot).second + kBurstLift, 0});
             continue;
         }
         if (!blast.death) {
-            // On an obstacle (0x489f50): explosion_level over the projectile, at the height it is drawn at.
-            const float z = blast.weapon == kPulse  ? stand(blast.x, blast.y) + kPulsarLevel
-                            : blast.weapon == kHolo ? stand(blast.x, blast.y) + kWhirlLevel
-                                                    : pose(robot).second + kLaserLevel;
-            bursts_.push_back({blast.x, blast.y, z + kBurstHeight, 0});
+            bursts_.push_back({blast.x, blast.y, level(blast.weapon) + kBurstLift, 0});  // on an obstacle (0x489f50)
             continue;
         }
         for (int i = 0; i < kBursts; ++i)
