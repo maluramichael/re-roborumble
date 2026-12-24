@@ -8,18 +8,21 @@
 #include <system_error>
 #include <utility>
 
+#include <re/ci_path.h>
+
 #include "assets/text.h"
 #include "platform/files.h"
 
 namespace rr {
 
 // std::filesystem of libc++ takes narrow names as UTF-8.
+// The game folder's files come in any upper and lower case (PAK2/TOPWARE.AVI).
 std::string stream_name(const std::wstring& path) {
-    return std::filesystem::path(path).string();
+    return re::ci_path(narrow(path));
 }
 
 std::string narrow(const std::wstring& text) {
-    return stream_name(text);
+    return std::filesystem::path(text).string();
 }
 
 std::wstring widen(const std::string& text) {
@@ -32,13 +35,13 @@ FILE* open_for_reading(const std::wstring& path) {
 
 bool file_exists(const std::wstring& path) {
     std::error_code error;
-    return std::filesystem::exists(path, error);
+    return std::filesystem::exists(stream_name(path), error);
 }
 
 std::vector<std::wstring> pak_files(const std::wstring& folder) {
     std::vector<std::pair<std::string, std::wstring>> found;  // sorted as Windows lists them, without regard to case
     std::error_code error;
-    for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
+    for (const auto& entry : std::filesystem::directory_iterator(stream_name(folder), error)) {
         const std::string name = lower(entry.path().filename().string());
         if (entry.path().extension().string().size() == 4 && name.rfind(".pak") == name.size() - 4)
             found.emplace_back(name, folder + L"/" + entry.path().filename().wstring());
