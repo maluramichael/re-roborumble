@@ -14,6 +14,7 @@
   "a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes",
   "a_folded_cube_takes_no_damage_and_does_not_fire",
   "a_force_field_with_the_weapon_bonus_holds_on_the_walk",
+  "a_frozen_robot_dies_from_any_hit",
   "a_hit_on_a_base_bursts",
   "a_homing_missile_flies_round_a_wall",
   "a_jet_pack_flies_100_above_ground_and_obstacles",
@@ -24,6 +25,8 @@
   "a_mine_destroys_a_robot_in_time_or_with_the_next_hit",
   "a_mine_on_a_base_goes_off_in_time",
   "a_mine_spreader_mines_a_robot_behind_a_wall",
+  "a_nitrogrenade_freezes_a_robot_until_it_thaws",
+  "a_nitrogrenade_freezes_water_and_it_thaws_again",
   "a_nuke_goes_off_after_its_fuse_and_takes_what_is_near",
   "a_nuke_takes_a_folded_cube_but_not_the_alien_chassis",
   "a_nuke_with_the_weapon_bonus_throws_four_bombs",
@@ -136,6 +139,7 @@
   "mission_4_draws_a_mine",
   "mission_4_draws_its_gates",
   "mission_5_draws_a_discharge_and_a_thrown_robot",
+  "mission_5_draws_the_nitrogrenade_and_the_ice",
   "mission_8_draws_oil",
   "mission_a11_draws_the_cube_unfolding",
   "mission_a11_draws_the_dust_of_a_cube",
@@ -687,6 +691,22 @@
    1
   ],
   "camera map-turned h 160.000000 p -35.000000 x 5150.000000 y 5750.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera nitro-before h 128.000000 p -35.000000 x 3100.000000 y 2500.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera nitro-cloud h 128.000000 p -35.000000 x 3100.000000 y 2500.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera nitro-flight h 128.000000 p -35.000000 x 3100.000000 y 2500.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera nitro-ice h 128.000000 p -35.000000 x 3100.000000 y 2500.000000 z -1484.333374": [
    1,
    1
   ],
