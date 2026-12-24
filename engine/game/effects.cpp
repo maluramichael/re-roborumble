@@ -44,6 +44,11 @@ constexpr int kTrailSkip = 2;
 // behind, on a circle of 20 that goes round in 16 pictures, 50 up), its width and light, both less from place to place.
 constexpr float kRibbonBehind = 60, kRibbonSwing = 20, kRibbonUp = 50;
 constexpr float kRibbonWidth = 50, kRibbonNarrow = 0.9f, kRibbonAlpha = 255, kRibbonFade = 0.8f;
+constexpr int kRibbonPlaces = 20;
+// The ribbon of the eraser: eraser_trail_len, _width, _alpha_falloff, one place for every step. Its projectiles start
+// eraser_level under the seat of the weapon and come down to the ground at the target (eraser_place).
+constexpr int kEraserPlaces = 15;
+constexpr float kEraserWidth = 25, kEraserFade = 0.86f, kEraserLow = 45;
 // guided_rocket_flash_displacement and trailed_rocket_flash_displacement: a rocket lights the ground behind itself.
 constexpr float kFlashBehind = 60;
 // guided_rocket_light_range, already squared, and the inner range as the original derives it.
@@ -95,7 +100,7 @@ constexpr int kShardTicks = 48;
 constexpr int kRockets = 1, kHoming = 2;  // the rocket launcher and the heat guided head
 constexpr int kLaser = 8;
 constexpr int kPulse = 9;    // the weapon that shoots the pulsar
-constexpr int kEraser = 10;  // three projectiles that light orange and leave no smoke
+constexpr int kEraser = 10;  // three projectiles that leave a ribbon each and no smoke
 constexpr int kBuzzer = 11;  // a discharge from the head to the spot it was aimed at
 constexpr int kOiler = 4;    // its grenade and the puddles
 // A puddle: sixteen points around its middle, that far out per tick while it spreads (oil_scale, oil_max_frame), each
@@ -184,6 +189,9 @@ void Mission::load_effects(const PakSet& paks) {
         dust_[i].batch.adding = false, dust_[i].batch.oring = true;
     }
     rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
+    // adjust.ini: eraser_load_scale
+    comet_ = load_animated(paks, "effect/kometa05", "effect/kometa05.msa", 0.12f, 15);
+    for (Scene::Batch& batch : comet_.batches) batch.oring = true;
     // The bonuses on the ground; adjust.ini: spd_bst_load_scale, booster_load_scale.
     shield_ = whole("effect/shield");
     aura_ = whole("effect/robot");
@@ -271,15 +279,42 @@ void Mission::advance_effects() {
         trail.at[0] = {trail.last[0], trail.last[1], trail.last[2], static_cast<float>(noise(++seed_) % 4)};
         for (std::array<float, 4>& place : trail.at) place[2] += place[3];
     };
-    // The ribbon of the heat guided rocket: a new place every second tick, the newest one kept up to date in between
-    // (0x48aa10). Without its rocket it takes up the last place again and hides one more of the newest (0x48b5a0).
+    // The ribbons: a new place with every second one taken up, the newest kept up to date in between (0x48aa10), for
+    // the heat guided rocket one a tick, for the eraser one a step. Without its projectile a ribbon takes up the last
+    // place again every tick and hides one more of the newest (0x48b5a0).
     const auto push = [](Ribbon& ribbon, const std::array<float, 3>& place) {
         const int count = static_cast<int>(ribbon.at.size());
         if (!(ribbon.pushed++ & 1)) ribbon.head = (ribbon.head + count - 1) % count;
         ribbon.at[ribbon.head] = ribbon.last = place;
     };
     std::vector<uint32_t> flying;
+    const auto take_places = [&](const Shot& shot) {
+        const float step = std::hypot(shot.dx, shot.dy);
+        if (shot.weapon != kEraser || step <= 0) return;
+        flying.push_back(shot.id);
+        const int steps = static_cast<int>(std::lrint(shot.flown / step));
+        if (steps == 0) return;
+        const float length = std::max(shot.length, 1.0f);
+        auto ribbon =
+            std::find_if(ribbons_.begin(), ribbons_.end(), [&](const Ribbon& r) { return r.shot == shot.id; });
+        const bool fresh = ribbon == ribbons_.end();
+        if (fresh) {
+            ribbon = ribbons_.insert(ribbons_.end(), {shot.id, {}, kEraserWidth, kEraserFade, {}});
+            ribbon->from = pose(robots[shot.from]).second - kEraserLow;
+            ribbon->to = stand(shot.from_x + shot.dx / step * length, shot.from_y + shot.dy / step * length);
+        }
+        while (ribbon->steps < steps) {
+            const EraserPlace at =
+                eraser_place(shot, step * static_cast<float>(++ribbon->steps), ribbon->from, ribbon->to);
+            // All places of a new ribbon lie on the projectile itself (0x48a950).
+            if (ribbon->at.empty()) ribbon->at.assign(kEraserPlaces, at.projectile);
+            push(*ribbon, at.ribbon);
+            ribbon->head_height = at.projectile[2];
+        }
+    };
+    for (const Shot& shot : world.spent()) take_places(shot);
     for (const Shot& shot : world.shots()) {
+        take_places(shot);
         if (shot.delay > 0 || (shot.weapon != kRockets && shot.weapon != kHoming)) continue;
         const float z = pose(robots[shot.from]).second + kRocketLevel;
         flying.push_back(shot.id);
@@ -290,9 +325,8 @@ void Mission::advance_effects() {
             auto ribbon =
                 std::find_if(ribbons_.begin(), ribbons_.end(), [&](const Ribbon& r) { return r.shot == shot.id; });
             if (ribbon == ribbons_.end()) {
-                Ribbon fresh{shot.id, {}, {}};
-                fresh.at.fill({x, y, up});
-                ribbon = ribbons_.insert(ribbons_.end(), fresh);
+                ribbon = ribbons_.insert(ribbons_.end(), {shot.id, {}, kRibbonWidth, kRibbonFade, {}});
+                ribbon->at.assign(kRibbonPlaces, {x, y, up});
             }
             push(*ribbon, {x + kRibbonSwing * std::cos(turn), y + kRibbonSwing * std::sin(turn), up});
             continue;
@@ -353,6 +387,12 @@ void Mission::advance_effects() {
                 bursts_.push_back({blast.x + reach * std::cos(turn), blast.y + reach * std::sin(turn), z,
                                    -static_cast<int>(noise(n++) % kNukeBurstDelay)});
             }
+            continue;
+        }
+        if (blast.ground) {
+            // rocket_explosion_displacement: up to 65 to the side (rr_soft.exe 0x489e00).
+            const float x = blast.x + random(65.5f), y = blast.y + random(65.5f);
+            bursts_.push_back({x, y, stand(x, y) + kBurstHeight, 0});
             continue;
         }
         if (blast.field) {
@@ -461,7 +501,8 @@ std::vector<Flash> Mission::flashes() const {
         // A rocket of the launcher flashes yellow, one in four red (ponytail: by its number, the original draws it at
         // random), the heat guided one blue (guided_rocket_flash_color). Both light the ground behind themselves.
         const bool blue = shot.weapon == kHoming || (shot.walls && shot.weapon != kPulse);  // pulsar: yellow
-        const uint32_t rocket = shot.weapon == kEraser ? 0xFF8000u : shot.id % 4 == 0 ? 0xFF0000u : 0xFFFF00u;
+        // The eraser: eraser_flash_color (0x4a2600).
+        const uint32_t rocket = shot.weapon == kEraser ? 0xFFFFFFu : shot.id % 4 == 0 ? 0xFF0000u : 0xFFFF00u;
         const float way = std::hypot(shot.dx, shot.dy);
         const float behind = (shot.weapon == kRockets || shot.weapon == kHoming) && way > 0 ? kFlashBehind / way : 0;
         out.push_back({shot.x - behind * shot.dx, shot.y - behind * shot.dy,
@@ -891,16 +932,15 @@ void Mission::draw_effects(const View& view) {
                  0xFFFFFF);
             continue;
         }
-        // The eraser is nearly there at once: orange lights along the way flown (adjust.ini: eraser_trail_color), a
-        // stand-in for its ribbon, and its glow at the head.
+        // The eraser: its comet and the glow at the head (rr_soft.exe 0x4a1f70), the ribbon is drawn with the others.
         if (shot.weapon == kEraser) {
-            const float flown = shot.length - shot.left, height = pose(robots[shot.from]).second;
-            for (int k = 1; k <= 8; ++k) {
-                const std::array<float, 2> at = eraser_at(shot, flown * k / 8);
-                board(shines_[2], 0, {at[0], at[1], height}, 25, 0xFF8000);
-            }
+            const auto ribbon =
+                std::find_if(ribbons_.begin(), ribbons_.end(), [&](const Ribbon& r) { return r.shot == shot.id; });
+            if (ribbon == ribbons_.end()) continue;  // not a step taken yet
             const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy));
-            const float ax = shot.dx / way, ay = shot.dy / way;
+            const float ax = shot.dx / way, ay = shot.dy / way, height = ribbon->head_height;
+            put(comet_, 0, shot.x, shot.y, height + comet_.lowest[0], std::atan2(ay, ax) + 64 * kTurn,
+                grey(kEraserAlpha), true, camera_, view);
             board(shines_[kEraserShines[shot.id % std::size(kEraserShines)]], 0,
                   {shot.x + kEraserGlowAhead * ax + kEraserGlowSide * ay,
                    shot.y + kEraserGlowAhead * ay - kEraserGlowSide * ax, height + kEraserGlowUp},
@@ -977,16 +1017,16 @@ void Mission::draw_effects(const View& view) {
     // (0x48aa80: at most 14 of the 15 steps of light). The joints take the edge of the newer piece.
     const std::array<float, 3> eye = ray_through(camera_, view, 0, 0).from;
     for (const Ribbon& ribbon : ribbons_) {
-        constexpr int kCount = Ribbon::kPlaces;
-        std::array<std::array<Scene::Point, 2>, kCount> edge{};
-        const auto place = [&](int k) { return ribbon.at[(ribbon.head + k) % kCount]; };
+        const int count = static_cast<int>(ribbon.at.size());
+        std::vector<std::array<Scene::Point, 2>> edge(ribbon.at.size());
+        const auto place = [&](int k) { return ribbon.at[(ribbon.head + k) % count]; };
         const auto joint = [&](int k, const std::array<float, 3>& across) {
             const std::array<float, 3> p = place(k);
             // The original is as wide across the picture as downwards, the view here is not. ponytail: right for a
             // ribbon that runs up or down the picture, 6 % narrow for one across.
             const float half =
-                kRibbonWidth * std::pow(kRibbonNarrow, static_cast<float>(std::max(k, 1))) / 2 * view.tall;
-            const float alpha = kRibbonAlpha * std::pow(kRibbonFade, static_cast<float>(k));
+                ribbon.width * std::pow(kRibbonNarrow, static_cast<float>(std::max(k, 1))) / 2 * view.tall;
+            const float alpha = kRibbonAlpha * std::pow(ribbon.fade, static_cast<float>(k));
             const uint32_t light = grey(static_cast<int>(std::min(alpha / 17, 14.0f) * 17));
             for (int side = 0; side < 2; ++side) {
                 const float f = side ? -half : half;
@@ -995,7 +1035,7 @@ void Mission::draw_effects(const View& view) {
                                  static_cast<float>(side), light};
             }
         };
-        for (int k = 0; k + 1 < kCount; ++k) {
+        for (int k = 0; k + 1 < count; ++k) {
             const std::array<float, 3> a = place(k), b = place(k + 1);
             const float sx = b[0] - a[0], sy = b[1] - a[1], sz = b[2] - a[2];
             const float ex = eye[0] - a[0], ey = eye[1] - a[1], ez = eye[2] - a[2];

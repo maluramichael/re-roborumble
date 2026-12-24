@@ -193,7 +193,6 @@ RE_TEST_DATA(an_eraser_hits_what_walks_or_stands_beside_it) {
         const size_t target = world.place(0, 1, 0, east(2));
         ticks(world, 200);
         check(lost(world, target) == 0 && world.shots_fired(kOther) == 0, "not one that stands two cells away");
-        // Under 500 it looks for a hit every 150, further out only every 300 and ends short of most targets.
         world.move(target, {kHere.x + 2, kHere.y + 3});
         for (int t = 0; t < 100 && lost(world, target) == 0; ++t) world.tick();
         check(lost(world, target) > 0, "but once it walks");
@@ -206,6 +205,46 @@ RE_TEST_DATA(an_eraser_hits_what_walks_or_stands_beside_it) {
         ticks(world, 5);
         check(lost(world, target) == 57, "three projectiles of 19 each, lost " + std::to_string(lost(world, target)));
     }
+}
+
+// The places of the three ribbons of one shot of rr_soft.exe (scenarios/eraser.txt), read from its memory: from
+// (3750.5, 4768.2) to (3900.7, 5788.6), 30 a step, from 143.68 down to 10. Heights are up here, down there.
+RE_TEST(the_ribbons_of_the_eraser_lie_as_in_the_original) {
+    rr::Shot shot{0, 27, 3750.5f, 4768.2f, 30 * 0.14563f, 30 * 0.98934f, 0, 4, 0, false, 0, 0, 10};
+    shot.from_x = 3750.5f, shot.from_y = 4768.2f, shot.length = 1031.4f, shot.wide = 500, shot.narrow = 10;
+    const struct {
+        int side, step;
+        float x, y, up;
+    } places[] = {{1, 29, 3940.9f, 5609.4f, 17.32f}, {1, 28, 3951.6f, 5577.5f, 17.28f},
+                  {1, 2, 3862.3f, 4802.2f, 136.82f}, {-1, 29, 3860.1f, 5621.4f, 17.32f},
+                  {0, 29, 3900.5f, 5615.4f, 88.11f}, {0, 12, 3826.2f, 5110.8f, 195.98f}};
+    for (const auto& p : places) {
+        shot.side = p.side;
+        const std::array<float, 3> at = rr::eraser_place(shot, 30.0f * p.step, 143.68f, 10).ribbon;
+        check(std::fabs(at[0] - p.x) < 1 && std::fabs(at[1] - p.y) < 1 && std::fabs(at[2] - p.up) < 0.5f,
+              "side " + std::to_string(p.side) + " step " + std::to_string(p.step) + ": " + std::to_string(at[0]) +
+                  " " + std::to_string(at[1]) + " " + std::to_string(at[2]));
+    }
+}
+
+// Three projectiles fly 30 a step, four steps a tick (hs of "eraser"), and burst where they come down.
+RE_TEST_DATA(an_eraser_flies_120_a_tick_and_bursts_where_it_comes_down) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t shooter = world.place(kOther, 10, 8, kHere);
+    world.salute(shooter, world.robots()[shooter].x + 1000, world.robots()[shooter].y);
+    for (int t = 0; t < 300 && world.shots().empty(); ++t) world.tick();
+    check(world.shots().size() == 3, "three projectiles, " + std::to_string(world.shots().size()));
+    if (world.shots().size() != 3) return;
+    const float before = world.shots()[0].flown;
+    world.tick();
+    check(std::fabs(world.shots()[0].flown - before - 120) < 0.1f,
+          "a tick takes it " + std::to_string(world.shots()[0].flown - before));
+    for (int t = 0; t < 30 && !world.shots().empty(); ++t) world.tick();
+    check(world.spent().size() == 3, "all three end together, " + std::to_string(world.spent().size()));
+    size_t bursts = 0;
+    for (const rr::Blast& blast : world.blasts()) bursts += blast.ground;
+    check(bursts == 3, "and burst on the ground, " + std::to_string(bursts));
 }
 
 // The eraser asks for no line of sight to a robot (0x445d70), the others stop at any wall on it.

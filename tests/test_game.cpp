@@ -440,7 +440,7 @@ bool win_first_mission(Player& player) {
 // The later missions: robots of one head on two legs whenever the funds reach. Each shoots at the nearest enemy close
 // within reach, else it goes for the base of the computer; without that base it hunts what is left. With a guard it
 // only takes on what comes that close to its own base.
-void overrun(Player& player, float reach, float guard = 0, int legs = 0) {
+void overrun(Player& player, float reach, float guard = 0, int legs = 0, int wave = 1) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kRocketLauncher = 1, kAmphibian = 5;
@@ -471,6 +471,9 @@ void overrun(Player& player, float reach, float guard = 0, int legs = 0) {
             }
             if (enemy >= 0 ? r.order != enemy : base && r.siege != 1) wanted[enemy].push_back(i);
         }
+        // The base is attacked in waves: robots that have no order yet wait at home until there are enough.
+        if (auto it = wanted.find(-1); it != wanted.end() && static_cast<int>(it->second.size()) < wave)
+            wanted.erase(it);
         for (const auto& [enemy, robots] : wanted) {
             pilot.select(robots);
             if (pilot.mission().selected().empty()) continue;
@@ -1036,12 +1039,13 @@ void corner_the_jets(Player& player) {
 }
 
 // Mission 13: rail cars circle the base of the computer and run over what is on the track. Rocket launchers on kangaroo
-// legs, the fastest there are, wait south of the track and cross it six at a time right after a car has passed. There
+// legs, the fastest there are, wait south of the track and cross it five at a time right after a car has passed. There
 // is no money beyond what lost robots pay back, so those waiting at home shoot at whatever comes near the own base.
+// With the base of the computer gone, everybody goes after what is left, the erasers on the switches among them.
 void slip_past_the_cars(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kRocketLauncher = 1, kKangaroo = 2, kWave = 6;
+    constexpr int kRocketLauncher = 1, kKangaroo = 2, kWave = 5;
     constexpr rr::Tile kWait[] = {{26, 30}, {25, 30}, {27, 30}, {24, 30}, {28, 30}, {26, 31},
                                   {25, 31}, {27, 31}, {24, 31}, {28, 31}, {23, 30}, {29, 30}};
     std::set<size_t> sent;
@@ -1051,7 +1055,7 @@ void slip_past_the_cars(Player& player) {
         for (const rr::Car& c : pilot.world().cars()) best = std::min(best, std::hypot(c.x - 5300.0f, c.y - 5700.0f));
         return best;
     };
-    for (int round = 0; round < 8000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+    for (int round = 0; round < 16000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         const int cost = pilot.world().rules().cost(kRocketLauncher, kKangaroo);
         if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
             player.press(kSpaceKey);
@@ -1104,9 +1108,21 @@ void slip_past_the_cars(Player& player) {
                 sent.insert(waiting.begin(), waiting.end());
             }
         }
-        if (!idle.empty() && round % 3 == 0) {
+        if (!idle.empty() && round % 3 == 0 && pilot.world().base(1).standing) {
             pilot.select(idle);
-            if (!pilot.mission().selected().empty() && pilot.world().base(1).standing) pilot.click_base();
+            if (!pilot.mission().selected().empty()) pilot.click_base();
+        }
+        // Without its base what is left has to fall too: everybody goes after the closest one.
+        if (const int enemy = pilot.world().base(1).standing ? -1 : pilot.next_enemy(); enemy >= 0) {
+            std::vector<size_t> others;
+            for (const size_t i : pilot.own())
+                if (pilot.world().robots()[i].order != enemy) others.push_back(i);
+            if (!others.empty()) {
+                pilot.select(others);
+                pilot.scroll_to(pilot.world().robots()[enemy]);
+                if (const auto at = pilot.point_on(enemy); at && !pilot.mission().selected().empty())
+                    player.click(at->first, at->second);
+            }
         }
         player.frames(20);
     }
@@ -1120,7 +1136,7 @@ void bomb_the_far_base(Player& player) {
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kForceField = 6, kNuke = 7, kKangaroo = 2;
     std::set<size_t> sent;
-    for (int round = 0; round < 6000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
+    for (int round = 0; round < 8000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         const bool far_base = pilot.world().base(1).standing;
         std::vector<size_t> home, fresh, idle;
         int guards = 0;
@@ -1181,14 +1197,14 @@ void bomb_the_far_base(Player& player) {
     }
 }
 
-// Mission 15: ten rocket launchers on four legs go at the base of the computer before its guard stands. Then six oilers
-// on four tires hold the own one, and rocket launchers go north in waves. Infectors are taken first. With the base of
-// the computer gone, everything left goes after what is left.
+// Mission 15: seven rocket launchers on four legs go at the base of the computer before its guard stands. Then seven
+// oilers on four tires hold the own one, and rocket launchers go north in waves. Infectors are taken first. With the
+// base of the computer gone, everything left goes after what is left.
 void strike_first(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kRocketLauncher = 1, kOiler = 4, kFourLegs = 1, kFourTires = 4;
-    constexpr int kFirstStrike = 10, kGuard = 6, kWave = 4;
+    constexpr int kFirstStrike = 7, kGuard = 7, kWave = 4;
     int built = 0;
     bool marching = false;
     for (int round = 0; round < 12000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
@@ -1414,8 +1430,8 @@ bool save_after_the_third_mission(const rr::PakSet& paks, rr::Renderer& renderer
     Player player{game, renderer, shots};
     if (!load_and_start(player, 3)) return false;
     player.shot(L"m3-start");
-    // Its erasers sit on the defense bonuses and take a fifth: the army leaves them and goes for the base.
-    overrun(player, 700);
+    // Its erasers sit on the defense bonuses and take a fifth: the army does not turn to them, it goes for the base.
+    overrun(player, 0);
     const rr::World& world = *game.mission()->world();
     std::printf("mission 3: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
     check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
@@ -1651,8 +1667,9 @@ bool save_after_the_tenth_mission(const rr::PakSet& paks, rr::Renderer& renderer
     Player player{game, renderer, shots};
     if (!load_and_start(player, 10)) return false;
     player.shot(L"m10-start");
-    // Rocket launchers on amphibian legs go straight through the deep water to the base of the computer.
-    overrun(player, 0, 0, 5);
+    // Rocket launchers on amphibian legs go straight through the deep water to the base of the computer, eight at a
+    // time: one by one the erasers on the way take them.
+    overrun(player, 0, 0, 5, 8);
     const rr::World& world = *game.mission()->world();
     std::printf("mission 10: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
     check(world.outcome() == rr::Outcome::kWon, "won by fighting, lost robots: " + std::to_string(world.losses()));
@@ -1739,7 +1756,7 @@ bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& rend
         if (!load_and_start(player, 15)) return false;
         player.shot(L"m15-start");
         for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
-        player.frames(attempt * 37);
+        player.frames(attempt * 49);
         strike_first(player);
         const rr::World& world = *game.mission()->world();
         std::printf("mission 15: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));

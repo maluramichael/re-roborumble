@@ -263,6 +263,7 @@ void World::tick() {
     constexpr int kFlashTicks = 35;  // adjust.ini: shooting_frames_no
     ++ticks_;
     blasts_.clear();
+    spent_.clear();
     pickups_.clear();
     for (Robot& r : robots_) {
         r.struck = false;

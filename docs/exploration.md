@@ -676,7 +676,7 @@ Umgesetzt in `engine/game/combat.cpp`. Aus der Exe gelesen. Am Orakel nachgemess
 | Laser (8) | zwei Bolzen zu `fp:10`, je 7 | 2000 | 144 Takte | drei Schritte zu 40 je Takt, 200 voraus, 60 seitlich, nach 2 und 15 Takten |
 | Zielsuchende Rakete (2) | eine Rakete zu `fp:60`, 42 | 2000 | 108 Takte | drei Schritte zu 10 je Takt, siehe unten |
 | Pulsgeschütz (9) | ein Puls zu `fp:60`, 42 je Robo | 1600 | 96 Takte | 50 je Takt, durch Robos hindurch, siehe unten |
-| Eraser (10) | drei Geschosse zu `fp:27` | 1399 | siehe unten | 300 je Schritt, Bogenflug, siehe „Alien-Boni, Eraser und Caterpillar“ |
+| Eraser (10) | drei Geschosse zu `fp:27` | 1399 | siehe unten | 30 je Schritt, Bogenflug, siehe „Alien-Boni, Eraser und Caterpillar“ |
 
 Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 
@@ -796,7 +796,13 @@ Höhe der Scheine über dem Netz der Rakete (das Netz liegt 25 über ihrem Ort):
 - Der Software-Renderer verodert die Texel, grau beleuchtet nach dem Alpha (höchstens Stufe 14 von 15). Die blaue Farbe, die die Exe setzt (`0xff0000ff`), sieht man dort nicht: das Band ist weißlich. In Aufnahmen mit 3D-Beschleunigung ist es blau (**vermutet**: `rr_dx5`/`rr_glide` nehmen die Farbe). Die Engine folgt wie überall `rr_soft`.
 - Die Engine interpoliert das Licht stufenlos statt in den 15 Stufen und ist bei einem quer liegenden Band 6 % schmaler (**angenähert**).
 
-Das Band des Erasers (15 Orte, Breite 25, Verblassen 0,86) baut die Engine noch nicht nach, sie nimmt dafür Lichter (**vereinfacht**).
+**Band und Geschoss des Erasers** (ROB-6095; aus der Exe und am Orakel gemessen, `scenarios/eraser.txt`: die Bandorte aus dem Speicher und die Dreiecke dazu liegen auf 0,3 Bildpunkte dort, wo `eraser_place` sie setzt).
+
+- Jedes der drei Geschosse zieht dasselbe Band wie die Rakete, mit 15 Orten, Breite 25 und Verblassen 0,86 (`eraser_trail_*`). `Shot::tick` (`0x488e70`) nimmt nach **jedem Schritt** einen Ort auf (`0x4a2420`), also vier je Takt, bei nahem Ziel acht; beim Ankommen keinen mehr.
+- Der Ort liegt 25 zur Seite (`eraser_trail_spread`), 10 hinter dem Geschoss (`_displacement`) und 10 darüber (`_level`). Am Anfang liegen alle 15 auf dem Geschoss selbst.
+- Höhe: Start `eraser_level` 45 unter dem Sitz der Waffe, gleichmäßig hinab auf den Boden am Ziel. Dazu ein halber Sinus: das mittlere Geschoss 100 nach oben (`eraser_vert_amplitude`), die äußeren 50 nach unten, unter 500 Entfernung beide halb.
+- Am Kopf zeichnet `0x4a1f70` den Schein und das Modell `effect/kometa05` (Maßstab `eraser_load_scale` 0,12, verodert). Am Boden leuchtet `eraser_flash_color`, weiß (`0x4a2600`); das orange `eraser_light_color` liegt nur auf den Robos.
+- Am Ziel platzt jedes Geschoss als Feuerball (`0x489e00`), bis 65 zur Seite (`rocket_explosion_displacement`).
 
 **`draw_glow` mit beliebigen Dreiecken** (ROB-5532): Direct3D und Software-Renderer zeigen auch bei überlappenden Fächern dasselbe. Einzelne Pixel weichen ab, wenn eine affine Texturkoordinate genau auf der Kante eines Texels liegt; dasselbe Dreieck weicht dann auch mit `draw` ab (an zufälligen Fächern nachgestellt). Das deckt `renderer_slack` in den Tests ab, es sind also nicht nur Vierecke sicher.
 
@@ -882,8 +888,9 @@ Klänge und Meldungen beim Aufnehmen stehen unter den Statusmeldungen.
 **Eraser** (`Head10`: `ShootRange` 1399, `ReloadTime` 150, Munition `fp:27`; Schuss `0x4a2fa0`, Flug `0x4a21a0`).
 
 - Ziel (`0x445b00`): nur Robos, die laufen oder direkt neben dem Schützen stehen (mit Weapon-Bonus jeder). Eine Sichtlinie zu Robos prüft er nicht (`0x445d70`), zu Basen dieselbe wie alle Köpfe (siehe „Zwei Sichtprüfungen“).
-- Drei Geschosse, das mittlere gerade, die äußeren in einem Bogen: seitlich von 500 auf 10 abnehmend mal Sinus, unter 500 Entfernung halb so weit. Tempo `eraser_start_speed` (300), vier Schritte je Takt, unter 500 Entfernung acht halbe.
-- Treffer werden nur an den Schrittpunkten geprüft (nächster Robo in 150). Hat ein Geschoss die Entfernung beim Abschuss überschritten, endet es ohne Prüfung. Daraus folgt, dass ein weiter Schuss vor dem Ziel enden kann; das ist **nicht** am laufenden Original nachgestellt.
+- Drei Geschosse, das mittlere gerade, die äußeren in einem Bogen: seitlich von 500 auf 10 abnehmend mal Sinus, unter 500 Entfernung halb so weit. Tempo `hs:30` aus `eraser` in `adjust.ini`, vier Schritte je Takt, also 120, unter 500 Entfernung acht halbe. `eraser_start_speed` (300) wird gleich nach dem Schuss damit überschrieben (`0x48a260`, ROB-6095).
+- Treffer werden nur an den Schrittpunkten geprüft (nächster Robo in 150). Hat ein Geschoss die Entfernung beim Abschuss überschritten, platzt es dort ohne Prüfung.
+- Die seitliche Auslenkung rechnet mit der Sinustabelle der Exe (256 Winkel, gerundet), die Höhe mit dem genauen Sinus.
 
 **Caterpillar** (`Legs3` in `reflux.ini`): Tempo 3, Drehung 1, 190 Energie, 200 Metall, Wassertiefe 1, Laufmaske `0x1938001`. Laden und Animieren wie die anderen Beine.
 

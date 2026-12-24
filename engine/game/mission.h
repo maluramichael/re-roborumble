@@ -99,7 +99,7 @@ public:
 
     // The robots and their rules; null in a mission without rules yet, which shows none.
     World* world() { return world_ ? &*world_ : nullptr; }
-    size_t ribbons() const { return ribbons_.size(); }  // behind heat guided rockets, for the tests
+    size_t ribbons() const { return ribbons_.size(); }  // behind heat guided rockets and the eraser, for the tests
 
     const Camera& camera() const { return camera_; }
     const Snow* snow() const { return snow_ ? &*snow_ : nullptr; }
@@ -329,19 +329,23 @@ private:
         int skip;                                // the newest places that are not drawn
     };
     std::vector<Trail> trails_;
-    // The ribbon behind a heat guided rocket, effect/bluetr: a ring of places, the newest at head. It too outlives its
-    // rocket.
+    // The ribbon behind a heat guided rocket or a projectile of the eraser, effect/bluetr: a ring of places, the newest
+    // at head. It too outlives its projectile.
     struct Ribbon {
-        static constexpr int kPlaces = 20;
         uint32_t shot;
-        std::array<std::array<float, 3>, kPlaces> at;
+        std::vector<std::array<float, 3>> at;
+        float width, fade;          // at the newest piece, and how much of its light a piece has of the one before
         std::array<float, 3> last;  // the place last taken up
         unsigned pushed = 0;
         int head = 0, skip = 0;  // the newest pieces that are not drawn
+        // The eraser: the steps taken up, the heights it starts from and comes down to.
+        int steps = 0;
+        float from = 0, to = 0, head_height = 0;  // and the height it is at
     };
     std::vector<Ribbon> ribbons_;
     Sprite ribbon_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
+    Animated comet_;    // the projectile of the eraser
     Animated tornado_;  // the whirlwind of a holo head
     Part big_flash_;    // effect/chaingun.msh, the muzzle flash of the chain gun with the weapon bonus
     // Per robot with the speed bonus how it stood after the last ticks, the newest first: its afterimages.

@@ -41,7 +41,9 @@ constexpr int kPropellerHit = 1000000;  // of any hit on a propeller under way (
 constexpr int kFan = 40, kFanStep = 5;  // the pulses with the weapon bonus, in 256th of a turn
 constexpr int kEraserSteps = 4;         // at a near target twice as many of half the length
 constexpr float kEraserSide = 50;       // eraser_spread
-constexpr int kSeeSkip = 8;             // can_see_ground_skip: quarter cells before the target that do not block
+constexpr float kEraserArch = 100;      // eraser_vert_amplitude
+constexpr float kRibbonSide = 25, kRibbonBehind = 10, kRibbonRise = 10;  // eraser_trail_spread, _displacement, _level
+constexpr int kSeeSkip = 8;  // can_see_ground_skip: quarter cells before the target that do not block
 constexpr int kHuman = 0;
 constexpr int kAimed = 3;                // adjust.ini: targetting_tollerancy, the head fires within this angle
 constexpr int kSettle = 10;              // after_shot_return_time
@@ -107,9 +109,25 @@ int turned(int from, int to, int steps) {
 std::array<float, 2> eraser_at(const Shot& shot, float flown) {
     const float t = flown / std::max(shot.length, 1.0f), step = std::max(std::hypot(shot.dx, shot.dy), 1.0f);
     const float ux = shot.dx / step, uy = shot.dy / step;
+    // The sine to the sides is that of the table of 256 the original turns with, the angle rounded; the height takes
+    // the exact one (eraser_place).
     const float off = static_cast<float>(shot.side) * (shot.wide + (shot.narrow - shot.wide) * t) *
-                      static_cast<float>(std::sin(t * kHalfTurn));
+                      static_cast<float>(std::sin(std::lrint(t * 128) * kHalfTurn / 128));
     return {shot.from_x + ux * flown + uy * off, shot.from_y + uy * flown - ux * off};
+}
+
+// rr_soft.exe 0x4a21a0: the middle projectile arches up by eraser_vert_amplitude, the outer ones dip by half of it, at
+// a near target (eight steps a tick) both half as much. 0x4a2420: its ribbon takes up eraser_trail_spread to the side,
+// eraser_trail_displacement behind and eraser_trail_level over it.
+EraserPlace eraser_place(const Shot& shot, float flown, float from, float to) {
+    const float t = flown / std::max(shot.length, 1.0f), step = std::max(std::hypot(shot.dx, shot.dy), 1.0f);
+    const float ax = shot.dx / step, ay = shot.dy / step;
+    const float arch = (shot.side == 0 ? kEraserArch : -kEraserArch / 2) * (shot.steps > kEraserSteps ? 0.5f : 1);
+    const std::array<float, 2> at = eraser_at(shot, flown);
+    const float up = from + (to - from) * t + arch * static_cast<float>(std::sin(t * kHalfTurn));
+    return {{at[0], at[1], up},
+            {at[0] + kRibbonSide * ay - kRibbonBehind * ax, at[1] - kRibbonSide * ax - kRibbonBehind * ay,
+             up + kRibbonRise}};
 }
 
 void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini) {
@@ -147,7 +165,6 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     const size_t boosted = infector.find("bhs:");
     infector_boosted_ = boosted == std::string::npos ? infector_.speed : std::atoi(infector.c_str() + boosted + 4);
     const auto real = [&](const char* key) { return static_cast<float>(std::atof(value(key).c_str())); };
-    eraser_speed_ = real("eraser_start_speed");
     eraser_small_ = real("eraser_small_threshold");
     eraser_wide_ = real("eraser_amplitude");
     eraser_narrow_ = real("eraser_amplitude2");
@@ -614,7 +631,9 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         const float x = r.x + kEraserSide * across, y = r.y - kEraserSide * ahead;
         const float length = std::sqrt(square(x, y, to_x, to_y));
         const bool near = length < eraser_small_;
-        const float per_unit = (near ? eraser_speed_ / 2 : eraser_speed_) / std::max(length, 1.0f);
+        // hs of "eraser" in adjust.ini a step; eraser_start_speed is overwritten with it (0x48a260).
+        const float speed = static_cast<float>(eraser_.speed);
+        const float per_unit = (near ? speed / 2 : speed) / std::max(length, 1.0f);
         const float bulge = near ? eraser_scale_ : 1;
         for (const int side : {1, -1, 0}) {
             Shot shot{r.player,
@@ -831,7 +850,12 @@ void World::fly() {
         for (int i = 0; i < shot.steps && shot.left >= 0; ++i) {
             shot.left -= step;
             if (shot.weapon == kEraser) {
-                if (shot.left < 0) break;  // past the target it ends without another look for a hit
+                // Past the target it comes down and bursts there, without another look for a hit (0x4a21a0).
+                if (shot.left < 0) {
+                    blasts_.push_back({shot.x, shot.y, Blast::kNobody, false, false, false, false, false, false, true});
+                    break;
+                }
+                shot.flown = shot.length - shot.left;
                 const std::array<float, 2> to = eraser_at(shot, shot.length - shot.left);
                 shot.x = to[0];
                 shot.y = to[1];
@@ -886,6 +910,8 @@ void World::fly() {
             blasts_.push_back({shot.x, shot.y, shot.from, false});
         ++shot.age;
     }
+    for (const Shot& shot : shots_)
+        if (shot.left < 0 && shot.weapon == kEraser) spent_.push_back(shot);
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.left < 0; }), shots_.end());
     std::move(parts.begin(), parts.end(), std::back_inserter(shots_));
 }

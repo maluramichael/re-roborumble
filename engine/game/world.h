@@ -188,6 +188,7 @@ struct Shot {
     // how much at the start and at the target.
     float from_x = 0, from_y = 0, length = 0, wide = 0, narrow = 0;
     int side = 0;
+    float flown = 0;  // and how far it has come: kept when it ends, unlike left
     // A beam of the laser with the weapon bonus: it stays at (x, y) and burns there.
     bool beam = false;
     // A grenade of the oiler: how far below the level ground it is, what it falls in a tick and, once it lies, the
@@ -204,6 +205,13 @@ struct Shot {
 // Where a projectile of the eraser is after flying `flown` world units.
 std::array<float, 2> eraser_at(const Shot& shot, float flown);
 
+// The same with its height, for the picture: it starts `from` high, comes down to `to` and arches on the way. And the
+// place its ribbon takes up there.
+struct EraserPlace {
+    std::array<float, 3> projectile, ribbon;
+};
+EraserPlace eraser_place(const Shot& shot, float flown, float from, float to);
+
 // What a tick has to show and nothing else keeps: a rocket that burst, a shot that hit, a base that was hit or a robot
 // that was destroyed.
 struct Blast {
@@ -211,11 +219,12 @@ struct Blast {
     float x, y;
     size_t robot;  // the destroyed one, the one hit, or the one that fired the shot; kNobody: a base hit without one
     bool death;
-    bool hit = false;    // a bolt, pulse or projectile of the eraser on a robot; a rocket bursts where it ends
-    bool ill = false;    // a projectile of the infector made it ill
-    bool base = false;   // on a main base: at the height of the shot, without one on the ground
-    bool field = false;  // the beam of a force field on a base: only now and then a fire ball, about the base
-    bool nuke = false;   // the head of a nuke went off: fire balls all around
+    bool hit = false;     // a bolt, pulse or projectile of the eraser on a robot; a rocket bursts where it ends
+    bool ill = false;     // a projectile of the infector made it ill
+    bool base = false;    // on a main base: at the height of the shot, without one on the ground
+    bool field = false;   // the beam of a force field on a base: only now and then a fire ball, about the base
+    bool nuke = false;    // the head of a nuke went off: fire balls all around
+    bool ground = false;  // where a projectile of the eraser came down, its fire ball a little to the side
 };
 
 // One of the four bombs a nuke with the weapon bonus throws (rr_soft.exe 0x49cd84, 0x49ce90). Where it comes down it
@@ -393,6 +402,7 @@ public:
     int full_energy(int player = 0) const { return bases_.at(player).full; }
     const std::vector<Shot>& shots() const { return shots_; }
     const std::vector<Blast>& blasts() const { return blasts_; }     // of the last tick
+    const std::vector<Shot>& spent() const { return spent_; }        // the eraser's that ended in the last tick
     const std::vector<Pickup>& pickups() const { return pickups_; }  // of the last tick
     const std::vector<Soul>& souls() const { return souls_; }
     const std::vector<Puddle>& puddles() const { return puddles_; }
@@ -595,9 +605,9 @@ private:
     Ammo chain_, rocket_, laser_, homing_, pulse_, eraser_, holo_, infector_, alien_rocket_;
     float alien_side_ = 0, alien_ahead_ = 0, alien_reach_ = 0;  // adjust.ini: alien_rocket_spread, alien_laser_*
     int alien_fan_ = 0, alien_fan_step_ = 1, alien_delay_ = 0;
-    int infector_boosted_ = 0;                   // the speed of an infector with the weapon bonus
-    float swing_ = 0;                            // guided_rocket_amplitude
-    float eraser_speed_ = 0, eraser_small_ = 0;  // adjust.ini: eraser_start_speed, eraser_small_threshold
+    int infector_boosted_ = 0;  // the speed of an infector with the weapon bonus
+    float swing_ = 0;           // guided_rocket_amplitude
+    float eraser_small_ = 0;    // adjust.ini: eraser_small_threshold
     float eraser_wide_ = 0, eraser_narrow_ = 0, eraser_scale_ = 1;
     int beam_ticks_ = 0, beam_every_ = 1;   // long_laser_duration, long_laser_hurt_every
     int damage_ = 100;                      // percent of the firepower that is taken off
@@ -624,6 +634,7 @@ private:
     std::vector<Shot> shots_;
     uint32_t shot_ids_ = 0;
     std::vector<Blast> blasts_;
+    std::vector<Shot> spent_;
     std::vector<Pickup> pickups_;
     std::vector<Soul> souls_;
     int losses_ = 0;
