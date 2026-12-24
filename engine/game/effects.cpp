@@ -341,7 +341,7 @@ void Mission::advance_effects() {
         take_places(shot);
         if (shot.delay == 0 && shot.weapon == kInfector) {
             flying.push_back(shot.id);
-            const std::vector<std::array<float, 3>> balls = orbs(shot);
+            const std::vector<std::array<float, 3>> balls = orbs(robots, shot);
             for (int k = 0; k < static_cast<int>(balls.size()); ++k) {
                 auto trail = std::find_if(trails_.begin(), trails_.end(),
                                           [&](const Trail& t) { return t.shot == shot.id && t.orb == k; });
@@ -532,15 +532,15 @@ void Mission::advance_effects() {
     }
 }
 
-float Mission::seat_at(const Shot& shot, float x, float y) const {
-    const std::vector<Robot>& robots = world_->robots();
+float Mission::seat_at(const std::vector<Robot>& robots, const Shot& shot, float x, float y) const {
     const Robot& aimed = robots[shot.chased >= 0 ? static_cast<size_t>(shot.chased) : shot.from];
     return stand(x, y) + pose(aimed).second - stand(aimed);
 }
 
-std::vector<std::array<float, 3>> Mission::orbs(const Shot& shot) const {
-    const Robot& from = world_->robots()[shot.from];
-    const float start = pose(from).second - stand(from), to = seat_at(shot, shot.x, shot.y) - stand(shot.x, shot.y);
+std::vector<std::array<float, 3>> Mission::orbs(const std::vector<Robot>& robots, const Shot& shot) const {
+    const Robot& from = robots[shot.from];
+    const float start = pose(from).second - stand(from),
+                to = seat_at(robots, shot, shot.x, shot.y) - stand(shot.x, shot.y);
     const float length = std::max(shot.length, 1.0f);
     const float done = std::min(std::max((length / kOrbSink - shot.left) * kOrbSink / length, 0.0f), 1.0f);
     const float height = stand(shot.x, shot.y) + start + (to - start) * done + kOrbUp;
@@ -607,13 +607,14 @@ std::vector<Lamp> Mission::lamps() const {
         // Blue at both ends of a beam, one pair for each of the two (0x4909a0).
         if (shot.beam) {
             const Robot& r = world_->robots()[shot.from];
-            for (const std::array<float, 3> at : {std::array<float, 3>{r.x, r.y, stand(r)},
-                                                  std::array<float, 3>{shot.x, shot.y, seat_at(shot, shot.x, shot.y)}})
+            for (const std::array<float, 3> at :
+                 {std::array<float, 3>{r.x, r.y, stand(r)},
+                  std::array<float, 3>{shot.x, shot.y, seat_at(world_->robots(), shot, shot.x, shot.y)}})
                 out.push_back({at[0], at[1], at[2] + kBeamLightUp, 0, 0, 255, kBeamRange2, kBeamInner2});
             continue;
         }
         if (shot.delay == 0 && shot.weapon == kInfector)
-            out.push_back({shot.x, shot.y, orbs(shot)[0][2], 255, 180, 0, kOrbRange2, kOrbInner2});
+            out.push_back({shot.x, shot.y, orbs(world_->robots(), shot)[0][2], 255, 180, 0, kOrbRange2, kOrbInner2});
         if (shot.walls || shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler || shot.weapon == kInfector)
             continue;
         const float z = pose(world_->robots()[shot.from]).second + kRocketLevel;
@@ -1015,7 +1016,7 @@ void Mission::draw_effects(const View& view) {
             const float side = kBeamSide * shot.side;
             const std::array<float, 3> from{r.x + kBeamAhead * ax - side * ay, r.y + kBeamAhead * ay + side * ax,
                                             pose(r).second + weapons_.at(r.weapon).model.top[0] - kBeamUnder},
-                target{shot.x, shot.y, seat_at(shot, shot.x, shot.y)};
+                target{shot.x, shot.y, seat_at(robots, shot, shot.x, shot.y)};
             std::array<float, 3> to{};
             for (int k = 0; k < 3; ++k) to[k] = from[k] + (target[k] - from[k]) * grown;
             if (grown >= 1) {
@@ -1071,7 +1072,7 @@ void Mission::draw_effects(const View& view) {
         if (shot.weapon == kInfector) {
             const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy));
             const float ax = shot.dx / way, ay = shot.dy / way;
-            for (const std::array<float, 3>& at : orbs(shot)) {
+            for (const std::array<float, 3>& at : orbs(robots, shot)) {
                 put(bullet_, 0, at[0], at[1], at[2], std::atan2(ay, ax) + 128 * kTurn, 0x808080, false, camera_, view);
                 board(glow_, 0, {at[0] + kOrbAhead * ax, at[1] + kOrbAhead * ay, at[2]}, kOrbSize * kReach,
                       ored(kOrbAlpha));
