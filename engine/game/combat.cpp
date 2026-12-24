@@ -1167,7 +1167,7 @@ void World::blow_up(int owner, float x, float y, size_t by) {
     }
     for (size_t i = 0; i < robots_.size(); ++i)
         if (!robots_[i].dead && robots_[i].player != owner && within(robots_[i].x, robots_[i].y))
-            hurt(static_cast<int>(i), kNukeDamage, by, true);
+            hurt(static_cast<int>(i), kNukeDamage, static_cast<size_t>(-1), true);  // 0x49c858: attacker 0
 }
 
 // rr_soft.exe 0x49dbf0: four rings leave the head one after the other. Their light is disturb_color, or

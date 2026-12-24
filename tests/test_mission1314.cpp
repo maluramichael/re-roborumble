@@ -110,6 +110,8 @@ RE_TEST_DATA(a_nuke_goes_off_after_its_fuse_and_takes_what_is_near) {
     check(lit >= 0 && gone - lit == 90, std::to_string(lit) + " to " + std::to_string(gone));
     check(world.robots()[near].dead && !world.robots()[far].dead, "within 1000");
     check(!world.robots()[friendly].dead, "its own are spared");
+    // 0x49c858 passes no attacker: what a nuke destroys counts for nobody's kills.
+    check(world.robots()[bomb].kills == 0, "no kill for the bearer");
     // nuke_base_damage 300, of which base_damage percent count.
     check(world.base(1).energy == energy - 210, std::to_string(energy - world.base(1).energy));
 }
