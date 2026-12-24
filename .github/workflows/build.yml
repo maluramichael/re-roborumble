@@ -18,7 +18,7 @@ jobs:
   # The check and the shipped build do not need each other: two runners, and one run shows the errors of both.
   windows:
     concurrency:
-      group: build-windows-${{ github.ref }}
+      group: build-windows-${{ matrix.part }}-${{ github.ref }}
       cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
     name: windows (${{ matrix.part }})
     strategy:
