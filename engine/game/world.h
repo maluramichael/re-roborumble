@@ -218,6 +218,15 @@ struct Blast {
     bool nuke = false;   // the head of a nuke went off: fire balls all around
 };
 
+// One of the four bombs a nuke with the weapon bonus throws (rr_soft.exe 0x49cd84, 0x49ce90). Where it comes down it
+// goes off like the head itself.
+struct Bomb {
+    int owner;
+    size_t robot;  // that bore the nuke
+    float x, y, z, vx, vy, vz;
+    int wait;  // ticks until it leaves
+};
+
 // A robot on an alien bonus, taking it. The intelligence bonus stays where it lies and is taken again every tick.
 struct Pickup {
     size_t robot;
@@ -390,6 +399,7 @@ public:
     const std::vector<Wave>& waves() const { return waves_; }
     // What is left of a wave, 1 as it starts and 0 at its end (the alpha of rr_soft.exe 0x49e870).
     float left_of(const Wave& wave) const { return std::max(0.0f, (wave.end - wave.scale) / (wave.end - wave_start_)); }
+    const std::vector<Bomb>& bombs() const { return bombs_; }
     const std::vector<Car>& cars() const { return cars_; }
     float car_speed() const { return car_speed_; }  // in pieces of track a tick
     const std::vector<Field>& fields() const { return fields_; }
@@ -460,6 +470,9 @@ private:
     void split(Shot& shot, float x, float y, std::vector<Shot>& parts);
     void fly();
     void detonate(int robot);
+    void blow_up(int owner, float x, float y, size_t by);
+    void drop_bombs();
+    std::vector<Bomb> bombs_;
     void disturb(int robot);
     void jam(const Wave& ring);
     // engine/game/taran.cpp

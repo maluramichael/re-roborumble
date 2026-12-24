@@ -310,3 +310,61 @@ RE_TEST_DATA(a_propeller_climbs_high_before_it_moves_off) {
     run(world, 100);
     check(!r().dead && r().hover == 55, "down at " + std::to_string(r().hover));
 }
+
+// The cars take their light from six sides (Taran::draw). ROBORUMBLE_SHOTS saves the picture.
+RE_TEST_DATA(the_rail_cars_look_alike_in_both_renderers) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::Window window(L"test", 640, 480);
+    const auto soft = rr::make_soft_renderer(nullptr);
+    const auto d3d9 = rr::test::other_renderer(window.handle());
+    if (!d3d9) {
+        check(false, "Direct3D 9 device");
+        return;
+    }
+    std::vector<rr::Image> pictures;
+    for (rr::Renderer* renderer : {soft.get(), d3d9.get()}) {
+        rr::Mission mission(paks, 0, 13, *renderer);
+        for (int i = 0; i < 1500 && mission.flying(); ++i) mission.frame({});
+        rr::Camera camera = mission.camera();
+        camera.x = mission.world()->cars().front().x;
+        camera.y = mission.world()->cars().front().y - 200;
+        mission.look(camera);
+        rr::Image picture;
+        check(renderer->begin_frame(1280, 960, 0xFF000000u), "a frame");
+        mission.draw(0, 0, 2);
+        renderer->end_frame(&picture);
+        pictures.push_back(picture);
+    }
+    size_t differ = 0;
+    for (size_t i = 0; i < pictures[0].pixels.size(); ++i) differ += pictures[0].pixels[i] != pictures[1].pixels[i];
+    check(differ <= rr::test::renderer_slack(pictures[0].pixels.size()),
+          "both renderers: " + std::to_string(differ) + " pixels differ");
+    if (const char* folder = std::getenv("ROBORUMBLE_SHOTS"))
+        check(rr::write_png(rr::test::widen(folder) + L"/cars13.png", pictures[0]), "picture written");
+}
+
+// Mission 15 offers the nuke and has weapon bonuses lying about: with one it throws four bombs that go off like itself.
+RE_TEST_DATA(a_nuke_with_the_weapon_bonus_throws_four_bombs) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::World world(paks, 0, 15);
+    rr::Tile bonus{0, 0};
+    for (int y = 0; y < world.grid().height; ++y)
+        for (int x = 0; x < world.grid().width; ++x)
+            if ((world.grid().at({x, y}) & rr::kBonusMask) >> rr::kBonusShift == rr::kWeaponBonus) bonus = {x, y};
+    check(bonus.x > 0, "a weapon bonus to take");
+    const size_t bomb = world.place(kHuman, rr::kNukeHead, kLegs2B, bonus);
+    run(world, 2);  // picked up
+    // An enemy that fires nothing beside it sets it off.
+    world.place(kComputer, rr::kForceField, kLegs2B, {bonus.x + 1, bonus.y});
+    for (int i = 0; i < 600 && world.bombs().empty(); ++i) world.tick();
+    check(world.bombs().size() == 4, std::to_string(world.bombs().size()) + " bombs");
+    const float x = world.robots()[bomb].x, y = world.robots()[bomb].y;
+    float furthest = 0;
+    int ticks = 0;
+    for (; !world.bombs().empty() && ticks < 200; ++ticks) {
+        for (const rr::Bomb& b : world.bombs()) furthest = std::max(furthest, std::hypot(b.x - x, b.y - y));
+        world.tick();
+    }
+    check(world.bombs().empty() && ticks > 80 && ticks <= 121, "all down after " + std::to_string(ticks));
+    check(furthest > 1100 && furthest < 1250, std::to_string(furthest) + " out");
+}

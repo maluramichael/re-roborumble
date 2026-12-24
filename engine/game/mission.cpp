@@ -30,11 +30,11 @@ float heading_of(float angle) {
     return static_cast<float>(static_cast<int>(std::nearbyint(angle)) & 255);
 }
 
-// The light of the build screen falls from one side: each corner by its normal, the faces about it summed and 15 long
-// as the original keeps them. What it adds to the light the corner has reaches white from 15 on. The sides it comes
-// from are measured on pictures of the original. ponytail: the smoothing groups of the faces are ignored, corners on
-// one spot share their light.
-void shade(std::vector<Scene::Point>& points) {
+// The light of a model from six sides (rr_soft.exe 0x425870), in 15 steps each: a corner takes of each axis the light
+// of the side its normal looks to, as far as it does, and adds that to the light it has; 15 steps are white. The build
+// screen lights from three sides, measured on pictures of the original. ponytail: the smoothing groups of the faces are
+// ignored, corners on one spot share their light.
+void shade(std::vector<Scene::Point>& points, const Sides& sides) {
     std::map<std::array<float, 3>, std::array<float, 3>> sums;
     for (size_t t = 0; t + 2 < points.size(); t += 3) {
         const Scene::Point &a = points[t], &b = points[t + 1], &c = points[t + 2];
@@ -50,12 +50,16 @@ void shade(std::vector<Scene::Point>& points) {
     for (Scene::Point& p : points) {
         const std::array<float, 3> n = sums[{p.x, p.y, p.z}];
         const float length = std::hypot(n[0], n[1], n[2]);
-        int towards = 0;
-        if (length > 0)
-            for (const float side : {-n[0], -n[1], n[2]}) towards += std::max(0, static_cast<int>(15 * side / length));
-        const uint32_t added = towards < 15 ? 17u * towards : 255u;
         uint32_t light = 0;
-        for (int shift = 0; shift < 24; shift += 8) light |= std::min(255u, (p.light >> shift & 255) + added) << shift;
+        for (int shift = 0; shift < 24; shift += 8) {
+            int steps = 0;
+            for (int axis = 0; length > 0 && axis < 3; ++axis) {
+                const uint32_t side = sides[2 * axis + (n[axis] < 0)];
+                steps += static_cast<int>(static_cast<float>(side >> (shift + 4) & 15) * std::fabs(n[axis]) / length);
+            }
+            const uint32_t added = 17u * static_cast<uint32_t>(std::min(steps, 15));
+            light |= std::min(255u, (p.light >> shift & 255) + added) << shift;
+        }
         p.light = light;
     }
 }
@@ -296,6 +300,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         sync_bases();
         light_mult_ = value(v, "robot_static_light_mult");
         ambient_ = value(v, "robot_ambient");
+        car_light_ = {value(v, "taran_light_radius"), value(v, "taran_static_light_mult"),
+                      static_cast<uint32_t>(value(v, "taran_ambient"))};
         flame_ = load_animated(paks, "effect/jetflame", "effect/jetflame.msa", 1.0f, 15);
         // Heights of the original count downwards.
         flame_level_ = value(v, "jetpack_flame_level");
@@ -436,7 +442,8 @@ void Mission::cut_map() {
 }
 
 void Mission::put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
-                  const Camera& camera, const View& view, bool shaded, std::vector<Scene::Batch>* skin, float size) {
+                  const Camera& camera, const View& view, const Sides* sides, std::vector<Scene::Batch>* skin,
+                  float size) {
     const float c = std::cos(turn), s = std::sin(turn);
     const auto& skins = model.frames[frame % model.frames.size()];
     const float lowest = model.lowest[frame % model.frames.size()];
@@ -453,7 +460,7 @@ void Mission::put(Animated& model, int frame, float x, float y, float z, float t
             p.z = z + (p.z + lowest) * size - lowest;
             p.light = light;
         }
-        if (shaded) shade(batch.points);
+        if (sides) shade(batch.points, *sides);
         if (skin) cull(batch.points, {eye[0] - x, eye[1] - y, eye[2] - z});
         if (!glow) light_up(batch.points, lamps_, {x, y, z});
         draw_batch(batch, camera, view, glow, renderer_);
@@ -555,7 +562,23 @@ void Mission::draw_cars(const World& world, const View& view) {
     for (const Car& car : world.cars()) {
         const float turn = car.heading * kTurn, c = std::cos(turn), s = std::sin(turn);
         const float x = car.x + c * kAside - s * kAlong, y = car.y + s * kAside + c * kAlong;
-        put(car_.model, 0, x, y, 30, turn, light_at(x, y, light_mult_, ambient_), false, camera_, view);
+        // Its light (Taran::draw 0x4ee2f0): the ground's taran_light_radius to its four sides times
+        // taran_static_light_mult, from below their mean, from above nothing, and no channel under taran_ambient.
+        const float reach = car_light_.radius;
+        Sides sides{};
+        const std::array<std::array<float, 2>, 4> spots{{{reach, 0}, {-reach, 0}, {0, reach}, {0, -reach}}};
+        for (size_t i = 0; i < spots.size(); ++i)
+            sides[i] = light_at(car.x + spots[i][0], car.y + spots[i][1], car_light_.mult, 0);
+        for (int shift = 0; shift < 24; shift += 8) {
+            uint32_t sum = 0;
+            for (int i = 0; i < 4; ++i) sum += sides[i] >> shift & 255;
+            sides[5] |= sum / 4 << shift;
+        }
+        for (uint32_t& side : sides)
+            for (int shift = 0; shift < 24; shift += 8)
+                if ((side >> shift & 255) < car_light_.least)
+                    side = (side & ~(255u << shift)) | car_light_.least << shift;
+        put(car_.model, 0, x, y, 30, turn, 0, false, camera_, view, &sides);
     }
 }
 

@@ -345,8 +345,8 @@ void Mission::advance_effects() {
     for (const Blast& blast : world.blasts()) {
         if (blast.nuke) {
             // Its own noise: seed_ stays as it was, so that nothing else in the picture moves.
-            const float z = stand(robots[blast.robot]) + kNukeBurstLift + kBurstHeight;
-            uint32_t n = static_cast<uint32_t>(world.ticks() * 977 + blast.robot * 31);
+            const float z = stand(blast.x, blast.y) + kNukeBurstLift + kBurstHeight;
+            uint32_t n = static_cast<uint32_t>(world.ticks() * 977 + static_cast<int>(blast.x));
             for (int i = 0; i < kNukeBursts; ++i) {
                 const float turn = static_cast<float>(noise(n++) % 256) * kTurn;
                 const float reach = static_cast<float>(noise(n++) % kNukeBurstRange);
@@ -1014,6 +1014,19 @@ void Mission::draw_effects(const View& view) {
     for (const Spot& burst : bursts_)
         if (burst.age >= 0)
             board(fire_, burst.age / kBurstFrameTicks, {burst.x, burst.y, burst.z}, kBurstHalf, 0xFFFFFF);
+    // The bombs of a nuke: a white ball (nuke_rain_ball_color, _alpha) with an orange tail (nuke_rain_trail_color),
+    // nuke_rain_start_scale 70, each place back nuke_rain_scale_mult 0.9 of it. ponytail: glows of the engine, the
+    // original draws its own ball and ribbon (0x49d0e0).
+    for (const Bomb& bomb : world_->bombs()) {
+        if (bomb.wait > 0) continue;
+        float x = bomb.x, y = bomb.y, z = bomb.z, vz = bomb.vz, half = 70;
+        board(shines_[0], 0, {x, y, z}, half, ored(128));
+        for (int i = 0; i < 12 && z >= 0; ++i) {
+            vz += 1, x -= bomb.vx, y -= bomb.vy, z -= vz;
+            half *= 0.9f;
+            board(shines_[0], 0, {x, y, z}, half, 0xFF4000);
+        }
+    }
     if (snow_)
         for (const Flake& flake : snow_->flakes()) {
             // Turned in the plane of the picture (rr_dx5.exe 0x4f4da0).

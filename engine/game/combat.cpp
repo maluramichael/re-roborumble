@@ -31,8 +31,12 @@ constexpr int kNukeBaseDamage = 300, kNukeDamage = 10000;
 // initial_malfunction_timeout. A head without the weapon bonus reaches that far (0x446e90).
 constexpr int kRings = 4, kRingDelay = 10, kRingBaseDamage = 5, kDazed = 60;
 constexpr float kRingSlower = 0.9f, kRingEnd = 40, kRingRange = 600, kRingLevel = 50;
-constexpr int kMineBaseHit = 3;         // what a shot at a base with a mine takes off it (0x41e23c)
-constexpr int kMineBlast = 10000000;    // of the mine on a robot (0x439f80)
+constexpr int kMineBaseHit = 3;       // what a shot at a base with a mine takes off it (0x41e23c)
+constexpr int kMineBlast = 10000000;  // of the mine on a robot (0x439f80)
+// The bombs of a nuke with the weapon bonus: nuke_rain_horizontal_speed, -nuke_rain_vertical_speed_start, which
+// nuke_vertical_acceleration takes from 1 a tick, and nuke_rain_delay.
+constexpr float kBombSpeed = 15, kBombRise = 40;
+constexpr int kBombWait = 40;
 constexpr int kPropellerHit = 1000000;  // of any hit on a propeller under way (0x43faf0)
 constexpr int kFan = 40, kFanStep = 5;  // the pulses with the weapon bonus, in 256th of a turn
 constexpr int kEraserSteps = 4;         // at a near target twice as many of half the length
@@ -1089,15 +1093,46 @@ float World::wave_end(int owner) const {
 // rr_soft.exe 0x49c3c0: at once every base of another player within nuke_range takes nuke_base_damage and every robot
 // of another player within it is destroyed, with the bearer. Own robots are spared. It hurts as a mine does (slot 0x20,
 // 0x49c86b): a folded cube is not safe from it.
-// ponytail: not the 150 craters it leaves, nor the four falling bombs of the weapon bonus, which no mission so far
-// gives the bearer of a nuke.
+// With the weapon bonus it throws four bombs besides (nuke_rain_*), a quarter turn apart.
 void World::detonate(int robot) {
     Robot& r = robots_[robot];
     const float x = r.x, y = r.y;
     const int owner = r.player;
     r.shot_at = ticks_;
     ++fired_[owner];
-    blasts_.push_back({x, y, static_cast<size_t>(robot), false, false, false, false, false, true});
+    if (r.has(kWeaponBonus)) {
+        const int way = draw(256);
+        for (int i = 0; i < 4; ++i) {
+            const float angle = static_cast<float>((way + 64 * i) & 255) * static_cast<float>(kHalfTurn / 128);
+            bombs_.push_back({owner, static_cast<size_t>(robot), x, y, std::max(10 - depth(x, y), 10.0f),
+                              kBombSpeed * std::cos(angle), kBombSpeed * std::sin(angle), kBombRise, draw(kBombWait)});
+        }
+    }
+    blow_up(owner, x, y, static_cast<size_t>(robot));
+    hurt(robot, kNukeDamage, static_cast<size_t>(-1), true);
+}
+
+void World::drop_bombs() {
+    std::vector<Bomb> down;
+    for (Bomb& bomb : bombs_) {
+        if (bomb.wait > 0) {
+            --bomb.wait;
+            continue;
+        }
+        bomb.x += bomb.vx, bomb.y += bomb.vy, bomb.z += bomb.vz;
+        bomb.vz -= 1;
+        if (bomb.z <= 0) {
+            down.push_back(bomb);
+            bomb.wait = -1;  // gone
+        }
+    }
+    bombs_.erase(std::remove_if(bombs_.begin(), bombs_.end(), [](const Bomb& b) { return b.wait < 0; }), bombs_.end());
+    for (const Bomb& bomb : down) blow_up(bomb.owner, bomb.x, bomb.y, bomb.robot);
+}
+
+// Nuke::explode (0x49c3c0).
+void World::blow_up(int owner, float x, float y, size_t by) {
+    blasts_.push_back({x, y, by, false, false, false, false, false, true});
     waves_.push_back({owner, x, y, kNukeGrows, false, kNukeLevel, wave_start_, kNukeEnd, Wave::kNuke, 0x40FFFF});
     const auto within = [&](float to_x, float to_y) { return square(x, y, to_x, to_y) < kNukeRange * kNukeRange; };
     for (int i = 0; i < kPlayers; ++i) {
@@ -1106,8 +1141,7 @@ void World::detonate(int robot) {
     }
     for (size_t i = 0; i < robots_.size(); ++i)
         if (!robots_[i].dead && robots_[i].player != owner && within(robots_[i].x, robots_[i].y))
-            hurt(static_cast<int>(i), kNukeDamage, static_cast<size_t>(robot), true);
-    hurt(robot, kNukeDamage, static_cast<size_t>(-1), true);
+            hurt(static_cast<int>(i), kNukeDamage, by, true);
 }
 
 // rr_soft.exe 0x49dbf0: four rings leave the head one after the other. Their light is disturb_color, or

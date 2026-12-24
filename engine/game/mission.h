@@ -55,6 +55,10 @@ inline View game_view(float x, float y, float scale) {
     return {637, 477, x + 0.5f * scale, y + 0.5f * scale, scale, 596.25f / 637, true};
 }
 
+// The light from the sides +x, -x, +y, -y, above and below, each a colour.
+using Sides = std::array<uint32_t, 6>;
+constexpr Sides kBuildLight{0, 0xFFFFFF, 0, 0xFFFFFF, 0xFFFFFF, 0};
+
 // The screen box of a robot: what a click has to hit and where its brackets are drawn.
 struct Box {
     int x1, y1, x2, y2;
@@ -225,8 +229,8 @@ private:
     std::pair<int, float> pose(const Robot& robot) const;
     // One frame of the model, turned about its origin and put at (x, y, z).
     void put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
-             const Camera& camera, const View& view, bool shaded = false, std::vector<Scene::Batch>* skin = nullptr,
-             float size = 1);
+             const Camera& camera, const View& view, const Sides* sides = nullptr,
+             std::vector<Scene::Batch>* skin = nullptr, float size = 1);
     // The light of the ground at a point with what flashes there, scaled and raised.
     uint32_t light_at(float x, float y, float mult, float add, const std::vector<Flash>& flashes = {}) const;
     void draw_robots(const World& world, const View& view);
@@ -357,7 +361,11 @@ private:
     Animated beam_;
     float beam_stretch_ = 0, beam_shift_ = 0;
     std::array<float, 3> beam_levels_{};
-    Part car_;                  // effect/taran.msh
+    Part car_;  // effect/taran.msh
+    struct {
+        float radius = 0, mult = 0;
+        uint32_t least = 0;
+    } car_light_;               // adjust.ini: taran_light_radius, taran_static_light_mult, taran_ambient
     std::optional<Snow> snow_;  // of Red Star 14
     Sprite flake_;              // effect/snow, four pictures
     struct {

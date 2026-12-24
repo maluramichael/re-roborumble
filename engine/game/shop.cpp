@@ -393,13 +393,14 @@ void Mission::draw_shop(float x, float y, float scale) {
         const int frame = animation(legs);
         const float top = legs.model.top[frame % legs.model.top.size()] + weapon.pivot_z + legs.pivot_z;
         renderer_.clear_depth();
-        put(legs.model, frame, stand.x, stand.y, -down, turn, kShopLight, false, camera, view, true);
-        put(weapon.model, animation(weapon), stand.x, stand.y, top - down, turn, kShopLight, false, camera, view, true);
+        put(legs.model, frame, stand.x, stand.y, -down, turn, kShopLight, false, camera, view, &kBuildLight);
+        put(weapon.model, animation(weapon), stand.x, stand.y, top - down, turn, kShopLight, false, camera, view,
+            &kBuildLight);
     };
     const auto part = [&](Part& shown, const Slot& slot) {
         renderer_.clear_depth();
         put(shown.model, animation(shown), slot.x, slot.y, -slot.z, turn, kShopLight, false, camera_of(slot),
-            view_of(slot, x, y, scale), true);
+            view_of(slot, x, y, scale), &kBuildLight);
     };
     for (int i = 0; i < 8; ++i) {
         if (world.offers_weapon(i)) part(weapons_.at(i), kWeapons[i]);
@@ -572,9 +573,9 @@ void Mission::draw_hud(float x, float y, float scale) {
     const Camera camera{kPendingView, kPending.pitch, 0, 0, kPending.distance};
     const float turn = kPendingHeading * kTurn;
     renderer_.clear_depth();
-    put(legs.model, 0, 0, 0, -kPending.z, turn, kShopLight, false, camera, view, true);
+    put(legs.model, 0, 0, 0, -kPending.z, turn, kShopLight, false, camera, view, &kBuildLight);
     put(weapon.model, 0, 0, 0, legs.model.top[0] + weapon.pivot_z + legs.pivot_z - kPending.z, turn, kShopLight, false,
-        camera, view, true);
+        camera, view, &kBuildLight);
     write(small_, x, y, scale, 80, 447, std::to_string(queue.size()), 0xFFFF00, false);
 }
 

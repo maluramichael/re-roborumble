@@ -290,6 +290,7 @@ void World::tick() {
     move_gates();
     fling();
     fly();
+    drop_bombs();
     burn_fields();
     tick_bases();
     surge();
