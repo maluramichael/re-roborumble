@@ -174,16 +174,20 @@ RE_TEST_DATA(upgrade_regeneration_heals_a_base_left_alone) {
 // rr_soft.exe 0x41e194 compares the mission, counted from 0, with 13.
 RE_TEST_DATA(the_computer_base_of_mission_14_regenerates) {
     const rr::PakSet paks = game_paks(game_dir);
-    rr::World world(paks, 0, 14);
-    const rr::Tile at = world.base(1).at;
-    const size_t own = world.place(0, 0, 0, {at.x - 3, at.y}, rr::kShieldBooster);
-    world.move(own, at);
-    for (int t = 0; t < 3000 && world.base(1).energy == 1200; ++t) world.tick();
-    const int hurt = world.base(1).energy;
-    check(hurt < 1200 && world.base(1).stages == 3, "hit");
-    world.move(own, {at.x - 12, at.y});
-    run(world, 4000);
-    check(world.base(1).energy > hurt, std::to_string(hurt) + " then " + std::to_string(world.base(1).energy));
+    for (const int mission : {13, 14}) {
+        rr::World world(paks, 0, mission);
+        const rr::Tile at = world.base(1).at;
+        const size_t own = world.place(0, 0, 0, {at.x - 3, at.y}, rr::kShieldBooster);
+        world.move(own, at);
+        for (int t = 0; t < 3000 && world.base(1).energy == 1200; ++t) world.tick();
+        const int hurt = world.base(1).energy;
+        check(hurt < 1200 && world.base(1).stages == 3, "hit in mission " + std::to_string(mission));
+        world.move(own, {at.x - 12, at.y});
+        run(world, 4000);
+        check(mission == 14 ? world.base(1).energy > hurt : world.base(1).energy == hurt,
+              "mission " + std::to_string(mission) + ": " + std::to_string(hurt) + " then " +
+                  std::to_string(world.base(1).energy));
+    }
 }
 
 RE_TEST_DATA(upgrade_stronger_explosion_hits_three_tenths_harder) {
