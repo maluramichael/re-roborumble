@@ -22,7 +22,13 @@ constexpr int kKill = 10000000;                                     // of a thro
 constexpr float kLobTicks = 0.05f, kLobShortest = 15, kLobSpeed = 20, kLobShare = 0.8f, kFall = 3;
 constexpr float kBounce = 0.25f, kLies = 10, kPassed = 100;
 constexpr int kOilHit = 50, kStrongOilHit = 250;  // of a grenade on a robot it passes
-constexpr int kHovercraft = 13;                   // legs that float over water
+// The nitrogrenade (0x446020, 0x493454, 0x4936d0): from two barrels in turn, ahead of the robot and to the side, at
+// the target and as far to that side of it; its speed is off by up to a tenth.
+constexpr float kNitroAhead = 100, kNitroSide = 80, kNitroAim = 40, kNitroBounce = 0.35f;
+constexpr int kNitroHit = 50;  // on a robot it passes or a base
+// What a burst changes of a frozen cell and the thaw gives back: taken, the water of every depth, pit, static
+// (0x495030).
+constexpr uint32_t kMelts = 0x1a38001;
 // A beam of a force field has its full power below kFieldFull and then less, by the distance (0x4a39a0).
 constexpr float kFieldFull = 400;
 constexpr double kFieldFade = 320;
@@ -66,6 +72,10 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
     oil_ticks_ = static_cast<int>(value("oil_timeout"));
     oil_range_ = static_cast<int>(value("oil_range"));
     oil_fuse_ = static_cast<int>(value("oil_grenade_timeout"));
+    freeze_ticks_ = static_cast<int>(value("freeze_timeout"));
+    ice_ticks_ = static_cast<int>(value("nitro_timeout"));
+    nitro_range_ = static_cast<int>(value("grenade_range"));
+    nitro_fuse_ = static_cast<int>(value("grenade_timeout"));
     wind_max_ = static_cast<int>(value("blower_max_speed"));
     glow_speed_ = static_cast<int>(value("switch_glow_update_speed"));
     fan_glow_speed_ = static_cast<int>(value("switch_glow_add_speed"));
@@ -102,7 +112,14 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
 }
 
 // The same ground the picture is drawn with: the height steps of the corners, 75 each (0x4494f0).
+bool World::iced(float x, float y) const {
+    const Tile at = cell(x, y);
+    return grid_.inside(at) && (grid_.at(at) & kIced) != 0;
+}
+
 float World::depth(float x, float y) const {
+    // On ice the ground is level 0 (0x4494f4), though its surface is drawn where that of the water was.
+    if (iced(x, y)) return 0;
     const float cx = std::min(std::max(x / kCell, 0.0f), grid_.width - 1.001f);
     const float cy = std::min(std::max(y / kCell, 0.0f), grid_.height - 1.001f);
     const int column = static_cast<int>(cx), row = static_cast<int>(cy);
@@ -319,30 +336,129 @@ void World::burn_fields() {
 
 // What the code of missions A5 and A6 puts on their maps.
 // rr_soft.exe 0x4949d4: it is thrown over everything, at the height the robots stand.
-void World::lob(int robot, float to_x, float to_y) {
+Shot World::lob(int robot, float from_x, float from_y, float to_x, float to_y) {
     const Robot& r = robots_[robot];
     const float z = depth(r.x, r.y) - kRobotZ;
-    const float dx = to_x - r.x, dy = to_y - r.y, dz = depth(to_x, to_y) - kRobotZ - z;
+    const float dx = to_x - from_x, dy = to_y - from_y, dz = depth(to_x, to_y) - kRobotZ - z;
     const float far = std::max(1.0f, std::sqrt(dx * dx + dy * dy + dz * dz));
     float ticks = kLobTicks * far, speed = kLobSpeed;
     if (ticks < kLobShortest) ticks = kLobShortest, speed = far / kLobShortest;
     Shot shot{};
     shot.player = r.player;
     shot.power = r.has(kWeaponBonus) ? kStrongOilHit : kOilHit;
-    shot.x = r.x, shot.y = r.y;
+    shot.x = from_x, shot.y = from_y;
     shot.dx = kLobShare * speed * dx / far, shot.dy = kLobShare * speed * dy / far;
     shot.from = static_cast<size_t>(robot);
     shot.weapon = r.weapon;
     shot.z = z;
     shot.vz = (z - kFall * ticks * ticks / 2) / ticks;
+    return shot;
+}
+
+void World::fire_nitro(int robot, float to_x, float to_y) {
+    Robot& r = robots_[robot];
+    const double angle = ((r.heading + r.turret) & 255) * 3.14159265358979323846 / 128;
+    const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
+    const float side = r.other_barrel ? -1.0f : 1.0f;
+    r.other_barrel = !r.other_barrel;
+    const float sx = side * across, sy = -side * ahead;
+    Shot shot = lob(robot, r.x + kNitroAhead * ahead + kNitroSide * sx, r.y + kNitroAhead * across + kNitroSide * sy,
+                    to_x + kNitroAim * sx, to_y + kNitroAim * sy);
+    const float off = 1 + static_cast<float>(draw(20) - 10) / 100;
+    shot.dx *= off, shot.dy *= off, shot.vz *= off;
+    shot.power = kNitroHit;
     shots_.push_back(std::move(shot));
+}
+
+void World::hear(float x, float y, const char* sound) {
+    Blast blast{x, y, Blast::kNobody, false};
+    blast.sound = sound;
+    blasts_.push_back(blast);
+}
+
+// rr_soft.exe 0x4936d0 and 0x493ed0: the grenade goes off. Water freezes from the cell it lies on, ice there is held
+// anew, and every robot of another player in range is frozen unless its legs keep it off the ground.
+void World::burst_nitro(const Shot& shot) {
+    if (!shot.sunk) {
+        Blast cloud{shot.x, shot.y, Blast::kNobody, false};
+        cloud.cloud = true;
+        cloud.z = shot.z;
+        cloud.sound = "nitrobum";
+        blasts_.push_back(cloud);
+    }
+    const Tile at = cell(shot.x, shot.y);
+    if ((grid_.at(at) & kIced) != 0) {
+        // assumption: a sheet that thaws goes on thawing; the original puts a broken one in its place.
+        for (Ice& ice : ice_)
+            if (ice.left > 0) ice.left = ice_ticks_;
+    } else if ((grid_.at(at) & kWater) != 0) {
+        ice_.push_back({{{at}}, ice_ticks_});
+    }
+    const float range = static_cast<float>(nitro_range_);
+    for (Robot& r : robots_) {
+        const float dx = r.x - shot.x, dy = r.y - shot.y;
+        if (r.dead || r.player == shot.player || off_the_ground(r.legs) || dx * dx + dy * dy >= range * range) continue;
+        r.frozen = freeze_ticks_;
+        hear(r.x, r.y, "freeze");
+    }
+}
+
+// rr_soft.exe 0x495030: a sheet freezes every robot on a cell it reaches, its own ones and those in the air too.
+void World::tick_ice() {
+    under_.resize(grid_.flags.size());
+    for (Ice& ice : ice_) {
+        if (!ice.grown) {
+            const std::vector<Tile> ring = ice.rings.back();
+            for (const Tile t : ring) {
+                const int there = occupant_[t.y * grid_.width + t.x];
+                if (there >= 0 && cell(robots_[there].x, robots_[there].y) == t) robots_[there].frozen = ice_ticks_;
+                uint32_t& flags = grid_.at(t);
+                if ((flags & kIced) != 0) continue;
+                under_[t.y * grid_.width + t.x] = flags;
+                flags = (flags & ~kMelts) | kIced;
+                // Under a robot the cell stays taken, and under anything that rises more than 10 above the ice.
+                if ((flags & kRobot) != 0 || grid_.top(t.x * kCell + 100, t.y * kCell + 100) > 10) flags |= kTaken;
+            }
+            std::vector<Tile> next;
+            for (const Tile t : ring)
+                for (const int dy : {-1, 0, 1})
+                    for (const int dx : {-1, 0, 1}) {
+                        const Tile n{t.x + dx, t.y + dy};
+                        if (grid_.inside(n) && (grid_.at(n) & (kWater | kAcid)) != 0 && (grid_.at(n) & kIced) == 0 &&
+                            std::find(next.begin(), next.end(), n) == next.end())
+                            next.push_back(n);
+                    }
+            if (next.empty())
+                ice.grown = true;
+            else
+                ice.rings.push_back(std::move(next));
+        } else if (ice.left > 0) {
+            --ice.left;
+        } else {
+            for (const Tile t : ice.rings[ice.thawed++]) {
+                uint32_t& flags = grid_.at(t);
+                if ((flags & kIced) == 0) continue;
+                flags = (flags & ~(kMelts | kIced)) | (under_[t.y * grid_.width + t.x] & kMelts);
+                if ((flags & kRobot) != 0) flags |= kTaken;
+            }
+        }
+    }
+    ice_.erase(std::remove_if(ice_.begin(), ice_.end(), [](const Ice& i) { return i.thawed == i.rings.size(); }),
+               ice_.end());
 }
 
 // rr_soft.exe 0x494c30: a tick of a grenade. It hurts what it flies by, is lost in water, acid and pits, hops and lies
 // still for a moment before it spills (0x494114).
 void World::roll(Shot& shot) {
+    const bool nitro = shot.weapon == kNitro;
+    if (nitro) ++shot.age;  // the picture of its model
     if (shot.rest >= 0) {
-        if (++shot.rest < oil_fuse_) return;
+        if (++shot.rest < (nitro ? nitro_fuse_ : oil_fuse_)) return;
+        if (nitro) {
+            burst_nitro(shot);
+            shot.left = -1;
+            return;
+        }
         puddles_.push_back({shot.x, shot.y, shot.player, shot.power == kStrongOilHit, oil_ticks_});
         shot.left = -1;
         return;
@@ -364,16 +480,31 @@ void World::roll(Shot& shot) {
     }
     if (passed >= 0 && passed != shot.through) hurt(passed, shot.power, shot.from);
     shot.through = passed;
+    // A nitrogrenade that hits a base is gone without bursting.
+    if (nitro && hit_base(shot.x, shot.y, shot.player, shot.power, shot.from)) {
+        shot.left = -1;
+        return;
+    }
     if (shot.z <= 0) return;
-    if ((grid_.at(at) & (kWater | kAcid | kPit)) != 0) {
+    const bool liquid = (grid_.at(at) & (kWater | kAcid)) != 0;
+    if (!nitro && (liquid || (grid_.at(at) & kPit) != 0)) {
         shot.left = -1;
         return;
     }
     const float ground = depth(shot.x, shot.y);
     if (ground < shot.z) {
-        shot.vz = -std::fabs(shot.vz) * kBounce;
-        shot.dx *= kBounce, shot.dy *= kBounce;
         shot.z = ground;
+        if (nitro && liquid) {  // it bursts in the next tick
+            shot.sunk = true;
+            shot.rest = nitro_fuse_;
+            return;
+        }
+        shot.vz = -std::fabs(shot.vz) * (nitro ? kNitroBounce : kBounce);
+        shot.dx *= kBounce, shot.dy *= kBounce;
+        if (nitro) {
+            shot.vz += static_cast<float>(draw(0x10000)) * 1e-5f;
+            hear(shot.x, shot.y, "nitrob");
+        }
     }
     if (std::fabs(shot.z - ground) < kLies && std::fabs(shot.vz) < kFall) shot.rest = 0;
 }

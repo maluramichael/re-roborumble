@@ -75,7 +75,7 @@ constexpr float kHitSpread = 100;          // how far beside the robot hit its b
 // What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
 constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
                                        nullptr,    "nuke",     "wb-laser", "wb-pulse", "wb-erasr", "buzzer",
-                                       nullptr,    "disturb",  "whirlsta", "infector"};
+                                       "nitrogen", "disturb",  "whirlsta", "infector"};
 // The ill robot (0x43e7c0; adjust.ini): infected_no sparks of infected_size within infected_radius, infected_level.
 constexpr int kIllSparks = 20;
 constexpr float kIllSize = 20, kIllRadius = 40, kIllHeight = 30;
@@ -119,6 +119,11 @@ constexpr int kPulse = 9;                 // the weapon that shoots the pulsar
 constexpr int kEraser = 10;               // three projectiles that leave a ribbon each and no smoke
 constexpr int kBuzzer = 11;               // a discharge from the head to the spot it was aimed at
 constexpr int kOiler = 4;                 // its grenade and the puddles
+// The nitrogrenade (rr_soft.exe 0x4932d0; adjust.ini): nitrogrenade_load_scale, and of its cloud
+// nitro_cloud_timeout, nitro_cloud_level (up), cloud_start_scale, cloud_scale_add, cloud_max_scale and
+// cloud_alpha_scale.
+constexpr float kNitroScale = 0.1f, kCloudUp = 20, kCloudStart = 0.1f, kCloudGrows = 0.04f;
+constexpr int kCloudTicks = 20, kCloudShine = 7;
 // A puddle: sixteen points around its middle, that far out per tick while it spreads (oil_scale, oil_max_frame), each
 // wandering by oil_grow_scale.
 constexpr int kRim = 16, kSpreadTicks = 20;
@@ -212,6 +217,11 @@ void Mission::load_effects(const PakSet& paks) {
         dust_[i].batch.adding = false, dust_[i].batch.oring = true;
     }
     rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
+    frost_ = whole("effect/ice");
+    frost_.batch.adding = false;
+    granat_ = load_animated(paks, "effect/granat", "effect/granat.msa", kNitroScale, 15);
+    cloud_ = load_animated(paks, "effect/cl", "effect/cl.msa", 1.0f, 15);
+    for (Scene::Batch& batch : cloud_.batches) batch = frost_.batch, batch.oring = true;
     // adjust.ini: eraser_load_scale
     comet_ = load_animated(paks, "effect/kometa05", "effect/kometa05.msa", 0.12f, 15);
     for (Scene::Batch& batch : comet_.batches) batch.oring = true;
@@ -240,6 +250,7 @@ void Mission::advance_effects() {
     };
     age(bursts_, fire_.count * kBurstFrameTicks);
     age(booms_, kBoomTicks);
+    age(clouds_, kCloudTicks);
     if (snow_) snow_->tick(camera_);
     if (rain_) {
         rain_->tick(camera_, world.grid());
@@ -423,6 +434,13 @@ void Mission::advance_effects() {
         booms_.push_back({x, y, stand(x, y) + 60, 0});
     }
     for (const Blast& blast : world.blasts()) {
+        if (blast.sound) {
+            if (blast.cloud) clouds_.push_back({blast.x, blast.y, kCloudUp - blast.z, 0});
+            if (std::hypot(blast.x - camera_.x, blast.y - camera_.y) > kEarshot) continue;
+            const std::string name = std::string("wav/") + blast.sound + ".wav";
+            if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(name);
+            continue;
+        }
         if (blast.nuke) {
             // Its own noise: seed_ stays as it was, so that nothing else in the picture moves.
             const float z = stand(blast.x, blast.y) + kNukeBurstLift + kBurstHeight;
@@ -570,7 +588,7 @@ std::vector<Flash> Mission::flashes() const {
     if (!world_) return out;
     for (const Shot& shot : world_->shots()) {
         // The buzzer lights no ground: rr_soft.exe loads buzzer_light_* and never reads them.
-        if (shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler) continue;
+        if (shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler || shot.weapon == kNitro) continue;
         if (shot.weapon == kInfector) {
             out.push_back({shot.x, shot.y, 0xFFB400u});  // 0x4a1710
             continue;
@@ -623,7 +641,8 @@ std::vector<Lamp> Mission::lamps() const {
         }
         if (shot.delay == 0 && shot.weapon == kInfector)
             out.push_back({shot.x, shot.y, orbs(world_->robots(), shot)[0][2], 255, 180, 0, kOrbRange2, kOrbInner2});
-        if (shot.walls || shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler || shot.weapon == kInfector)
+        if (shot.walls || shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler || shot.weapon == kNitro ||
+            shot.weapon == kInfector)
             continue;
         const float z = pose(world_->robots()[shot.from]).second + kRocketLevel;
         // guided_rocket_light_color and guided_rocket_light_range for the heat guided one.
@@ -967,8 +986,17 @@ void Mission::draw_effects(const View& view) {
         field_.batch.points.insert(field_.batch.points.end(), {p, q, s, p, s, t});
     }
 
+    // The cloud grows where the grenade burst, fading (rr_soft.exe 0x4932d0).
+    for (const Cloud& c : clouds_)
+        put(cloud_, c.age, c.x, c.y, c.z, 0, grey(std::min(255, (kCloudTicks - c.age) * kCloudShine)), true, camera_,
+            view, nullptr, nullptr, std::min(kCloudStart + kCloudGrows * c.age, 1.0f));
+
     for (const Shot& shot : world_->shots()) {
         if (shot.delay > 0) continue;
+        if (shot.weapon == kNitro) {
+            put(granat_, shot.age, shot.x, shot.y, -shot.z, 0, 0xFFFFFF, false, camera_, view);
+            continue;
+        }
         if (shot.weapon == kOiler) {
             // ponytail: a ball of the oil's texture, the original's model for it is not read.
             const float height = height_at(shot.x, shot.y) + world_->depth(shot.x, shot.y) - shot.z;

@@ -84,7 +84,9 @@ struct Posed {
 
 // The waves of the liquids as they are in picture `frame` of the mission, and the animated obstacles as they are after
 // `tick` ticks of the game. A gate that is not posed is closed.
-void animate(Scene& scene, int frame, int tick, const std::vector<Posed>& posed = {});
+// The cells of `iced`, row by row, show ice in place of their liquid.
+void animate(Scene& scene, int frame, int tick, const std::vector<Posed>& posed = {},
+             const std::vector<size_t>& iced = {});
 
 // The corner of the ground at column x and row y, in world units: jitter moves it off its place in the grid.
 std::array<float, 2> ground_corner(const Ground& ground, int x, int y);

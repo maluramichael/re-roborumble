@@ -512,7 +512,7 @@ Umgesetzt in `engine/game/mission.cpp`.
 | 64 bis 95 | nur noch diese zweite Lage, `a = 760 - 8t` |
 | ab 96 | der Robo, wie ihn der Boden beleuchtet |
 
-Das Leuchten ist nur Bild (ROB-5977): ein gebauter Robo läuft, feuert und klappt sofort auf. `Robot::tick` (`0x439f80`) fragt den Zeitstempel nicht, die Spiellogik liest ihn nirgends. Der frühe Ausstieg bei `0x439fc5` gilt dem Zähler bei Robo+0x3a0: ein neuer Robo beginnt bei 0 (`0x439c32`), gesetzt wird er beim Einfrieren (`0x493a5a` mit `freeze_timeout`, `0x495cb3` mit `nitro_timeout`, je 600 Takte, Stickstoffgranaten, in der Engine nicht gebaut). Am Orakel gemessen: ein gleich nach dem Bau befehligter 2-Bein-Robo läuft 31 Bilder (516 ms) nach seiner Erzeugung los; ein Würfel (`scenarios/cube.txt`, die Zelle nördlich vorher mit `copy 8a19bc 8a09bc` geräumt) zählt vom ersten Bild an herunter.
+Das Leuchten ist nur Bild (ROB-5977): ein gebauter Robo läuft, feuert und klappt sofort auf. `Robot::tick` (`0x439f80`) fragt den Zeitstempel nicht, die Spiellogik liest ihn nirgends. Der frühe Ausstieg bei `0x439fc5` gilt dem Zähler bei Robo+0x3a0: ein neuer Robo beginnt bei 0 (`0x439c32`), gesetzt wird er beim Einfrieren (`0x493a5a` mit `freeze_timeout`, `0x495cb3` mit `nitro_timeout`, je 600 Takte, siehe „Nitrogrenade“). Am Orakel gemessen: ein gleich nach dem Bau befehligter 2-Bein-Robo läuft 31 Bilder (516 ms) nach seiner Erzeugung los; ein Würfel (`scenarios/cube.txt`, die Zelle nördlich vorher mit `copy 8a19bc 8a09bc` geräumt) zählt vom ersten Bild an herunter.
 
 Ein eigenes Modell gibt es dabei nicht. Der Zähler bei Robo+0x3a5 gehört zum Würfel-Chassis (siehe „Würfel-Chassis“). Abgewandte Flächen gibt das Original nicht an den Rasterizer, geprüft mit der Flächennormale gegen eine Blickrichtung je Modell. Bei deckendem Zeichnen fällt das nicht auf, beim Verodern schon, deshalb sortiert die Engine sie für diesen Effekt aus.
 
@@ -667,7 +667,7 @@ Umgesetzt in `engine/game/combat.cpp`. Aus der Exe gelesen. Am Orakel nachgemess
 - `Legs6` (Propeller, Typ `0xce`): ist der Robo unterwegs (`legs+0x6c >= 0` oder `legs+0x20 != 0`), wird die Feuerkraft in `0x43faf0` durch 1000000 ersetzt, noch vor Boostern und Alien-Verteidigung. Jeder Treffer zerstört ihn also. Im Stand gilt der normale Schaden.
 - `Legs16` (Alien, Typ `0xd8`): `0x43faf0` und `0x43fe20` kehren sofort zurück, auch eine Mine schadet nicht.
 - `0x43faf0` (Slot `0x1c`) nehmen Schüsse, Druckwellen, Würfe, Säure, Wasser, Öl und ein sich schließendes Tor (`0x4a96b1`, Schaden 10000), `0x43fe20` (Slot `0x20`) die Mine und die Atombombe (`0x49c86b`).
-- Ein eingefrorener Robo (Zähler bei Robo+0x3a0 nicht 0) wird von jedem Treffer zerstört, in `0x43faf0` wie in `0x43fe20`, wie viel Energie er auch noch hat. Das ist nicht das Erscheinen eines neuen Robos. In der Engine fehlt die Regel zusammen mit der Nitrogranate, die als Einzige einfriert.
+- Ein eingefrorener Robo (Zähler bei Robo+0x3a0 nicht 0) wird von jedem Treffer zerstört, in `0x43faf0` wie in `0x43fe20`, wie viel Energie er auch noch hat. Das ist nicht das Erscheinen eines neuen Robos. Einfrieren kann nur die Nitrogrenade.
 - Propeller und Antigrav (`Legs14`) halten ihre Höhe selbst (`0x44daa0`, Höhen unter „Missionen 13 und 14“). Über Gruben bleiben sie über dem ebenen Boden, Säure und Wasser erreichen sie nicht.
 
 | Waffe | Treffer | Reichweite | Nachladen | Geschoss |
@@ -906,6 +906,21 @@ Klänge und Meldungen beim Aufnehmen stehen unter den Statusmeldungen.
 **Caterpillar** (`Legs3` in `reflux.ini`): Tempo 3, Drehung 1, 190 Energie, 200 Metall, Wassertiefe 1, Laufmaske `0x1938001`. Laden und Animieren wie die anderen Beine.
 
 **Ketten** (aus der Exe, ROB-5502). Die Materialien `ani_0` und `ani_1` von `robots/caterpil.txt` nennen Bildfolgen: `txt/cat/cat0`, `cat1` (Seite) und `cater0` bis `cater3` (Lauffläche). `0x407450` legt für jeden Materialnamen, der mit `ani` beginnt, eine Folge an (`0x4615a0`: lädt `<Name><n>.3df` oder `<Name><nn>.3df` für n bis 99). Ein Dreieck mit so einem Material zeigt das Bild `Zähler % Anzahl` (`Model::drawLit` `0x4224f0`). Den Zähler setzt `0x43cc10` je Robo: 0, und nur beim Caterpillar (Beinnummer `0xcb`), solange ein Zellschritt läuft, Bildzähler / 4 (`0x43cc7b`). Die `.ini` neben den Bildern nennt nur Ausschnitte (mit Zählfehler, `cat1`/`cat2` statt `cat0`/`cat1`), für Modelle wirkt sie nicht. Die Meshanimation selbst bleibt stehen (`ShopLoopBegin` = `ShopLoopEnd` = 0). Am Orakel bestätigt (`scenarios/caterpillar.txt`, Texturnummer je Dreieck mit `tris`): stehend Bild 0, laufend durch 2 bzw. 4 Bilder, eines je 4 Spielbilder, aufsteigend.
+
+## Nitrogrenade (aus `rr_soft.exe` GOG 1.08 gelesen)
+
+Kopf 12 (`Head_NitrogenGrenades`, Reichweite 800, Laden 900 Takte), eine Brainpower-Waffe: Red Star bietet sie nicht an, und kein Rechner dort baut sie. Umgesetzt in `engine/game/hazards.cpp`.
+
+- **Schuss** (`0x446020`): zwei Rohre im Wechsel, Start 100 vor dem Robo und 80 zur Seite, Ziel 40 auf dieselbe Seite versetzt. Geräusch `nitrogen`.
+- **Flug** (`0x493454`, `0x4936d0`): wie die Granate des Ölwerfers, Tempo und Steigen je Schuss um bis zu ein Zehntel gestreut. Ein fremder Robo im Umkreis 100 nimmt 50 Schaden. Trifft sie eine Basis (50 Schaden), ist sie ohne Wirkung weg. Am Boden springt sie (Tempo mal 0,25, Steigen mal 0,35, Geräusch `nitrob`) und zündet 16 Takte nach dem Liegenbleiben. In Wasser oder Säure zündet sie sofort und ohne Wolke.
+- **Zündung**: jeder Robo eines anderen Spielers näher als 400 ist 600 Takte eingefroren (`freeze_timeout`, Geräusch `freeze`), außer mit Beinen, deren Vtable-Slot `0x80` 1 liefert: Propeller, Jet-Pack, Hovercraft, Antigrav, Würfel.
+- **Wolke** (`0x4931e4`, `0x493280`, `0x4932d0`): `effect/cl.msh` mit `effect/ice.3df`, 20 Takte, wächst von 0,1 um 0,04 je Takt und verblasst, 20 über der Granate. Geräusch `nitrobum`.
+- **Eis** (`0x493ed0`, `0x494ed4`, `0x495030`): liegt die Granate auf Wasser, gefriert es von dort aus, je Takt ein Ring von acht Nachbarn, auch über Säure. Jeder Robo auf einer erreichten Zelle ist 600 Takte eingefroren (`nitro_timeout`), auch ein eigener und einer in der Luft. Die Zelle verliert Wasser, Grube, belegt und fest (Maske `0x1a38001`), bekommt `0x80000` und ist begehbar. Belegt bleibt sie unter einem Robo und unter einem Hindernis, das mehr als 10 über das Eis ragt. Nach 600 Takten taut sie ringweise wieder auf.
+- **Höhe**: auf Eis ist der Boden Ebene 0 (`0x4494f4`), die Fläche wird aber wie die des Wassers 60 darunter gezeichnet, ohne Wellen und grau. Die Robos stehen also über ihr, so wie im Original.
+- **Eingefroren**: `Robot::tick` tut nichts außer herunterzählen (`0x439fc5`), auch Wasser, Säure und eine Mine warten. Jeder Treffer zerstört (`0x43faf0`, `0x43fe20`). Gezeichnet (`0x43cc10`) mit `effect/ice.3df` über dem ganzen Robo bei halber Helligkeit (`frozen_robot_intensity` 128).
+- Die Materialien `ice_texture` in `effect/granat.txt` bindet das Original an `effect/ice.3df` (`0x407450`, `0x48f7ed`). Die Materialnamen in `effect/cl.msh` sind mit Nullbytes aufgefüllt.
+
+Abweichungen: Trifft eine zweite Granate auf tauendes Eis, taut es in der Engine weiter; das Original legt dort eine kaputte zweite Fläche an. Die Übergangsstücke am Rand des Eises sind nicht nachgebaut. Am Orakel und an Videos ist nichts davon verglichen.
 
 ## Missionsende, Bericht und Spielstände (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gesehen)
 

@@ -20,6 +20,7 @@ constexpr uint32_t kTaken = 0x1;         // something stands on it
 constexpr uint32_t kTall = 0x20;         // a wall or tunnel too tall to jump over (kangaroo)
 constexpr uint32_t kCornerPiece = 0x40;  // a pipe bend: a diagonal step past it does not go round it
 constexpr uint32_t kWater = 0x8000;      // any depth; 0x10000, 0x20000 and 0x1000000 are depth 2, 3 and more
+constexpr uint32_t kIced = 0x80000;      // a nitrogrenade has frozen the liquid: it is level ground
 constexpr uint32_t kAcid = 0x100000;
 constexpr uint32_t kPit = 0x200000;  // lower ground: does not block a diagonal step
 constexpr uint32_t kRobot = 0x400000;

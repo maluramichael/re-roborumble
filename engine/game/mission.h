@@ -359,7 +359,15 @@ private:
     std::vector<Ribbon> ribbons_;
     Sprite ribbon_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
-    Animated comet_;    // the projectile of the eraser
+    Animated comet_;  // the projectile of the eraser
+    // The nitrogrenade: its model, the cloud where it bursts and the ice over a frozen robot.
+    Animated granat_, cloud_;
+    Sprite frost_;
+    struct Cloud {
+        float x, y, z;
+        int age;
+    };
+    std::vector<Cloud> clouds_;
     Animated tornado_;  // the whirlwind of a holo head
     Part big_flash_;    // effect/chaingun.msh, the muzzle flash of the chain gun with the weapon bonus
     // Per robot with the speed bonus how it stood after the last ticks, the newest first: its afterimages.

@@ -15,7 +15,7 @@ namespace {
 constexpr int kThinkEvery = 3;  // computer_ai_every
 constexpr int kHuman = 0, kComputer = 1, kNobody = 2;
 constexpr int kMagneton = 5, kLaser = 8, kPulse = 9, kEraser = 10, kBuzzer = 11;
-constexpr int kLegs2B = 0, kLegs2A = 8, kTeleport = 9, kSpider = 11, kJetCar = 12, kHovercraft = 13;
+constexpr int kLegs2B = 0, kLegs2A = 8, kTeleport = 9, kSpider = 11, kJetCar = 12;
 
 // The flight of a robot of mission A9, of adjust.ini: min_escape_dist, check_penalty_radius,
 // available_penalty_threshold and available_penalty.

@@ -74,13 +74,18 @@ constexpr int kJetPack = 10;    // the chassis that flies over low obstacles on 
 constexpr int kCubeLegs = 15;   // the chassis that rolls as a cube and unfolds where it stands (type 0xd7)
 constexpr int kFolded = 30;     // its counter as a cube (rr_soft.exe robot+0x3a5), 0 unfolded
 constexpr int kNukeHead = 7;    // blows itself up with everything around it
+constexpr int kNitro = 12;      // the nitrogrenade: it freezes robots and water
 constexpr int kDisturberHead = 13;
 constexpr int kHolo = 14;      // the whirlwind (PartFile tornado): it takes a robot along and drops it
 constexpr int kInfector = 15;  // its two projectiles make a robot ill until it is gone
-constexpr int kPropellerLegs = 6, kSnailLegs = 7, kAntigravLegs = 14, kAlienLegs = 16;
+constexpr int kPropellerLegs = 6, kSnailLegs = 7, kHovercraft = 13, kAntigravLegs = 14, kAlienLegs = 16;
 // The chassis that keeps a height of its own.
 constexpr bool flies(int legs) {
     return legs == kJetPack || legs == kPropellerLegs || legs == kAntigravLegs;
+}
+// The chassis the burst of a nitrogrenade does not freeze (slot 0x80 of the legs classes of rr_soft.exe).
+constexpr bool off_the_ground(int legs) {
+    return flies(legs) || legs == kHovercraft || legs == kCubeLegs;
 }
 constexpr int kAlienHead = 16;
 
@@ -108,6 +113,7 @@ struct Robot {
     int hop = 0;          // of a kangaroo, teleporter or cube: the tick of its step, 0 while it stands
     int fuse = -1;        // of a nuke: the ticks until it goes off, -1 not set
     int dazed = 0;        // ticks a disturber holds it: it neither walks nor fires, its head spins
+    int frozen = 0;       // ticks ice holds it (robot+0x3a0): it does nothing, and any hit destroys it
     float hop_speed = 0;  // of a kangaroo: what it flies a tick, once the legs are off the ground
 
     // The way it walks: the goal first. `next` is the cell of it walked to, -1 while the robot stands.
@@ -195,6 +201,7 @@ struct Shot {
     // ticks until it spills.
     float z = 0, vz = 0;
     int rest = -1;
+    bool sunk = false;  // a nitrogrenade that fell into water or acid: it bursts without a cloud
     // A whirlwind: the robot it holds and the one it was fired at and follows. It starts at (from_x, from_y).
     int carried = -1, chased = -1;
     uint32_t id = 0;  // its own, from its first tick on: for what the picture keeps of a shot
@@ -226,6 +233,10 @@ struct Blast {
     bool nuke = false;    // the head of a nuke went off: fire balls all around
     bool ground = false;  // where the eraser came down or a rocket's range ended, its fire ball a little to the side
     int weapon = -1;      // of the projectile that burst, where the height of the fire ball depends on it
+    // Only a sound to be heard at (x, y), of wav/; a cloud is that of a nitrogrenade, z below level 0.
+    const char* sound = nullptr;
+    bool cloud = false;
+    float z = 0;
 };
 
 // One of the four bombs a nuke with the weapon bonus throws (rr_soft.exe 0x49cd84, 0x49ce90). Where it comes down it
@@ -414,6 +425,9 @@ public:
     const std::vector<Car>& cars() const { return cars_; }
     float car_speed() const { return car_speed_; }  // in pieces of track a tick
     const std::vector<Field>& fields() const { return fields_; }
+    // Whether a nitrogrenade has frozen anything that has not thawed yet, and the cell of a point.
+    bool icy() const { return !ice_.empty(); }
+    bool iced(float x, float y) const;
     // The ticks the head of a weapon needs between two shots.
     int reload_time(int weapon, int booster = -1) const;
 
@@ -519,7 +533,11 @@ private:
     void whirl(Shot& shot);
     void infect(int robot);
     void discharge(Tile start, size_t by);
-    void lob(int robot, float x, float y);
+    Shot lob(int robot, float from_x, float from_y, float to_x, float to_y);
+    void fire_nitro(int robot, float x, float y);
+    void burst_nitro(const Shot& shot);
+    void hear(float x, float y, const char* sound);
+    void tick_ice();
     void roll(Shot& shot);
     bool oiled(const Robot& robot, bool strong) const;
     void link(int robot);
@@ -623,6 +641,18 @@ private:
     float wind_north_ = 0, wind_south_ = 0, robot_radius_ = 0;
     std::vector<Puddle> puddles_;
     int oil_ticks_ = 0, oil_range_ = 0, oil_fuse_ = 0;
+    // Nitrogrenade (adjust.ini: freeze_timeout, nitro_timeout, grenade_range, grenade_timeout).
+    int freeze_ticks_ = 0, ice_ticks_ = 0, nitro_range_ = 0, nitro_fuse_ = 0;
+    // An ice sheet: it grows over the liquid one ring of cells a tick, holds and thaws the same way from where it
+    // began.
+    struct Ice {
+        std::vector<std::vector<Tile>> rings;  // its cells by their distance from where it began
+        int left;                              // ticks until it thaws
+        bool grown = false;
+        size_t thawed = 0;  // rings
+    };
+    std::vector<Ice> ice_;
+    std::vector<uint32_t> under_;  // the flags of the iced cells from before
     std::vector<Throw> throws_;
     int throw_damage_ = 0, crash_damage_ = 0, magnet_base_ = 0;
     float throw_speed_ = 0, throw_slows_ = 0, throw_radius_ = 0;

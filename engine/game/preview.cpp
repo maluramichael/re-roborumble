@@ -456,11 +456,17 @@ struct Motion {
     SpotRules spot{};  // read when the map has a spotlight
 };
 
-void animate(Scene& scene, int frame, int tick, const std::vector<Posed>& posed) {
+void animate(Scene& scene, int frame, int tick, const std::vector<Posed>& posed, const std::vector<size_t>& iced) {
     if (!scene.motion) return;
     const Motion& motion = *scene.motion;
     for (const auto& liquid : motion.liquids) scene.batches[liquid.second].points.clear();
-    const Ground& ground = motion.ground;
+    Ground frozen;
+    if (!iced.empty()) {
+        frozen = motion.ground;
+        for (const size_t cell : iced)
+            if (cell < frozen.liquid.size()) frozen.liquid[cell] = kIce;
+    }
+    const Ground& ground = iced.empty() ? motion.ground : frozen;
     // The ground is laid anew where a liquid lets it sway.
     const size_t floors = motion.liquids.empty() ? 0 : motion.floors;
     for (size_t i = 0; i < floors; ++i) scene.batches[i].points.clear();
@@ -599,6 +605,13 @@ std::map<uint32_t, size_t> ground_batches(Scene& scene, const Ground& ground, Re
             // ponytail: what stands in a liquid is not tinted; the original draws liquids last of all.
             add_liquid(scene.batches[found->second].points, ground, x, y, 0);
         }
+    // For what a nitrogrenade freezes.
+    if (!liquids.empty() && !liquids.count(kIce)) {
+        liquids.emplace(kIce, scene.batches.size());
+        Scene::Batch batch = make_batch(renderer, Image{1, 1, {0xFF000000u | kIce}});
+        batch.oring = true;
+        scene.batches.push_back(std::move(batch));
+    }
     scene.ground = scene.batches.size();
     return liquids;
 }

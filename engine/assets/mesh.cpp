@@ -36,7 +36,8 @@ struct Reader {
     std::string name() {
         const size_t length = get<uint8_t>();
         const uint8_t* at = take(length);
-        return {at, at + length};
+        // Up to the first NUL, as the original compares them: effect/cl.msh pads its material names.
+        return {at, std::find(at, at + length, uint8_t{0})};
     }
 };
 
@@ -272,10 +273,12 @@ MaterialTable material_table(const PakSet& paks) {
     const auto add = [&](const std::string& model, const char* folder) {
         const std::string file = model + ".txt";
         if (!paks.contains(file)) return;
-        // ANI names stand for sequences and stay with the model; an ice_texture name keeps its place without one.
+        // ANI names stand for sequences and stay with the model; ice_texture is effect/ice (0x407450, 0x48f7ed).
         for (const Material& m : sidecar_materials(paks.read(file))) {
             if (lower(m.name).rfind("ani", 0) == 0) continue;
-            table.emplace(m.name, m.texture.empty() || m.texture == "ice_texture" ? std::string() : folder + m.texture);
+            table.emplace(m.name, m.texture.empty()            ? std::string()
+                                  : m.texture == "ice_texture" ? std::string("effect/ice")
+                                                               : folder + m.texture);
         }
     };
     // The order of rr_soft.exe 0x4abf74, once when the program starts: the obstacle classes of obstcls.dat (0x4583d0,

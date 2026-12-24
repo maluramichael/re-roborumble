@@ -594,6 +594,47 @@ RE_TEST_DATA(mission_15_draws_the_boosted_laser_and_the_infector) {
     check(ball, "an infector has fired");
 }
 
+// A nitrogrenade over the water of mission 5: in flight, its cloud, and the ice with what froze on and beside it.
+RE_TEST_DATA(mission_5_draws_the_nitrogrenade_and_the_ice) {
+    Pair pair(game_dir, 5);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    size_t thrower = 0;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        thrower = m->world()->place(0, rr::kNitro, 0 /* two legs */, {15, 10});
+        m->world()->place(1, 0 /* chain gun */, 0, {14, 11});
+        // Nobody else shoots, so that the picture keeps them.
+        for (const rr::Robot& r : m->world()->robots()) const_cast<rr::Robot&>(r).passive = true;
+    }
+    const rr::World& world = *pair.software->world();
+    look_at(pair, 15 * 200.0f + 100, 12 * 200.0f + 100);
+    pair.run({}, 80);
+    pair.shot("nitro-before");
+    // Onto dry ground first: there it leaves its cloud.
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
+        m->world()->salute(thrower, 13 * 200.0f + 100, 10 * 200.0f + 100);
+    pair.run({}, 30);
+    pair.shot("nitro-flight");
+    const auto cloud = [&] {
+        for (const rr::Blast& b : world.blasts())
+            if (b.cloud) return true;
+        return false;
+    };
+    for (int i = 0; i < 600 && !cloud(); ++i) pair.run({}, 1);
+    check(cloud(), "it has burst");
+    pair.run({}, 12);
+    pair.shot("nitro-cloud");
+    // Then onto the water, with another robot swimming in it.
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        m->world()->place(1, 0, 1 /* four legs */, {17, 13});
+        m->world()->salute(thrower, 15 * 200.0f + 100, 13 * 200.0f + 100);
+    }
+    for (int i = 0; i < 600 && !world.icy(); ++i) pair.run({}, 1);
+    check(world.icy(), "the water freezes");
+    pair.run({}, 100);
+    pair.shot("nitro-ice");
+}
+
 // A beam between two force fields, an amphibian and a hovercraft on the water of mission 10.
 RE_TEST_DATA(mission_10_draws_a_force_field_and_what_floats) {
     Pair pair(game_dir, 10);

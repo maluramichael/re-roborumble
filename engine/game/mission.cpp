@@ -323,6 +323,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         // No robot of a .ir and nothing Red Star offers has a jet pack.
         // assumption: the computers of the last missions, not built yet, use them (docs/spielwissen.md, mission 14)
         if (level >= 14) legs.insert(kJetPack);
+        // No mission built so far offers the nitrogrenade, those of Brainpower will.
+        weapons.insert(kNitro);
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
@@ -525,6 +527,7 @@ std::pair<Mission::Part*, int> Mission::legs_of(const Robot& robot) {
 
 // The original keeps its robots 10 over the ground, down into water and acid (0x4498f0, traced on the oracle).
 float Mission::stand(float x, float y) const {
+    if (world_ && world_->iced(x, y)) return 10;
     return height_at(x, y) + 10;
 }
 
@@ -593,6 +596,15 @@ void Mission::draw_robots(const World& world, const View& view) {
         const Stance now = stance(world, robot);
         const auto [x, y, z, height, turn, aim, size, legs, frame, swing] = now;
         Part& weapon = weapons_.at(robot.weapon);
+        // rr_soft.exe 0x43cc10: in ice all of it shows effect/ice at half light (frozen_robot_intensity).
+        if (robot.frozen > 0) {
+            std::vector<Scene::Batch> on_legs(legs->model.batches.size(), frost_.batch);
+            std::vector<Scene::Batch> on_weapon(weapon.model.batches.size(), frost_.batch);
+            put(legs->model, frame, x, y, z, turn, 0x808080, false, camera_, view, nullptr, &on_legs);
+            if (size > 0)
+                put(weapon.model, swing, x, y, height, aim, 0x808080, false, camera_, view, nullptr, &on_weapon, size);
+            continue;
+        }
         // rr_soft.exe 0x43d853: for its first 768 ms a built robot is a glow, ORed into the picture at one of the 16
         // palette levels. It fades in; then the texture of the last face of its weapon comes over all of it; then that
         // alone fades out. The original counts steps of 8 ms.
@@ -669,7 +681,13 @@ void Mission::draw(float x, float y, float scale) {
     // The fans of mission A5 turn as long as they blow.
     if (world_)
         for (const Tile fan : world_->fans()) doors.push_back({fan.x, fan.y, world_->fan_frame()});
-    animate(scene_, frames_, frames_ * 5 / 8, doors);
+    std::vector<size_t> iced;
+    if (world_ && world_->icy()) {
+        const std::vector<uint32_t>& flags = world_->grid().flags;
+        for (size_t i = 0; i < flags.size(); ++i)
+            if (flags[i] & kIced) iced.push_back(i);
+    }
+    animate(scene_, frames_, frames_ * 5 / 8, doors, iced);
     floor_ = flashes();
     std::vector<Lamp> side = wave_lamps(), spot_side;
     spot_lights(scene_, frames_, floor_, spot_side);

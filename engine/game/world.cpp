@@ -291,6 +291,7 @@ void World::tick() {
     move_gates();
     fling();
     fly();
+    tick_ice();
     drop_bombs();
     burn_fields();
     tick_bases();
@@ -306,6 +307,11 @@ void World::drop_bonus(int bonus, Tile at) {
 
 void World::update(int robot) {
     if (robots_[robot].carried) return;  // a whirlwind has it (0x439f80)
+    // 0x439fc5: in ice it does nothing at all, the water and its mine wait as well.
+    if (robots_[robot].frozen > 0) {
+        --robots_[robot].frozen;
+        return;
+    }
     if (burn_mine(robot)) return;
     Robot& self = robots_[robot];
     if (self.shield > 0) --self.shield;

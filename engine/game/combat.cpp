@@ -1,8 +1,8 @@
 // The fighting of a mission: who sees whom, what the heads aim and fire, the shots, the damage and how the mission
 // ends. Read from rr_soft.exe (docs/exploration.md, "Kämpfen").
-// ponytail: only fourteen heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 4 oiler,
-// 5 magnet, 7 nuke, 8 laser, 9 pulse gun, 10 eraser, 11 buzzer, 13 disturber, 14 holo, 15 infector); the other parts
-// come with the missions that need them.
+// ponytail: only fifteen heads fire (0 chain gun, 1 rocket launcher, 2 homing missile, 3 mine spreader, 4 oiler,
+// 5 magnet, 7 nuke, 8 laser, 9 pulse gun, 10 eraser, 11 buzzer, 12 nitrogrenade, 13 disturber, 14 holo,
+// 15 infector); 6 puts up its force field (hazards.cpp).
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -485,7 +485,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
         r.weapon != kOiler && r.weapon != kMagnet && r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser &&
         r.weapon != kBuzzer && r.weapon != kNukeHead && r.weapon != kDisturberHead && r.weapon != kHolo &&
-        r.weapon != kInfector && r.weapon != kAlienHead)
+        r.weapon != kInfector && r.weapon != kAlienHead && r.weapon != kNitro)
         return;
     if (oiled(r, false) || r.shut()) return;  // in oil of others no head fires, nor on a shut cube (0x444690)
     // The nuke only sets its fuse; it goes off in detonate().
@@ -520,7 +520,11 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     r.shot_at = ticks_;
     ++fired_[r.player];
     if (r.weapon == kHoming || r.weapon == kMines) return;
-    if (r.weapon == kOiler) return lob(robot, to_x, to_y);
+    if (r.weapon == kOiler) {
+        shots_.push_back(lob(robot, r.x, r.y, to_x, to_y));
+        return;
+    }
+    if (r.weapon == kNitro) return fire_nitro(robot, to_x, to_y);
     if (r.weapon == kDisturberHead) return disturb(robot);
     const size_t self = static_cast<size_t>(robot);
     // The magnetic head hits at once and throws what is left of the robot away from it (0x446a20); a base only takes
@@ -797,7 +801,7 @@ void World::fly() {
             }
             return hit;
         };
-        if (shot.weapon == kOiler) {
+        if (shot.weapon == kOiler || shot.weapon == kNitro) {
             roll(shot);
             continue;
         }
@@ -1050,7 +1054,8 @@ void World::hurt(int robot, int power, size_t by, bool mined) {
     int damage = std::max(1, static_cast<int>(std::lrint(damage_ * power * static_cast<double>(0.01f))));
     if (r.has(kDefenseBonus)) damage = std::max(1, damage / 5);  // 0x43faf0, 0x43fe20
     r.hp -= damage;
-    if (r.hp >= 0 && r.mine == 0) return;  // one with a mine is destroyed by any hit (0x43faf0)
+    // One with a mine or in ice is destroyed by any hit (0x43faf0, 0x43fe20).
+    if (r.hp >= 0 && r.mine == 0 && r.frozen == 0) return;
     unmark(robot);
     r.dead = true;
     r.died = ticks_;
