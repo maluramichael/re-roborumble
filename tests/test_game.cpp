@@ -1038,14 +1038,15 @@ void corner_the_jets(Player& player) {
     }
 }
 
-// Mission 13: rail cars circle the base of the computer and run over what is on the track. Rocket launchers on kangaroo
-// legs, the fastest there are, wait south of the track and cross it five at a time right after a car has passed. There
-// is no money beyond what lost robots pay back, so those waiting at home shoot at whatever comes near the own base.
+// Mission 13: rail cars circle the base of the computer and run over what is on the track, and the rails are a tall
+// wall no kangaroo gets past. Heat guided launchers on two legs wait south of the track and cross it three at a time
+// right after a car has passed. There is no money beyond what lost robots pay back, so those waiting at home shoot at
+// whatever comes near the own base.
 // With the base of the computer gone, everybody goes after what is left, the erasers on the switches among them.
 void slip_past_the_cars(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kRocketLauncher = 1, kKangaroo = 2, kWave = 5;
+    constexpr int kHeatGuided = 2, kTwoLegs = 0, kWave = 3;
     constexpr rr::Tile kWait[] = {{26, 30}, {25, 30}, {27, 30}, {24, 30}, {28, 30}, {26, 31},
                                   {25, 31}, {27, 31}, {24, 31}, {28, 31}, {23, 30}, {29, 30}};
     std::set<size_t> sent;
@@ -1056,11 +1057,11 @@ void slip_past_the_cars(Player& player) {
         return best;
     };
     for (int round = 0; round < 16000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        const int cost = pilot.world().rules().cost(kRocketLauncher, kKangaroo);
+        const int cost = pilot.world().rules().cost(kHeatGuided, kTwoLegs);
         if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
             player.press(kSpaceKey);
-            player.click(80, 160);   // the rocket launcher
-            player.click(480, 247);  // the kangaroo legs
+            player.click(97, 246);  // the heat guided launcher
+            player.click(502, 62);  // two legs
             while (pilot.world().funds(0) >= cost && pilot.world().base(0).standing) player.press(kEnterKey);
             player.press(kSpaceKey);
         }
@@ -1283,9 +1284,10 @@ void strike_first(Player& player) {
 
 // Mission 16: nothing hurts the three aliens, and they open the way themselves. Eight hover robots wait below the first
 // gates, out of the aliens' way and on the part of the map that is shown, until they open, then five stand on the
-// second switches and the others walk in.
+// second switches and the others walk in. They are built a moment after the start: built at once, they are all shot.
 void open_the_way(Player& player) {
     Autopilot pilot{player};
+    player.frames(111);
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kRobots = 8;
     constexpr rr::Tile kWait{24, 60}, kGoal{40, 87}, kSwitches[] = {{40, 73}, {39, 74}, {40, 74}, {41, 74}, {40, 75}};

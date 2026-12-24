@@ -79,6 +79,26 @@ RE_TEST_DATA(obstacles_take_the_cells_their_drawn_parts_cover) {
           "the body of a fan is high");
 }
 
+// The bits an obstacle gives a cell (taken, tall, static, too high for the jet pack) as the running original has them,
+// every cell of missions A3 and A5: a hash of the values read from its memory (0x89df8c).
+RE_TEST_DATA(obstacle_cells_equal_those_of_the_original) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    constexpr uint32_t kObstacle = rr::kTaken | rr::kTall | rr::kStatic | rr::kTooHigh;
+    for (const auto& [level, original] : {std::pair{3, 0x63a7cf15u}, std::pair{5, 0x95d32b27u}}) {
+        const rr::World world(paks, 0, level);
+        uint32_t hash = 2166136261u;
+        for (const uint32_t flags : world.grid().flags) hash = (hash ^ (flags & kObstacle)) * 16777619u;
+        check(hash == original, "mission A" + std::to_string(level));
+    }
+    // The fans of A3 are turned otherwise than those of A5: only the body in the drawn model is high.
+    const rr::World a3(paks, 0, 3);
+    for (const rr::Tile open :
+         {rr::Tile{20, 20}, rr::Tile{21, 18}, rr::Tile{32, 6}, rr::Tile{34, 15}, rr::Tile{35, 19}})
+        check(a3.grid().free(open, rr::kTall | rr::kTooHigh), "low beside a fan");
+    check((a3.grid().at({20, 18}) & kObstacle) == kObstacle, "the body of a fan is high and tall");
+    check((a3.grid().at({25, 2}) & (rr::kTall | rr::kTooHigh)) == rr::kTooHigh, "what hangs above 400 is no wall");
+}
+
 RE_TEST_DATA(deep_acid_hurts_and_flat_acid_does_not) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 5);

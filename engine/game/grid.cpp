@@ -97,10 +97,10 @@ void mark_ground(Grid& grid, const Battlefield& field) {
         }
 }
 
-// rr_soft.exe 0x4f34a0: a face raises the quarter cells of its rows. Its corners are whole quarters and whole units of
-// height (0x4f3950), x and height go along the edges in 16.16 cut towards 0, and the edge from the first row to the
-// last is divided by one row more than it has.
-void raise_tops(Grid& grid, const std::array<std::array<float, 3>, 3>& face) {
+// rr_soft.exe 0x4f34a0: a face raises the quarter cells of its rows, and notes in `lows` (0x63df80) how far down it
+// reaches there. Its corners are whole quarters and whole units of height (0x4f3950), x and height go along the edges
+// in 16.16 cut towards 0, and the edge from the first row to the last is divided by one row more than it has.
+void raise_tops(Grid& grid, std::vector<float>& lows, const std::array<std::array<float, 3>, 3>& face) {
     struct Corner {
         int x, row, height;
     };
@@ -122,8 +122,10 @@ void raise_tops(Grid& grid, const std::array<std::array<float, 3>, 3>& face) {
     Corner far{first->x, 0, first->height}, near = far;  // on the long edge and on the two short ones
     const auto raise = [&](int x, double height) {
         if (x < 0 || y < 0 || x >= grid.width * 4 || y >= grid.height * 4) return;
-        float& top = grid.tops[static_cast<size_t>(y) * grid.width * 4 + x];
-        top = std::max(top, static_cast<float>(height / 65536));
+        const size_t at = static_cast<size_t>(y) * grid.width * 4 + x;
+        const float value = static_cast<float>(height / 65536);
+        grid.tops[at] = std::max(grid.tops[at], value);
+        lows[at] = std::min(lows[at], value);
     };
     // The rows up to but not including `end`, the near side going on by `dx` and `dh` a row.
     const auto rows_to = [&](int end, int dx, int dh) {
@@ -211,6 +213,7 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
     grid.height = map.field.height;
     grid.flags.assign(static_cast<size_t>(grid.width) * grid.height, 0);
     grid.tops.assign(grid.flags.size() * 16, 0.0f);
+    std::vector<float> lows(grid.tops.size(), 1e7f);
     for (int x = 0; x < grid.width; ++x) grid.at({x, 0}) = grid.at({x, grid.height - 1}) = kBorder;
     for (int y = 0; y < grid.height; ++y) grid.at({0, y}) = grid.at({grid.width - 1, y}) = kBorder;
     mark_ground(grid, map.field);
@@ -249,7 +252,7 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
                     const std::array<float, 2> at = place(v, foot, object);
                     corners[i] = {at[0], at[1], v.z * foot.scale_z - object.flags * 75.0f};
                 }
-                raise_tops(grid, corners);
+                raise_tops(grid, lows, corners);
             }
         }
         const int turn = object.rotation & 3;
@@ -279,20 +282,21 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
         const auto cell = [](float value) { return static_cast<int>(std::lrint(value)) / static_cast<int>(kCell); };
         for (int y = cell(low_y + 50); y <= cell(high_y - 50); ++y)
             for (int x = cell(low_x + 50); x <= cell(high_x - 50); ++x) add({x, y}, kStatic | kTaken);
-        // The body of a fan is as high as an 'H' of a mask (by name in the original).
-        // ponytail: every fan of the game is turned once; the other three turns of the original are not read.
-        if (lower(c.still) == "19still")
-            for (int y = 0; y < 3; ++y)
-                for (int x = 0; x < 2; ++x) add({object.x + x, object.y + y}, mask_flags('H'));
     }
-    // rr_soft.exe 0x45ae20: an obstacle above 200 on one of the nine inner quarters of a cell stops the jet pack,
-    // unless a mask says 'L'.
+    // rr_soft.exe 0x45ae20, over the nine inner quarters of a cell: an obstacle above 200 stops the jet pack, unless a
+    // mask says 'L', and is a tall wall if it also reaches below 400 (adjust.ini tunnel_threshold and -2).
     for (int y = 0; y < grid.height; ++y)
         for (int x = 0; x < grid.width; ++x) {
-            if (grid.at({x, y}) & mask_flags('L')) continue;
+            float top = 0, low = 1e7f;
             for (int row = 1; row <= 3; ++row)
-                for (int column = 1; column <= 3; ++column)
-                    if (grid.top((x * 4 + column) * 50.0f, (y * 4 + row) * 50.0f) > 200) grid.at({x, y}) |= kTooHigh;
+                for (int column = 1; column <= 3; ++column) {
+                    const size_t at = static_cast<size_t>(y * 4 + row) * grid.width * 4 + x * 4 + column;
+                    top = std::max(top, grid.tops[at]);
+                    low = std::min(low, lows[at]);
+                }
+            if (top <= 200) continue;
+            if (low < 400) grid.at({x, y}) |= kTall;
+            if (!(grid.at({x, y}) & mask_flags('L'))) grid.at({x, y}) |= kTooHigh;
         }
     return grid;
 }
