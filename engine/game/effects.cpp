@@ -102,11 +102,10 @@ constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half t
 constexpr float kBoomRange = 1000;  // explosion_light_range
 constexpr int kShardTicks = 48;
 constexpr int kRockets = 1, kHoming = 2;  // the rocket launcher and the heat guided head
-constexpr int kLaser = 8;
-constexpr int kPulse = 9;    // the weapon that shoots the pulsar
-constexpr int kEraser = 10;  // three projectiles that leave a ribbon each and no smoke
-constexpr int kBuzzer = 11;  // a discharge from the head to the spot it was aimed at
-constexpr int kOiler = 4;    // its grenade and the puddles
+constexpr int kPulse = 9;                 // the weapon that shoots the pulsar
+constexpr int kEraser = 10;               // three projectiles that leave a ribbon each and no smoke
+constexpr int kBuzzer = 11;               // a discharge from the head to the spot it was aimed at
+constexpr int kOiler = 4;                 // its grenade and the puddles
 // A puddle: sixteen points around its middle, that far out per tick while it spreads (oil_scale, oil_max_frame), each
 // wandering by oil_grow_scale.
 constexpr int kRim = 16, kSpreadTicks = 20;
