@@ -335,3 +335,48 @@ RE_TEST_DATA(the_computer_of_mission_3_guards_the_defense_bonuses) {
     }
     check(erasers == 4 && others >= 3, std::to_string(erasers) + " and " + std::to_string(others));
 }
+
+// Every rocket gives one fire ball: on the robot it hits, or where its range ends, a little to the side (0x489e00). A
+// laser bolt bursts on the obstacle in its way (0x489f50). The picture lifts each by these marks (ROB-6138).
+RE_TEST_DATA(a_rocket_gives_one_fire_ball_and_a_bolt_bursts_on_a_wall) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    for (const bool target : {false, true}) {
+        rr::World world(paks, 0, 1);
+        const size_t shooter = world.place(kOther, 1, 0, kHere);
+        const size_t victim = target ? world.place(0, 0, 0, east(3)) : shooter;
+        const rr::Robot r = world.robots()[shooter];
+        world.salute(shooter, r.x + 600, r.y);
+        int down = 0, hits = 0, plain = 0;
+        for (int t = 0; t < 60; ++t) {
+            world.tick();
+            for (const rr::Blast& b : world.blasts()) {
+                down += b.ground && b.robot == shooter;
+                hits += target && b.hit && b.robot == victim;
+                plain += !b.ground && !b.hit && !b.death;
+            }
+        }
+        check(down + hits == 2 && plain == 0 && (hits > 0) == target,
+              "two rockets: " + std::to_string(down) + " down, " + std::to_string(hits) + " hits, " +
+                  std::to_string(plain) + " others");
+    }
+    rr::World world(paks, 0, 1);
+    const rr::Grid& grid = world.grid();
+    // A bolt ignores walls in its first four ticks, so it gets a long way to fly.
+    constexpr int kWay = 8;
+    rr::Tile from{-1, -1};
+    for (int y = 1; y < grid.height - 1 && from.x < 0; ++y)
+        for (int x = kWay + 1, open = 0; x < grid.width - 1 && from.x < 0; ++x) {
+            open = grid.free({x - 1, y}, rr::kTaken) ? open + 1 : 0;
+            if ((grid.at({x, y}) & rr::kTaken) && open >= kWay) from = {x - kWay, y};
+        }
+    check(from.x >= 0, "A1 has a wall with open ground west of it");
+    const size_t shooter = world.place(kOther, 8, 0, from);
+    const rr::Robot r = world.robots()[shooter];
+    world.salute(shooter, r.x + kWay * 200, r.y);
+    int walls = 0;
+    for (int t = 0; t < 60; ++t) {
+        world.tick();
+        for (const rr::Blast& b : world.blasts()) walls += b.robot == shooter && b.weapon == 8 && !b.hit;
+    }
+    check(walls > 0, "the bolt bursts on the wall");
+}

@@ -224,7 +224,8 @@ struct Blast {
     bool base = false;    // on a main base: at the height of the shot, without one on the ground
     bool field = false;   // the beam of a force field on a base: only now and then a fire ball, about the base
     bool nuke = false;    // the head of a nuke went off: fire balls all around
-    bool ground = false;  // where a projectile of the eraser came down, its fire ball a little to the side
+    bool ground = false;  // where the eraser came down or a rocket's range ended, its fire ball a little to the side
+    int weapon = -1;      // of the projectile that burst, where the height of the fire ball depends on it
 };
 
 // One of the four bombs a nuke with the weapon bonus throws (rr_soft.exe 0x49cd84, 0x49ce90). Where it comes down it
@@ -471,7 +472,7 @@ private:
     void fight(int robot);
     void shoot(int robot, float x, float y, int victim);
     bool launch_homing(int robot, float x, float y, int victim);
-    void home_in(Shot& shot);
+    bool home_in(Shot& shot);  // true where it ran out past the end of its way
     void alien_shot(int robot, float to_x, float to_y);
     // `from` is the robot whose projectile it is, for the height of the fire ball.
     bool hit_base(float x, float y, int by, int power, size_t from = Blast::kNobody, bool field = false);

@@ -734,7 +734,7 @@ void World::alien_shot(int robot, float to_x, float to_y) {
 
 // A tick of a homing missile (rr_soft.exe 0x47d540): along its way, then straight on for a moment. It hits a base on
 // the way with four fifths of its power and a robot where the tick ends.
-void World::home_in(Shot& shot) {
+bool World::home_in(Shot& shot) {
     for (int i = 0; i < shot.steps; ++i) {
         const float x = shot.next < 0 ? 0 : shot.way[shot.next].x * kCell + 100;
         const float y = shot.next < 0 ? 0 : shot.way[shot.next].y * kCell + 100;
@@ -747,11 +747,13 @@ void World::home_in(Shot& shot) {
         if (shot.x < 0 || shot.y < 0 || !grid_.inside(cell(shot.x, shot.y)) ||
             hit_base(shot.x, shot.y, shot.player, shot.power * 8 / 10, shot.from)) {
             shot.left = -1;
-            return;
+            return false;
         }
         if (shot.next >= 0 && square(shot.x, shot.y, x, y) < kHomingReached * kHomingReached) --shot.next;
     }
-    if (shot.next < 0 && ++shot.past > kHomingPast) shot.left = -1;
+    if (shot.next >= 0 || ++shot.past <= kHomingPast) return false;
+    shot.left = -1;
+    return true;
 }
 
 // rr_soft.exe 0x47cac4: two more rockets from (x, y), turned by 15 to 46 of 256 to either side of the first, which
@@ -835,14 +837,18 @@ void World::fly() {
             continue;
         }
         if (shot.weapon == kHoming) {
-            home_in(shot);
+            const bool out = home_in(shot);
             const int hit = shot.left < 0 ? -1 : nearest();
             if (hit >= 0) {
                 hurt(hit, shot.power, shot.from);
+                blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
+                blasts_.back().weapon = kHoming;
                 shot.left = -1;
             }
-            if (shot.left < 0 && grid_.inside(cell(shot.x, shot.y)))
+            if (out) {
                 blasts_.push_back({shot.x, shot.y, shot.from, false});
+                blasts_.back().weapon = kHoming;
+            }
             ++shot.age;
             continue;
         }
@@ -879,7 +885,13 @@ void World::fly() {
                 }
             }
             const Tile at = cell(shot.x, shot.y);
-            if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) shot.left = -1;
+            if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) {
+                shot.left = -1;
+            } else if (shot.left < 0 && !shot.walls) {
+                // Past its range a rocket bursts, a little to the side (0x48a150, 0x489e00); a bolt just goes out.
+                blasts_.push_back({shot.x, shot.y, shot.from, false});
+                blasts_.back().ground = true;
+            }
             if (shot.left < 0) break;
             // A shot that comes near a base of another player hits it (rr_soft.exe 0x488e70).
             if (hit_base(shot.x, shot.y, shot.player, shot.power, shot.from)) {
@@ -893,9 +905,8 @@ void World::fly() {
                 hurt(hit, shot.power, shot.from);
                 // A rocket that has not split yet does so on the robot it hits (0x47bf50).
                 if (shot.split > 0) split(shot, shot.x, shot.y, parts);
-                // What hits a robot bursts on it (0x489fa0); a rocket does so where it ends, below.
-                if (shot.walls || shot.weapon == kEraser)
-                    blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
+                // What hits a robot bursts on it (0x489fa0).
+                blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
             }
             shot.through = hit;
             if (hit >= 0 && !pulse) shot.left = -1;
@@ -903,11 +914,9 @@ void World::fly() {
             if (shot.left >= 0 && shot.walls && shot.age >= kWallAge && wall(at) && !base_cell(at)) {
                 shot.left = -1;
                 blasts_.push_back({shot.x, shot.y, shot.from, false});
+                blasts_.back().weapon = shot.weapon;
             }
         }
-        // A rocket bursts where it ends, on a robot or on the ground; a bolt just goes out.
-        if (shot.left < 0 && !shot.walls && shot.weapon != kEraser && grid_.inside(cell(shot.x, shot.y)))
-            blasts_.push_back({shot.x, shot.y, shot.from, false});
         ++shot.age;
     }
     for (const Shot& shot : shots_)
@@ -1001,6 +1010,7 @@ void World::whirl(Shot& shot) {
     if (shot.age >= kWallAge && wall(at) && !base_cell(at)) {
         drop();
         blasts_.push_back({shot.x, shot.y, shot.from, false});
+        blasts_.back().weapon = shot.weapon;
         shot.left = -1;
     }
 }
