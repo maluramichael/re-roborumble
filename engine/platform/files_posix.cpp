@@ -1,4 +1,6 @@
+#ifdef __APPLE__
 #include <mach-o/dyld.h>
+#endif
 
 #include <algorithm>
 #include <cstdint>
@@ -55,11 +57,17 @@ bool replace_file(const std::wstring& from, const std::wstring& to) {
 }
 
 std::wstring program_folder() {
+#ifdef __APPLE__
     uint32_t size = 0;
     _NSGetExecutablePath(nullptr, &size);
     std::string path(size, '\0');
     if (_NSGetExecutablePath(path.data(), &size) != 0) return L".";
     return std::filesystem::path(path.c_str()).parent_path().wstring();
+#else
+    std::error_code error;
+    const std::filesystem::path path = std::filesystem::read_symlink("/proc/self/exe", error);
+    return error ? L"." : path.parent_path().wstring();
+#endif
 }
 
 }  // namespace rr
