@@ -640,15 +640,15 @@ void storm(Player& player) {
 // Mission 9: the computer's robots take a fifth of every hit, run four times as fast as they look and do shoot at the
 // base of the human. The alien bonuses lie in the open, so the first robot built, homing missiles on a spider with the
 // power booster, fetches three of them: defense, speed and weapon. It then besieges the base of the computer, and once
-// badly hurt waits north of its own base until the wave of a blown stage heals it. Oilers hold posts around the own base
-// meanwhile (a robot in oil holds its fire), twelve at most: oil kills nothing, so whatever else is built is a rocket
-// launcher. That wins 49 of 64 start times.
+// badly hurt waits north of its own base until the wave of a blown stage heals it. Oilers hold posts around the own
+// base meanwhile (a robot in oil holds its fire), twelve at most: oil kills nothing, so whatever else is built is a
+// rocket launcher. That wins 49 of 64 start times.
 void hold_the_ring(Player& player) {
     Autopilot pilot{player, true};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kRocketLauncher = 1, kHoming = 2, kTwoLegs = 0, kSpider = 1, kBase = -1, kParty = -50, kRally = -60;
     static constexpr int kOiler = 4, kFirstOilers = 9, kMostOilers = 12;
-    static constexpr float kLeash = 2400;  // of an oiler's enemy from the own base
+    static constexpr float kLeash = 2400;                          // of an oiler's enemy from the own base
     constexpr rr::Tile kBonuses[] = {{22, 10}, {6, 23}, {21, 1}};  // defense, speed, weapon
     constexpr rr::Tile kBooster{203, 427};                         // the power booster on the build screen
     const rr::Tile home = pilot.world().base(0).at;
@@ -815,8 +815,9 @@ void hold_the_ring(Player& player) {
             pilot.select(robots);
             if (pilot.mission().selected().empty()) continue;
             if (order < 0) {
-                const rr::Tile to = order == kBase    ? pilot.world().base(1).at
-                                    : order == kParty ? rr::Tile{static_cast<int>(cx / n) / 200, static_cast<int>(cy / n) / 200}
+                const rr::Tile to = order == kBase ? pilot.world().base(1).at
+                                    : order == kParty
+                                        ? rr::Tile{static_cast<int>(cx / n) / 200, static_cast<int>(cy / n) / 200}
                                     : order == kRally ? rr::Tile{home.x, home.y + 2}
                                                       : posts[-2 - order];
                 const auto [x, y] = pilot.on_map(to.x * 200.0f + 100, to.y * 200.0f + 100);
@@ -1737,9 +1738,9 @@ bool save_after_the_tenth_mission(const rr::PakSet& paks, rr::Renderer& renderer
     {
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots};
-        if (!load_and_start(player, 9,
-                            {"Produktionszeit", "Basisenergie", "Automatische Regeneration", "laden Spieler",
-                             "B:Feuerkraft"}))
+        if (!load_and_start(
+                player, 9,
+                {"Produktionszeit", "Basisenergie", "Automatische Regeneration", "laden Spieler", "B:Feuerkraft"}))
             return false;
         player.shot(L"m9-start");
         hold_the_ring(player);
