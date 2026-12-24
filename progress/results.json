@@ -127,6 +127,7 @@
   "mission_10_draws_a_force_field_and_what_floats",
   "mission_15_draws_a_whirlwind_and_the_infected",
   "mission_15_draws_its_views",
+  "mission_15_draws_the_boosted_laser_and_the_infector",
   "mission_16_cuts_its_map_until_its_first_gates_open",
   "mission_16_draws_its_aliens_shield_switches_and_gates",
   "mission_3_draws_a_robot_with_both_bonuses",
@@ -524,11 +525,19 @@
    1,
    1
   ],
+  "camera m15-beam h 128.000000 p -35.000000 x 2700.000000 y 6300.000000 z -1484.333374": [
+   1,
+   1
+  ],
   "camera m15-computer h 128.000000 p -35.000000 x 1050.000000 y 900.000000 z -1484.333374": [
    1,
    1
   ],
   "camera m15-infected h 128.000000 p -35.000000 x 3800.000000 y 6300.000000 z -1484.333374": [
+   1,
+   1
+  ],
+  "camera m15-infector h 128.000000 p -35.000000 x 3914.666748 y 7248.333496 z -1484.333374": [
    1,
    1
   ],
