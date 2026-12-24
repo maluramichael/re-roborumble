@@ -67,19 +67,19 @@ char turned(const Mask& m, int turn, int i, int j) {
     }
 }
 
-// The first cell of an obstacle of width by depth cells. An object is turned about its cell, so a half turn lies to
-// the left of it and three quarters above it (rr_soft.exe 0x45e7e0).
-Tile corner(const MapObject& object, int turn, int width, int depth) {
-    return {object.x - (turn == 2 ? width - 1 : 0), object.y - (turn == 3 ? depth - 1 : 0)};
-}
-
 void mark_ground(Grid& grid, const Battlefield& field) {
     for (int y = 1; y < grid.height - 1; ++y)
         for (int x = 1; x < grid.width - 1; ++x) {
-            // The depth of a cell is that of its lowest corner.
-            int depth = 0;
-            for (const int corner : {0, 1, grid.width, grid.width + 1})
-                depth = std::max<int>(depth, field.cells[y * grid.width + x + corner].level);
+            // The depth of a cell is that of its lowest corner. The original loads the corner of a frozen cell five
+            // steps higher: the same height (table 0x52f1e4), but a pit under flat ice and the deepest water beside
+            // it. Water is only there where the map itself lowers a corner (rr_soft.exe 0x45ae20, 0x4724c0).
+            int depth = 0, frozen = 0;
+            for (const int corner : {0, 1, grid.width, grid.width + 1}) {
+                const Cell& cell = field.cells[y * grid.width + x + corner];
+                depth = std::max<int>(depth, cell.level);
+                const bool ice = cell.liquid != kNoTexture && lower(field.textures.at(cell.liquid)) == "ice";
+                frozen = std::max(frozen, cell.level + (ice ? 5 : 0));
+            }
             const uint16_t liquid = field.cells[y * grid.width + x].liquid;
             const std::string name = liquid == kNoTexture ? "" : lower(field.textures.at(liquid));
             uint32_t& flags = grid.at({x, y});
@@ -87,13 +87,13 @@ void mark_ground(Grid& grid, const Battlefield& field) {
             // original, mission A3, cell (11,9)).
             const bool acid = name.rfind("acid", 0) == 0;
             if (acid && depth >= 1) flags |= kAcid;
-            if (name.rfind("water", 0) == 0) {
-                if (depth >= 1) flags |= kWater;
-                if (depth >= 2) flags |= 0x10000;
-                if (depth >= 3) flags |= 0x20000;
-                if (depth >= 4) flags |= 0x1000000;
+            if (depth >= 1 && name.rfind("water", 0) == 0) {
+                flags |= kWater;
+                if (frozen >= 2) flags |= 0x10000;
+                if (frozen >= 3) flags |= 0x20000;
+                if (frozen >= 4) flags |= 0x1000000;
             }
-            if (depth != 0 && !acid) flags |= kPit;
+            if (frozen != 0 && !acid) flags |= kPit;
         }
 }
 
@@ -214,8 +214,6 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
     grid.flags.assign(static_cast<size_t>(grid.width) * grid.height, 0);
     grid.tops.assign(grid.flags.size() * 16, 0.0f);
     std::vector<float> lows(grid.tops.size(), 1e7f);
-    for (int x = 0; x < grid.width; ++x) grid.at({x, 0}) = grid.at({x, grid.height - 1}) = kBorder;
-    for (int y = 0; y < grid.height; ++y) grid.at({0, y}) = grid.at({grid.width - 1, y}) = kBorder;
     mark_ground(grid, map.field);
 
     const auto add = [&grid](Tile t, uint32_t flags) {
@@ -235,10 +233,12 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
         const auto type = classes.find(lower(object.kind));
         if (type == classes.end()) continue;
         const ObstacleClass& c = type->second;
+        // An animated class stands as its still picture, its mask that of the still picture too (rr_soft.exe
+        // 0x4a6900): the lamp SPOT3 has the bend of lh3.m, not the empty spot3.m.
+        const std::string& name = c.still.empty() ? c.model : c.still;
         auto drawn = models.find(type->first);
         if (drawn == models.end()) {
-            // An animated class stands as its still picture.
-            Model loaded = load_model(paks, "elements/" + (c.still.empty() ? c.model : c.still) + ".msh");
+            Model loaded = load_model(paks, "elements/" + name + ".msh");
             const Footprint foot = footprint(loaded, c.width, c.depth);
             drawn = models.emplace(type->first, std::pair{std::move(loaded), foot}).first;
         }
@@ -255,19 +255,8 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
                 raise_tops(grid, lows, corners);
             }
         }
-        const int turn = object.rotation & 3;
-        const std::string file = "elements/" + c.model + ".m";
-        if (paks.contains(file)) {
-            const Mask mask = parse_mask(paks.read(file), file);
-            const int width = turn & 1 ? mask.depth : mask.width, depth = turn & 1 ? mask.width : mask.depth;
-            const Tile from = corner(object, turn, width, depth);
-            for (int j = 0; j < depth; ++j)
-                for (int i = 0; i < width; ++i) add({from.x + i, from.y + j}, mask_flags(turned(mask, turn, i, j)));
-            continue;
-        }
-        // Without a mask the cells are those the drawn parts cover, leaving out half a quarter cell at each side
-        // (rr_soft.exe 0x45e7e0). A part that is thinner than that takes no cell, like the end of an air duct.
-        // An animated class takes the cells of its still picture.
+        // The box about the drawn parts gives the first cell, half a quarter cell in at each side (rr_soft.exe
+        // 0x45e7e0), for a mask too.
         float low_x = 1e9f, low_y = 1e9f, high_x = -1e9f, high_y = -1e9f;
         for (const MeshObject& part : model.objects) {
             if (marker(part)) continue;
@@ -280,9 +269,24 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
             }
         }
         const auto cell = [](float value) { return static_cast<int>(std::lrint(value)) / static_cast<int>(kCell); };
-        for (int y = cell(low_y + 50); y <= cell(high_y - 50); ++y)
-            for (int x = cell(low_x + 50); x <= cell(high_x - 50); ++x) add({x, y}, kStatic | kTaken);
+        const Tile from{cell(low_x + 50), cell(low_y + 50)};
+        const int turn = object.rotation & 3;
+        const std::string file = "elements/" + name + ".m";
+        if (paks.contains(file)) {
+            const Mask mask = parse_mask(paks.read(file), file);
+            const int width = turn & 1 ? mask.depth : mask.width, depth = turn & 1 ? mask.width : mask.depth;
+            for (int j = 0; j < depth; ++j)
+                for (int i = 0; i < width; ++i) add({from.x + i, from.y + j}, mask_flags(turned(mask, turn, i, j)));
+            continue;
+        }
+        // Without a mask the cells are those the drawn parts cover. A part that is thinner than half a cell takes
+        // none, like the end of an air duct.
+        for (int y = from.y; y <= cell(high_y - 50); ++y)
+            for (int x = from.x; x <= cell(high_x - 50); ++x) add({x, y}, kStatic | kTaken);
     }
+    // The border takes the place of whatever an obstacle wrote there (rr_soft.exe 0x45ae20).
+    for (int x = 0; x < grid.width; ++x) grid.at({x, 0}) = grid.at({x, grid.height - 1}) = kBorder;
+    for (int y = 0; y < grid.height; ++y) grid.at({0, y}) = grid.at({grid.width - 1, y}) = kBorder;
     // rr_soft.exe 0x45ae20, over the nine inner quarters of a cell: an obstacle above 200 stops the jet pack, unless a
     // mask says 'L', and is a tall wall if it also reaches below 400 (adjust.ini tunnel_threshold and -2).
     for (int y = 0; y < grid.height; ++y)

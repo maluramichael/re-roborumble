@@ -79,23 +79,47 @@ RE_TEST_DATA(obstacles_take_the_cells_their_drawn_parts_cover) {
           "the body of a fan is high");
 }
 
-// The bits an obstacle gives a cell (taken, tall, static, too high for the jet pack) as the running original has them,
-// every cell of missions A3 and A5: a hash of the values read from its memory (0x89df8c).
+// The cells as the running original has them at mission start, Red Star 1 to 16: hashes of the values read from its
+// memory (0x89df8c). The first is over every cell inside the border: tall, corner piece, water, acid, pit, static and
+// too high for the jet pack. The second is over every cell with the taken bit, where no robot stands otherwise.
 RE_TEST_DATA(obstacle_cells_equal_those_of_the_original) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    constexpr uint32_t kObstacle = rr::kTaken | rr::kTall | rr::kStatic | rr::kTooHigh;
-    for (const auto& [level, original] : {std::pair{3, 0x63a7cf15u}, std::pair{5, 0x95d32b27u}}) {
+    constexpr uint32_t kObstacle = rr::kTall | rr::kCornerPiece | rr::kStatic | rr::kTooHigh;
+    const uint32_t kGround = kObstacle | rr::kWater | 0x1030000 | rr::kAcid | rr::kPit;
+    const std::pair<uint32_t, uint32_t> originals[] = {
+        {0xa6bd80ffu, 0x792c92d0u}, {0x510abc3fu, 0xceba35e6u}, {0x1cf27f3fu, 0x01419ad5u}, {0x5934f39fu, 0},
+        {0x2c9be485u, 0x95d32b27u}, {0xa1e5dd7fu, 0xb25ec7e8u}, {0x0ef58625u, 0},           {0xb12dd3dfu, 0x64cfda43u},
+        {0x3a22421fu, 0x166b995du}, {0x0cc3371fu, 0},           {0xe32c77bfu, 0x5d8acacfu}, {0xb967d4dfu, 0},
+        {0x39a07effu, 0xe5418c95u}, {0x44f0157fu, 0},           {0xfb90d1dfu, 0},           {0x8ed16fffu, 0}};
+    for (int level = 1; level <= 16; ++level) {
         const rr::World world(paks, 0, level);
-        uint32_t hash = 2166136261u;
-        for (const uint32_t flags : world.grid().flags) hash = (hash ^ (flags & kObstacle)) * 16777619u;
-        check(hash == original, "mission A" + std::to_string(level));
+        const rr::Grid& grid = world.grid();
+        uint32_t inside = 2166136261u, whole = 2166136261u;
+        for (int y = 0; y < grid.height; ++y)
+            for (int x = 0; x < grid.width; ++x) {
+                const uint32_t flags = grid.at({x, y});
+                whole = (whole ^ (flags & (kObstacle | rr::kTaken))) * 16777619u;
+                if (x > 0 && y > 0 && x < grid.width - 1 && y < grid.height - 1)
+                    inside = (inside ^ (flags & kGround)) * 16777619u;
+            }
+        const auto [ground, taken] = originals[level - 1];
+        check(inside == ground, "the ground of mission A" + std::to_string(level));
+        check(!taken || whole == taken, "what is taken in mission A" + std::to_string(level));
     }
+    // A lamp of A7 has the mask of its still picture, a pipe bend (rr_soft.exe 0x4a6900).
+    check((rr::World(paks, 0, 7).grid().at({10, 4}) & rr::kCornerPiece) != 0, "the bend under a lamp");
+    // Under the ice of A14 the cells count as lowered: a pit, and the water beside it is the deepest.
+    const rr::World a14(paks, 0, 14);
+    check((a14.grid().at({15, 25}) & (rr::kPit | rr::kWater)) == rr::kPit, "a pit under flat ice");
+    check((a14.grid().at({13, 25}) & 0x1000000) != 0, "deep water at the edge of the ice");
+    check((a14.grid().at({25, 25}) & (rr::kPit | rr::kWater)) == rr::kPit, "no water where the map lowers nothing");
     // The fans of A3 are turned otherwise than those of A5: only the body in the drawn model is high.
     const rr::World a3(paks, 0, 3);
     for (const rr::Tile open :
          {rr::Tile{20, 20}, rr::Tile{21, 18}, rr::Tile{32, 6}, rr::Tile{34, 15}, rr::Tile{35, 19}})
         check(a3.grid().free(open, rr::kTall | rr::kTooHigh), "low beside a fan");
-    check((a3.grid().at({20, 18}) & kObstacle) == kObstacle, "the body of a fan is high and tall");
+    constexpr uint32_t kBody = rr::kTaken | rr::kTall | rr::kStatic | rr::kTooHigh;
+    check((a3.grid().at({20, 18}) & kBody) == kBody, "the body of a fan is high and tall");
     check((a3.grid().at({25, 2}) & (rr::kTall | rr::kTooHigh)) == rr::kTooHigh, "what hangs above 400 is no wall");
 }
 

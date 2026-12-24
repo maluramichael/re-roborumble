@@ -1845,7 +1845,8 @@ bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& rend
         if (!load_and_start(player, 15)) return false;
         player.shot(L"m15-start");
         for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
-        player.frames(attempt * 49);
+        // The strike wins only from some start times, about one in 28; the first of these attempts is one.
+        player.frames(800 + attempt * 49);
         strike_first(player);
         const rr::World& world = *game.mission()->world();
         std::printf("mission 15: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
