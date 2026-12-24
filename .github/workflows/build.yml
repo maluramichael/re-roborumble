@@ -12,14 +12,14 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: build-${{ github.ref }}
-  # On master a running build finishes and only the newest push waits: with many pushes in a row no run ever ended.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
-
+# Per job, not per workflow: a macOS job often waits for a runner and must not hold up Linux or Windows. On master a
+# running job finishes and only the newest push waits.
 jobs:
   # The check and the shipped build do not need each other: two runners, and one run shows the errors of both.
   windows:
+    concurrency:
+      group: build-windows-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
     name: windows (${{ matrix.part }})
     strategy:
       fail-fast: false
@@ -89,6 +89,9 @@ jobs:
           if-no-files-found: error
 
   macos:
+    concurrency:
+      group: build-macos-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:
