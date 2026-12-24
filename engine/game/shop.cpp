@@ -413,7 +413,7 @@ void Mission::draw_shop(float x, float y, float scale) {
         renderer_.clear_depth();
         // Unlit, unlike the parts: they glow as their textures are.
         put(booster_models_[i], spin_, slot.x, slot.y, -slot.z, 0, 0xFFFFFFFFu, false,
-            {slot.heading, slot.pitch, 0, 0, slot.distance}, view_of(slot, x, y, scale), false);
+            {slot.heading, slot.pitch, 0, 0, slot.distance}, view_of(slot, x, y, scale), nullptr);
     }
     middle();
 

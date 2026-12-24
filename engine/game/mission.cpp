@@ -603,7 +603,7 @@ void Mission::draw_robots(const World& world, const View& view) {
             const int over = age < 32 ? 0 : level(age < 64 ? (age - 32) * 8 : 760 - age * 8);
             const auto glow = [&](Animated& model, int picture, float up, float heading,
                                   std::vector<Scene::Batch>& skin, float scale = 1) {
-                put(model, picture, robot.x, robot.y, up, heading, 0, true, camera_, view, false, &skin, scale);
+                put(model, picture, robot.x, robot.y, up, heading, 0, true, camera_, view, nullptr, &skin, scale);
             };
             if (own) {
                 glow(legs->model, frame, z, turn, legs->glows[own]);
@@ -629,7 +629,8 @@ void Mission::draw_robots(const World& world, const View& view) {
         put(legs->model, frame, robot.x, robot.y, z, turn, light, false, camera_, view);
         legs->model.show(0);  // the shop and the parts of a destroyed robot take the first picture
         if (size > 0)
-            put(weapon.model, swing, robot.x, robot.y, height, aim, light, false, camera_, view, false, nullptr, size);
+            put(weapon.model, swing, robot.x, robot.y, height, aim, light, false, camera_, view, nullptr, nullptr,
+                size);
         // rr_soft.exe 0x43e7c0: a robot with the speed bonus shows where it was 3 and 5 ticks ago, ORed into the
         // picture at alpha 128 and 64 (adjust.ini: robot_blur_len 2, _delay 2, _alpha 128), palette levels 12 and 2.
         // One that has not moved by more than 5 since shows nothing.
@@ -638,10 +639,10 @@ void Mission::draw_robots(const World& world, const View& view) {
             if (ticks >= past_[i].size()) break;
             const Stance& was = past_[i][ticks];
             if (std::fabs(was.x - x) <= 5 && std::fabs(was.y - y) <= 5 && std::fabs(was.z - z) <= 5) continue;
-            put(was.legs->model, was.frame, was.x, was.y, was.z, was.turn, 0, true, camera_, view, false,
+            put(was.legs->model, was.frame, was.x, was.y, was.z, was.turn, 0, true, camera_, view, nullptr,
                 &was.legs->glows[level]);
             if (was.size > 0)
-                put(weapon.model, was.swing, was.x, was.y, was.height, was.aim, 0, true, camera_, view, false,
+                put(weapon.model, was.swing, was.x, was.y, was.height, was.aim, 0, true, camera_, view, nullptr,
                     &weapon.glows[level], was.size);
         }
     }
@@ -652,7 +653,7 @@ void Mission::draw_robots(const World& world, const View& view) {
         if (robot.dead || robot.legs != kJetPack || robot.hover <= flame_from_) continue;
         const Animated& legs = legs_.at(kJetPack).model;
         const float z = robot.hover - legs.lowest[pose(robot).first % legs.lowest.size()] - flame_level_;
-        put(flame_, 0, robot.x, robot.y, z, 0, 0xFFFFFF, true, camera_, view, false);
+        put(flame_, 0, robot.x, robot.y, z, 0, 0xFFFFFF, true, camera_, view, nullptr);
     }
 }
 

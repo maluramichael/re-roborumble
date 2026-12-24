@@ -548,7 +548,7 @@ void Mission::draw_switches(const View& view) {
         Part& part = glow.piece < 0 ? switch_glow_ : alien_glows_[glow.piece];
         const std::array<float, 2> by = glow.piece < 0 ? std::array<float, 2>{} : alien_places_[glow.piece];
         put(part.model, 0, x + by[0] + switch_.dx, y + by[1] + switch_.dy, height_at(x, y) - switch_.level,
-            switch_.turn * kTurn, 0xFFFFFF, true, camera_, view, false, &part.glows[15]);
+            switch_.turn * kTurn, 0xFFFFFF, true, camera_, view, nullptr, &part.glows[15]);
     }
 }
 
@@ -797,7 +797,7 @@ void Mission::draw_effects(const View& view) {
             if (level > 0)
                 for (const float side : {-kBigSide, kBigSide})
                     put(big_flash_.model, r.fired, r.x + kBigAhead * ax - side * ay, r.y + kBigAhead * ay + side * ax,
-                        pose(r).second + kBigLevel, aim + 128 * kTurn, 0, true, camera_, view, false,
+                        pose(r).second + kBigLevel, aim + 128 * kTurn, 0, true, camera_, view, nullptr,
                         &big_flash_.glows[level]);
         }
         const uint32_t flicker = noise(static_cast<uint32_t>(frames_ * 31 + i));
@@ -911,8 +911,8 @@ void Mission::draw_effects(const View& view) {
         if (shot.weapon == kHolo) {
             const float turn = (kWhirlTurn * shot.age & 255) * kTurn, c = std::cos(turn), s = std::sin(turn);
             put(tornado_, frames_, shot.x + kWhirlOffX * c - kWhirlOffY * s, shot.y + kWhirlOffY * c + kWhirlOffX * s,
-                stand(shot.x, shot.y) + kWhirlLevel, turn + 128 * kTurn, 0xFFFFFF, true, camera_, view, false, nullptr,
-                std::min(kWhirlStart + kWhirlGrows * shot.age, 1.0f));
+                stand(shot.x, shot.y) + kWhirlLevel, turn + 128 * kTurn, 0xFFFFFF, true, camera_, view, nullptr,
+                nullptr, std::min(kWhirlStart + kWhirlGrows * shot.age, 1.0f));
             continue;
         }
         // Three glows that circle, one with the weapon bonus, sinking onto the target.
