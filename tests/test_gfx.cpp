@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "game/preview.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "platform/window.h"
@@ -129,6 +130,20 @@ RE_TEST(gfx_fill_rule) {
     check(std::count(out.pixels.begin(), out.pixels.end(), 0xFFFFFFFFu) == 4 && out.pixels[5] == 0xFFFFFFFF &&
               out.pixels[10] == 0xFFFFFFFF,
           "a 2x2 quad covers exactly its four pixels");
+}
+
+// Two triangles share a level edge on a whole row. An odd one was drawn by neither when the rows were rounded in
+// float (the dark line in mission 4).
+RE_TEST(rows_leave_no_gap_at_a_level_edge) {
+    for (const float edge : {239.0f, 240.0f}) {
+        std::vector<rr::Vertex> rows;
+        rr::add_rows(rows, {{{10, 200, 0, 0, 100}, {100, edge, 1, 1, 100}, {10, edge, 0, 1, 100}}}, 64, 64, false);
+        rr::add_rows(rows, {{{10, edge, 0, 0, 100}, {100, edge, 1, 0, 100}, {100, 280, 1, 1, 100}}}, 64, 64, false);
+        bool drawn = false;
+        // Every row is six vertices, the first one on its upper side.
+        for (size_t i = 0; i < rows.size(); i += 6) drawn = drawn || rows[i].y == edge;
+        check(drawn, "row " + std::to_string(static_cast<int>(edge)) + " is drawn");
+    }
 }
 
 RE_TEST(gfx_depth) {

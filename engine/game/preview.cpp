@@ -840,10 +840,11 @@ void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int 
     const bool long_left = mid.x > top.x + longer * (mid.y - top.y);
     const double du = std::rint(u.right), dv = std::rint(v.right);
 
-    long row = std::lrintf(top.y + 0.5f);
+    // In double as the original: in float a level edge on an odd row rounds away from both sides and leaves a gap.
+    long row = std::lrint(top.y + 0.5);
     for (int half = 0; half < 2; ++half) {
         const Vertex& from = half ? mid : top;
-        const long last = std::lrintf(half ? low.y - 0.5f : mid.y - 0.4999999f);
+        const long last = std::lrint(half ? low.y - 0.5 : mid.y - 0.4999999);
         if (row > last) continue;
         const float shorter = slope(from, half ? low : mid);
         const float left_slope = long_left ? longer : shorter, right_slope = long_left ? shorter : longer;
