@@ -735,6 +735,8 @@ Nachladen: `base_reload_time` (60) Prozent von `ReloadTime` mal 2.
 
 Umgesetzt in `engine/game/effects.cpp`, das Bodenlicht in `preview.cpp`. Die Zahlen stammen aus `adjust.ini`.
 
+**Roboter im Bodenlicht.** Schüsse, Scheinwerfer und Schalter addieren in dieselbe Karte (`0x4a4230`), und nur die Zeichenroutine der Roboter (`0x43cd85`) liest sie neben Boden und Flüssigkeiten: ein Roboter neben einem Schuss nimmt dessen Farbe an, Pfützen, Autos, Raketen und Trümmer nicht. Am Orakel an A1 gesehen: neben Laserbolzen (ohne Seitenlicht) wird der stehende Roboter blauer, im Mittel seiner Pixel um 6 bis 12 Stufen.
+
 **Mündungsfeuer (aus der Exe).** 35 Takte lang (`shooting_frames_no`) in jedem zweiten Bild: zwei Mündungen, 103 voraus und je 112 zur Seite, 55 über dem Sitz der Waffe, je zwei gekreuzte Quadrate mit `effect/gunfire/crossf01`, bis 120 groß, am Anfang und Ende kleiner und blasser. Am getroffenen Robo ein Funke (`effect/spark`, 140 hoch).
 
 **Rakete.** Netz `effect/rocket`, 70 dahinter ein Schein, eine Rauchspur (beides unten unter „Sprites“), 100 über dem Sitz der Waffe (`guided_rocket_level`; Schein und Blitz nimmt das Original aus den Werten `trailed_rocket_*`). Laserbolzen: ein geneigtes Quadrat von 100 (`txt/laser1`), 37 über dem Sitz.

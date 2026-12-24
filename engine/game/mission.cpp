@@ -458,23 +458,24 @@ void Mission::put(Animated& model, int frame, float x, float y, float z, float t
     }
 }
 
-// The light of the ground below the robot, dimmed and lifted as adjust.ini says: one colour for the whole robot. What
-// shoots and explodes adds its light by the side of a face (effects.cpp).
+// The light of the ground below the robot, dimmed and lifted as adjust.ini says: one colour for the whole robot. It
+// takes the floor light of shots, spotlights and switches with it, and only robots do (rr_soft.exe 0x43cd85). What
+// shoots and explodes also lights it by the side of a face (effects.cpp).
 uint32_t Mission::robot_light(float x, float y) const {
-    return light_at(x, y, light_mult_, ambient_);
+    return light_at(x, y, light_mult_, ambient_, floor_);
 }
 
-uint32_t Mission::light_at(float x, float y, float mult, float add) const {
+uint32_t Mission::light_at(float x, float y, float mult, float add, const std::vector<Flash>& flashes) const {
     const float cx = std::min(std::max(x / kCell, 0.0f), width_ - 0.001f);
     const float cy = std::min(std::max(y / kCell, 0.0f), height_ - 0.001f);
     const int column = static_cast<int>(cx), row = static_cast<int>(cy);
     const float fx = cx - column, fy = cy - row;
     const uint32_t* upper = &scene_.light.at(static_cast<size_t>(row) * (width_ + 1) + column);
     const uint32_t* lower = upper + width_ + 1;
-    // The light of the spotlights lies on the corners as that of the ground does (0x43cd85).
+    // The flashes lie on the corners as the light of the ground does.
     const float left = column * kCell, up = row * kCell;
     const auto spotted = [&](uint32_t light, float at_x, float at_y) {
-        return flashed(light, at_x, at_y, width_, height_, spot_floor_);
+        return flashed(light, at_x, at_y, width_, height_, flashes);
     };
     const uint32_t corner[4] = {spotted(upper[0], left, up), spotted(upper[1], left + kCell, up),
                                 spotted(lower[0], left, up + kCell), spotted(lower[1], left + kCell, up + kCell)};
@@ -555,7 +556,7 @@ void Mission::draw_cars(const World& world, const View& view) {
     for (const Car& car : world.cars()) {
         const float turn = car.heading * kTurn, c = std::cos(turn), s = std::sin(turn);
         const float x = car.x + c * kAside - s * kAlong, y = car.y + s * kAside + c * kAlong;
-        put(car_.model, 0, x, y, 30, turn, robot_light(x, y), false, camera_, view);
+        put(car_.model, 0, x, y, 30, turn, light_at(x, y, light_mult_, ambient_), false, camera_, view);
     }
 }
 
@@ -644,14 +645,12 @@ void Mission::draw(float x, float y, float scale) {
     if (world_)
         for (const Tile fan : world_->fans()) doors.push_back({fan.x, fan.y, world_->fan_frame()});
     animate(scene_, frames_, frames_ * 5 / 8, doors);
-    std::vector<Flash> floor = flashes();
+    floor_ = flashes();
     std::vector<Lamp> side = wave_lamps(), spot_side;
-    spot_floor_.clear();
-    spot_lights(scene_, frames_, spot_floor_, spot_side);
-    light_switches(spot_floor_, spot_side);
-    floor.insert(floor.end(), spot_floor_.begin(), spot_floor_.end());
+    spot_lights(scene_, frames_, floor_, spot_side);
+    light_switches(floor_, spot_side);
     side.insert(side.end(), spot_side.begin(), spot_side.end());
-    if (ground_) draw_scene(scene_, camera_, view, renderer_, floor, side);
+    if (ground_) draw_scene(scene_, camera_, view, renderer_, floor_, side);
     draw_mark(view);
     lamps_ = lamps();
     lamps_.insert(lamps_.end(), spot_side.begin(), spot_side.end());

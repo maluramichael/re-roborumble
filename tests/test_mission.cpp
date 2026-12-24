@@ -705,6 +705,40 @@ RE_TEST_DATA(mission_a11_draws_the_dust_of_a_cube) {
     check(landed > before + 500, "dust: " + std::to_string(before) + " grey pixels, then " + std::to_string(landed));
 }
 
+// rr_soft.exe 0x43cd85: a robot takes the light a shot throws on the floor, seen at the oracle as a blue tint on a
+// robot while bolts of a laser fly past it.
+RE_TEST_DATA(a_robot_takes_the_floor_light_of_a_shot) {
+    Pair pair(game_dir, 2);  // the computer of A2 builds laser robots, so their parts are loaded
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    size_t shooter = 0;
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        rr::World& world = *m->world();
+        const rr::Tile at{world.base(0).at.x, world.base(0).at.y - 4};
+        shooter = world.place(0, 8, 8, at);  // a laser on two legs
+        const size_t victim = world.place(1, 8, 8, {at.x + 3, at.y});
+        check(world.attack(shooter, victim), "it can shoot");
+    }
+    const auto lit = [&] {
+        const rr::Robot& robot = pair.software->world()->robots()[shooter];
+        return pair.software->robot_light(robot.x, robot.y);
+    };
+    pair.shot("shot-light-before");
+    const uint32_t calm = lit();
+    for (int i = 0;
+         i < 300 && (pair.software->world()->shots().empty() || pair.software->world()->shots()[0].delay > 0); ++i)
+        pair.run({}, 1);
+    check(!pair.software->world()->shots().empty(), "a bolt flies");
+    pair.shot("shot-light");
+    const uint32_t blue = lit();
+    // It has walked a little meanwhile, over ground of another brightness: blue rises far more than red and green.
+    const auto rise = [&](int shift) {
+        return static_cast<int>(blue >> shift & 255) - static_cast<int>(calm >> shift & 255);
+    };
+    check(rise(0) > rise(16) + 60 && rise(0) > rise(8) + 60,
+          "blue above all: " + std::to_string(calm) + ", then " + std::to_string(blue));
+}
+
 // The tracks of the caterpillar run while it takes a step, a picture every four frames (rr_soft.exe 0x43cc7b), and
 // stand with it. Only the count of the frames changes between the pictures, the world stands.
 RE_TEST_DATA(mission_a6_runs_the_tracks_of_a_caterpillar) {

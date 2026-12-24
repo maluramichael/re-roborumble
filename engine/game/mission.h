@@ -126,6 +126,8 @@ public:
     // The number of the frame on screen, which the vortex and the diamonds turn with.
     int frames() const { return frames_; }
     void set_frames(int frames) { frames_ = frames; }
+    // The one colour a robot at (x, y) was lit with in the last picture.
+    uint32_t robot_light(float x, float y) const;
 
 private:
     // A model whose parts move with its .msa.
@@ -217,9 +219,8 @@ private:
     void put(Animated& model, int frame, float x, float y, float z, float turn, uint32_t light, bool glow,
              const Camera& camera, const View& view, bool shaded = false, std::vector<Scene::Batch>* skin = nullptr,
              float size = 1);
-    // The light of the ground at a point, scaled and raised.
-    uint32_t light_at(float x, float y, float mult, float add) const;
-    uint32_t robot_light(float x, float y) const;
+    // The light of the ground at a point with what flashes there, scaled and raised.
+    uint32_t light_at(float x, float y, float mult, float add, const std::vector<Flash>& flashes = {}) const;
     void draw_robots(const World& world, const View& view);
     // Things that stand in the world and take the light of the fire like the robots: the letters of the credits.
     struct Prop {
@@ -357,8 +358,8 @@ private:
     bool hud_ = true;
     std::array<int, kPlayers> shown_stages_{3, 3, 3, 3};
     std::vector<Shard> shards_;
-    std::vector<Lamp> lamps_;        // only while the robots are drawn
-    std::vector<Flash> spot_floor_;  // of this picture
+    std::vector<Lamp> lamps_;   // only while the robots are drawn
+    std::vector<Flash> floor_;  // what flashes on the ground in this picture
     uint32_t seed_ = 0;
     float ring_x_ = 0, ring_y_ = 0, ring_z_ = 0, diamond_z_ = 0, diamond_speed_ = 0;
     int black_ = 0;

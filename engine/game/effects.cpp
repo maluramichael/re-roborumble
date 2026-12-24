@@ -677,7 +677,7 @@ void Mission::draw_effects(const View& view) {
             p.x = shard.x + px * c - py * s;
             p.y = shard.y + px * s + py * c;
             p.z += shard.z;
-            p.light = robot_light(shard.x, shard.y);
+            p.light = light_at(shard.x, shard.y, light_mult_, ambient_);
         }
         light_up(batch.points, lamps_, {shard.x, shard.y, shard.z});
         draw_batch(batch, camera_, view, false, renderer_);
@@ -875,7 +875,7 @@ void Mission::draw_effects(const View& view) {
         }
         const float height = seat + kRocketLevel;
         put(rocket_, 0, shot.x, shot.y, height - rocket_.top[0] / 2, std::atan2(ay, ax) + 128 * kTurn,
-            robot_light(shot.x, shot.y), false, camera_, view);
+            light_at(shot.x, shot.y, light_mult_, ambient_), false, camera_, view);
         const bool heat = shot.weapon == kHoming;
         const int shine =
             heat ? kHeatShines[shot.id % std::size(kHeatShines)] : kRocketShines[shot.id % std::size(kRocketShines)];
