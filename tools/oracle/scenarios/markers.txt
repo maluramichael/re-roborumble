@@ -1,0 +1,287 @@
+# Markers on robots (ROB-6090): the mine marker (0x439474), the magnet sprites of an infected robot and the smoke trails of
+# the pieces of a destroyed robot (0x48bb90) in A1, with the sprites measured by `tris`. -Seconds 420 -Fps 200.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+# Three robots with a chain gun, three with a rocket launcher.
+key 32
+frames 100
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 80 160
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+key 32
+frames 3000
+move 600 300
+frames 10
+shot 07-built
+
+trace
+# The robots in the list (newest first): the first infected (+0x4ac), the second mined (+0x4a4 = mine_timeout), the third
+# is infected too with 3 hit points left, so that it blows up within a few ticks (the pieces trail smoke, 0x48bb90).
+peek c234d0*44c 4
+peek c234d0*388 1
+peek c234d0*8*44c 4
+peek c234d0*8*388 1
+peek c234d0*8*8*44c 4
+peek c234d0*8*8*388 1
+poke c234d0*4ac 1
+poke c234d0*8*4a4 900
+frames 2
+peek 535b30 1
+tris
+shot a00
+frames 1
+peek 535b30 1
+tris
+shot a01
+frames 1
+peek 535b30 1
+tris
+shot a02
+frames 1
+peek 535b30 1
+tris
+shot a03
+frames 1
+peek 535b30 1
+tris
+shot a04
+frames 1
+peek 535b30 1
+tris
+shot a05
+frames 1
+poke c234d0*8*8*4ac 1
+poke c234d0*8*8*478 3
+frames 1
+peek 535b30 1
+tris
+shot b00
+frames 2
+peek 535b30 1
+tris
+shot b01
+frames 2
+peek 535b30 1
+tris
+shot b02
+frames 2
+peek 535b30 1
+tris
+shot b03
+frames 2
+peek 535b30 1
+tris
+shot b04
+frames 2
+peek 535b30 1
+tris
+shot b05
+frames 2
+peek 535b30 1
+tris
+shot b06
+frames 2
+peek 535b30 1
+tris
+shot b07
+frames 2
+peek 535b30 1
+tris
+shot b08
+frames 2
+peek 535b30 1
+tris
+shot b09
+frames 2
+peek 535b30 1
+tris
+shot b10
+frames 2
+peek 535b30 1
+tris
+shot b11
+frames 2
+peek 535b30 1
+tris
+shot b12
+frames 2
+peek 535b30 1
+tris
+shot b13
+frames 2
+peek 535b30 1
+tris
+shot b14
+frames 2
+peek 535b30 1
+tris
+shot b15
+frames 2
+peek 535b30 1
+tris
+shot b16
+frames 2
+peek 535b30 1
+tris
+shot b17
+frames 2
+peek 535b30 1
+tris
+shot b18
+frames 2
+peek 535b30 1
+tris
+shot b19
+frames 2
+peek 535b30 1
+tris
+shot b20
+frames 2
+peek 535b30 1
+tris
+shot b21
+frames 2
+peek 535b30 1
+tris
+shot b22
+frames 2
+peek 535b30 1
+tris
+shot b23
+frames 2
+peek 535b30 1
+tris
+shot b24
+frames 2
+peek 535b30 1
+tris
+shot b25
+frames 2
+peek 535b30 1
+tris
+shot b26
+frames 2
+peek 535b30 1
+tris
+shot b27
+frames 2
+peek 535b30 1
+tris
+shot b28
+frames 2
+peek 535b30 1
+tris
+shot b29
+frames 2
+peek 535b30 1
+tris
+shot b30
+frames 2
+peek 535b30 1
+tris
+shot b31
+frames 2
+peek 535b30 1
+tris
+shot b32
+frames 2
+peek 535b30 1
+tris
+shot b33
+frames 2
+peek 535b30 1
+tris
+shot b34
+frames 2
+peek 535b30 1
+tris
+shot b35
+frames 2
+peek 535b30 1
+tris
+shot b36
+frames 2
+peek 535b30 1
+tris
+shot b37
+frames 2
+peek 535b30 1
+tris
+shot b38
+frames 2
+peek 535b30 1
+tris
+shot b39
+frames 2

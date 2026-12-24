@@ -189,6 +189,12 @@ private:
         std::vector<Scene::Point> points;
         float x, y, z, dx, dy, dz, turn, spin;
         int age;
+        // Every eighth object of a destroyed robot trails smoke (rr_soft.exe 0x48c4e4): the newest place first, one
+        // taken up every second tick, and how bright the piece still is (it halves with every bounce and every tick at
+        // rest).
+        bool trailed = false;
+        int glow = 255;
+        std::array<std::array<float, 4>, 16> places{};
     };
     void load_effects(const PakSet& paks);
     void advance_effects();
@@ -305,7 +311,8 @@ private:
     int ticks_due_ = 0;                   // eighths of a tick
 
     // The fighting in the picture.
-    Sprite fire_, smoke_, spark_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_, field_;
+    Sprite fire_, smoke_, spark_, magnet_, glow_, danger_, muzzle_, bolt_, pulsar_, zap_, shield_, aura_, oil_, glue_,
+        field_;
     // What glows about a projectile: effect/flara1a to 6a, blast1, 3, 5 and 6.
     std::array<Sprite, 10> shines_;
     // The smoke behind a rocket of the launcher, the newest place first. It outlives its rocket for a few ticks.

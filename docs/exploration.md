@@ -770,13 +770,21 @@ Unterschiede und Vermutetes:
 | Schein der zielsuchenden Rakete | `0x47d2b0` | `guided_rocket_glow_size` 50 | zufällig `flara1a`, `flara2a`, `blast3`, `blast5`, `blast6` | ja, vorher 50 statt 78 |
 | Schein des Eraser-Geschosses | `0x4a1f70` | `eraser_glow_size` 120, Alpha 128 | zufällig `flara6a`, `flara3a`, `flara4a` | ja, vorher gar nicht |
 | Rauchspur der Werfer-Rakete | `0x48b690` | `fire_trail_size` 75, je Ort mal 0,75 | `smokea` | ja, vorher nach Augenmaß |
-| Explosionsteile und ihre Spuren | `0x48b9d0`, `0x48bb90`, `0x48bd20` | `fire_trail2_size` 50 und andere | `smokea` | nein, die Teile ziehen in der Engine keine Spur |
-| Magnetfunken, Minenanzeige | `0x43e7c0`, `0x439474` | `infected_*`, `danger_*` | `magnet`, `glow`, `danger` | nein |
+| Spur der Explosionsteile | `0x48bb90` (Teile von `0x48c4e4`, Zeichnen `0x48ca90`) | `fire_trail2_size` 50 | `smokea` | ja (ROB-6090), siehe „Spur der Explosionsteile“ |
+| Funken am kranken Robo | `0x43e7c0` | `infected_size` 20 | `magnet`, alle 20 mit demselben Bild (Bildzähler) | ja, vorher `spark` mit zufälligem Bild (ROB-6090) |
+| Minenanzeige am Robo | `0x439474` | `danger_glow_size` 40, `danger_indicator_scale` 18 | `glow`, `danger` | ja (ROB-6090), siehe „Minenanzeige“ |
 | Schein des Infizierers | `0x4a14e0` | `infector_glow_size` 30 | `glow` | ja |
 | Schein der Rakete der Aliens | `0x47e100` | `alien_rocket_glow_size` 140 | `flara*` | nein, der Kopf fehlt |
-| Rauch des Schadens, Vorschau | `0x490d80`, `0x455940` | 25 × 50, 10 und 15 | `smoke1`, `bigjebut` | nein, **nicht untersucht** |
+| Rauch am Ende des Dauerstrahls (Laser mit Weapon-Bonus) | `0x490d80` | 25 × 50 (ein Rechteck, `Gfx` +4) | `smoke1` | nein, siehe „Rauch des Dauerstrahls“ |
+| Vorschau | `0x455940` | 10 und 15 | `bigjebut` | nein, **nicht untersucht** |
 
 Höhe der Scheine über dem Netz der Rakete (das Netz liegt 25 über ihrem Ort): Werfer 40, zielsuchend 30. Der Schein des Erasers liegt 20 über seinem Geschoss, 25 voraus und 25 zur Seite.
+
+**Minenanzeige** (`0x439474`, aufgerufen aus `0x43e7c0`, wenn `robot+0x4a4` über 0 ist; ROB-6090, am Orakel mit `tris` gemessen, `scenarios/markers.txt`). Zwei verodert gezeichnete Sprites am Ort des Robos, `danger_indicator_level` (-15, also 15 darüber) über der Oberkante, die das Original in `robot+0x388` hält (die Engine nimmt wie bei den Ringen Waffensitz plus Oberkante des Waffenmodells): `glow` mit Größe 40 und `danger` mit Größe 18 (Bild: Bildzähler halbiert). Beide pulsieren mit s = sin((Bildzähler & 31) * 8 / 256 Umläufe): Alpha des Zeichens `danger` = rund(170 + 80 s), Alpha des Leuchtens = `danger_glow_alpha` (128) * Alpha des Zeichens / 256. Am Orakel stimmen Größen (21,9 und 48,6 Bildpunkte bei Tiefe 1646) und beide Alphawerte (0x60 und 0x30 bei s = -0,925). **Nicht nachgebaut:** die Anzeige an einer verminten Basis.
+
+**Spur der Explosionsteile** (`0x48c4e4` baut die Explosion eines zerstörten Robos, `0x48cbc0` Takt, `0x48ca90` Zeichnen, `0x48bb90` die Spur; ROB-6090, `scenarios/markers.txt`). Jedes achte Teil (Waffe zuerst, dann Beine; ein Teil ist ein Objekt des Modells) zieht eine Spur von `explosion_trail_len` (16) Orten wie die der Rakete (`0x48b910`: je Takt steigt jeder Ort um 0 bis 3), aber nur alle `robot_explosion_trail_update_every` (2) Takte ein neuer Ort, anfangs alle auf dem Ort des Teils. Gezeichnet werden die Orte 2 bis 15 (die zwei neuesten fehlen) als `smokea`, Größe `fire_trail2_size` 50 (Abnahme `fire_trail2_decay` 1,0), Bild = Nummer des Orts, verodert mit dem Alpha min(Helligkeit, `explosion_trail_intensity` 128) * 2. Die Helligkeit eines Teils ist ein Byte, das mit 255 beginnt und mit jedem Aufprall und, solange es liegt, mit jedem Takt halbiert wird; unter `alpha_threshold` (20) entfällt die Spur. Am Orakel: fünf Spuren zu je 14 Sprites auf einem Ort am Anfang, 56,7 Bildpunkte breit bei Tiefe 1762 (50 * 1000 / 1762), Alpha 0xff, später 0xfe, 0x7e, 0x3e (Helligkeit 255, 127, 63, 31). **Vereinfacht:** Tempo, Schwerkraft und Aufprall der Teile bleiben nach Augenmaß (siehe unten), die Ruhe zählt die Engine als Aufprall.
+
+**Rauch des Dauerstrahls** (`0x490d80`, vorher als „Rauch des Schadens“ geführt, ROB-6090): zeichnet das Ende eines der zwei Dauerstrahlen des Lasers mit Weapon-Bonus (`0x4902d8`, `0x4909a0`), nicht Schaden. Ein Sprite `smoke1` (Rechteck 25 breit, 50 hoch, Zeichnung über `Gfx` +4) mit Bildzähler als Bild, grau nach `+0x48`, nur wenn der Strahl voll steht (`+0x40` = 1,0). Die Engine zeichnet den Strahl selbst noch nicht (ihre Dauerstrahlen wirken, sind aber unsichtbar), der Rauch folgt mit ihm.
 
 **Rauchspur** (`0x48b5e0` Konstruktor, `0x48b910` Takt, `0x48b690` Zeichnen). Die Spur hält die letzten 8 Orte der Rakete (am Anfang achtmal den Startort). Jeder Ort steigt je Takt um einen eigenen Wert von 0 bis 3. Gezeichnet wird ab dem dritten Ort (die zwei neuesten fehlen), je Ort zwei Sprites: auf halbem Weg zum neueren Nachbarn und am Ort, Bild 2i und 2i + 1 modulo 4. Die Größe ist 75 * 0,75^i, also 42,2 bis 10,0; genau diese Werte stehen in den Dreiecken des Originals. Ist die Rakete fort, löst sich die Spur von ihr (`0x419f50`), nimmt je Takt den letzten Ort noch einmal auf und lässt einen Ort mehr weg, bis keiner bleibt (`0x48a920`). Die zielsuchende Rakete und der Eraser ziehen statt dessen ein Band.
 
@@ -795,7 +803,7 @@ Das Band des Erasers (15 Orte, Breite 25, Verblassen 0,86) baut die Engine noch 
 Unterschiede und Vermutetes (weiter):
 
 - Welches Bild ein Feuerball zeigt, zieht das Original aus dem Zufall; die Engine nimmt immer `bigjebut`.
-- Tempo und Schwerkraft der fliegenden Teile sind nach Augenmaß gesetzt. Ihnen fehlen die Feuerspuren, und das Modell `effect/xplode` wird nicht gezeichnet.
+- Tempo und Schwerkraft der fliegenden Teile sind nach Augenmaß gesetzt. Das Modell `effect/xplode` wird nicht gezeichnet.
 - Das Original zieht Schein und Farbe des Bodenlichts einer Rakete aus dem Zufall, die Engine nimmt die laufende Nummer des Geschosses.
 - Die Winkel des Mündungsfeuers wandern im Original in kleinen Schritten, in der Engine springen sie.
 - Die Seele schwillt im Original zusätzlich seitlich (`soul_xamp`, `soul_yamp`).
@@ -949,7 +957,7 @@ Tabellen je Mission: Aufbau `0x52f4f0` (Mission 4: `0x4f8630`, Geld 1600), Compu
 - Ziel Boden (`0x4473e0`, `0x41e23c`): eine Basis in Reichweite bekommt eine Mine. Nach Ablauf (`0x41e140`) nimmt sie den Basisschaden von `mine_base_damage` (250); ein weiterer Treffer auf eine verminte Basis nimmt `base_damage` * 3 / 100.
 - Nachladen: `BaseReloadTime` 60 * 1800 * 2 / 100 = 2160 Takte.
 - Am verminten Robo steht die Restzeit in Sekunden (`0x43e7c0`).
-- **Nicht nachgebaut:** die zwei pulsierenden Sprites der Anzeige (`0x439474`), die Anzeige an einer verminten Basis und die fliegende Mine mit Weapon-Bonus (`0x4f3a90`), weil keine Mission bisher beides hat.
+- **Nicht nachgebaut:** die Anzeige an einer verminten Basis und die fliegende Mine mit Weapon-Bonus (`0x4f3a90`), weil keine Mission bisher beides hat. Die Anzeige am verminten Robo steht oben bei den Sprites (ROB-6090).
 
 **Vergleich** (`scenarios/mission4.txt`, Testfall `mission_4_draws_its_gates`, 2026-12-20): am Start weichen 12,3 % der Bildpunkte ab (mit hellen Torrahmen 16,6 %), an der zweiten Kameraposition 10,2 %. Der sichtbare Rest liegt vor allem im Strudel der Basis, der in einer anderen Phase steht (**vermutet** als Hauptursache, nicht ausmaskiert gemessen), und in der Hinweiszeile. Die Renderer unterscheiden sich in 1 bis 3 Pixeln.
 

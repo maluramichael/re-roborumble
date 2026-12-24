@@ -98,6 +98,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/messages.txt` löst in A1 jede Statusmeldung aus, indem es in den Speicher des Spiels schreibt (Ergebnis in `exploration.md`, Abschnitt „Statusmeldungen“).
 
+`scenarios/markers.txt` baut in A1 sechs Robos, minen einen (`poke` auf `robot+0x4a4`), steckt einen an (`+0x4ac`) und sprengt einen dritten (Trefferpunkte auf 3, Magnet an); `tris` je Bild zeigt Minenanzeige, Magnetfunken und die Rauchspuren der Explosionsteile (ROB-6090, `-Seconds 420 -Fps 200`).
+
 `scenarios/split.txt` baut in A1 drei Raketenwerfer, gibt ihnen per `poke` den Waffenbonus und protokolliert mit `trace` jede Rakete mit Kurs, Seite und Spaltzähler (ROB-6011).
 
 `scenarios/build.txt` hält den Baubildschirm fest (mehrere Bilder nach dem Öffnen, Wahl eines Teils, Bestellen, ohne Geld) und die Fertigung in der Missionsansicht. Der Testfall `mission_a1_builds_a_robot` rendert die passenden Zustände nach `.local/bin/mission-shots/build-*.png`.

@@ -67,6 +67,17 @@ constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-m
 // The ill robot (0x43e7c0; adjust.ini): infected_no sparks of infected_size within infected_radius, infected_level.
 constexpr int kIllSparks = 20;
 constexpr float kIllSize = 20, kIllRadius = 40, kIllHeight = 30;
+// A robot with a mine on it (0x439474; adjust.ini danger_*): a glow of danger_glow_size and a danger sign of
+// danger_indicator_scale, danger_indicator_level over the top of the robot, both pulsing with 32 ticks to a turn.
+constexpr float kMineGlow = 40, kMineSign = 18, kMineHeight = 15;
+constexpr int kMineGlowAlpha = 128;  // danger_glow_alpha
+// The smoke behind every eighth piece of a robot that is destroyed (0x48c4e4, drawn by 0x48bb90): explosion_trail_len
+// places, one taken up every robot_explosion_trail_update_every ticks, the newest two left out, each of
+// fire_trail2_size (fire_trail2_decay 1.0), as bright as the piece up to explosion_trail_intensity, and not at all
+// below alpha_threshold.
+constexpr int kPieceTrailEvery = 8, kPieceTrailUpdate = 2, kPieceTrailSkip = 2, kPieceTrailBright = 128;
+constexpr int kPieceTrailMin = 20;
+constexpr float kPieceTrailSize = 50;
 // The projectile of the infector (0x4a14e0): infector_glow_size and _alpha, its circle and how high it starts.
 constexpr float kOrbSize = 30, kOrbRadius = 30, kOrbStart = 60;
 // The whirlwind (0x4a4a90, 0x4a4fb0): tornado_start_scale and _scale_add, tornado_rotate_speed, the offset of its
@@ -107,6 +118,12 @@ uint32_t grey(int level) {
     return static_cast<uint32_t>(std::min(std::max(level, 0), 255)) * 0x010101u;
 }
 
+// What an ORed sprite shows of its alpha: the software renderer takes it as a step of 15 (0x20100 in rr_soft.exe).
+uint32_t ored(int alpha) {
+    alpha = std::min(std::max(alpha, 0), 255);
+    return grey((alpha >> 5 | (alpha >> 4 & 8)) * 17);
+}
+
 // The same pseudo random number for the same seed: what flickers must not differ between two pictures of one tick.
 uint32_t noise(uint32_t seed) {
     seed = (seed ^ 61) * 0x27d4eb2du;
@@ -133,6 +150,9 @@ void Mission::load_effects(const PakSet& paks) {
     fire_ = sprite("effect/bigjebut");
     smoke_ = sprite("effect/SMOKE1/smokea");
     spark_ = sprite("effect/spark");
+    magnet_ = sprite("effect/magnet");
+    glow_ = sprite("effect/glow");
+    danger_ = sprite("effect/danger");
     constexpr const char* kShines[] = {"flara1a", "flara2a", "flara3a", "flara4a", "flara5a",
                                        "flara6a", "blast1",  "blast3",  "blast5",  "blast6"};
     for (size_t i = 0; i < shines_.size(); ++i) shines_[i] = sprite(std::string("effect/") + kShines[i]);
@@ -185,15 +205,26 @@ void Mission::advance_effects() {
     age(booms_, kBoomTicks);
     age(dusts_, static_cast<int>(dust_.size()));
     age(shards_, kShardTicks);
-    for (Shard& s : shards_) {
+    for (size_t i = 0; i < shards_.size(); ++i) {
+        Shard& s = shards_[i];
         s.x += s.dx, s.y += s.dy, s.z += s.dz;
         s.dz -= 1.5f;
         s.turn += s.spin;
         const float ground = height_at(s.x, s.y);
+        if (s.trailed) {
+            if (!(s.age % kPieceTrailUpdate)) {
+                std::rotate(s.places.rbegin(), s.places.rbegin() + 1, s.places.rend());
+                // Its own noise: seed_ stays as it was, so that nothing else in the picture moves.
+                s.places[0] = {s.x, s.y, s.z,
+                               static_cast<float>(noise(static_cast<uint32_t>(i * 31 + s.age * 977)) % 4)};
+                for (std::array<float, 4>& place : s.places) place[2] += place[3];
+            }
+        }
         if (s.z >= ground) continue;
         s.z = ground;
         s.dz *= -0.4f;
         s.dx *= 0.6f, s.dy *= 0.6f, s.spin *= 0.6f;
+        s.glow >>= 1;
     }
 
     const std::vector<Robot>& robots = world.robots();
@@ -345,7 +376,15 @@ void Mission::advance_effects() {
         // Legs and weapon fall apart into the objects of their meshes.
         // ponytail: speed and gravity are chosen by eye, and the parts trail no fire as in the original.
         const auto [frame, height] = pose(robot);
-        const auto shatter = [&](Animated& model, int picture, float z, float turn) {
+        // The original numbers the objects of the weapon first, then those of the legs; every eighth trails smoke.
+        const auto objects = [](const Animated& model) {
+            int count = 0;
+            for (const std::vector<int>& material : model.owner)
+                for (int object : material) count = std::max(count, object + 1);
+            return count;
+        };
+        const bool armed = robot.legs != kCubeLegs || robot.morph < kFolded;
+        const auto shatter = [&](Animated& model, int picture, float z, float turn, int first) {
             const float c = std::cos(turn), s = std::sin(turn);
             std::map<std::pair<int, size_t>, std::vector<Scene::Point>> parts;
             const auto& skins = model.frames[picture % model.frames.size()];
@@ -371,14 +410,16 @@ void Mission::advance_effects() {
                 const std::array<float, 3>& d = found->second;
                 shards_.push_back({&model.batches[key.second], std::move(points), robot.x + middle[0],
                                    robot.y + middle[1], middle[2], d[0], d[1], d[2], 0, d[0] * 0.03f, 0});
+                Shard& piece = shards_.back();
+                piece.trailed = (first + key.first) % kPieceTrailEvery == 0;
+                piece.places.fill({piece.x, piece.y, piece.z, 0});
             }
         };
         const float turn = (robot.heading + 128) * kTurn;
         const auto [legs, picture] = legs_of(robot);
-        shatter(legs->model, picture, stand(robot), turn);
+        shatter(legs->model, picture, stand(robot), turn, armed ? objects(weapons_.at(robot.weapon).model) : 0);
         // A folded cube has no weapon to lose.
-        if (robot.legs != kCubeLegs || robot.morph < kFolded)
-            shatter(weapons_.at(robot.weapon).model, 0, height, turn + robot.turret * kTurn);
+        if (armed) shatter(weapons_.at(robot.weapon).model, 0, height, turn + robot.turret * kTurn, 0);
     }
 }
 
@@ -681,6 +722,12 @@ void Mission::draw_effects(const View& view) {
         }
         light_up(batch.points, lamps_, {shard.x, shard.y, shard.z});
         draw_batch(batch, camera_, view, false, renderer_);
+        if (!shard.trailed || shard.glow <= kPieceTrailMin) continue;
+        const uint32_t light = ored(std::min(shard.glow, kPieceTrailBright) * 2);
+        for (size_t i = kPieceTrailSkip; i < shard.places.size(); ++i) {
+            const std::array<float, 4>& at = shard.places[i];
+            board(smoke_, static_cast<int>(i) % smoke_.count, {at[0], at[1], at[2]}, kPieceTrailSize * kReach, light);
+        }
     }
 
     for (size_t i = 0; i < robots.size(); ++i) {
@@ -702,11 +749,21 @@ void Mission::draw_effects(const View& view) {
             for (int k = 0; k < kIllSparks; ++k) {
                 const uint32_t at = noise(static_cast<uint32_t>(frames_ * 97 + i * 31 + k));
                 const float a = (at & 255) * kTurn, b = (at >> 8 & 255) * kTurn;
-                board(spark_, noise(at) % spark_.count,
+                // The magnet sprite, all twenty of the one picture of this tick (0x43e7c0).
+                board(magnet_, frames_ % magnet_.count,
                       {r.x + kIllRadius * std::cos(a), r.y + kIllRadius * (std::cos(b) + std::sin(a)),
                        stand(r) + kIllHeight + kIllRadius * std::sin(b)},
                       kIllSize * kReach, 0xFFFFFF);
             }
+        // The mine on a robot: two pulsing sprites over the top of it (0x439474), the glow as bright as the sign in
+        // danger_glow_alpha parts of 256.
+        if (r.mine > 0) {
+            const float swing = std::sin((frames_ & 31) * 8 * kTurn);
+            const int sign = static_cast<int>(std::lround(170 + 80 * swing)) & 255;
+            const std::array<float, 3> top{r.x, r.y, pose(r).second + weapons_.at(r.weapon).model.top[0] + kMineHeight};
+            board(glow_, frames_ % glow_.count, top, kMineGlow * kReach, ored(kMineGlowAlpha * sign >> 8));
+            board(danger_, frames_ / 2 % danger_.count, top, kMineSign * kReach, ored(sign));
+        }
         if (r.struck)
             board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count, {r.x, r.y, stand(r) + kSparkHeight},
                   kSparkHalf, 0xFFFFFF);
@@ -976,8 +1033,8 @@ void Mission::draw_effects(const View& view) {
         draw_batch(sprite.batch, camera_, view, false, renderer_);
         sprite.batch.points.clear();
     };
-    for (Sprite* sprite :
-         {&muzzle_, &spark_, &bolt_, &pulsar_, &zap_, &ribbon_, &smoke_, &fire_, &shield_, &aura_, &oil_, &field_})
+    for (Sprite* sprite : {&muzzle_, &spark_, &magnet_, &glow_, &danger_, &bolt_, &pulsar_, &zap_, &ribbon_, &smoke_,
+                           &fire_, &shield_, &aura_, &oil_, &field_})
         flush(*sprite);
     for (Sprite& sprite : shines_) flush(sprite);
 }
