@@ -556,7 +556,7 @@ Mission::Stance Mission::stance(const World& world, const Robot& robot) {
 // rr_soft.exe 0x4ee2f0: effect/taran at taran_level over the level ground, lit like the robots. The model does not sit
 // on the point that runs over: the loader gives it an offset of 300 (0x4ecf10, +0x730), turned with the car; that it is
 // sideways, and the 95 along it, are measured on the picture of the original at a known position of a car.
-// ponytail: without its shadow.
+// No shadow: rr_soft.exe draws a square with one (0x4eeb10), but its texture misses the car (docs/exploration.md).
 void Mission::draw_cars(const World& world, const View& view) {
     constexpr float kAside = -300, kAlong = 95;
     for (const Car& car : world.cars()) {
