@@ -621,6 +621,8 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
                       kInfector};
             shot.length = length;
             shot.side = armed ? kInfectLevel : 1;  // how ill it makes
+            shot.heading = side;                   // which way its balls circle
+            shot.chased = victim;                  // for how high the picture draws it
             shots_.push_back(std::move(shot));
         }
         if (armed) r.other_barrel = !r.other_barrel;
@@ -666,6 +668,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
             Shot shot{r.player, laser_.power, to_x, to_y, 0, 0, 0, 0, 0, true, 0, self, kLaser};
             shot.side = side;
             shot.beam = true;
+            shot.chased = victim;  // for how high the picture ends the beam
             shots_.push_back(std::move(shot));
         }
         return;

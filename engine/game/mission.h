@@ -321,13 +321,23 @@ private:
         field_;
     // What glows about a projectile: effect/flara1a to 6a, blast1, 3, 5 and 6.
     std::array<Sprite, 10> shines_;
-    // The smoke behind a rocket of the launcher, the newest place first. It outlives its rocket for a few ticks.
+    // The smoke behind a rocket of the launcher or behind one of the balls of the infector, the newest place first. It
+    // outlives its projectile for a few ticks.
     struct Trail {
         uint32_t shot;
         std::array<std::array<float, 4>, 8> at;  // x, y, z and how far it rises a tick
         std::array<float, 3> last;               // the place last taken up
         int skip;                                // the newest places that are not drawn
+        int orb = -1;                            // which ball of the infector, -1 behind a rocket
     };
+    // Where the balls of a projectile of the infector are: three, one with the weapon bonus.
+    std::vector<std::array<float, 3>> orbs(const Shot& shot) const;
+    // The height a shot without a height of its own has over (x, y), that of the weapon it was aimed at.
+    float seat_at(const Shot& shot, float x, float y) const;
+    // The two beams of the boosted laser (effect/laser) and the smoke at their end (effect/smoke1); the little model
+    // in each ball of the infector (effect/bullet).
+    Sprite long_beam_, beam_smoke_;
+    Animated bullet_;
     std::vector<Trail> trails_;
     // The ribbon behind a heat guided rocket or a projectile of the eraser, effect/bluetr: a ring of places, the newest
     // at head. It too outlives its projectile.

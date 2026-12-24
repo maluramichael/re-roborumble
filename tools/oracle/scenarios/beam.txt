@@ -1,0 +1,115 @@
+# The two standing beams of a laser with the weapon bonus and the smoke at their end (ROB-6175): A1 builds two robots
+# whose chain gun is copied over with the laser (pointer table 0xa876ac, the laser is head 8 counted from 0) and one
+# with the infector (head 15), gives the lasers the bonus (robot list 0xc234d0, +0x48a) and takes one picture of the
+# fight with its triangles (beam: ORed quads of effect/laser; smoke: color ff282828) and the objects in the list at
+# 0xa7d6e0 (vtable 0x52fe40 is a beam: +0x1c target, +0x34 ticks left of the smoke, +0x3c side, +0x40 how far it has
+# grown, +0x48 smoke alpha). -Seconds 600 -Fps 200.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+key 32
+frames 100
+copy a876cc a876ac
+click 320 130
+frames 30
+click 320 130
+frames 30
+copy a876e8 a876ac
+click 320 130
+frames 30
+key 32
+frames 3000
+move 600 300
+frames 10
+poke c234d0*8*488 65536
+poke c234d0*8*8*488 65536
+move 20 20
+ldown
+frames 4
+move 600 440
+frames 10
+lup
+frames 20
+click 590 58
+frames 30
+rclick 590 58
+move 320 470
+frames 2388
+peek a7d6e0*0 44
+peek a7d6e0*14*0 44
+peek a7d6e0*14*14*0 44
+peek a7d6e0*14*14*14*0 44
+peek a7d6e0*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*14*14*14*14*0 44
+tris
+shot beam
+frames 4
+quit

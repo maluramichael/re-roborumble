@@ -1,0 +1,110 @@
+# The balls of the infector with their glow and trails (ROB-6175): A1 builds three robots whose chain gun is copied
+# over with the infector (pointer table 0xa876ac, head 15 counted from 0) and takes one picture of the fight with its
+# triangles (glow: color 80ffc896; trail: color 80808080) and the objects in the list at 0xa7d6e0 (vtable 0x5301b0 is
+# a projectile: +0x24 where it is, +0x34 its way, +0x54 across it, +0x78 the balls). -Seconds 600 -Fps 200.
+
+frames 300
+shot 01-vorspann
+
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+shot 02-anfuehrer
+
+# Red Star.
+click 530 130
+frames 300
+shot 03-gespraech
+
+# Zuom IV is the main menu: wake it, let it greet, one more click for the menu.
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+move 600 300
+frames 60
+shot 04-hauptmenue
+
+# The president's representative starts the mission.
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+move 600 300
+frames 60
+shot 05-missionsfrage
+
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot 06-a1-start
+key 32
+frames 100
+copy a876e8 a876ac
+click 320 130
+frames 30
+click 320 130
+frames 30
+click 320 130
+frames 30
+key 32
+frames 3000
+move 600 300
+frames 10
+move 20 20
+ldown
+frames 4
+move 600 440
+frames 10
+lup
+frames 20
+click 590 58
+frames 30
+rclick 583 61
+move 320 470
+frames 2332
+peek a7d6e0*0 44
+peek a7d6e0*14*0 44
+peek a7d6e0*14*14*0 44
+peek a7d6e0*14*14*14*0 44
+peek a7d6e0*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*14*14*14*0 44
+peek a7d6e0*14*14*14*14*14*14*14*14*14*14*14*14*14*0 44
+tris
+shot infector
+frames 4
+quit

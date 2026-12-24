@@ -552,6 +552,48 @@ RE_TEST_DATA(mission_15_draws_a_whirlwind_and_the_infected) {
     pair.shot("m15-infected");
 }
 
+// The two standing beams of a laser with the weapon bonus, with the smoke at their end, and the balls of an infector
+// with their glow and trails, on the same open ground.
+RE_TEST_DATA(mission_15_draws_the_boosted_laser_and_the_infector) {
+    Pair pair(game_dir, 15);
+    if (!pair.d3d9) return check(false, "Direct3D 9 device");
+    pair.run({}, 600);
+    for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
+        const size_t laser = m->world()->place(1, 8 /* laser */, rr::kSnailLegs, {12, 31});
+        const_cast<rr::Robot&>(m->world()->robots()[laser]).bonuses |= 1 << rr::kWeaponBonus;
+        m->world()->place(0, 1 /* rocket launcher */, 0, {15, 31});
+        const size_t infector = m->world()->place(1, rr::kInfector, rr::kSnailLegs, {18, 36});
+        // The computer sends a new robot of its own somewhere: the order to attack keeps this one at it.
+        m->world()->attack(infector, m->world()->place(0, 1 /* rocket launcher */, 0, {20, 36}));
+    }
+    const rr::World& world = *pair.software->world();
+    const auto flying = [&](int weapon, int age) -> const rr::Shot* {
+        for (const rr::Shot& s : world.shots())
+            if (s.weapon == weapon && s.age >= age) return &s;
+        return nullptr;
+    };
+    // Whichever comes first is taken first: the beam once it has grown (full length, trembling end, smoke), the balls
+    // once their trails are some places long.
+    bool beam = false, ball = false;
+    for (int i = 0; i < 2400 && !(beam && ball); ++i) {
+        pair.run({}, 1);
+        if (const rr::Shot* s = beam ? nullptr : flying(8, 8)) {
+            beam = s->beam;
+            look_at(pair, 13 * 200.0f + 100, 31 * 200.0f + 100);
+            pair.run({}, 4);
+            pair.shot("m15-beam");
+        }
+        if (const rr::Shot* s = ball ? nullptr : flying(rr::kInfector, 3)) {
+            ball = true;
+            look_at(pair, s->x, s->y);
+            pair.run({}, 1);
+            pair.shot("m15-infector");
+        }
+    }
+    check(beam, "a beam stands");
+    check(ball, "an infector has fired");
+}
+
 // A beam between two force fields, an amphibian and a hovercraft on the water of mission 10.
 RE_TEST_DATA(mission_10_draws_a_force_field_and_what_floats) {
     Pair pair(game_dir, 10);

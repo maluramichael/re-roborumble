@@ -90,8 +90,21 @@ constexpr int kMineGlowAlpha = 128;  // danger_glow_alpha
 constexpr int kPieceTrailEvery = 8, kPieceTrailUpdate = 2, kPieceTrailSkip = 2, kPieceTrailBright = 128;
 constexpr int kPieceTrailMin = 20;
 constexpr float kPieceTrailSize = 50;
-// The projectile of the infector (0x4a14e0): infector_glow_size and _alpha, its circle and how high it starts.
-constexpr float kOrbSize = 30, kOrbRadius = 30, kOrbStart = 60;
+// The projectile of the infector (0x4a14e0, 0x4a1780): balls on a circle of 30 about its way, 25 over it, each with the
+// model effect/bullet and a glow of infector_glow_size at infector_glow_alpha, infector_glow_displacement ahead, and a
+// trail of 8 places of fire_trail3_size, of which the newest is left out. It sinks by 0.97 of the way from the weapon
+// that fired it to the one aimed at, and lights the robots about it (255, 180, 0).
+constexpr float kOrbSize = 30, kOrbRadius = 30, kOrbUp = 25, kOrbAhead = 10, kOrbSink = 0.97f;
+constexpr int kOrbTurn = 14, kOrbApart = 85, kOrbAlpha = 128, kOrbTrailSkip = 1;
+constexpr float kOrbTrailSize = 30, kOrbRange2 = 1200.0f * 1200, kOrbInner2 = 100.0f * 100;
+// The beams of the boosted laser (rr_soft.exe 0x490d80, adjust.ini long_laser_*): from under the top of the head, ahead
+// and to its side, growing by long_laser_len_add a tick to the height aimed at; once there the far end trembles. Each
+// is effect/laser, half of 50 wide, facing the camera, running along it. At its end smoke1, and blue light at both
+// ends.
+constexpr float kBeamAhead = 35, kBeamSide = 68, kBeamUnder = 75, kBeamGrows = 0.2f, kBeamTremble = 15;
+constexpr float kBeamHalf = 25, kBeamTexture = 0.001f, kBeamScroll = 0.375f;
+constexpr float kBeamSmoke = 50 * kReach, kBeamSmokeUp = 100 + 70, kBeamSmokeBack = 0.01f;
+constexpr float kBeamLightUp = 100, kBeamRange2 = 2000000, kBeamInner2 = 0.5625f * kBeamRange2;
 // The whirlwind (0x4a4a90, 0x4a4fb0): tornado_start_scale and _scale_add, tornado_rotate_speed, the offset of its
 // model (0x40ec62), tornado_flash_color, tornado_light_range and the share of it that is at full strength.
 constexpr float kWhirlStart = 0.1f, kWhirlGrows = 0.03f, kWhirlLevel = 15, kWhirlOffX = 30, kWhirlOffY = -20;
@@ -177,6 +190,10 @@ void Mission::load_effects(const PakSet& paks) {
     flake_ = whole("effect/snow");
     flake_.columns = flake_.count = 4;
     bolt_ = whole("txt/laser1");
+    long_beam_ = whole("effect/laser");
+    long_beam_.batch.adding = false, long_beam_.batch.oring = true;
+    beam_smoke_ = sprite("effect/smoke1");
+    bullet_ = load_animated(paks, "effect/bullet", "effect/bullet.msa", 1.0f, 15);
     // Drawn like a glow, its texels lit by the grey of the corners (0x48aa80 with the light byte 0xc42f58 set).
     ribbon_ = whole("effect/bluetr");
     ribbon_.batch.adding = false, ribbon_.batch.oring = true;
@@ -279,7 +296,11 @@ void Mission::advance_effects() {
     // leaves out one more (0x48a920). Every place rises by its own 0 to 3 a tick (0x48b910).
     const auto take_up = [&](Trail& trail) {
         std::rotate(trail.at.rbegin(), trail.at.rbegin() + 1, trail.at.rend());
-        trail.at[0] = {trail.last[0], trail.last[1], trail.last[2], static_cast<float>(noise(++seed_) % 4)};
+        // The balls of the infector take their own noise: seed_ stays as it was, so that nothing else moves.
+        const uint32_t rise = trail.orb < 0
+                                  ? noise(++seed_)
+                                  : noise(trail.shot * 131u + static_cast<uint32_t>(trail.orb * 17 + world.ticks()));
+        trail.at[0] = {trail.last[0], trail.last[1], trail.last[2], static_cast<float>(rise % 4)};
         for (std::array<float, 4>& place : trail.at) place[2] += place[3];
     };
     // The ribbons: a new place with every second one taken up, the newest kept up to date in between (0x48aa10), for
@@ -318,6 +339,21 @@ void Mission::advance_effects() {
     for (const Shot& shot : world.spent()) take_places(shot);
     for (const Shot& shot : world.shots()) {
         take_places(shot);
+        if (shot.delay == 0 && shot.weapon == kInfector) {
+            flying.push_back(shot.id);
+            const std::vector<std::array<float, 3>> balls = orbs(shot);
+            for (int k = 0; k < static_cast<int>(balls.size()); ++k) {
+                auto trail = std::find_if(trails_.begin(), trails_.end(),
+                                          [&](const Trail& t) { return t.shot == shot.id && t.orb == k; });
+                if (trail == trails_.end()) {
+                    Trail fresh{shot.id, {}, {}, kOrbTrailSkip, k};
+                    fresh.at.fill({balls[k][0], balls[k][1], balls[k][2], 0});
+                    trail = trails_.insert(trails_.end(), fresh);
+                }
+                trail->last = balls[k];
+                take_up(*trail);
+            }
+        }
         if (shot.delay > 0 || (shot.weapon != kRockets && shot.weapon != kHoming)) continue;
         const float z = pose(robots[shot.from]).second + kRocketLevel;
         flying.push_back(shot.id);
@@ -496,6 +532,30 @@ void Mission::advance_effects() {
     }
 }
 
+float Mission::seat_at(const Shot& shot, float x, float y) const {
+    const std::vector<Robot>& robots = world_->robots();
+    const Robot& aimed = robots[shot.chased >= 0 ? static_cast<size_t>(shot.chased) : shot.from];
+    return stand(x, y) + pose(aimed).second - stand(aimed);
+}
+
+std::vector<std::array<float, 3>> Mission::orbs(const Shot& shot) const {
+    const Robot& from = world_->robots()[shot.from];
+    const float start = pose(from).second - stand(from), to = seat_at(shot, shot.x, shot.y) - stand(shot.x, shot.y);
+    const float length = std::max(shot.length, 1.0f);
+    const float done = std::min(std::max((length / kOrbSink - shot.left) * kOrbSink / length, 0.0f), 1.0f);
+    const float height = stand(shot.x, shot.y) + start + (to - start) * done + kOrbUp;
+    // Across its way, mirrored for some of the ways (0x4a1194).
+    const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy)), flip = shot.dx + shot.dy < 0 ? -1.0f : 1.0f;
+    const float sx = flip * shot.dy / way, sy = -flip * shot.dx / way;
+    std::vector<std::array<float, 3>> out;
+    for (int k = 0; k < (shot.side > 1 ? 1 : 3); ++k) {
+        const float a = ((shot.heading * kOrbTurn * shot.age - kOrbApart * k) & 255) * kTurn;
+        const float out_by = kOrbRadius * std::sin(a);
+        out.push_back({shot.x + sx * out_by, shot.y + sy * out_by, height - kOrbRadius * std::cos(a)});
+    }
+    return out;
+}
+
 // What lights the ground: every rocket and bolt in flight, and every force field.
 std::vector<Flash> Mission::flashes() const {
     std::vector<Flash> out;
@@ -544,6 +604,16 @@ std::vector<Lamp> Mission::lamps() const {
                            range * range * kWhirlInner});
             continue;
         }
+        // Blue at both ends of a beam, one pair for each of the two (0x4909a0).
+        if (shot.beam) {
+            const Robot& r = world_->robots()[shot.from];
+            for (const std::array<float, 3> at : {std::array<float, 3>{r.x, r.y, stand(r)},
+                                                  std::array<float, 3>{shot.x, shot.y, seat_at(shot, shot.x, shot.y)}})
+                out.push_back({at[0], at[1], at[2] + kBeamLightUp, 0, 0, 255, kBeamRange2, kBeamInner2});
+            continue;
+        }
+        if (shot.delay == 0 && shot.weapon == kInfector)
+            out.push_back({shot.x, shot.y, orbs(shot)[0][2], 255, 180, 0, kOrbRange2, kOrbInner2});
         if (shot.walls || shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler || shot.weapon == kInfector)
             continue;
         const float z = pose(world_->robots()[shot.from]).second + kRocketLevel;
@@ -936,14 +1006,42 @@ void Mission::draw_effects(const View& view) {
             }
             continue;
         }
-        // The two beams of the boosted laser, from beside the head to the spot they burn.
+        // The two beams of the boosted laser, from beside the head to the spot they burn, and the smoke there.
         if (shot.beam) {
             const Robot& r = robots[shot.from];
-            const float bx = shot.x - r.x, by = shot.y - r.y, far = std::max(1.0f, std::hypot(bx, by));
-            const float sx = -by / far * 60 * shot.side, sy = bx / far * 60 * shot.side;
-            quad(bolt_, 0, {r.x + (bx + sx) / 2, r.y + (by + sy) / 2, pose(r).second + kLaserLevel},
-                 {-by / far * kLaserHalf / 2, bx / far * kLaserHalf / 2, 0}, {(bx - sx) / 2, (by - sy) / 2, 0},
-                 0xFFFFFF);
+            const float grown = std::min(kBeamGrows * shot.age, 1.0f);
+            if (grown <= 0) continue;
+            const float aim = (r.heading + r.turret) * kTurn, ax = std::cos(aim), ay = std::sin(aim);
+            const float side = kBeamSide * shot.side;
+            const std::array<float, 3> from{r.x + kBeamAhead * ax - side * ay, r.y + kBeamAhead * ay + side * ax,
+                                            pose(r).second + weapons_.at(r.weapon).model.top[0] - kBeamUnder},
+                target{shot.x, shot.y, seat_at(shot, shot.x, shot.y)};
+            std::array<float, 3> to{};
+            for (int k = 0; k < 3; ++k) to[k] = from[k] + (target[k] - from[k]) * grown;
+            if (grown >= 1) {
+                const float tremble = (frames_ & 15) * 16 * kTurn;
+                to[0] += kBeamTremble * std::cos(tremble);
+                to[1] += kBeamTremble * std::sin(tremble);
+            }
+            const std::array<float, 3> eye = ray_through(camera_, view, 0, 0).from;
+            const float sx = to[0] - from[0], sy = to[1] - from[1], sz = to[2] - from[2];
+            const float ex = eye[0] - from[0], ey = eye[1] - from[1], ez = eye[2] - from[2];
+            float x = sy * ez - sz * ey, y = sz * ex - sx * ez, z = sx * ey - sy * ex;
+            const float wide = kBeamHalf / std::max(1e-3f, std::hypot(x, y, z));
+            x *= wide, y *= wide, z *= wide;
+            const float begin = std::fmod(32 - (frames_ & 31) * kBeamScroll, 1.0f);
+            const float end = begin + std::hypot(sx, sy, sz) * kBeamTexture;
+            const Scene::Point a{from[0] + x, from[1] + y, from[2] + z, begin, 0, 0xFFFFFF},
+                b{to[0] + x, to[1] + y, to[2] + z, end, 0, 0xFFFFFF},
+                c{to[0] - x, to[1] - y, to[2] - z, end, 1, 0xFFFFFF},
+                d{from[0] - x, from[1] - y, from[2] - z, begin, 1, 0xFFFFFF};
+            long_beam_.batch.points.insert(long_beam_.batch.points.end(), {a, b, c, a, c, d});
+            if (grown >= 1) {
+                std::array<float, 3> at{};
+                for (int k = 0; k < 3; ++k) at[k] = target[k] + (from[k] - target[k]) * kBeamSmokeBack;
+                at[2] += kBeamSmokeUp;
+                board(beam_smoke_, frames_ % beam_smoke_.count, at, kBeamSmoke, 0xFFFFFF);
+            }
             continue;
         }
         // The eraser: its comet and the glow at the head (rr_soft.exe 0x4a1f70), the ribbon is drawn with the others.
@@ -969,18 +1067,14 @@ void Mission::draw_effects(const View& view) {
                 nullptr, std::min(kWhirlStart + kWhirlGrows * shot.age, 1.0f));
             continue;
         }
-        // Three glows that circle, one with the weapon bonus, sinking onto the target.
-        // ponytail: without the little models and trails the original hangs on them.
+        // The balls of the infector: the model and the glow just ahead of it, the trails are drawn with the others.
         if (shot.weapon == kInfector) {
             const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy));
-            const float sx = -shot.dy / way, sy = shot.dx / way;
-            const float height = stand(shot.x, shot.y) +
-                                 kOrbStart * std::min(std::max(shot.left, 0.0f) / std::max(shot.length, 1.0f), 1.0f);
-            const int count = shot.side > 1 ? 1 : 3;
-            for (int k = 0; k < count; ++k) {
-                const float a = ((shot.age * 14 + k * 85) & 255) * kTurn, out = kOrbRadius * std::cos(a);
-                board(shines_[0], 0, {shot.x + sx * out, shot.y + sy * out, height + kOrbRadius * std::sin(a)},
-                      kOrbSize * kReach, grey(128));
+            const float ax = shot.dx / way, ay = shot.dy / way;
+            for (const std::array<float, 3>& at : orbs(shot)) {
+                put(bullet_, 0, at[0], at[1], at[2], std::atan2(ay, ax) + 128 * kTurn, 0x808080, false, camera_, view);
+                board(glow_, 0, {at[0] + kOrbAhead * ax, at[1] + kOrbAhead * ay, at[2]}, kOrbSize * kReach,
+                      ored(kOrbAlpha));
             }
             continue;
         }
@@ -1016,6 +1110,12 @@ void Mission::draw_effects(const View& view) {
     }
 
     for (const Trail& trail : trails_) {
+        if (trail.orb >= 0) {
+            for (size_t i = static_cast<size_t>(trail.skip); i < trail.at.size(); ++i)
+                board(smoke_, static_cast<int>(1 + 2 * i) % smoke_.count,
+                      {trail.at[i][0], trail.at[i][1], trail.at[i][2]}, kOrbTrailSize * kReach, ored(kOrbAlpha));
+            continue;
+        }
         float half = kTrailSize * kReach;
         for (size_t i = 0; i < trail.at.size(); ++i, half *= kTrailShrink) {
             if (static_cast<int>(i) < trail.skip) continue;
@@ -1129,7 +1229,7 @@ void Mission::draw_effects(const View& view) {
         sprite.batch.points.clear();
     };
     for (Sprite* sprite : {&muzzle_, &spark_, &magnet_, &glow_, &danger_, &bolt_, &pulsar_, &zap_, &ribbon_, &smoke_,
-                           &fire_, &shield_, &aura_, &oil_, &field_, &flake_})
+                           &fire_, &shield_, &aura_, &oil_, &field_, &flake_, &long_beam_, &beam_smoke_})
         flush(*sprite);
     for (Sprite& sprite : shines_) flush(sprite);
 }

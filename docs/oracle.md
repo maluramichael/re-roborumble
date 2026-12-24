@@ -84,6 +84,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/eraser.txt` baut in A1 drei Robos, deren MG mit `copy` durch den Eraser ersetzt ist, führt sie in die Basis des Rechners und hält Bilder, Dreiecke und die Bandorte aus dem Speicher fest (`exploration.md`, „Band und Geschoss des Erasers“; `-Seconds 500 -Fps 200`).
 
+`scenarios/beam.txt` und `infector.txt` bauen in A1 Robos mit dem Laser (mit Waffenbonus) oder dem Infector (beide per `copy`) und halten ein Bild des Kampfs mit Dreiecken und Objektliste fest: die stehenden Strahlen mit Rauch beziehungsweise Kugeln, Schein und Spur (`exploration.md`, „Dauerstrahl“ und Mission 15; `-Seconds 600 -Fps 200`).
+
 `scenarios/bonus.txt` baut in A1 drei Robos mit MG, gibt dem neuesten mit `poke` die Alien-Boni (Liste der Robos ab `0xc234d0`, Defense `+0x484`, Speed `+0x488`, Weapon `+0x48a`) und hält ihn stehend (mit `trace` und Bildzähler), laufend mit Nachbildern und im Kampf mit dem großen Mündungsfeuer fest (`-Seconds 420 -Fps 200`).
 
 `scenarios/mission4.txt` gewinnt die Missionen 1 bis 3 per Cheat und hält in Mission 4 den Start und eine zweite Kameraposition mit den Toren fest (Testfall `mission_4_draws_its_gates`, `-Seconds 540`).
