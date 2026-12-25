@@ -26,6 +26,7 @@ constexpr float kGunLevel = 55, kLaserLevel = 37;
 // point of the weapon, not the seat at +0x384). The mesh of a rocket is seen kRocketUp over where the rocket is
 // (measured on the oracle, ROB-6215: 0x47c6c0 and 0x47d2b0 pass 25 of it), its smoke and its ribbon kTrailUp.
 constexpr float kRocketLevel = 100, kHeatLevel = 60, kPulsarLevel = 30, kEraserLow = 45;
+constexpr float kAlienLevel = 150;  // alien_rocket_level (0x4478e0)
 constexpr float kRocketUp = 45, kTrailUp = 50;
 // The heat guided rocket then makes for a height of its own, by 5 three times a tick until within 10 of it
 // (trailed_rocket_level, trailed_vert_speed, trailed_vert_accuracy; 0x47d540), whatever the ground under it.
@@ -230,7 +231,9 @@ void Mission::load_effects(const PakSet& paks) {
         dust_[i] = whole("elemtxt/dymek/s" + std::to_string(2 * i + 3));
         dust_[i].batch.adding = false, dust_[i].batch.oring = true;
     }
-    rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 0.6f, 15);
+    // All three rockets draw this one at scale 1 (0x40df00; alien_rocket_scale is 1.0): the first frame of rocket.vue,
+    // which frame 0 of the .msa is, the one put() is given. The rest of the frames would roll it and are not used.
+    rocket_ = load_animated(paks, "effect/rocket", "effect/rocket.msa", 1.0f, 15);
     frost_ = whole("effect/ice");
     frost_.batch.adding = false;
     granat_ = load_animated(paks, "effect/granat", "effect/granat.msa", kNitroScale, 15);
@@ -601,8 +604,7 @@ float Mission::under_top(const Robot& robot, float level) const {
 }
 
 float Mission::flight(const Robot& from, int weapon, int age) const {
-    // ponytail: the rockets of the alien head stay where they were drawn so far, 0x47e094 is not read.
-    if (from.weapon == kAlienHead) return pose(from).second + kRocketLevel - kRocketUp;
+    if (from.weapon == kAlienHead) return under_top(from, kAlienLevel);
     if (weapon == kPulse) return under_top(from, kPulsarLevel);
     if (weapon != kHoming) return under_top(from, kRocketLevel);
     const float start = under_top(from, kHeatLevel), off = start - kCruise;
