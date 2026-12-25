@@ -1209,7 +1209,7 @@ Umgesetzt in `engine/game/combat.cpp`, `ai.cpp`, `hazards.cpp`, `world.cpp`, `ef
 
 **Tarnung** verkauft der Professor ab dieser Mission, wenn genau ein Maximum-Booster vorhanden ist. Ein getarnter Robo wird weder gesehen noch beschossen, bis er selbst schießt (`0x4453f0`, `0x4448e0`). Ein eigenes Bild dafür hat das Original nach bisherigem Lesen nicht.
 
-**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign`): zehn Raketenwerfer auf Vier Beinen gehen sofort zur Basis des Rechners, danach halten sechs Ölwerfer auf Vier Reifen die eigene und Raketenwerfer gehen zu viert nach Norden. Gekauft wird nichts. Die Mission ist knapp: nicht jeder Versuch gelingt, ein verlorener wird neu geladen.
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign`): vorher beim Professor die drei Erfindungen (zusammen 22 Millionen), die dritte ist die Selbstreparatur. Dann entstehen nacheinander Schnecken mit wärmegelenkten Raketen, die über die Zelle (18,5) zur Basis des Rechners kriechen und unterwegs Infector-Träger zuerst nehmen. Die jüngste bleibt zurück. Wer die Basis abschießt, steht in ihren Wellen (bis 3430 weit) und stirbt angeschlagen daran; die zurückgebliebene repariert sich und bringt die Mission zu Ende. Gemessen vom selben Stand nach Mission 14: 13 bis 15 von 28 Startzeiten gewinnen (vorher 1 von 28). Ein verlorener Versuch wird neu geladen.
 
 ## Mission 16: die Alien-Mission (aus `rr_soft.exe` GOG 1.08 gelesen)
 

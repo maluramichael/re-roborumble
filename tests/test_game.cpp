@@ -1288,75 +1288,80 @@ void bomb_the_far_base(Player& player) {
     }
 }
 
-// Mission 15: seven rocket launchers on four legs go at the base of the computer before its guard stands. Then seven
-// oilers on four tires hold the own one, and rocket launchers go north in waves. Infectors are taken first. With the
-// base of the computer gone, everything left goes after what is left.
+// Mission 15, with the three inventions of the professor bought before. Snails with heat guided rockets, one after the
+// other, go north over the cell (18,5) and then at the base of the computer; an infector within reach comes first. The
+// newest stays back, out of the waves of that base, and with the self repair lives to finish what is left.
 void strike_first(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kRocketLauncher = 1, kOiler = 4, kFourLegs = 1, kFourTires = 4;
-    constexpr int kFirstStrike = 7, kGuard = 7, kWave = 4;
-    int built = 0;
-    bool marching = false;
+    constexpr int kHeatRocket = 2, kSnail = 7;
+    const rr::Tile way{18, 5};
+    const auto gap = [](const rr::Robot& r, float x, float y) { return std::hypot(r.x - x, r.y - y); };
+    std::set<size_t> passed;  // who has been over the way
     for (int round = 0; round < 12000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        const auto next = [&] {
-            int oilers = 0;
-            for (const size_t i : pilot.own()) oilers += pilot.world().robots()[i].weapon == kOiler;
-            for (const rr::Order& order : pilot.world().orders(0)) oilers += order.weapon == kOiler;
-            return built >= kFirstStrike && oilers < kGuard ? kOiler : kRocketLauncher;
-        };
-        const auto affordable = [&] {
-            return pilot.world().base(0).standing && pilot.world().orders(0).size() < 3 &&
-                   pilot.world().funds(0) >=
-                       pilot.world().rules().cost(next(), next() == kOiler ? kFourTires : kFourLegs);
-        };
-        if (affordable()) {
+        const bool own_base = pilot.world().base(0).standing, far_base = pilot.world().base(1).standing;
+        if (own_base && pilot.world().orders(0).empty() &&
+            pilot.world().funds(0) >= pilot.world().cost(kHeatRocket, kSnail, -1)) {
             player.press(kSpaceKey);
-            while (affordable()) {
-                if (next() == kOiler) {
-                    player.click(153, 63);  // the oiler
-                    player.click(581, 64);  // four tires
-                } else {
-                    player.click(80, 160);   // the rocket launcher
-                    player.click(491, 151);  // four legs
-                }
-                player.press(kEnterKey);
-                ++built;
-            }
+            player.click(94, 245);   // the heat guided rocket
+            player.click(547, 331);  // the snail
+            player.press(kEnterKey);
             player.press(kSpaceKey);
         }
         const std::vector<size_t> mine = pilot.own();
-        int rockets = 0;
-        for (const size_t i : mine) rockets += pilot.world().robots()[i].weapon == kRocketLauncher;
-        if (built <= kFirstStrike)
-            marching = rockets > 0;
-        else if (rockets >= kWave)
-            marching = true;
-        else if (rockets < kWave / 2)
-            marching = false;
-        // Who needs which order: by the enemy to attack, -1 for the base of the computer.
+        const size_t reserve = far_base && mine.size() > 1 ? mine.back() : pilot.world().robots().size();
         const rr::Tile home = pilot.world().base(0).at;
-        const bool far_base = pilot.world().base(1).standing;
-        std::map<int, std::vector<size_t>> wanted;
-        for (const size_t i : mine) {
-            const rr::Robot& r = pilot.world().robots()[i];
-            const bool attacker = r.weapon == kRocketLauncher;
-            if (attacker && marching && far_base) {
-                if (r.siege != 1) wanted[-1].push_back(i);
-                continue;
-            }
+        // The enemy nearest a point, an infector from four times as far; who counts says `skip`.
+        const auto nearest = [&](float x, float y, const auto& skip) {
             int enemy = -1;
             float best = 1e12f;
             for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
                 const rr::Robot& other = pilot.world().robots()[e];
-                if (other.dead || other.player == 0) continue;
-                float apart = std::hypot(other.x - r.x, other.y - r.y);
-                const float from_home = std::hypot(other.x - home.x * 200.0f, other.y - home.y * 200.0f);
-                if (far_base && from_home >= 2000 && apart >= 900) continue;
-                if (other.weapon == rr::kInfector) apart /= 4;
+                if (other.dead || other.player == 0 || skip(other)) continue;
+                const float apart = gap(other, x, y) / (other.weapon == rr::kInfector ? 4 : 1);
                 if (apart < best) best = apart, enemy = static_cast<int>(e);
             }
-            if (enemy >= 0 && !(attacker && r.siege == 1 && far_base) && r.order != enemy) wanted[enemy].push_back(i);
+            return enemy;
+        };
+        // Who needs which order: by the enemy to attack, -1 for the base of the computer.
+        std::map<int, std::vector<size_t>> wanted;
+        for (const size_t i : mine) {
+            const rr::Robot& r = pilot.world().robots()[i];
+            const bool attacker = i != reserve;
+            // With the own base gone the reserve holds still until something comes near.
+            if (!attacker && !own_base &&
+                nearest(r.x, r.y, [&](const rr::Robot& other) { return gap(other, r.x, r.y) >= 2000; }) < 0)
+                continue;
+            const int carrier = nearest(r.x, r.y, [&](const rr::Robot& other) {
+                return other.weapon != rr::kInfector || gap(other, r.x, r.y) >= 600;
+            });
+            if (carrier >= 0) {
+                if (r.order != carrier) wanted[carrier].push_back(i);
+                continue;
+            }
+            if (attacker && far_base) {
+                if (gap(r, way.x * 200.0f + 100, way.y * 200.0f + 100) < 500) passed.insert(i);
+                if (passed.count(i)) {
+                    if (r.siege != 1) wanted[-1].push_back(i);
+                } else if (r.next < 0 || round % 40 == 0) {
+                    pilot.select({i});
+                    if (pilot.mission().selected().count(i)) pilot.click_cell(way);
+                }
+                continue;
+            }
+            const int enemy = nearest(r.x, r.y, [&](const rr::Robot& other) {
+                return far_base && gap(other, home.x * 200.0f, home.y * 200.0f) >= 3000 && gap(other, r.x, r.y) >= 300;
+            });
+            if (enemy >= 0 && r.order != enemy) wanted[enemy].push_back(i);
+        }
+        // With the base of the computer gone, all take the same one.
+        if (!far_base && !mine.empty()) {
+            float x = 0, y = 0;
+            for (const size_t i : mine) x += pilot.world().robots()[i].x, y += pilot.world().robots()[i].y;
+            const int enemy = nearest(x / mine.size(), y / mine.size(), [](const rr::Robot&) { return false; });
+            wanted.clear();
+            for (const size_t i : mine)
+                if (enemy >= 0 && pilot.world().robots()[i].order != enemy) wanted[enemy].push_back(i);
         }
         for (const auto& [enemy, robots] : wanted) {
             pilot.select(robots);
@@ -1430,6 +1435,18 @@ void buy_upgrades(Player& player, const std::vector<const char*>& wanted) {
     player.click(297, 437);  // the professor
     for (int i = 0; i < 5; ++i) player.click(200, 100);
     for (const char* words : wanted) {
+        // An invention ("I:") is not picked from a list: he sells the next one he has.
+        if (std::strncmp(words, "I:", 2) == 0) {
+            const int money = player.game.menu().money();
+            player.click(320, 170);
+            player.click(200, 100);
+            player.click(320, 120);  // agreed
+            check(player.game.menu().money() < money, std::string("paid: ") + words);
+            for (int i = 0; i < 3; ++i) player.click(200, 100);
+            player.click(200, 250);  // the receipt
+            player.click(200, 100);
+            continue;
+        }
         const bool booster = std::strncmp(words, "B:", 2) == 0;
         if (booster) words += 2;
         player.click(320, booster ? 120 : 145);  // a booster, or a base upgrade
@@ -1842,11 +1859,11 @@ bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& rend
     for (int attempt = 0; attempt < 8 && !won; ++attempt) {
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots};
-        if (!load_and_start(player, 15)) return false;
+        if (!load_and_start(player, 15, {"I:weakest first", "I:shielded start", "I:self repair"})) return false;
         player.shot(L"m15-start");
         for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
-        // The strike wins only from some start times, about one in 28; the first of these attempts is one.
-        player.frames(800 + attempt * 49);
+        // The strike wins from about every second start time; a lost one is loaded again and started a little later.
+        player.frames(attempt * 49);
         strike_first(player);
         const rr::World& world = *game.mission()->world();
         std::printf("mission 15: %d ticks, %d lost, %d\n", world.ticks(), world.losses(), int(world.outcome()));
