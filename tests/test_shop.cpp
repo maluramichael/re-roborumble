@@ -21,8 +21,8 @@ using re::test::check;
 namespace {
 
 constexpr int kOther = 1, kRockets = 1, kNoHead = rr::kForceField;  // a head that fires nothing; a lone one, at least
-constexpr int kTough = 11;                             // the spider, the walking chassis that takes most
-constexpr rr::Tile kHere{17, 12};                      // open ground to the east
+constexpr int kTough = 11;                                          // the spider, the walking chassis that takes most
+constexpr rr::Tile kHere{17, 12};                                   // open ground to the east
 constexpr int kQuiet = 8;  // a mission whose computer has no robots of its own to get in the way
 
 rr::PakSet game_paks(const std::string& game_dir) {
