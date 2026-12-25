@@ -669,6 +669,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
                       kEraser};
             shot.from_x = x;
             shot.from_y = y;
+            shot.length = length;
             shot.side = side;
             shot.wide = eraser_wide_ * bulge;
             shot.narrow = eraser_narrow_ * bulge;
