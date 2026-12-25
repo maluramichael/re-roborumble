@@ -104,6 +104,7 @@ public:
     // Where the fire balls are that burn or are about to, x, y and height, for the tests.
     std::vector<std::array<float, 3>> fire_balls() const {
         std::vector<std::array<float, 3>> out;
+        out.reserve(bursts_.size());
         for (const Spot& ball : bursts_) out.push_back({ball.x, ball.y, ball.z});
         return out;
     }
