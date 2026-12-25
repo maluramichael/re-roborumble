@@ -1229,8 +1229,7 @@ void Mission::draw_effects(const View& view) {
             if (static_cast<int>(i) < trail.skip) continue;
             const std::array<float, 4>&a = trail.at[i - 1], &b = trail.at[i];
             const int frame = static_cast<int>(i) * 2;
-            board(smoke_, frame % smoke_.count, {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2}, half,
-                  light);
+            board(smoke_, frame % smoke_.count, {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2}, half, light);
             board(smoke_, (frame + 1) % smoke_.count, {b[0], b[1], b[2]}, half, light);
         }
     }

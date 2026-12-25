@@ -910,8 +910,8 @@ void World::fly() {
                 // The one of the alien head weaves later and wider, its mesh turned to the way it flies (0x47e340).
                 const bool alien = shot.alien == 1;
                 const int since = alien ? shot.age - alien_from_ : shot.age;
-                const bool swings = alien ? since > 0 && shot.age < alien_till_
-                                          : shot.weapon == kRockets && shot.age < kSwingTicks;
+                const bool swings =
+                    alien ? since > 0 && shot.age < alien_till_ : shot.weapon == kRockets && shot.age < kSwingTicks;
                 shot.yaw = 0;
                 if (swings) {
                     const double turn =
@@ -930,9 +930,19 @@ void World::fly() {
                     const int heading = (shot.heading + draw(shed_spread_) - shed_spread_ / 2) & 255;
                     const double angle = heading * kHalfTurn / 128;
                     const float speed = static_cast<float>(alien_rocket_.speed);
-                    Shot part{3, alien_rocket_.power, x, y, speed * static_cast<float>(std::cos(angle)),
-                              speed * static_cast<float>(std::sin(angle)), kPastTarget * shed_reach_,
-                              1, 0, false, 0, shot.from, kRockets};
+                    Shot part{3,
+                              alien_rocket_.power,
+                              x,
+                              y,
+                              speed * static_cast<float>(std::cos(angle)),
+                              speed * static_cast<float>(std::sin(angle)),
+                              kPastTarget * shed_reach_,
+                              1,
+                              0,
+                              false,
+                              0,
+                              shot.from,
+                              kRockets};
                     part.alien = 2;
                     part.heading = heading;
                     parts.push_back(std::move(part));

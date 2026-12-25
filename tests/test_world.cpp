@@ -816,6 +816,7 @@ RE_TEST_DATA(the_alien_rocket_swings_and_sheds_small_ones) {
     // It takes its first step in the tick it is fired.
     const rr::Shot* shot = rocket();
     check(shot != nullptr && shot->age == 1, "flies");
+    if (shot == nullptr) return;
     check(shot->power == 25 && std::hypot(shot->dx, shot->dy) > 29.99f && std::hypot(shot->dx, shot->dy) < 30.01f,
           "slow and weak");
     const auto small = [&](float y) {
@@ -842,9 +843,10 @@ RE_TEST_DATA(the_alien_rocket_swings_and_sheds_small_ones) {
             if (shot != nullptr && shot->age == 7) check(small(y0 + 210) == 2, "two more six ticks later");
         }
         check(shot != nullptr, "still flies");
+        if (shot == nullptr) return;
         check(std::fabs(shot->x - x0 - seen.aside) < 0.02f && std::fabs(shot->y - y0 - 30.0f * seen.age) < 0.02f,
               "where the original has it at " + std::to_string(seen.age) + ": " + std::to_string(shot->x - x0));
-        check(shot->yaw == seen.yaw, "turned as the original at " + std::to_string(seen.age) + ": " +
-                                         std::to_string(shot->yaw));
+        check(shot->yaw == seen.yaw,
+              "turned as the original at " + std::to_string(seen.age) + ": " + std::to_string(shot->yaw));
     }
 }
