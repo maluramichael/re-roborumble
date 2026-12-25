@@ -78,6 +78,7 @@ Battle | Explosions | mission_a1_draws_a_fight
 Battle | Base with three energy stages | a_base_is_shot_through_its_stages,the_own_base_is_lost
 Battle | Fire ball on every hit of a base | a_hit_on_a_base_bursts
 Battle | Fire balls and rockets in flight as high as in the original | fire_balls_and_rockets_are_as_high_as_in_the_original
+Battle | Fire balls of robots in acid or water and of infector orbs that reach the ground | fire_balls_of_a_soaked_robot_and_of_an_infector_orb_on_the_ground
 Battle | Shockwave rings, light and camera shake of a blown base | a_blown_base_draws_its_rings
 Battle | Alien defense near bases | -
 Battle | Mission goals and defeat conditions | -

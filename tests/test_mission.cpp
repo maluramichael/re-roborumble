@@ -1685,3 +1685,53 @@ RE_TEST_DATA(fire_balls_and_rockets_are_as_high_as_in_the_original) {
     }
     check(std::fabs(ball - 70) < 0.5f, "a chain gun bursts on a base 70 over it, " + std::to_string(ball));
 }
+
+// rr_soft.exe 0x439f80 and 0x4a1780 (ROB-6277): a robot in acid or water throws a fire ball every 14th frame, and a
+// projectile of the infector flies on past what it was aimed at until it comes under the ground, where it bursts.
+RE_TEST_DATA(fire_balls_of_a_soaked_robot_and_of_an_infector_orb_on_the_ground) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const auto renderer = rr::make_soft_renderer(nullptr);
+
+    // Mission 15 loads the infector, whose meshes say how high the orb leaves; open ground.
+    rr::Mission dry(paks, 0, 15, *renderer);
+    rr::World& world = *dry.world();
+    const size_t shooter = world.place(0, rr::kInfector, rr::kSnailLegs, {12, 31});
+    const float x = world.robots()[shooter].x, y = world.robots()[shooter].y;
+    world.salute(shooter, x + 600, y);
+    float ball = -1000, far = 0, ground = 0;
+    for (int frame = 0; frame < 600 && ball < -999; ++frame) {
+        dry.frame({});
+        for (const rr::Blast& b : world.blasts())
+            if (b.placed) ball = dry.fire_balls().back()[2], far = b.x - x, ground = -world.depth(b.x, b.y);
+    }
+    check(far > 620, "it flies past the spot aimed at, " + std::to_string(far));
+    check(ball - ground > 55 && ball - ground <= 70, "and bursts on the ground, " + std::to_string(ball - ground));
+
+    for (int level = 1; level <= 16; ++level) {
+        rr::Mission wet(paks, 0, level, *renderer);
+        rr::World& sea = *wet.world();
+        for (int cy = 1; cy < sea.grid().height - 1; ++cy)
+            for (int cx = 1; cx < sea.grid().width - 1; ++cx) {
+                const float at_x = cx * 200.0f + 100, at_y = cy * 200.0f + 100;
+                if (!(sea.grid().at({cx, cy}) & rr::kAcid) || sea.depth(at_x, at_y) < 20) continue;
+                const size_t bather = sea.place(0, rr::kForceField, 0, {cx, cy});
+                const float deep = sea.depth(at_x, at_y);
+                int balls = 0, first = 0, last = 0;
+                for (int frame = 0; frame < 400 && balls < 4; ++frame) {
+                    wet.frame({});
+                    for (const rr::Blast& b : sea.blasts()) {
+                        // A frame without a tick still shows the last one's.
+                        if (!b.placed || b.robot != bather || (balls && sea.ticks() == last)) continue;
+                        if (!balls++) first = sea.ticks();
+                        last = sea.ticks();
+                        const float z = wet.fire_balls().back()[2];
+                        check(std::fabs(z - (70 - deep)) < 0.5f, "70 over the ground under it, " + std::to_string(z));
+                    }
+                }
+                check(balls == 4 && last - first == 3 * 14,
+                      std::to_string(balls) + " balls in " + std::to_string(last - first) + " ticks");
+                return;
+            }
+    }
+    check(false, "no acid in any mission");
+}

@@ -18,7 +18,8 @@ constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
 // The cube (rr_soft.exe 0x44c5e0) takes 30 ticks to roll into the next cell.
 constexpr int kRollTicks = 30;
-constexpr float kClimb = 5;  // of a jet pack in a tick, and how close to its height it walks
+constexpr int kLiquidBall = 14;  // frames between the fire balls of a robot in acid or water (0x439f80)
+constexpr float kClimb = 5;      // of a jet pack in a tick, and how close to its height it walks
 // What lies beside a cell, the cells the arms of an unfolded cube take.
 constexpr Tile kSides[4] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
 // The teleporter (rr_soft.exe 0x44df00): it is gone for 90 ticks, stands on the new cell for 90 more.
@@ -322,7 +323,16 @@ void World::update(int robot) {
     // A kangaroo in the air is over the water and acid it jumps across.
     const bool flying =
         self.stepping && reach_of(self.legs) == Reach::kHop && self.hop >= hop_.start && self.hop < hop_.end;
-    if (!flying && soaks(self)) return hurt(robot, acid_damage_, static_cast<size_t>(-1));
+    if (!flying && soaks(self)) {
+        // With it goes a fire ball over the ground under it, every 14th frame (0x439f80).
+        if (ticks_ % kLiquidBall == 0) {
+            Blast blast{self.x, self.y, static_cast<size_t>(robot), false};
+            blast.placed = true;
+            blast.z = depth(self.x, self.y);
+            blasts_.push_back(blast);
+        }
+        return hurt(robot, acid_damage_, static_cast<size_t>(-1));
+    }
     if (self.weapon == kForceField) link(robot);
     // 0x439f80: strong oil holds a robot altogether, its head spins and it takes a little damage.
     if (oiled(self, true)) {

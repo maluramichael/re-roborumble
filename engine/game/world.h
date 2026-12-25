@@ -197,8 +197,8 @@ struct Shot {
     float flown = 0;  // and how far it has come: kept when it ends, unlike left
     // A beam of the laser with the weapon bonus: it stays at (x, y) and burns there.
     bool beam = false;
-    // A grenade of the oiler: how far below the level ground it is, what it falls in a tick and, once it lies, the
-    // ticks until it spills.
+    // A grenade of the oiler and a projectile of the infector: how far below the level ground it is and what it falls
+    // in a tick; of a grenade that lies also the ticks until it spills.
     float z = 0, vz = 0;
     int rest = -1;
     bool sunk = false;  // a nitrogrenade that fell into water or acid: it bursts without a cloud
@@ -234,11 +234,13 @@ struct Blast {
     bool ground = false;  // where the eraser came down or a rocket's range ended, its fire ball a little to the side
     int weapon = -1;      // of the projectile that burst, where the height of the fire ball depends on it
     bool thrown = false;  // thrown by the magnetic head against something
+    // A fire ball over the place z below level 0 at (x, y): a robot in acid or water, or the projectile of an infector
+    // that came under the ground (0x439f80, 0x4a1780).
+    bool placed = false;
     // Only a sound to be heard at (x, y), of wav/; a cloud is that of a nitrogrenade, z below level 0.
     const char* sound = nullptr;
     bool cloud = false;
-    float z = 0;         // for the infector (ill): how far its ball had come, 0 to 1
-    size_t shooter = 0;  // of that ball
+    float z = 0;  // below level 0: of a cloud, of a placed fire ball and (ill) of the ball of the infector
 };
 
 // One of the four bombs a nuke with the weapon bonus throws (rr_soft.exe 0x49cd84, 0x49ce90). Where it comes down it
@@ -454,6 +456,11 @@ public:
     int fan_frame() const { return fan_frame_; }
     // How far the ground under a point lies below the level ground.
     float depth(float x, float y) const;
+    // How far below the level ground the place of a robot is.
+    float sunk(const Robot& robot) const;
+    // How high over its place the projectile of an infector leaves a robot on those legs. It comes from the meshes, so
+    // the mission says it.
+    void set_muzzle(int legs, float over) { muzzle_.at(static_cast<size_t>(legs)) = over; }
 
 private:
     bool owns(Upgrade upgrade) const { return (bought_.upgrades >> upgrade & 1) != 0; }
@@ -636,6 +643,7 @@ private:
     // hazards.cpp
     std::vector<uint8_t> levels_;  // the height steps of the corners of the cells
     std::array<int, kParts> wade_{};
+    std::array<float, kParts> muzzle_{};  // set_muzzle
     int acid_damage_ = 0;
     std::vector<Tile> fans_;
     int wind_ = 0, fan_frame_ = 0, wind_max_ = 1;

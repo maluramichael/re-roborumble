@@ -346,7 +346,7 @@ private:
         int orb = -1;                            // which ball of the infector, -1 behind a rocket
     };
     // Where the balls of a projectile of the infector are: three, one with the weapon bonus.
-    std::vector<std::array<float, 3>> orbs(const std::vector<Robot>& robots, const Shot& shot) const;
+    std::vector<std::array<float, 3>> orbs(const Shot& shot) const;
     // The height a shot without a height of its own has over (x, y), that of the weapon it was aimed at.
     float seat_at(const std::vector<Robot>& robots, const Shot& shot, float x, float y) const;
     // The two beams of the boosted laser (effect/laser) and the smoke at their end (effect/smoke1); the little model

@@ -74,6 +74,7 @@ constexpr int kWhirlSpeed = 15, kDropPower = 50, kWhirlWays = 3, kCarrySpin = 30
 constexpr float kInfectAhead = 100, kInfectSide = 80, kInfectAim = 40, kInfectHit = 100;
 constexpr int kInfectLevel = 2, kInfectRange = 2, kInfectBaseDamage = 50, kInfectPower = 2;
 constexpr float kInfectFall = 0.97f;  // of its speed toward the target in what it sinks a tick (0xe55e98)
+constexpr float kCellAim = 50;        // a shot at a cell aims so far over level 0 (0x440260, 0xc2480000)
 
 int direction(float dx, float dy) {
     return static_cast<int>(std::lrint(std::atan2(dy, dx) * 128 * 0.31831015504887655)) & 255;
@@ -601,7 +602,8 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         shots_.push_back(std::move(shot));
         return;
     }
-    // Two projectiles that sink onto the target, no wall stops them; with the weapon bonus one side a shot.
+    // Two projectiles that sink toward the target, no wall stops them; with the weapon bonus one side a shot. They
+    // fly on past it until they come under the ground or leave the map.
     if (r.weapon == kInfector) {
         for (const int side : {1, -1}) {
             if (armed && side != (r.other_barrel ? 1 : -1)) continue;
@@ -616,17 +618,19 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
                       y,
                       speed * (aim_x - x) / length,
                       speed * (aim_y - y) / length,
-                      length / kInfectFall,
+                      1e9f,
                       1,
                       0,
                       false,
                       0,
                       self,
                       kInfector};
-            shot.length = length;
             shot.side = armed ? kInfectLevel : 1;  // how ill it makes
             shot.heading = side;                   // which way its balls circle
-            shot.chased = victim;                  // for how high the picture draws it
+            // Down to the robot aimed at, or to 50 over level 0 above a cell (0x440260).
+            shot.z = sunk(r) - muzzle_[static_cast<size_t>(r.legs)];
+            const float to = victim >= 0 ? sunk(robots_[static_cast<size_t>(victim)]) : -kCellAim;
+            shot.vz = (to - shot.z) * speed * kInfectFall / length;
             shots_.push_back(std::move(shot));
         }
         if (armed) r.other_barrel = !r.other_barrel;
@@ -657,7 +661,6 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
                       kEraser};
             shot.from_x = x;
             shot.from_y = y;
-            shot.length = length;
             shot.side = side;
             shot.wide = eraser_wide_ * bulge;
             shot.narrow = eraser_narrow_ * bulge;
@@ -819,21 +822,25 @@ void World::fly() {
         if (shot.weapon == kInfector) {
             shot.x += shot.dx;
             shot.y += shot.dy;
-            shot.left -= std::sqrt(shot.dx * shot.dx + shot.dy * shot.dy);
+            shot.z += shot.vz;
             ++shot.age;
-            if (shot.x < 0 || shot.y < 0 || !grid_.inside(cell(shot.x, shot.y))) {
+            const bool out = shot.x < 0 || shot.y < 0 || !grid_.inside(cell(shot.x, shot.y));
+            // Under the ground or off the map it bursts, and still hurts in this tick.
+            if (out || shot.z > depth(shot.x, shot.y)) {
+                Blast blast{shot.x, shot.y, shot.from, false};
+                blast.placed = true;
+                blast.z = shot.z;
+                blasts_.push_back(blast);
                 shot.left = -1;
-                continue;
+                if (out) continue;
             }
             hit_base(shot.x, shot.y, shot.player, kInfectBaseDamage, shot.from);
             const int hit = nearest();
             if (hit >= 0 && square(shot.x, shot.y, robots_[hit].x, robots_[hit].y) < kInfectHit * kInfectHit) {
                 robots_[hit].infected = shot.side;
-                // The fire ball is where the ball is, and as high as its way down says (effects.cpp).
+                // The fire ball is where the ball is, and as high as that says (effects.cpp).
                 Blast blast{shot.x, shot.y, static_cast<size_t>(hit), false, true, true};
-                const float length = std::max(shot.length, 1.0f);
-                blast.z = std::min(std::max((length / kInfectFall - shot.left) * kInfectFall / length, 0.0f), 1.0f);
-                blast.shooter = shot.from;
+                blast.z = shot.z;
                 blasts_.push_back(blast);
                 shot.left = -1;
             }

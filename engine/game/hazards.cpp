@@ -69,6 +69,7 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
         return static_cast<float>(std::atof(found->second.c_str()));
     };
     acid_damage_ = static_cast<int>(value("acid_damage"));
+    muzzle_.fill(100);  // about what the legs make, until the mission says (set_muzzle)
     oil_ticks_ = static_cast<int>(value("oil_timeout"));
     oil_range_ = static_cast<int>(value("oil_range"));
     oil_fuse_ = static_cast<int>(value("oil_grenade_timeout"));
@@ -127,6 +128,14 @@ float World::depth(float x, float y) const {
     const uint8_t* upper = &levels_[static_cast<size_t>(row) * grid_.width + column];
     const uint8_t* lower = upper + grid_.width;
     return kLevel * ((upper[0] * (1 - fx) + upper[1] * fx) * (1 - fy) + (lower[0] * (1 - fx) + lower[1] * fx) * fy);
+}
+
+// ponytail: an amphibian that swims rises and falls in the picture only.
+float World::sunk(const Robot& robot) const {
+    if (flies(robot.legs)) return -robot.hover;
+    const float below = depth(robot.x, robot.y);
+    if (robot.legs == kHovercraft && below > 0 && (grid_.at(cell(robot.x, robot.y)) & kWater) != 0) return -30;
+    return below - kRobotZ - robot.lift;
 }
 
 // rr_soft.exe 0x439f80: acid bites a robot that is down in it, water one whose legs do not wade that deep. Such a robot

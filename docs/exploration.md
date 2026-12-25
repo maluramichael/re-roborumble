@@ -762,8 +762,12 @@ Umgesetzt in `engine/game/effects.cpp`, das Bodenlicht in `preview.cpp`. Die Zah
 | Eraser am Ziel | `0x489e00` | 70 über der Höhe des Ziels |
 | vom Magnetkopf Geworfener | `0x497080` | 70 über dem Robo, ohne Streuung |
 | Infector am Robo | `0x4a1780` | 135 minus Höhe der Kugel: die Höhe geht verkehrt herum weiter, der Ball steht tiefer, je höher die Kugel flog |
+| Infector unter dem Boden oder am Kartenrand | `0x4a1780` | 70 über der Kugel |
+| Robo in Säure oder zu tiefem Wasser | `0x439f80` | 70 über dem Grund unter ihm, jeden 14. Takt |
 
-Am Orakel gemessen: Laserbolzen an der Wand (Geschoss 108,9 hoch, Feuerball 178,9, der Bolzen selbst wird 37 darüber gezeichnet), zerstörter Robo (180,0 bei Füßen auf 10), Infector (75 bis 121). **Vereinfacht:** die Engine kennt das Sinken der Bolzen zum Ziel nicht und rechnet für sie mit dem Waffensitz. **Fehlt:** das Original setzt auch in Säure oder Wasser stehende Robos alle 14 Bilder (`0x439f80`) und eine am Boden oder an der Wand endende Infector-Kugel in Brand, die Engine nicht.
+Am Orakel gemessen: Laserbolzen an der Wand (Geschoss 108,9 hoch, Feuerball 178,9, der Bolzen selbst wird 37 darüber gezeichnet), zerstörter Robo (180,0 bei Füßen auf 10), Infector (75 bis 121). **Vereinfacht:** die Engine kennt das Sinken der Bolzen zum Ziel nicht und rechnet für sie mit dem Waffensitz.
+
+**Flugende der Infector-Kugel** (ROB-6277, aus `0x4a1194` und `0x4a1780`). Die Kugel hat keine Reichweite. Je Takt sinkt sie um 0,97 des Höhenunterschieds zum Ziel mal Tempo durch Abstand (Ziel ist der Robo, bei einer Zelle 50 über Höhe 0, `0x440260`). Sie fliegt darum am Ziel vorbei, bis sie unter den Boden kommt oder die Karte verlässt, platzt dort als Feuerball und trifft in diesem Takt noch. Bergauf steigt sie bis zum Kartenrand. Hindernisse halten sie nicht auf (`0x404f70` fragt nur nach dem Kartenrand).
 
 **Schuss des Kopfs.** Jeder Schuss lässt die Animation des Kopfs einmal ablaufen, ein Bild je Takt (`0x444700` setzt den Zähler, `0x444440` zählt bis zur Bildzahl). `laser.msa` hat 16 gleiche Bilder, der Laserkopf rührt sich also nicht; Chain Gun, Rakete, Puls, Eraser und Heatguided bewegen sich. Der Buzzer hält im Original ein Bild, die Engine behandelt ihn wie die anderen.
 

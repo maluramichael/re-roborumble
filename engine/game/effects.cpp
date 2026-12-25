@@ -81,7 +81,7 @@ constexpr float kHomingBurst = 100;  // the heat guided rocket asks for this muc
 constexpr float kRobotOver = 10;     // the original keeps its robots this far over the ground, its bases on it
 // The infector hands the height of a ball that meets a robot over upside down and this much less (0x004a1780), so the
 // fire ball stands the lower, the higher the ball flew.
-constexpr float kInfectorBurst = 65, kInfectorLevel = 60;  // infector_level: a ball leaves so far under the top
+constexpr float kInfectorBurst = 65;
 // rr_soft.exe 0x49c3c0: num_nuke_bombs, nuke_range, nuke_display_delay.
 constexpr int kNukeBursts = 150, kNukeBurstRange = 1000, kNukeBurstDelay = 40;
 constexpr float kNukeBurstLift = 100;      // over the seat of the bearer, or over level 0 for a bomb (0x49c3c0)
@@ -107,9 +107,9 @@ constexpr int kPieceTrailMin = 20;
 constexpr float kPieceTrailSize = 50;
 // The projectile of the infector (0x4a14e0, 0x4a1780): balls on a circle of 30 about its way, 25 over it, each with the
 // model effect/bullet and a glow of infector_glow_size at infector_glow_alpha, infector_glow_displacement ahead, and a
-// trail of 8 places of fire_trail3_size, of which the newest is left out. It sinks by 0.97 of the way from the weapon
-// that fired it to the one aimed at, and lights the robots about it (255, 180, 0).
-constexpr float kOrbSize = 30, kOrbRadius = 30, kOrbUp = 25, kOrbAhead = 10, kOrbSink = 0.97f;
+// trail of 8 places of fire_trail3_size, of which the newest is left out. Its height is that of the shot
+// (combat.cpp), and it lights the robots about it (255, 180, 0).
+constexpr float kOrbSize = 30, kOrbRadius = 30, kOrbUp = 25, kOrbAhead = 10;
 constexpr int kOrbTurn = 14, kOrbApart = 85, kOrbAlpha = 128, kOrbTrailSkip = 1;
 constexpr float kOrbTrailSize = 30, kOrbRange2 = 1200.0f * 1200, kOrbInner2 = 100.0f * 100;
 // The beams of the boosted laser (rr_soft.exe 0x490d80, adjust.ini long_laser_*): from under the top of the head, ahead
@@ -379,7 +379,7 @@ void Mission::advance_effects() {
         take_places(shot);
         if (shot.delay == 0 && shot.weapon == kInfector) {
             flying.push_back(shot.id);
-            const std::vector<std::array<float, 3>> balls = orbs(robots, shot);
+            const std::vector<std::array<float, 3>> balls = orbs(shot);
             for (int k = 0; k < static_cast<int>(balls.size()); ++k) {
                 auto trail = std::find_if(trails_.begin(), trails_.end(),
                                           [&](const Trail& t) { return t.shot == shot.id && t.orb == k; });
@@ -513,6 +513,10 @@ void Mission::advance_effects() {
             bursts_.push_back({blast.x, blast.y, z, 0});
             continue;
         }
+        if (blast.placed) {
+            bursts_.push_back({blast.x, blast.y, kBurstLift - blast.z, 0});
+            continue;
+        }
         const Robot& robot = robots[blast.robot];
         // ponytail: the original loops infect2 at an ill robot besides.
         if (blast.ill && std::hypot(robot.x - camera_.x, robot.y - camera_.y) <= kEarshot)
@@ -522,10 +526,7 @@ void Mission::advance_effects() {
             continue;
         }
         if (blast.ill) {
-            // blast.z: how far the ball had come on its way down to what it was aimed at.
-            const float from = under_top(robots[blast.shooter], kInfectorLevel), to = stand(robot);
-            const float ball = from + (to - from) * blast.z;
-            bursts_.push_back({blast.x, blast.y, kInfectorBurst + kBurstLift - ball, 0});
+            bursts_.push_back({blast.x, blast.y, kInfectorBurst + kBurstLift + blast.z, 0});
             continue;
         }
         if (blast.hit) {
@@ -612,13 +613,8 @@ float Mission::flight(const Robot& from, int weapon, int age) const {
     return start - std::copysign(kCruiseStep * static_cast<float>(std::min(needed, kCruiseMoves * age)), off);
 }
 
-std::vector<std::array<float, 3>> Mission::orbs(const std::vector<Robot>& robots, const Shot& shot) const {
-    const Robot& from = robots[shot.from];
-    const float start = pose(from).second - stand(from),
-                to = seat_at(robots, shot, shot.x, shot.y) - stand(shot.x, shot.y);
-    const float length = std::max(shot.length, 1.0f);
-    const float done = std::min(std::max((length / kOrbSink - shot.left) * kOrbSink / length, 0.0f), 1.0f);
-    const float height = stand(shot.x, shot.y) + start + (to - start) * done + kOrbUp;
+std::vector<std::array<float, 3>> Mission::orbs(const Shot& shot) const {
+    const float height = kOrbUp - shot.z;
     // Across its way, mirrored for some of the ways (0x4a1194).
     const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy)), flip = shot.dx + shot.dy < 0 ? -1.0f : 1.0f;
     const float sx = flip * shot.dy / way, sy = -flip * shot.dx / way;
@@ -690,7 +686,7 @@ std::vector<Lamp> Mission::lamps() const {
             continue;
         }
         if (shot.delay == 0 && shot.weapon == kInfector)
-            out.push_back({shot.x, shot.y, orbs(world_->robots(), shot)[0][2], 255, 180, 0, kOrbRange2, kOrbInner2});
+            out.push_back({shot.x, shot.y, orbs(shot)[0][2], 255, 180, 0, kOrbRange2, kOrbInner2});
         if (shot.walls || shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler || shot.weapon == kNitro ||
             shot.weapon == kInfector)
             continue;
@@ -1160,7 +1156,7 @@ void Mission::draw_effects(const View& view) {
         if (shot.weapon == kInfector) {
             const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy));
             const float ax = shot.dx / way, ay = shot.dy / way;
-            for (const std::array<float, 3>& at : orbs(robots, shot)) {
+            for (const std::array<float, 3>& at : orbs(shot)) {
                 put(bullet_, 0, at[0], at[1], at[2], std::atan2(ay, ax) + 128 * kTurn, 0x808080, false, camera_, view);
                 board(glow_, 0, {at[0] + kOrbAhead * ax, at[1] + kOrbAhead * ay, at[2]}, kOrbSize * kReach,
                       ored(kOrbAlpha));

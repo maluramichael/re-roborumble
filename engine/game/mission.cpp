@@ -14,6 +14,8 @@
 namespace rr {
 namespace {
 
+constexpr float kInfectorLevel = 60;  // adjust.ini: infector_level
+
 constexpr float kTurn = 6.2831853f / 256;
 constexpr float kCell = 200;
 // The pitch the camera keeps without free_camera, and where the flight to the base starts.
@@ -333,6 +335,15 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         if (level == 0) weapons.insert({1, 8, 9, 10, 14, 15}), legs.insert({1, 8});
         for (const int i : weapons) weapons_.emplace(i, load_part(paks, reflux, "Head" + std::to_string(i)));
         for (const int i : legs) legs_.emplace(i, load_part(paks, reflux, "Legs" + std::to_string(i)));
+        // The projectile of an infector leaves infector_level under the top of the weapon (0x446ec0), whose height over
+        // the robot the legs make; the unfolded cube has it at its own height (0x43f7c7).
+        if (const auto found = weapons_.find(kInfector); found != weapons_.end()) {
+            const Animated& head = found->second.model;
+            const float over = head.top[0] + head.lowest[0] - kInfectorLevel;
+            for (const auto& [i, part] : legs_)
+                world_->set_muzzle(
+                    i, over + (i == kCubeLegs ? 0 : part.model.top[0] + part.pivot_z + found->second.pivot_z));
+        }
         // rr_soft.exe 0x477d60: the unfolding cube, at the LoadScale of its chassis.
         if (legs.count(kCubeLegs)) cube_ = load_part(paks, "robots/cube", "robots/cube_ex.msa", 0.78f);
         load_commands(paks);
