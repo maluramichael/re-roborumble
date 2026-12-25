@@ -1643,3 +1643,45 @@ RE_TEST_DATA(mission_16_draws_its_aliens_shield_switches_and_gates) {
     look_at(pair, 8100, 12100);
     pair.shot("m16-gates");
 }
+
+// How high rr_soft.exe puts its fire balls and its rockets (ROB-6215). A1 is flat where the robots stand, at 10.
+RE_TEST_DATA(fire_balls_and_rockets_are_as_high_as_in_the_original) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const auto renderer = rr::make_soft_renderer(nullptr);
+    constexpr rr::Tile kHere{17, 12};
+    constexpr int kChain = 0, kRocket = 1, kHeat = 2, kComputer = 2;
+
+    rr::Mission mission(paks, 0, 1, *renderer);
+    rr::World& world = *mission.world();
+    const size_t shooter = world.place(0, kRocket, 0, kHere);
+    const size_t prey = world.place(kComputer, kChain, 0, {kHere.x + 3, kHere.y});
+    world.attack(shooter, prey);
+    float low = 1000, high = -1000;
+    int down = 0;  // fire balls of a destroyed robot
+    for (int frame = 0; frame < 3000 && down < 10; ++frame) {
+        mission.frame({});
+        for (const rr::Shot& shot : world.shots()) {
+            if (shot.from != shooter) continue;
+            const float z = mission.flight(world.robots()[shooter], shot.weapon, shot.age);
+            low = std::min(low, z), high = std::max(high, z);
+        }
+        down = 0;
+        for (const auto& ball : mission.fire_balls()) down += std::fabs(ball[2] - 180) < 0.5f;
+    }
+    check(low > 95 && high < 115, "a rocket flies at " + std::to_string(low) + " to " + std::to_string(high));
+    check(down >= 10, "a robot goes up 170 over its feet, balls there: " + std::to_string(down));
+    const float cruise = mission.flight(world.robots()[shooter], kHeat, 100);
+    check(cruise > 50 && cruise < 75, "a heat guided rocket cruises at " + std::to_string(cruise));
+
+    rr::Mission siege(paks, 0, 2, *renderer);
+    rr::World& town = *siege.world();
+    const rr::Tile base = town.base(1).at;
+    for (const size_t i : rr::test::gather(town, 0, kChain, base, 4)) town.move(i, {base.x + 1, base.y});
+    float ball = -1000;
+    for (int frame = 0; frame < 3000 && ball < -999; ++frame) {
+        siege.frame({});
+        for (const rr::Blast& b : town.blasts())
+            if (b.base) ball = siege.fire_balls().back()[2];
+    }
+    check(std::fabs(ball - 70) < 0.5f, "a chain gun bursts on a base 70 over it, " + std::to_string(ball));
+}

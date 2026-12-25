@@ -233,17 +233,18 @@ struct Blast {
     bool nuke = false;    // the head of a nuke went off: fire balls all around
     bool ground = false;  // where the eraser came down or a rocket's range ended, its fire ball a little to the side
     int weapon = -1;      // of the projectile that burst, where the height of the fire ball depends on it
+    bool thrown = false;  // thrown by the magnetic head against something
     // Only a sound to be heard at (x, y), of wav/; a cloud is that of a nitrogrenade, z below level 0.
     const char* sound = nullptr;
     bool cloud = false;
-    float z = 0;
+    float z = 0;         // for the infector (ill): how far its ball had come, 0 to 1
+    size_t shooter = 0;  // of that ball
 };
 
 // One of the four bombs a nuke with the weapon bonus throws (rr_soft.exe 0x49cd84, 0x49ce90). Where it comes down it
 // goes off like the head itself.
 struct Bomb {
     int owner;
-    size_t robot;  // that bore the nuke
     float x, y, z, vx, vy, vz;
     int wait;  // ticks until it leaves
 };

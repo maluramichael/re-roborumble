@@ -829,7 +829,12 @@ void World::fly() {
             const int hit = nearest();
             if (hit >= 0 && square(shot.x, shot.y, robots_[hit].x, robots_[hit].y) < kInfectHit * kInfectHit) {
                 robots_[hit].infected = shot.side;
-                blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true, true});
+                // The fire ball is where the ball is, and as high as its way down says (effects.cpp).
+                Blast blast{shot.x, shot.y, static_cast<size_t>(hit), false, true, true};
+                const float length = std::max(shot.length, 1.0f);
+                blast.z = std::min(std::max((length / kInfectFall - shot.left) * kInfectFall / length, 0.0f), 1.0f);
+                blast.shooter = shot.from;
+                blasts_.push_back(blast);
                 shot.left = -1;
             }
             continue;
@@ -1148,8 +1153,8 @@ void World::detonate(int robot) {
         const int way = draw(256);
         for (int i = 0; i < 4; ++i) {
             const float angle = static_cast<float>((way + 64 * i) & 255) * static_cast<float>(kHalfTurn / 128);
-            bombs_.push_back({owner, static_cast<size_t>(robot), x, y, std::max(10 - depth(x, y), 10.0f),
-                              kBombSpeed * std::cos(angle), kBombSpeed * std::sin(angle), kBombRise, draw(kBombWait)});
+            bombs_.push_back({owner, x, y, std::max(10 - depth(x, y), 10.0f), kBombSpeed * std::cos(angle),
+                              kBombSpeed * std::sin(angle), kBombRise, draw(kBombWait)});
         }
     }
     blow_up(owner, x, y, static_cast<size_t>(robot));
@@ -1171,7 +1176,7 @@ void World::drop_bombs() {
         }
     }
     bombs_.erase(std::remove_if(bombs_.begin(), bombs_.end(), [](const Bomb& b) { return b.wait < 0; }), bombs_.end());
-    for (const Bomb& bomb : down) blow_up(bomb.owner, bomb.x, bomb.y, bomb.robot);
+    for (const Bomb& bomb : down) blow_up(bomb.owner, bomb.x, bomb.y, Blast::kNobody);
 }
 
 // Nuke::explode (0x49c3c0).

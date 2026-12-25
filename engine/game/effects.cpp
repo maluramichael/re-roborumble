@@ -19,8 +19,18 @@ namespace {
 constexpr int kHuman = 0;
 constexpr float kTurn = 6.2831853f / 256;
 constexpr float kCell = 200;
-// Heights over the seat of the weapon, where shots leave it (chain_gun_level, guided_rocket_level, laser_level).
-constexpr float kGunLevel = 55, kRocketLevel = 100, kLaserLevel = 37;
+// Heights over the seat of the weapon (chain_gun_level, laser_level).
+constexpr float kGunLevel = 55, kLaserLevel = 37;
+// A rocket, a heat guided one, a pulse and a projectile of the eraser leave this far under the top of the weapon
+// (guided_rocket_level, trailed_rocket_level, pulsar_level, eraser_level; rr_soft.exe takes robot+0x388, the highest
+// point of the weapon, not the seat at +0x384). The mesh of a rocket is seen kRocketUp over where the rocket is
+// (measured on the oracle, ROB-6215: 0x47c6c0 and 0x47d2b0 pass 25 of it), its smoke and its ribbon kTrailUp.
+constexpr float kRocketLevel = 100, kHeatLevel = 60, kPulsarLevel = 30, kEraserLow = 45;
+constexpr float kRocketUp = 45, kTrailUp = 50;
+// The heat guided rocket then makes for a height of its own, by 5 three times a tick until within 10 of it
+// (trailed_rocket_level, trailed_vert_speed, trailed_vert_accuracy; 0x47d540), whatever the ground under it.
+constexpr float kCruise = 60, kCruiseStep = 5, kCruiseNear = 10;
+constexpr int kCruiseMoves = 3;
 constexpr float kGunAhead = 103, kGunSide = 112, kGunSize = 120;  // chain_gun_displacement, _width, _size
 constexpr int kFlashTicks = 35;                                   // shooting_frames_no
 constexpr float kBigAhead = 97, kBigSide = 112, kBigLevel = 30;   // chaingun_big_displacement, _width, _level
@@ -28,10 +38,10 @@ constexpr float kBigAhead = 97, kBigSide = 112, kBigLevel = 30;   // chaingun_bi
 constexpr float kReach = 1000 / 640.0f;
 constexpr float kSparkHeight = 140, kSparkHalf = 50 * kReach;  // spark_pos_z, spark_scale
 // The glows of the projectiles (adjust.ini): trailed_rocket_glow_* for the rocket launcher (0x47c6c0),
-// guided_rocket_glow_* for the heat guided head (0x47d2b0), eraser_glow_* (0x4a1f70); how high each is over the model,
-// which the original draws 25 up, and how far behind the projectile.
-constexpr float kGlowBehind = 70, kRocketGlow = 100 * kReach, kRocketGlowUp = 65 - 25;
-constexpr float kHeatGlow = 50 * kReach, kHeatGlowUp = 55 - 25;
+// guided_rocket_glow_* for the heat guided head (0x47d2b0), eraser_glow_* (0x4a1f70); how high each is over the
+// projectile and how far behind it.
+constexpr float kGlowBehind = 70, kRocketGlow = 100 * kReach, kRocketGlowUp = 65;
+constexpr float kHeatGlow = 50 * kReach, kHeatGlowUp = 55;
 constexpr float kEraserGlow = 120 * kReach, kEraserGlowUp = 20, kEraserGlowAhead = 25, kEraserGlowSide = 25;
 constexpr int kEraserAlpha = 12 * 255 / 15;  // eraser_glow_alpha 128 is level 12 of the palette
 // Which of shines_ a projectile takes, the original draws it at random: here by its number.
@@ -42,13 +52,13 @@ constexpr float kTrailSize = 75, kTrailShrink = 0.75f;
 constexpr int kTrailSkip = 2;
 // The ribbon behind the heat guided rocket (0x48aa80): where a place lies from the rocket (trailed_rocket_trail_delay
 // behind, on a circle of 20 that goes round in 16 pictures, 50 up), its width and light, both less from place to place.
-constexpr float kRibbonBehind = 60, kRibbonSwing = 20, kRibbonUp = 50;
+constexpr float kRibbonBehind = 60, kRibbonSwing = 20;
 constexpr float kRibbonWidth = 50, kRibbonNarrow = 0.9f, kRibbonAlpha = 255, kRibbonFade = 0.8f;
 constexpr int kRibbonPlaces = 20;
 // The ribbon of the eraser: eraser_trail_len, _width, _alpha_falloff, one place for every step. Its projectiles start
 // eraser_level under the seat of the weapon and come down to the ground at the target (eraser_place).
 constexpr int kEraserPlaces = 15;
-constexpr float kEraserWidth = 25, kEraserFade = 0.86f, kEraserLow = 45;
+constexpr float kEraserWidth = 25, kEraserFade = 0.86f;
 // guided_rocket_flash_displacement and trailed_rocket_flash_displacement: a rocket lights the ground behind itself.
 constexpr float kFlashBehind = 60;
 // guided_rocket_light_range, already squared, and the inner range as the original derives it.
@@ -64,12 +74,16 @@ constexpr int kShake = 2;                                // earthquake_delta, in
 constexpr float kWaveLight = 35;                         // disturber_light_scale: the reach of the light per scale
 constexpr float kBurstSpread = 200, kBurstHeight = 100;  // explosion_spread / 2, explosion_level
 // 0x45fdac puts a fire ball this much over what it is given (bitmap_effect_level_adjust): for a projectile its own
-// height, which is the seat of the weapon for bolts and rockets (a laser bolt is drawn laser_level above that).
+// height (ponytail: a bolt is taken to stay at the seat of the weapon, the original lets it sink to its target).
 constexpr float kBurstLift = 70;
 constexpr float kHomingBurst = 100;  // the heat guided rocket asks for this much more (0x47d540)
+constexpr float kRobotOver = 10;     // the original keeps its robots this far over the ground, its bases on it
+// The infector hands the height of a ball that meets a robot over upside down and this much less (0x004a1780), so the
+// fire ball stands the lower, the higher the ball flew.
+constexpr float kInfectorBurst = 65, kInfectorLevel = 60;  // infector_level: a ball leaves so far under the top
 // rr_soft.exe 0x49c3c0: num_nuke_bombs, nuke_range, nuke_display_delay.
 constexpr int kNukeBursts = 150, kNukeBurstRange = 1000, kNukeBurstDelay = 40;
-constexpr float kNukeBurstLift = 100;      // over the bearer, before explosion_level
+constexpr float kNukeBurstLift = 100;      // over the seat of the bearer, or over level 0 for a bomb (0x49c3c0)
 constexpr float kBurstHalf = 60 * kReach;  // a fire ball of size 60 (0x4620b4)
 constexpr float kHitSpread = 100;          // how far beside the robot hit its burst may be (0x489fa0)
 // What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
@@ -134,7 +148,7 @@ constexpr float kSpread = 14, kWander = 0.05f;
 constexpr float kZapHeight = 60, kZapHalf = 50, kZapTexture = 0.0016f, kZapShake = 0.00625f, kZapJitter = 5.625f;
 constexpr float kZapWobble = 30;
 constexpr int kZapPieces = 5;
-constexpr float kPulsarLevel = 30, kPulsarSize = 1.5f;  // pulsar_level, pulsar_max_size (below pulsar_size_mult)
+constexpr float kPulsarSize = 1.5f;  // pulsar_max_size (below pulsar_size_mult)
 constexpr float kRocketRange2 = 1500.0f * 1500, kRocketInner2 = 100.0f * 100;  // as the original sets them
 // The dust of a landing (rr_soft.exe 0x4f4cb0, 0x4f4da0; adjust.ini dust1_min_dist, dust1_max_dist, dust1_width,
 // dust1_min_level, dust1_max_level): four quads rising outwards about the spot, along x and y whatever the heading.
@@ -342,7 +356,7 @@ void Mission::advance_effects() {
         const bool fresh = ribbon == ribbons_.end();
         if (fresh) {
             ribbon = ribbons_.insert(ribbons_.end(), {shot.id, {}, kEraserWidth, kEraserFade, {}});
-            ribbon->from = pose(robots[shot.from]).second - kEraserLow;
+            ribbon->from = under_top(robots[shot.from], kEraserLow);
             ribbon->to = stand(shot.from_x + shot.dx / step * length, shot.from_y + shot.dy / step * length);
         }
         while (ribbon->steps < steps) {
@@ -373,12 +387,12 @@ void Mission::advance_effects() {
             }
         }
         if (shot.delay > 0 || (shot.weapon != kRockets && shot.weapon != kHoming)) continue;
-        const float z = pose(robots[shot.from]).second + kRocketLevel;
+        const float z = flight(robots[shot.from], shot.weapon, shot.age);
         flying.push_back(shot.id);
         if (shot.weapon == kHoming) {
             const float way = std::max(1e-3f, std::hypot(shot.dx, shot.dy));
             const float x = shot.x - kRibbonBehind * shot.dx / way, y = shot.y - kRibbonBehind * shot.dy / way;
-            const float up = z - rocket_.top[0] / 2 - 25 + kRibbonUp, turn = (frames_ & 15) * 16 * kTurn;
+            const float up = z + kTrailUp, turn = (frames_ & 15) * 16 * kTurn;
             auto ribbon =
                 std::find_if(ribbons_.begin(), ribbons_.end(), [&](const Ribbon& r) { return r.shot == shot.id; });
             if (ribbon == ribbons_.end()) {
@@ -391,11 +405,10 @@ void Mission::advance_effects() {
         auto trail = std::find_if(trails_.begin(), trails_.end(), [&](const Trail& t) { return t.shot == shot.id; });
         if (trail == trails_.end()) {
             Trail fresh{shot.id, {}, {}, kTrailSkip};
-            const float low = z - rocket_.top[0] / 2;
-            fresh.at.fill({shot.x - shot.dx, shot.y - shot.dy, low, 0});
+            fresh.at.fill({shot.x - shot.dx, shot.y - shot.dy, z + kTrailUp, 0});
             trail = trails_.insert(trails_.end(), fresh);
         }
-        trail->last = {shot.x, shot.y, z - rocket_.top[0] / 2};
+        trail->last = {shot.x, shot.y, z + kTrailUp};
         take_up(*trail);
     }
     for (Trail& trail : trails_) {
@@ -427,9 +440,10 @@ void Mission::advance_effects() {
             continue;
         }
         sounds_.push_back("wav/expl_bas.wav");
-        const float x = b.at.x * 200.0f + 100, y = b.at.y * 200.0f + 100;  // 200 to a cell
+        const float x = b.at.x * 200.0f + 100, y = b.at.y * 200.0f + 100;       // 200 to a cell
+        const float up = stand(x, y) - kRobotOver + kBurstHeight + kBurstLift;  // 0x48c2c0
         for (int n = 0; n < kBursts; ++n)
-            bursts_.push_back({x + random(kRuinSpread), y + random(kRuinSpread), stand(x, y) + kBurstHeight,
+            bursts_.push_back({x + random(kRuinSpread), y + random(kRuinSpread), up,
                                -static_cast<int>(noise(++seed_) % (kBurstDelay / 2))});
         booms_.push_back({x, y, stand(x, y) + 60, 0});
     }
@@ -443,7 +457,9 @@ void Mission::advance_effects() {
         }
         if (blast.nuke) {
             // Its own noise: seed_ stays as it was, so that nothing else in the picture moves.
-            const float z = stand(blast.x, blast.y) + kNukeBurstLift + kBurstHeight;
+            // A bomb has no bearer to measure from: it goes off on level 0.
+            const float from = blast.robot == Blast::kNobody ? 0 : pose(robots[blast.robot]).second;
+            const float z = from + kNukeBurstLift + kBurstLift;
             uint32_t n = static_cast<uint32_t>(world.ticks() * 977 + static_cast<int>(blast.x));
             for (int i = 0; i < kNukeBursts; ++i) {
                 const float turn = static_cast<float>(noise(n++) % 256) * kTurn;
@@ -453,12 +469,16 @@ void Mission::advance_effects() {
             }
             continue;
         }
-        // Where a projectile is: bolts and rockets fly at the seat of the weapon that fired them.
+        // Where a projectile is when it bursts, asked of the robot that fired it.
         const auto level = [&](int weapon) {
-            if (weapon == kPulse) return stand(blast.x, blast.y) + kPulsarLevel;
             if (weapon == kHolo) return stand(blast.x, blast.y) + kWhirlLevel;
+            // A heat guided rocket that runs out has long reached the height it makes for.
+            if (weapon == kRockets || weapon == kPulse || weapon == kHoming)
+                return flight(robots[blast.robot], weapon, 1000);
             return pose(robots[blast.robot]).second;
         };
+        // A base stands on the ground, not as high as a robot.
+        const float ground = stand(blast.x, blast.y) - kRobotOver;
         if (blast.weapon == kHoming) {
             // Over the rocket where it runs out, at a fixed height where it hits a robot (rr_soft.exe 0x47d540).
             const float z = blast.hit ? 0 : level(kHoming);
@@ -469,7 +489,8 @@ void Mission::advance_effects() {
             // rocket_explosion_displacement: up to 65 to the side (rr_soft.exe 0x489e00), over the ground under the
             // eraser or over a rocket of the launcher.
             const float x = blast.x + random(65.5f), y = blast.y + random(65.5f);
-            const float z = blast.robot == Blast::kNobody ? stand(x, y) + kBurstHeight : level(kRockets) + kBurstLift;
+            // The eraser comes down at the height of what it was aimed at.
+            const float z = (blast.robot == Blast::kNobody ? stand(x, y) : level(kRockets)) + kBurstLift;
             bursts_.push_back({x, y, z, 0});
             continue;
         }
@@ -478,13 +499,11 @@ void Mission::advance_effects() {
             for (int n = 0; n < kBursts; ++n)
                 if (noise(++seed_) % 30 == 0)
                     bursts_.push_back({blast.x + random(kHitSpread), blast.y + random(kHitSpread),
-                                       stand(blast.x, blast.y) + kBurstHeight - static_cast<float>(noise(++seed_) % 30),
-                                       0});
+                                       ground + kBurstLift + static_cast<float>(noise(++seed_) % 30), 0});
             continue;
         }
         if (blast.base) {
-            const float z = blast.robot == Blast::kNobody ? stand(blast.x, blast.y) + kBurstHeight
-                                                          : level(robots[blast.robot].weapon) + kBurstLift;
+            const float z = (blast.robot == Blast::kNobody ? ground : level(robots[blast.robot].weapon)) + kBurstLift;
             bursts_.push_back({blast.x, blast.y, z, 0});
             continue;
         }
@@ -492,6 +511,17 @@ void Mission::advance_effects() {
         // ponytail: the original loops infect2 at an ill robot besides.
         if (blast.ill && std::hypot(robot.x - camera_.x, robot.y - camera_.y) <= kEarshot)
             sounds_.push_back("wav/infect1.wav");
+        if (blast.thrown) {  // where the robot is, 0x497080
+            bursts_.push_back({blast.x, blast.y, stand(robot) + kBurstLift, 0});
+            continue;
+        }
+        if (blast.ill) {
+            // blast.z: how far the ball had come on its way down to what it was aimed at.
+            const float from = under_top(robots[blast.shooter], kInfectorLevel), to = stand(robot);
+            const float ball = from + (to - from) * blast.z;
+            bursts_.push_back({blast.x, blast.y, kInfectorBurst + kBurstLift - ball, 0});
+            continue;
+        }
         if (blast.hit) {
             bursts_.push_back(
                 {blast.x + random(kHitSpread), blast.y + random(kHitSpread), pose(robot).second + kBurstLift, 0});
@@ -501,9 +531,9 @@ void Mission::advance_effects() {
             bursts_.push_back({blast.x, blast.y, level(blast.weapon) + kBurstLift, 0});  // on an obstacle (0x489f50)
             continue;
         }
-        for (int i = 0; i < kBursts; ++i)
+        for (int i = 0; i < kBursts; ++i)  // 0x48c4e4
             bursts_.push_back({blast.x + random(kBurstSpread), blast.y + random(kBurstSpread),
-                               stand(blast.x, blast.y) + kBurstHeight,
+                               stand(robot) + kBurstHeight + kBurstLift,
                                -static_cast<int>(noise(++seed_) % kBurstDelay)});
         booms_.push_back({blast.x, blast.y, stand(blast.x, blast.y) + 60, 0});
 
@@ -560,6 +590,21 @@ void Mission::advance_effects() {
 float Mission::seat_at(const std::vector<Robot>& robots, const Shot& shot, float x, float y) const {
     const Robot& aimed = robots[shot.chased >= 0 ? static_cast<size_t>(shot.chased) : shot.from];
     return stand(x, y) + pose(aimed).second - stand(aimed);
+}
+
+float Mission::under_top(const Robot& robot, float level) const {
+    const Animated& weapon = weapons_.at(robot.weapon).model;
+    return pose(robot).second + weapon.top[0] + weapon.lowest[0] - level;
+}
+
+float Mission::flight(const Robot& from, int weapon, int age) const {
+    // ponytail: the rockets of the alien head stay where they were drawn so far, 0x47e094 is not read.
+    if (from.weapon == kAlienHead) return pose(from).second + kRocketLevel - kRocketUp;
+    if (weapon == kPulse) return under_top(from, kPulsarLevel);
+    if (weapon != kHoming) return under_top(from, kRocketLevel);
+    const float start = under_top(from, kHeatLevel), off = start - kCruise;
+    const int needed = static_cast<int>(std::ceil(std::max(std::fabs(off) - kCruiseNear, 0.0f) / kCruiseStep));
+    return start - std::copysign(kCruiseStep * static_cast<float>(std::min(needed, kCruiseMoves * age)), off);
 }
 
 std::vector<std::array<float, 3>> Mission::orbs(const std::vector<Robot>& robots, const Shot& shot) const {
@@ -644,7 +689,7 @@ std::vector<Lamp> Mission::lamps() const {
         if (shot.walls || shot.delay > 0 || shot.weapon == kBuzzer || shot.weapon == kOiler || shot.weapon == kNitro ||
             shot.weapon == kInfector)
             continue;
-        const float z = pose(world_->robots()[shot.from]).second + kRocketLevel;
+        const float z = flight(world_->robots()[shot.from], shot.weapon, shot.age);
         // guided_rocket_light_color and guided_rocket_light_range for the heat guided one.
         if (shot.weapon == kHoming)
             out.push_back({shot.x, shot.y, z, 60, 60, 255, kHeatRange2, kHeatInner2});
@@ -1126,8 +1171,8 @@ void Mission::draw_effects(const View& view) {
             // (rr_soft.exe 0x4928a0).
             const float across = kPulsarSize * 100,
                         along = kPulsarSize * (100 + 40 * std::sin((frames_ * 16 & 255) * kTurn));
-            quad(pulsar_, 0, {shot.x, shot.y, stand(shot.x, shot.y) + kPulsarLevel}, {-ay * across, ax * across, 0},
-                 {ax * along, ay * along, 0}, grey(128 + (frames_ * 8 & 127)));
+            quad(pulsar_, 0, {shot.x, shot.y, flight(robots[shot.from], kPulse, shot.age)},
+                 {-ay * across, ax * across, 0}, {ax * along, ay * along, 0}, grey(128 + (frames_ * 8 & 127)));
             continue;
         }
         if (shot.walls) {
@@ -1136,15 +1181,15 @@ void Mission::draw_effects(const View& view) {
                  {ax * kLaserHalf, ay * kLaserHalf, -kLaserSlope / 2}, 0xFFFFFF);
             continue;
         }
-        const float height = seat + kRocketLevel;
-        put(rocket_, 0, shot.x, shot.y, height - rocket_.top[0] / 2, std::atan2(ay, ax) + 128 * kTurn,
+        const float height = flight(robots[shot.from], shot.weapon, shot.age);
+        // put() takes the height of the lowest vertex.
+        put(rocket_, 0, shot.x, shot.y, height + kRocketUp + rocket_.lowest[0], std::atan2(ay, ax) + 128 * kTurn,
             light_at(shot.x, shot.y, light_mult_, ambient_), false, camera_, view);
         const bool heat = shot.weapon == kHoming;
         const int shine =
             heat ? kHeatShines[shot.id % std::size(kHeatShines)] : kRocketShines[shot.id % std::size(kRocketShines)];
         board(shines_[shine], 0,
-              {shot.x - kGlowBehind * ax, shot.y - kGlowBehind * ay,
-               height - rocket_.top[0] / 2 + (heat ? kHeatGlowUp : kRocketGlowUp)},
+              {shot.x - kGlowBehind * ax, shot.y - kGlowBehind * ay, height + (heat ? kHeatGlowUp : kRocketGlowUp)},
               heat ? kHeatGlow : kRocketGlow, 0xFFFFFF);
     }
 

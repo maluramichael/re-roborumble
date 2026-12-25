@@ -101,6 +101,16 @@ public:
     // The robots and their rules; null in a mission without rules yet, which shows none.
     World* world() { return world_ ? &*world_ : nullptr; }
     size_t ribbons() const { return ribbons_.size(); }  // behind heat guided rockets and the eraser, for the tests
+    // Where the fire balls are that burn or are about to, x, y and height, for the tests.
+    std::vector<std::array<float, 3>> fire_balls() const {
+        std::vector<std::array<float, 3>> out;
+        for (const Spot& ball : bursts_) out.push_back({ball.x, ball.y, ball.z});
+        return out;
+    }
+    // rr_soft.exe 0x43f6f0: the height a projectile leaves at, `level` under the top of the weapon.
+    float under_top(const Robot& robot, float level) const;
+    // How high a rocket of either kind or a pulse is, `age` ticks after it left.
+    float flight(const Robot& from, int weapon, int age) const;
 
     const Camera& camera() const { return camera_; }
     const Snow* snow() const { return snow_ ? &*snow_ : nullptr; }

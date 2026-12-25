@@ -211,7 +211,8 @@ void World::fling() {
             if (thrower) mark(static_cast<int>(t.from));
             if (!clear) {
                 hurt(static_cast<int>(t.victim), t.kill ? kKill : crash_damage_, t.from);
-                blasts_.push_back({r.x, r.y, t.victim, false, true});
+                blasts_.push_back({r.x, r.y, t.victim, false});
+                blasts_.back().thrown = true;
             }
             const float ground = depth(r.x, r.y);
             if (z > 0 && ground < z) {
