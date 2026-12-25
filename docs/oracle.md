@@ -106,6 +106,8 @@ Die Schritte laufen im Faden des Spiels, gezählt in Bildern. Wartet das Spiel o
 
 `scenarios/split.txt` baut in A1 drei Raketenwerfer, gibt ihnen per `poke` den Waffenbonus und protokolliert mit `trace` jede Rakete mit Kurs, Seite und Spaltzähler (ROB-6011).
 
+`scenarios/alien.txt` baut in A1 drei Robos mit dem Alien-Kopf (`copy` auf die Tabelle der Köpfe) und schreibt mit `trace` jede Alien-Rakete mit Alter und Drehung (Zeilen `alien`) samt den kleinen, die sie abwirft (ROB-6300, `-Seconds 600 -Fps 200`). Für Schein und Rauch vor einem `shot` der Flugzeit `tris` einfügen.
+
 `scenarios/build.txt` hält den Baubildschirm fest (mehrere Bilder nach dem Öffnen, Wahl eines Teils, Bestellen, ohne Geld) und die Fertigung in der Missionsansicht. Der Testfall `mission_a1_builds_a_robot` rendert die passenden Zustände nach `.local/bin/mission-shots/build-*.png`.
 
 ## Gleichheit zweier Läufe

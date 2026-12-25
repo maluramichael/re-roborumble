@@ -336,14 +336,15 @@ private:
         field_;
     // What glows about a projectile: effect/flara1a to 6a, blast1, 3, 5 and 6.
     std::array<Sprite, 10> shines_;
-    // The smoke behind a rocket of the launcher or behind one of the balls of the infector, the newest place first. It
-    // outlives its projectile for a few ticks.
+    // The smoke behind a rocket of the launcher or the alien head or behind one of the balls of the infector, the
+    // newest place first. It outlives its projectile for a few ticks.
     struct Trail {
         uint32_t shot;
-        std::array<std::array<float, 4>, 8> at;  // x, y, z and how far it rises a tick
-        std::array<float, 3> last;               // the place last taken up
-        int skip;                                // the newest places that are not drawn
-        int orb = -1;                            // which ball of the infector, -1 behind a rocket
+        std::vector<std::array<float, 4>> at;  // x, y, z and how far it rises a tick: 8 places, 10 behind an alien one
+        std::array<float, 3> last;             // the place last taken up
+        int skip;                              // the newest places that are not drawn
+        int orb = -1;                          // which ball of the infector, -1 behind a rocket
+        bool alien = false;                    // behind the rocket of the alien head
     };
     // Where the balls of a projectile of the infector are: three, one with the weapon bonus.
     std::vector<std::array<float, 3>> orbs(const Shot& shot) const;

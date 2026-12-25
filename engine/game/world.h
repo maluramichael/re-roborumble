@@ -207,6 +207,9 @@ struct Shot {
     uint32_t id = 0;  // its own, from its first tick on: for what the picture keeps of a shot
     // A rocket fired with the weapon bonus: the ticks until two more leave it, 0 once they have or without the bonus.
     int split = 0;
+    // Of the alien head: 1 its rocket, 2 one of the small ones that rocket sheds, which hurt anybody but player 3. And
+    // what the mesh of its rocket is turned off the heading while it swings, in 256ths.
+    int alien = 0, yaw = 0;
 };
 
 // Where a projectile of the eraser is after flying `flown` world units.
@@ -631,6 +634,10 @@ private:
     std::array<int, kParts> energy_{};
     Ammo chain_, rocket_, laser_, homing_, pulse_, eraser_, holo_, infector_, alien_rocket_;
     float alien_side_ = 0, alien_ahead_ = 0, alien_reach_ = 0;  // adjust.ini: alien_rocket_spread, alien_laser_*
+    // adjust.ini: alien_rocket_speed, _amplitude, _shoot_every, _shoot_spread, small_alien_rocket_range,
+    // alien_disp_scale, alien_min_timeout, alien_max_timeot
+    float alien_speed_ = 0, alien_swing_ = 0, shed_reach_ = 0;
+    int shed_every_ = 1, shed_spread_ = 1, alien_turn_ = 0, alien_from_ = 0, alien_till_ = 0;
     int alien_fan_ = 0, alien_fan_step_ = 1, alien_delay_ = 0;
     int infector_boosted_ = 0;  // the speed of an infector with the weapon bonus
     float swing_ = 0;           // guided_rocket_amplitude

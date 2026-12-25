@@ -50,7 +50,15 @@ constexpr int kRocketShines[] = {4, 2, 3, 6}, kHeatShines[] = {0, 1, 7, 8, 9}, k
 // The smoke of a rocket of the launcher (0x48b690): fire_trail_size, shrinking by a quarter from each place to the one
 // before, two sprites a place, the newest two left out.
 constexpr float kTrailSize = 75, kTrailShrink = 0.75f;
-constexpr int kTrailSkip = 2;
+constexpr int kTrailSkip = 2, kTrailPlaces = 8;
+// The rocket of the alien head (0x47f690, 0x47e100): its smoke takes up a place only every alien_trail_update_every
+// ticks and is, while the rocket flies, alien_trail_start_scale wide, shrinking by alien_trail_scale_mult, at half
+// strength (0x48b9d0); left behind it is drawn as that of the launcher. Its glow is alien_rocket_glow_size,
+// _displacement and _level, always the same sprite, and it lights ground and robots in alien_trail_color.
+constexpr float kAlienTrailSize = 100, kAlienTrailShrink = 0.9f;
+constexpr int kAlienTrailPlaces = 10, kAlienTrailEvery = 3, kAlienTrailAlpha = 128;
+constexpr float kAlienGlow = 140 * kReach, kAlienGlowUp = 70, kAlienGlowBehind = 140;
+constexpr int kAlienShine = 4;
 // The ribbon behind the heat guided rocket (0x48aa80): where a place lies from the rocket (trailed_rocket_trail_delay
 // behind, on a circle of 20 that goes round in 16 pictures, 50 up), its width and light, both less from place to place.
 constexpr float kRibbonBehind = 60, kRibbonSwing = 20;
@@ -385,7 +393,7 @@ void Mission::advance_effects() {
                                           [&](const Trail& t) { return t.shot == shot.id && t.orb == k; });
                 if (trail == trails_.end()) {
                     Trail fresh{shot.id, {}, {}, kOrbTrailSkip, k};
-                    fresh.at.fill({balls[k][0], balls[k][1], balls[k][2], 0});
+                    fresh.at.assign(kTrailPlaces, {balls[k][0], balls[k][1], balls[k][2], 0});
                     trail = trails_.insert(trails_.end(), fresh);
                 }
                 trail->last = balls[k];
@@ -410,10 +418,12 @@ void Mission::advance_effects() {
         }
         auto trail = std::find_if(trails_.begin(), trails_.end(), [&](const Trail& t) { return t.shot == shot.id; });
         if (trail == trails_.end()) {
-            Trail fresh{shot.id, {}, {}, kTrailSkip};
-            fresh.at.fill({shot.x - shot.dx, shot.y - shot.dy, z + kTrailUp, 0});
+            const bool alien = shot.alien == 1;
+            Trail fresh{shot.id, {}, {shot.x - shot.dx, shot.y - shot.dy, z + kTrailUp}, kTrailSkip, -1, alien};
+            fresh.at.assign(alien ? kAlienTrailPlaces : kTrailPlaces, {fresh.last[0], fresh.last[1], fresh.last[2], 0});
             trail = trails_.insert(trails_.end(), fresh);
         }
+        if (trail->alien && shot.age % kAlienTrailEvery != 0) continue;
         trail->last = {shot.x, shot.y, z + kTrailUp};
         take_up(*trail);
     }
@@ -648,7 +658,10 @@ std::vector<Flash> Mission::flashes() const {
         // random), the heat guided one blue (guided_rocket_flash_color). Both light the ground behind themselves.
         const bool blue = shot.weapon == kHoming || (shot.walls && shot.weapon != kPulse);  // pulsar: yellow
         // The eraser: eraser_flash_color (0x4a2600).
-        const uint32_t rocket = shot.weapon == kEraser ? 0xFFFFFFu : shot.id % 4 == 0 ? 0xFF0000u : 0xFFFF00u;
+        const uint32_t rocket = shot.weapon == kEraser ? 0xFFFFFFu
+                                : shot.alien == 1      ? 0xFF8000u
+                                : shot.id % 4 == 0     ? 0xFF0000u
+                                                       : 0xFFFF00u;
         const float way = std::hypot(shot.dx, shot.dy);
         const float behind = (shot.weapon == kRockets || shot.weapon == kHoming) && way > 0 ? kFlashBehind / way : 0;
         out.push_back({shot.x - behind * shot.dx, shot.y - behind * shot.dy,
@@ -695,7 +708,7 @@ std::vector<Lamp> Mission::lamps() const {
         if (shot.weapon == kHoming)
             out.push_back({shot.x, shot.y, z, 60, 60, 255, kHeatRange2, kHeatInner2});
         else
-            out.push_back({shot.x, shot.y, z, 255, 180, 0, kRocketRange2, kRocketInner2});
+            out.push_back({shot.x, shot.y, z, 255, shot.alien == 1 ? 128.0f : 180.0f, 0, kRocketRange2, kRocketInner2});
     }
     for (const Spot& boom : booms_) {
         const float range = kBoomRange * std::sin(boom.age * 4 * kTurn);
@@ -1184,8 +1197,16 @@ void Mission::draw_effects(const View& view) {
         }
         const float height = flight(robots[shot.from], shot.weapon, shot.age);
         // put() takes the height of the lowest vertex.
-        put(rocket_, 0, shot.x, shot.y, height + kRocketUp + rocket_.lowest[0], std::atan2(ay, ax) + 128 * kTurn,
+        const float way = std::atan2(ay, ax) + shot.yaw * kTurn;
+        put(rocket_, 0, shot.x, shot.y, height + kRocketUp + rocket_.lowest[0], way + 128 * kTurn,
             light_at(shot.x, shot.y, light_mult_, ambient_), false, camera_, view);
+        if (shot.alien == 1) {
+            board(shines_[kAlienShine], 0,
+                  {shot.x - kAlienGlowBehind * std::cos(way), shot.y - kAlienGlowBehind * std::sin(way),
+                   height + kAlienGlowUp},
+                  kAlienGlow, 0xFFFFFF);
+            continue;
+        }
         const bool heat = shot.weapon == kHoming;
         const int shine =
             heat ? kHeatShines[shot.id % std::size(kHeatShines)] : kRocketShines[shot.id % std::size(kRocketShines)];
@@ -1201,14 +1222,16 @@ void Mission::draw_effects(const View& view) {
                       {trail.at[i][0], trail.at[i][1], trail.at[i][2]}, kOrbTrailSize * kReach, ored(kOrbAlpha));
             continue;
         }
-        float half = kTrailSize * kReach;
-        for (size_t i = 0; i < trail.at.size(); ++i, half *= kTrailShrink) {
+        const bool alien = trail.alien && trail.skip == kTrailSkip;  // its rocket still flies
+        const uint32_t light = alien ? ored(kAlienTrailAlpha) : 0xFFFFFF;
+        float half = (alien ? kAlienTrailSize : kTrailSize) * kReach;
+        for (size_t i = 0; i < trail.at.size(); ++i, half *= alien ? kAlienTrailShrink : kTrailShrink) {
             if (static_cast<int>(i) < trail.skip) continue;
             const std::array<float, 4>&a = trail.at[i - 1], &b = trail.at[i];
             const int frame = static_cast<int>(i) * 2;
             board(smoke_, frame % smoke_.count, {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2}, half,
-                  0xFFFFFF);
-            board(smoke_, (frame + 1) % smoke_.count, {b[0], b[1], b[2]}, half, 0xFFFFFF);
+                  light);
+            board(smoke_, (frame + 1) % smoke_.count, {b[0], b[1], b[2]}, half, light);
         }
     }
 

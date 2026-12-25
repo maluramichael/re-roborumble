@@ -797,3 +797,54 @@ RE_TEST_DATA(a_folded_cube_takes_no_damage_and_does_not_fire) {
     check(ticks_until(world, [&] { return hp(cube) < whole; }) < 400, "unfolded it is shot at");
     check(ticks_until(world, [&] { return hp(enemy) < theirs; }) < 400, "and shoots back");
 }
+
+// rr_soft.exe 0x47e340, measured on the oracle with tools/oracle/scenarios/alien.txt: the rocket of the alien head
+// that started on the side of higher x, fired down the map (heading 64), and the small ones both shed.
+RE_TEST_DATA(the_alien_rocket_swings_and_sheds_small_ones) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    rr::World world(paks, 0, 1);
+    const size_t mine = world.place(0, rr::kAlienHead, rr::kAlienLegs, {20, 8});
+    const size_t other = world.place(1, 0, rr::kAlienLegs, {20, 16});  // neither can be hurt
+    const float x0 = world.robots()[mine].x + 130, y0 = world.robots()[mine].y;
+    check(world.attack(mine, other), "attacks");
+    const auto rocket = [&]() -> const rr::Shot* {
+        for (const rr::Shot& s : world.shots())
+            if (s.alien == 1 && s.side == 1) return &s;
+        return nullptr;
+    };
+    check(run_until(world, [&] { return rocket() != nullptr; }), "fires");
+    // It takes its first step in the tick it is fired.
+    const rr::Shot* shot = rocket();
+    check(shot != nullptr && shot->age == 1, "flies");
+    check(shot->power == 25 && std::hypot(shot->dx, shot->dy) > 29.99f && std::hypot(shot->dx, shot->dy) < 30.01f,
+          "slow and weak");
+    const auto small = [&](float y) {
+        int count = 0;
+        for (const rr::Shot& s : world.shots()) {
+            if (s.alien != 2 || s.age != 0 || std::fabs(s.y - y) > 0.01f) continue;
+            check(s.power == 100 && s.player == 3 && std::fabs(std::hypot(s.dx, s.dy) - 70) < 0.01f, "fast and strong");
+            check(s.heading >= 32 && s.heading < 96 && s.side == 0, "up to 32 of 256 to either side");
+            ++count;
+        }
+        return count;
+    };
+    check(small(y0 + 30) == 2, "one from each rocket with the first step");
+    // Age, how far it is from the column it started in and how far its mesh is turned, as the original has them.
+    struct Seen {
+        int age;
+        float aside;
+        int yaw;
+    };
+    for (const Seen& seen : {Seen{11, 0, 0}, Seen{12, -19.784f, 24}, Seen{31, -6.640f, -24}, Seen{43, 145.566f, 0}}) {
+        while (shot != nullptr && shot->age < seen.age) {
+            world.tick();
+            shot = rocket();
+            if (shot != nullptr && shot->age == 7) check(small(y0 + 210) == 2, "two more six ticks later");
+        }
+        check(shot != nullptr, "still flies");
+        check(std::fabs(shot->x - x0 - seen.aside) < 0.02f && std::fabs(shot->y - y0 - 30.0f * seen.age) < 0.02f,
+              "where the original has it at " + std::to_string(seen.age) + ": " + std::to_string(shot->x - x0));
+        check(shot->yaw == seen.yaw, "turned as the original at " + std::to_string(seen.age) + ": " +
+                                         std::to_string(shot->yaw));
+    }
+}

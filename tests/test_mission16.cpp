@@ -88,7 +88,7 @@ RE_TEST_DATA(the_alien_head_fires_two_rockets_and_a_fan_of_seventeen_bolts) {
     size_t rockets = 0, bolts = 0;
     int last = 0;
     for (const rr::Shot& shot : world.shots()) {
-        rockets += shot.weapon == kRockets;
+        rockets += shot.alien == 1;  // the small ones they shed are in the air too
         bolts += shot.weapon == 8;
         last = std::max(last, shot.delay);
     }

@@ -156,6 +156,14 @@ void World::load_combat(const std::vector<uint8_t>& reflux_ini, const std::vecto
     alien_ahead_ = static_cast<float>(std::atof(value("alien_laser_disp").c_str()));
     alien_reach_ = static_cast<float>(std::atof(value("alien_laser_range").c_str()));
     swing_ = static_cast<float>(std::atof(value("guided_rocket_amplitude").c_str()));
+    alien_speed_ = static_cast<float>(std::atof(value("alien_rocket_speed").c_str()));
+    alien_swing_ = static_cast<float>(std::atof(value("alien_rocket_amplitude").c_str()));
+    alien_turn_ = std::atoi(value("alien_disp_scale").c_str());
+    alien_from_ = std::atoi(value("alien_min_timeout").c_str());
+    alien_till_ = std::atoi(value("alien_max_timeot").c_str());
+    shed_every_ = std::max(std::atoi(value("alien_rocket_shoot_every").c_str()), 1);
+    shed_spread_ = std::max(std::atoi(value("alien_rocket_shoot_spread").c_str()), 1);
+    shed_reach_ = static_cast<float>(std::atof(value("small_alien_rocket_range").c_str()));
     laser_ = ammo("laser_rocket");
     homing_ = ammo("trailed_rocket");
     pulse_ = ammo("pulsar_rocket");
@@ -707,9 +715,10 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     }
 }
 
-// The alien head (rr_soft.exe 0x4478e0): a heat guided rocket of its own at each side, and a fan of laser bolts that
-// sweeps from one side to the other, one every alien_laser_delay ticks, each starting alien_laser_disp ahead.
-// ponytail: they fly and look like the rockets and bolts of the other heads.
+// The alien head (rr_soft.exe 0x4478e0): a slow rocket of its own at each side, which swings and sheds small ones
+// (AlienRocket::move), and a fan of laser bolts that sweeps from one side to the other, one every alien_laser_delay
+// ticks, each starting alien_laser_disp ahead. The rocket has the power of guided_rocket, the small ones that of
+// alien_guided_rocket. ponytail: the bolts fly and look like those of the laser head.
 void World::alien_shot(int robot, float to_x, float to_y) {
     const Robot& r = robots_[robot];
     const int facing = (r.heading + r.turret) & 255;
@@ -717,14 +726,14 @@ void World::alien_shot(int robot, float to_x, float to_y) {
     const double angle = facing * kHalfTurn / 128;
     const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
     for (const int side : {1, -1}) {
-        const float x = r.x - side * alien_side_ * across, y = r.y + side * alien_side_ * ahead;
+        const float x = r.x + side * alien_side_ * across, y = r.y - side * alien_side_ * ahead;
         Shot shot{r.player,
-                  alien_rocket_.power,
+                  rocket_.power,
                   x,
                   y,
-                  alien_rocket_.speed * ahead,
-                  alien_rocket_.speed * across,
-                  1.1f * std::sqrt(square(x, y, to_x, to_y)),
+                  alien_speed_ * ahead,
+                  alien_speed_ * across,
+                  kPastTarget * std::sqrt(square(x, y, to_x, to_y)),
                   1,
                   0,
                   false,
@@ -732,6 +741,10 @@ void World::alien_shot(int robot, float to_x, float to_y) {
                   self,
                   kRockets};
         shot.side = side;
+        shot.alien = 1;
+        shot.heading = facing;
+        // It splits like a rocket of the launcher on the robot it hits, but has no time of its own for it (0x47bf50).
+        shot.split = r.has(kWeaponBonus) ? kSplitTicks : 0;
         shots_.push_back(std::move(shot));
     }
     for (int off = -alien_fan_, k = 0; off <= alien_fan_; off += alien_fan_step_, ++k) {
@@ -872,6 +885,8 @@ void World::fly() {
             continue;
         }
         const float step = std::sqrt(shot.dx * shot.dx + shot.dy * shot.dy);
+        // A small rocket of the alien head has no shooter to speak of (0x47e024).
+        const size_t by = shot.alien == 2 ? Blast::kNobody : shot.from;
         for (int i = 0; i < shot.steps && shot.left >= 0; ++i) {
             shot.left -= step;
             if (shot.weapon == kEraser) {
@@ -891,14 +906,37 @@ void World::fly() {
                 // the hits below are tested where they are. On the last step, past the range, it bursts before the
                 // swing, but still splits after it.
                 float x = shot.x, y = shot.y;
-                if (shot.weapon == kRockets && shot.age < kSwingTicks) {
-                    const double turn = shot.age * kHalfTurn * 2 / kSwingTicks;
-                    const float off = swing_ * static_cast<float>(shot.side) / step;
+                // The one of the alien head weaves later and wider, its mesh turned to the way it flies (0x47e340).
+                const bool alien = shot.alien == 1;
+                const int since = alien ? shot.age - alien_from_ : shot.age;
+                const bool swings = alien ? since > 0 && shot.age < alien_till_
+                                          : shot.weapon == kRockets && shot.age < kSwingTicks;
+                shot.yaw = 0;
+                if (swings) {
+                    const double turn =
+                        alien ? (since * alien_turn_ & 255) * kHalfTurn / 128 : since * kHalfTurn * 2 / kSwingTicks;
+                    const float off = (alien ? alien_swing_ : swing_) * static_cast<float>(shot.side) / step;
                     x -= off * shot.dy * static_cast<float>(std::cos(turn));
                     y += off * shot.dx * static_cast<float>(std::sin(turn));
+                    if (alien) {
+                        const double way = std::atan2(y - (shot.y - shot.dy), x - (shot.x - shot.dx));
+                        shot.yaw = static_cast<int>(std::lrint(way * 128 / kHalfTurn - shot.heading));
+                    }
                 }
                 if (shot.left >= 0) shot.x = x, shot.y = y;
-                if (shot.split > 0) {
+                // Every few ticks it sheds a small one, up to half of the spread to either side.
+                if (alien && shot.age % shed_every_ == 0) {
+                    const int heading = (shot.heading + draw(shed_spread_) - shed_spread_ / 2) & 255;
+                    const double angle = heading * kHalfTurn / 128;
+                    const float speed = static_cast<float>(alien_rocket_.speed);
+                    Shot part{3, alien_rocket_.power, x, y, speed * static_cast<float>(std::cos(angle)),
+                              speed * static_cast<float>(std::sin(angle)), kPastTarget * shed_reach_,
+                              1, 0, false, 0, shot.from, kRockets};
+                    part.alien = 2;
+                    part.heading = heading;
+                    parts.push_back(std::move(part));
+                }
+                if (shot.split > 0 && !alien) {
                     --shot.split;
                     if (shot.split == 0) split(shot, x, y, parts);
                 }
@@ -921,7 +959,7 @@ void World::fly() {
             const int hit = nearest();
             const bool pulse = shot.weapon == kPulse;
             if (hit >= 0 && !(pulse && hit == shot.through)) {
-                hurt(hit, shot.power, shot.from);
+                hurt(hit, shot.power, by);
                 // A rocket that has not split yet does so on the robot it hits (0x47bf50).
                 if (shot.split > 0) split(shot, shot.x, shot.y, parts);
                 // What hits a robot bursts on it (0x489fa0).

@@ -203,8 +203,13 @@ void trace_rockets() {
     for (const char* r = peek<const char*>(reinterpret_cast<const char*>(0x00a7d6e0)); r;
          r = peek<const char*>(r + 0x14)) {
         const uint32_t type = peek<uint32_t>(r);
-        const bool guided = type == 0x0052f660, trailed = type == 0x0052f6c0 || type == 0x0052f6f0;
+        // The alien head: its rocket (with the yaw its mesh has on top of the heading) and the small ones it sheds.
+        const bool alien = type == 0x0052f780, shed = type == 0x0052f720;
+        const bool guided = type == 0x0052f660 || alien || shed, trailed = type == 0x0052f6c0 || type == 0x0052f6f0;
         if (!guided && !trailed) continue;
+        if (alien || shed)
+            say("alien %p %s age %d yaw %d x %.3f y %.3f z %.3f", r, alien ? "rocket" : "small", peek<int>(r + 0x40),
+                peek<int>(r + 0x78), peek<float>(r + 0x18), peek<float>(r + 0x1c), peek<float>(r + 0x20));
         const char* ammo = guided ? peek<const char*>(r + 0x58) : reinterpret_cast<const char*>(0x00b9abc8);
         say("rocket %p %s x %.3f y %.3f z %.3f speed %.3f fp %d hs %.3f owner %p heading %d side %g split %d", r,
             guided ? "guided" : "trailed", peek<float>(r + 0x18), peek<float>(r + 0x1c), peek<float>(r + 0x20),
