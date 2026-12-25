@@ -271,6 +271,23 @@ RE_TEST_DATA(red_star_14_has_snow_and_red_star_13_none) {
         renderer->end_frame(&picture);
         pictures.push_back(picture);
     }
+    // Each gust has its wind (wav/wind.wav): the first after 1500 ticks, frame 2400, the next 500 to 1000 ticks later.
+    check(paks.contains("wav/wind.wav"), "the wind is in the data");
+    for (const int level : {13, 14}) {
+        rr::Mission mission(paks, 0, level, *soft);
+        std::vector<int> gusts;  // the frames
+        for (int i = 0; i < 3000; ++i) {
+            mission.frame({});
+            for (const std::string& sound : mission.take_sounds())
+                if (sound == "wav/wind.wav") gusts.push_back(i);
+        }
+        if (level == 13)
+            check(gusts.empty(), "no wind in mission 13");
+        else
+            check(gusts.size() == 1 && gusts[0] >= 2395 && gusts[0] <= 2410,
+                  std::to_string(gusts.size()) + " gusts, the first at frame " +
+                      std::to_string(gusts.empty() ? -1 : gusts[0]));
+    }
     size_t differ = 0;
     for (size_t i = 0; i < pictures[0].pixels.size(); ++i) differ += pictures[0].pixels[i] != pictures[1].pixels[i];
     check(differ <= rr::test::renderer_slack(pictures[0].pixels.size()),

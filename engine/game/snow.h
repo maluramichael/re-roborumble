@@ -45,6 +45,8 @@ public:
     // Once after every tick of the world. The first call fills the air.
     void tick(const Camera& camera);
     const std::vector<Flake>& flakes() const { return flakes_; }
+    // True in the tick a gust starts: its wind (0x4f56d0 plays it once and lets it run out).
+    bool gusted() const { return gusted_; }
     uint32_t colour() const { return colour_; }
     float half() const { return half_; }  // of the square a flake is drawn on
 
@@ -61,6 +63,7 @@ private:
     int count_ = 0, spin_ = 0, spin_spread_ = 0, change_ = 0, wind_pace_ = 1, wind_pause_ = 0;
     int gust_ = 0, gust_to_ = 0, gust_wait_ = 1500, ticks_ = 0;  // the gust: 1 to 63 while it blows
     float blow_x_ = 0, blow_y_ = 0;
+    bool gusted_ = false;
 };
 
 }  // namespace rr

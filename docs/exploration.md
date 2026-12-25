@@ -1169,6 +1169,7 @@ Umgesetzt in `engine/game/taran.cpp`, `ai.cpp`, `combat.cpp`, `world.cpp`, `haza
 - Sie fällt mit `rand * snow_speed_difference` + `snow_speed` und treibt dabei (-0,3, -0,2) davon mit; je Takt kommt `snow_gravity` dazu. Unter Höhe 0 beginnt sie oben neu.
 - Alle paar Takte (bis `snow_change_timeout`) wechselt sie zu einer von fünf Richtungen und vier Steigungen (`snow_dist` je Takt) und kreist dabei mit einem von neun Radien.
 - Alle paar Sekunden weht eine Bö (`wind_speed`, `wind_recharge`, `wind_update_speed`), die erste nach 1500 Takten.
+- **Geräusch:** mit jedem Bö-Beginn spielt `0x4f56d0` `wind.wav` (Ton `0x70`, 5,1 s) einmal. Er läuft aus, das Ende der Bö stoppt ihn nicht. `wind_volume` ist 0, also voll.
 - Was mehr als `snow_remove_dist` aus dem Bild ist, kommt oben wieder herein.
 - Gezeichnet als Quadrat mit halber Seite `snow_scale` / Tiefe Bildpunkte, gedreht, eines der vier Bilder von `effect/snow`, Farbe `snow_color`, gemischt als Quelle + Ziel * (1 - Quelle). Die Engine addiert stattdessen (**Abweichung**, über hellem Boden etwas heller).
 - Nicht nachgebaut ist der Zug der Ventilatoren auf Flocken unter `snow_env_min_z`. Welche der beiden Laufzeittabellen Sinus und welche Kosinus ist, ist **angenommen**.

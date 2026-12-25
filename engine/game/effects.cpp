@@ -265,7 +265,10 @@ void Mission::advance_effects() {
     age(bursts_, fire_.count * kBurstFrameTicks);
     age(booms_, kBoomTicks);
     age(clouds_, kCloudTicks);
-    if (snow_) snow_->tick(camera_);
+    if (snow_) {
+        snow_->tick(camera_);
+        if (snow_->gusted()) sounds_.push_back("wav/wind.wav");
+    }
     if (rain_) {
         rain_->tick(camera_, world.grid());
         if (rain_->thunder()) sounds_.push_back("wav/thunder" + std::to_string(rain_->thunder()) + ".wav");

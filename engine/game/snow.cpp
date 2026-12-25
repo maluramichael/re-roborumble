@@ -120,8 +120,9 @@ void Snow::tick(const Camera& camera) {
         flakes_.resize(static_cast<size_t>(count_));
         for (Flake& flake : flakes_) fall(flake, camera);
     }
+    gusted_ = false;
     if (gust_wait_ <= 0) {
-        if (!gust_) gust_ = 1, gust_to_ = random() & 255;
+        if (!gust_) gust_ = 1, gust_to_ = random() & 255, gusted_ = true;
         gust_wait_ = wind_pause_ * (random() + 32768) >> 16;
     } else {
         --gust_wait_;
