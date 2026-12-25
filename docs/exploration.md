@@ -1239,7 +1239,7 @@ Umgesetzt in `engine/game/ai.cpp`, `gates.cpp`, `combat.cpp`, `world.cpp`, `effe
 - Mit Waffenbonus teilt sie sich nur beim Treffer auf einen Robo, nicht nach Zeit (**gelesen, nicht gemessen**).
 - Rauch: 10 Orte, ein neuer alle 3 Takte (`alien_trail_update_every`), solange sie fliegt 100 breit mal 0,9 je Ort und mit Alpha 0x80 (`0x48b9d0`), danach wie beim Werfer. Schein: `flara5a`, 140 groß, 140 dahinter in Flugrichtung, 70 darüber. Boden und Robos leuchtet sie in `alien_trail_color` an.
 
-**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign`): acht Maschinengewehre auf dem dritten Fahrwerk warten links unten, bis die Aliens die ersten Tore geöffnet haben, dann besetzen fünf die zweiten Schalter und die übrigen gehen durch.
+**Mit dem Autopiloten** (`autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign`): neben den Raketen der Aliens überlebt kein Robo, und das zweite Tor öffnet das dritte Alien selbst, wenn es auf dem mittleren Schalter steht. Acht Maschinengewehre auf dem dritten Fahrwerk warten deshalb erst unter den ersten Toren, dann links unten, und laufen alle mit einem Klick zur Superwaffe, sobald das dritte Alien auf die Schalter zukommt.
 
 ## Ende der Kampagne (aus `rr_soft.exe` GOG 1.08 gelesen)
 

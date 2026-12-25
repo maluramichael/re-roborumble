@@ -258,7 +258,8 @@ constexpr int kLeftKey = 0x25, kUpKey = 0x26, kRightKey = 0x27, kDownKey = 0x28;
 // Plays a mission as a player does: it reads the positions of the robots and acts with mouse and keyboard only.
 struct Autopilot {
     Player& player;
-    bool by_map = false;  // the camera jumps over the map display before it scrolls
+    bool by_map = false;        // the camera jumps over the map display before it scrolls
+    bool stop_at_edge = false;  // where the camera cannot come closer, give up at once, not after 400 frames
 
     // Without the shake of a blown base (a_blown_base_draws_its_rings has it): the strategies here are tuned to the
     // frame, and a turned camera changes when and where their clicks land.
@@ -293,9 +294,11 @@ struct Autopilot {
             if (at[2] > 0 && at[1] < 120) keys.push_back(kUpKey);
             if (at[2] > 0 && at[1] > 360) keys.push_back(kDownKey);
             if (keys.empty()) return;
+            const float x = mission().camera().x, y = mission().camera().y;
             for (const int key : keys) player.send(rr::Event::Type::kKey, 0, 0, key);
             player.frames(1);
             for (const int key : keys) player.send(rr::Event::Type::kKeyUp, 0, 0, key);
+            if (stop_at_edge && mission().camera().x == x && mission().camera().y == y) return;
         }
     }
     // The pixel of the map display at the top right that stands for a point of the world, with the camera of the
@@ -1377,41 +1380,46 @@ void strike_first(Player& player) {
     }
 }
 
-// Mission 16: nothing hurts the three aliens, and they open the way themselves. Eight hover robots wait below the first
-// gates, out of the aliens' way and on the part of the map that is shown, until they open, then five stand on the
-// second switches and the others walk in. They are built a moment after the start: built at once, they are all shot.
+// Mission 16: nothing hurts the three aliens, and they open the way themselves, both gates: the third one stops on the
+// middle switch. Their rockets leave no robot alive beside them, so eight hover robots wait below the first gates and
+// then in the lower left of the shown part. As the third alien comes down to the switches, all of them, still selected,
+// dash to the super weapon: who stands there when the second gate opens wins. They are built well after the start:
+// built at once, they are all shot.
 void open_the_way(Player& player) {
     Autopilot pilot{player};
-    player.frames(111);
+    pilot.stop_at_edge = true;  // the view is held to a part of the map, and every order would cost its 400 frames
+    player.frames(511);
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     constexpr int kRobots = 8;
-    constexpr rr::Tile kWait{24, 60}, kGoal{40, 87}, kSwitches[] = {{40, 73}, {39, 74}, {40, 74}, {41, 74}, {40, 75}};
+    constexpr rr::Tile kWait{24, 60}, kStage{30, 87}, kGoal{39, 88};
     player.press(kSpaceKey);
     player.click(72, 64);    // the chain gun
     player.click(481, 247);  // the third chassis
     for (int i = 0; i < kRobots; ++i) player.press(kEnterKey);
     player.press(kSpaceKey);
-    bool open = false;
+    bool open = false, dash = false, gathered = false;
     for (int round = 0; round < 6000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         open = open || !(pilot.world().grid().at({40, 61}) & 0x800000);
-        std::vector<size_t> mine = pilot.own();
+        const rr::Robot* third = nullptr;
+        for (const rr::Robot& r : pilot.world().robots())
+            if (r.weapon == rr::kAlienHead) third = &r;
+        dash = dash || (open && third && third->x >= 36 * 200 && third->y >= 69 * 200);
+        const rr::Tile to = dash ? kGoal : open ? kStage : kWait;
         std::vector<size_t> idle;
-        for (size_t k = 0; k < mine.size(); ++k) {
-            const rr::Robot& r = pilot.world().robots()[mine[k]];
-            if (r.next >= 0) continue;
+        for (const size_t i : pilot.own()) {
+            const rr::Robot& r = pilot.world().robots()[i];
             const rr::Tile at{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-            if (!open) {
-                if (std::abs(at.x - kWait.x) + std::abs(at.y - kWait.y) > 4) idle.push_back(mine[k]);
-                continue;
-            }
-            const rr::Tile to = k < std::size(kSwitches) ? kSwitches[k] : kGoal;
-            if (at == to) continue;
-            pilot.select({mine[k]});
-            if (pilot.mission().selected().count(mine[k])) pilot.click_cell(to);
+            if (r.next < 0 && std::abs(at.x - to.x) + std::abs(at.y - to.y) > (dash ? 0 : 4)) idle.push_back(i);
         }
-        if (!idle.empty()) {
+        // All are selected while they wait below: when the dash starts, there is time for one click.
+        if (dash) {
+            if (!idle.empty()) pilot.click_cell(to);
+        } else if (!idle.empty()) {
             pilot.select(idle);
-            if (!pilot.mission().selected().empty()) pilot.click_cell(kWait);
+            if (!pilot.mission().selected().empty()) pilot.click_cell(to);
+        } else if (open && !gathered) {
+            gathered = true;
+            pilot.gather();
         }
         player.frames(open ? 10 : 120);
     }
