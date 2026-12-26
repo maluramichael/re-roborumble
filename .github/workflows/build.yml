@@ -1,10 +1,10 @@
-# Checks and builds the engine at every push: Windows (check.ps1, build.ps1) and macOS (build-mac.sh), both without
+# Checks and builds the engine at every push on Windows (check.ps1, build.ps1), without
 # game data. Template: re-playbook/templates/.github/workflows/build.yml.
 name: build
 
 on:
   push:
-    branches: [master, "karte/**"]  # a card is checked on both systems before it reaches master
+    branches: [master, "karte/**"]  # a card is checked before it reaches master
     paths-ignore: ["docs/**", "**.md", "progress/**", "LICENSE", "NOTICE"]
   pull_request:
   workflow_dispatch:
@@ -12,7 +12,7 @@ on:
 permissions:
   contents: read
 
-# Per job, not per workflow: a macOS job often waits for a runner and must not hold up Linux or Windows. On master a
+# Per job, not per workflow: a job that waits for a runner must not hold up the others. On master a
 # running job finishes and only the newest push waits.
 jobs:
   # The check and the shipped build do not need each other: two runners, and one run shows the errors of both.
@@ -87,14 +87,3 @@ jobs:
             .local/bin/re-roborumble-launcher.exe
             .local/bin/OFL-Archivo.txt
           if-no-files-found: error
-
-  macos:
-    concurrency:
-      group: build-macos-${{ github.ref }}
-      cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - run: brew install sdl2
-      - run: sh tools/build-mac.sh -t
