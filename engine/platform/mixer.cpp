@@ -1,6 +1,7 @@
 #include "platform/mixer.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <utility>
 
@@ -84,7 +85,11 @@ void Mixer::render(int16_t* out, size_t pairs) {
     for (Track& t : voices_) add(t, rate_, sum_);
     add(loop_, rate_, sum_);
     add(film_, rate_, sum_);
-    for (size_t i = 0; i < sum_.size(); ++i) out[i] = static_cast<int16_t>(std::clamp(sum_[i] / 2, -32768, 32767));
+    int32_t peak = 32767;
+    for (const int32_t s : sum_) peak = std::max(peak, std::abs(s) / 2);
+    // Called once a picture of the video: from half volume back to full takes under a second.
+    gain_ = std::min(gain_ * 1.02, 32767.0 / peak);
+    for (size_t i = 0; i < sum_.size(); ++i) out[i] = static_cast<int16_t>(sum_[i] * gain_ * 0.5);
 }
 
 }  // namespace rr

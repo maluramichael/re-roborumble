@@ -18,7 +18,8 @@ public:
     void ambient(const std::vector<uint8_t>* wav);
     // In place of the film sound before; an empty one stops it.
     void film(std::vector<uint8_t> wav);
-    // The next `pairs` stereo pairs at the rate of the mixer, at half of full volume so that voices have room.
+    // The next `pairs` stereo pairs at the rate of the mixer, at half of full volume. Where the voices together are
+    // still too loud, all are turned down and then slowly up again, instead of clipping.
     void render(int16_t* out, size_t pairs);
 
 private:
@@ -37,6 +38,7 @@ private:
     const std::vector<uint8_t>* looping_ = nullptr;
     std::vector<uint8_t> film_data_;
     std::vector<int32_t> sum_;
+    double gain_ = 1;
 };
 
 }  // namespace rr

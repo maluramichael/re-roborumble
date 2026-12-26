@@ -41,6 +41,7 @@ void tell(const Watch& watch, int level, const rr::World& world) {
 void end_film(Player& player, const std::string& name) {
     if (!player.watch.whole_films) return player.press(re::kVkEscape);
     while (player.game.films() && player.game.films()->name() == name) player.frames(1);
+    player.frames(1);  // as the key press does: the mission behind the film starts on the same frame either way
 }
 
 }  // namespace
