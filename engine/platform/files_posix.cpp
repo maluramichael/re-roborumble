@@ -29,6 +29,21 @@ std::wstring widen(const std::string& text) {
     return std::filesystem::path(text).wstring();
 }
 
+std::string utf8(const std::wstring& text) {
+    return narrow(text);  // UTF-8 here
+}
+
+bool make_folder(const std::wstring& folder) {
+    std::error_code error;
+    std::filesystem::create_directory(stream_name(folder), error);
+    return std::filesystem::is_directory(stream_name(folder), error);
+}
+
+void remove_path(const std::wstring& path) {
+    std::error_code error;
+    std::filesystem::remove(stream_name(path), error);
+}
+
 FILE* open_for_reading(const std::wstring& path) {
     return std::fopen(stream_name(path).c_str(), "rb");
 }

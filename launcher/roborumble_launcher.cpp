@@ -154,6 +154,25 @@ void Launcher::declare() {
                        ? std::string()
                        : std::string("Quit after frames: a whole number, 1 or more.");
         });
+    Control& video = model.add("workshop", Kind::Path, "-showcase-record", "Record the campaign to (mp4)");
+    video.in_group(once)
+        .with_help("The game plays the Red Star campaign by itself, unseen, and writes the video. Needs ffmpeg.")
+        .as_switch("-showcase-record");
+    video.path_kind = PathKind::SaveFile;
+    video.filter = "Video|*.mp4";
+    model.add("workshop", Kind::Text, "-showcase-speed", "Speed of the video")
+        .in_group(once)
+        .with_help("1 is the speed of the game, 2 plays twice as fast.")
+        .as_switch("-showcase-speed")
+        .with_check([](const re::launcher::Model&, const std::string& v) {
+            return v.empty() || std::atof(v.c_str()) >= 1 ? std::string()
+                                                          : std::string("Speed of the video: a number, 1 or more.");
+        });
+    model.add("workshop", Kind::Check, "-showcase-nomusic", "Record without music")
+        .in_group(once)
+        .with_help("Effects stay. The films have music in their sound and run silently.")
+        .with_default("0")
+        .as_flag({"-showcase-nomusic"});
     Control& other = model.add("workshop", Kind::Path, "-ini", "Settings file");
     other.in_group(once).with_help("The game reads and writes this one instead of roborumble.ini.").as_switch("-ini");
     other.path_kind = PathKind::OpenFile;

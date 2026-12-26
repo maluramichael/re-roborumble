@@ -18,6 +18,21 @@ std::wstring widen(const std::string& text) {
     return out;
 }
 
+std::string utf8(const std::wstring& text) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    std::string out(n > 0 ? n - 1 : 0, '\0');
+    if (n > 1) WideCharToMultiByte(CP_UTF8, 0, text.c_str(), -1, out.data(), n, nullptr, nullptr);
+    return out;
+}
+
+bool make_folder(const std::wstring& folder) {
+    return CreateDirectoryW(folder.c_str(), nullptr) != 0 || GetLastError() == ERROR_ALREADY_EXISTS;
+}
+
+void remove_path(const std::wstring& path) {
+    if (!DeleteFileW(path.c_str())) RemoveDirectoryW(path.c_str());
+}
+
 FILE* open_for_reading(const std::wstring& path) {
     return _wfopen(path.c_str(), L"rb");
 }

@@ -21,7 +21,7 @@ app        command line, wiring, main loop, sound
 | `engine/assets` | `pak.cpp`: the archives and where they are; `texture.cpp`: `.3df`, `picture.cpp`: `.tga` and `.pcx`, `font.cpp`: `.fnt`, `map.cpp`: the files of a map and `obstcls.dat`, `mesh.cpp`: `.msh` and `.msa`, `avi.cpp`: the films' container, `indeo5.cpp`: their pictures | |
 | `engine/gfx` | `renderer.h` and the two backends, `image.h`, `png.cpp` | |
 | `engine/platform` | window, sounds, files: one implementation for Windows, one for macOS (`docs/macos.md`) | anvil |
-| `app` | switches and `roborumble.ini` (`options.cpp`), main loop (`main.cpp`) | everything above |
+| `app` | switches and `roborumble.ini` (`options.cpp`), main loop (`main.cpp`), the autopilot of the campaign (`pilot/`, events of a player only; the tests drive the same one) and the recording of its run (`showcase.cpp`) | everything above |
 | `launcher` | `re-roborumble-launcher`: the launcher of anvil (`anvil::launcher`, `anvil::launcher_ui`) with the settings, switches, game folder check and box of this game; title picture, lettering, spine and icon in `art/` | app (`options.cpp`), assets, anvil |
 | `tests` | one program; cases with game data are skipped without it | everything |
 
@@ -57,6 +57,8 @@ The contract between the program and a renderer is `engine/gfx/renderer.h`. Both
 | change selection, orders, the map display or the tooltip | `engine/game/command.cpp`, `minimap.cpp`, `tests/test_mission.cpp`, compare with `tools/oracle/scenarios/select.txt` |
 | change the end of a mission, the debriefing or saving | `engine/game/game.cpp`, `report.cpp`, `save.cpp`, `tests/test_game.cpp`, compare with `tools/oracle/scenarios/end-won.txt` and `end-lost.txt` |
 | change the films, their places or subtitles | `engine/game/films.cpp`, `tests/test_films.cpp`; the decoder: `engine/assets/indeo5.cpp`, `tests/test_video.cpp`, `tools/video_ref.py` |
+| change how the autopilot wins a mission | `app/pilot/missions.cpp`, the order of the campaign in `campaign.cpp`, `tests/test_game.cpp` |
+| change the recorded video | `app/showcase.cpp`, `engine/platform/mixer.cpp`, `tests/test_showcase.cpp` |
 | add a command line switch or a setting | `app/options.cpp`, `tests/test_app.cpp`, and its control in `launcher/roborumble_launcher.cpp` (`tests/test_launcher.cpp` fails without it) |
 | read another file format | `engine/assets/`, a case in `tests/` that reads every such file |
 | draw something new | `engine/gfx/renderer.h`, both backends |

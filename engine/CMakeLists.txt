@@ -35,6 +35,7 @@ add_library(rr_engine STATIC
   game/world.cpp
   gfx/png.cpp
   gfx/soft_renderer.cpp
+  platform/mixer.cpp
   platform/sound.cpp)
 if(WIN32)
   target_sources(rr_engine PRIVATE gfx/d3d9_renderer.cpp platform/files_win32.cpp platform/sound_win32.cpp

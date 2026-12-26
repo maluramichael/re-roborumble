@@ -70,6 +70,15 @@ A victory brings the report of your advisor, pays the bonuses into your account 
 | `-background` | window off screen, no dialogs; films run as in the original, every start is a first one and `roborumble.ini` is not read |
 | `-ini <file>` | read and write the settings in this file, in the background too |
 | `-skipintro` | no logos and intro films |
+| `-showcase-record <file.mp4>` | the autopilot plays the Red Star campaign and the program writes it as a video, unseen |
+| `-showcase-speed <n>` | how much faster that video runs than the game, 1 (default) or more |
+| `-showcase-nomusic` | no background music in that video |
+
+## Recording the autopilot
+
+`roborumble -showcase-record run.mp4` plays all 16 missions with the autopilot of the tests, mouse and keyboard only, and ends by itself. No window shows and no sound plays. It draws with Direct3D 9 unless `-renderer gdi` asks for software, which is several times slower. The video is 1920x1080 at 60 pictures a second, with the current step at the top right. The game's 4:3 picture sits in the middle, as the engine has no wider view. It needs `ffmpeg` in the `PATH`.
+
+The whole run is several hours of game time, lost tries included, so give it `-showcase-speed`. The films of the campaign carry their music in their sound: with `-showcase-nomusic` they run silently, their subtitles stay. `-quit <n>` ends the video after `n` pictures. The saved games of the run lie beside the video and are removed at the end; yours are not touched.
 
 ## When something goes wrong
 

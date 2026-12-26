@@ -6,7 +6,7 @@ else()
   list(FILTER RR_TEST_SOURCES EXCLUDE REGEX "/platform_win32\\.cpp$")
 endif()
 add_executable(roborumble_test ${RR_TEST_SOURCES})
-target_link_libraries(roborumble_test PRIVATE rr_launcher_model)
+target_link_libraries(roborumble_test PRIVATE rr_launcher_model rr_showcase)
 # The launcher test reads which switches and settings the engine has from its sources.
 target_compile_definitions(roborumble_test PRIVATE RR_SOURCE="${PROJECT_SOURCE_DIR}")
 re_test_main(roborumble_test ROBORUMBLE PAK/BKG.PAK)

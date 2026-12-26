@@ -15,6 +15,9 @@ struct Options {
     bool background = false;
     bool skip_intro = false;  // -skipintro
     std::wstring ini;         // -ini: the settings file, read and written even in the background
+    std::wstring record;      // -showcase-record: play the campaign by itself into this video (showcase.h) and quit
+    double speed = 1;         // -showcase-speed: of that video, 1 or more
+    bool no_music = false;    // -showcase-nomusic: no background music in it
 };
 
 // args without the program name. Returns an empty string or what is wrong with them.

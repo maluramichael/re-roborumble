@@ -1,5 +1,5 @@
 // roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-shot <png>] [-quit <frames>] [-background] [-skipintro]
-//            [-ini <file>]
+//            [-ini <file>] [-showcase-record <mp4> [-showcase-speed <n>] [-showcase-nomusic]]
 // F10 (menu_key in roborumble.ini) opens the settings, with cheats = 1 also a teleporter (game/internal_menu.h).
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
 // 3 no game data. Errors also go to roborumble.log next to the program.
@@ -30,6 +30,7 @@
 #include "platform/window.h"
 #include "re/log.h"
 #include "re/scale.h"
+#include "showcase.h"
 
 namespace {
 
@@ -70,6 +71,15 @@ int run(const rr::Options& options) {
     const std::wstring folder = rr::find_pak_folder(options.data.empty() ? rr::program_folder() : options.data);
     if (folder.empty())
         return fail(3, "Game data not found. Put the program into the Robo Rumble folder or pass -data <folder>.");
+    if (!options.record.empty()) {
+        rr::Showcase showcase;
+        showcase.video = options.record;
+        showcase.speed = options.speed;
+        showcase.music = !options.no_music;
+        showcase.stop_after = options.quit_after;
+        showcase.d3d9 = options.backend != rr::Backend::kGdi;
+        return rr::record_showcase(folder, showcase);
+    }
     const rr::PakSet paks(folder);
 
     // Unattended runs take the films as the original does, start as the first time and read no settings, unless

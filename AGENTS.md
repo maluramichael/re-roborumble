@@ -35,7 +35,7 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `engine/assets/` | readers for the game files |
 | `engine/game/` | menu, mission, rules, computer opponents |
 | `engine/gfx/`, `engine/platform/` | renderers; window, files, sound |
-| `app/`, `launcher/` | command line, launcher |
+| `app/`, `launcher/` | command line, autopilot (`app/pilot/`), recording; launcher |
 | `tests/` | `test_<area>.cpp` |
 
 [docs/architecture.md](docs/architecture.md) has the layers and a table "I want to ... look at ...". The pages [docs/exploration.md](docs/exploration.md) (formats, versions, the original executable), [docs/spielwissen.md](docs/spielwissen.md) (missions, parts, rules), [docs/plan.md](docs/plan.md), [docs/slice.md](docs/slice.md) (check points and picture comparison), [docs/oracle.md](docs/oracle.md) and [docs/quellen.md](docs/quellen.md) (other projects and licenses) are in German. What works and what is missing: [docs/progress.md](docs/progress.md).

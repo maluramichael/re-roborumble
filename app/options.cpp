@@ -26,7 +26,12 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
             out.skip_intro = true;
             continue;
         }
-        if (name != L"-data" && name != L"-shot" && name != L"-renderer" && name != L"-quit" && name != L"-ini")
+        if (name == L"-showcase-nomusic") {
+            out.no_music = true;
+            continue;
+        }
+        if (name != L"-data" && name != L"-shot" && name != L"-renderer" && name != L"-quit" && name != L"-ini" &&
+            name != L"-showcase-record" && name != L"-showcase-speed")
             return "unknown switch " + narrow(name);
         if (++i == args.size()) return narrow(name) + " needs a value";
         const std::wstring& value = args[i];
@@ -37,6 +42,12 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
         } else if (name == L"-shot") {
             out.shot = value;
             out.background = true;
+        } else if (name == L"-showcase-record") {
+            out.record = value;
+            out.background = true;
+        } else if (name == L"-showcase-speed") {
+            out.speed = std::wcstod(value.c_str(), nullptr);
+            if (!(out.speed >= 1)) return "-showcase-speed needs a number, 1 or more";
         } else if (name == L"-quit") {
             out.quit_after = static_cast<int>(std::wcstol(value.c_str(), nullptr, 10));
             if (out.quit_after <= 0) return "-quit needs a number of frames";
