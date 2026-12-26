@@ -1,5 +1,5 @@
 // The pictures of the README (docs/images/shots.txt): each a scene the engine sets up and draws itself.
-// tools/shots.ps1 runs this case with ROBORUMBLE_GALLERY = the folder for the PNGs; without it nothing happens.
+// tools/shots.py runs this case with ROBORUMBLE_GALLERY = the folder for the PNGs; without it nothing happens.
 // The fights are staged: robots are put on the map, what they then do and how it looks is the engine's.
 #include <cstdlib>
 #include <memory>
