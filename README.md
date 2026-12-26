@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.jpg" alt="Robo Rumble, an open-source engine written in C++, with robots of the game" width="100%">
+<img src="docs/images/banner.jpg" alt="Robo Rumble, an open-source engine written in C++, with a robot and two commanders of the game" width="100%">
 
 # re-roborumble
 
@@ -98,6 +98,6 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 
 ## Legal
 
-This repository contains no code from the original programs and no game files; the banner and the screenshots show artwork of the original game. Robo Rumble and its trademarks belong to their respective rights holders. This project is not affiliated with or endorsed by them.
+This repository contains no code from the original programs and no game files; the banner, the launcher pictures and the screenshots show artwork of the original game. Robo Rumble and its trademarks belong to their respective rights holders. This project is not affiliated with or endorsed by them.
 
 Licensed under Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Third party parts: [THIRD_PARTY.md](THIRD_PARTY.md).

@@ -8,7 +8,7 @@ Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble fold
 
 ## Launcher
 
-![The launcher: its picture, built from the art of the game, with Play and Settings below](images/launcher.png)
+![The launcher: the picture built from the art of the game on the left, the settings and the game folder on the right](images/launcher.png)
 
 The launcher finds the game, keeps the settings in `roborumble.ini` (films, side, renderer) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
 
