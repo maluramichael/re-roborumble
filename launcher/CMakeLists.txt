@@ -6,6 +6,7 @@ target_link_libraries(rr_launcher_model PUBLIC anvil::launcher_ui rr_app_options
 anvil_embed(rr_launcher_model roborumble_title art/title.png)
 anvil_embed(rr_launcher_model roborumble_lettering art/lettering.png)
 anvil_embed(rr_launcher_model roborumble_icon art/icon.png)
+anvil_embed(rr_launcher_model roborumble_spine art/spine.png)
 
 if(WIN32)
   add_executable(roborumble_launcher WIN32 main.cpp launcher.rc)

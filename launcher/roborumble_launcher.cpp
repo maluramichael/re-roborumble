@@ -10,8 +10,8 @@
 #include "options.h"
 #include "platform/files.h"
 
-extern const unsigned char roborumble_title[], roborumble_lettering[], roborumble_icon[];
-extern const unsigned int roborumble_title_size, roborumble_lettering_size, roborumble_icon_size;
+extern const unsigned char roborumble_title[], roborumble_lettering[], roborumble_icon[], roborumble_spine[];
+extern const unsigned int roborumble_title_size, roborumble_lettering_size, roborumble_icon_size, roborumble_spine_size;
 
 namespace rr::launcher {
 
@@ -73,6 +73,7 @@ ui::Theme theme() {
     ui::decode_png(roborumble_title, roborumble_title_size, &t.title);
     ui::decode_png(roborumble_lettering, roborumble_lettering_size, &t.lettering);
     ui::decode_png(roborumble_icon, roborumble_icon_size, &t.icon);
+    ui::decode_png(roborumble_spine, roborumble_spine_size, &t.spine);
     t.name = "Robo Rumble";
     t.folder_hint = "Choose your Robo Rumble folder, the one with DATA or PAK in it.";
     return t;

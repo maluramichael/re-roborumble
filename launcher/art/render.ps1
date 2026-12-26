@@ -1,28 +1,9 @@
-# Renders the lettering of the launcher's box (lettering.svg) to the PNG file the launcher embeds, with
-# a headless Edge, and takes the icon from app/roborumble.ico. Run after a change:
+# The icon the launcher embeds (icon.png), out of app/roborumble.ico. Run after a change of the icon:
 #   pwsh -File launcher/art/render.ps1
-# title.png is a screenshot of the game, a crop of docs/images/army.jpg.
+# title.png, lettering.png and spine.png are composed from the game's own art, their raw material stays in .local/.
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
-$edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"
-$profileDir = Join-Path $PSScriptRoot "../../.local/edge-render"
 $png = [System.Drawing.Imaging.ImageFormat]::Png
-foreach ($art in @(, @("lettering", 960, 390))) {
-	$name, $width, $height = $art
-	$shot = Join-Path $profileDir "$name-shot.png"
-	$null = New-Item -ItemType Directory -Force $profileDir
-	Remove-Item $shot -ErrorAction SilentlyContinue
-	$uri = ([Uri](Join-Path $PSScriptRoot "$name.svg")).AbsoluteUri
-	# The window is larger than the drawing: headless Edge leaves part of it to a frame. The drawing is cut out below.
-	$run = Start-Process $edge -PassThru -ArgumentList "--headless=new", "--disable-gpu", "--hide-scrollbars",
-		"--user-data-dir=`"$profileDir`"", "--default-background-color=00000000",
-		"--window-size=$($width + 200),$($height + 200)", "--screenshot=`"$shot`"", "`"$uri`""
-	if (-not $run.WaitForExit(60000)) { $run.Kill($true); throw "Edge did not end" }
-	$whole = [System.Drawing.Bitmap]::new($shot)
-	$cut = $whole.Clone([System.Drawing.Rectangle]::new(0, 0, $width, $height), $whole.PixelFormat)
-	$cut.Save((Join-Path $PSScriptRoot "$name.png"), $png)
-	$whole.Dispose()
-}
 # The 256 px picture of the icon: a BMP entry (header, then BGRA rows from the bottom up).
 $ico = [IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "../../app/roborumble.ico"))
 $entry = 0..([BitConverter]::ToUInt16($ico, 4) - 1) | ForEach-Object { 6 + 16 * $_ } | Where-Object { $ico[$_] -eq 0 }
