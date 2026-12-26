@@ -51,6 +51,8 @@ std::string as_the_engine_reads(const std::string& key, const std::string& value
     const int number = std::atoi(value.c_str());
     if (key == "skip_intro") return number ? "1" : "0";
     if (key == "last_side") return number == 1 || number == 2 ? std::to_string(number) : "0";
+    if (key == "cheats") return number ? "1" : "0";
+    if (key == "menu_key") return number >= 1 && number <= 12 ? std::to_string(number) : "10";
     return backend_named(value) ? value : "auto";
 }
 
@@ -113,6 +115,12 @@ void Launcher::declare() {
         .stored("game", "", "renderer")
         .as_switch("-renderer")
         .arg.none = "auto";
+    Control& menu_key = model.add("settings", Kind::Choice, "menu_key", "Key of the settings menu")
+                            .in_group("Game")
+                            .with_default("10")
+                            .with_help("Opens the settings while you play.")
+                            .stored("game", "", "menu_key");
+    for (int f = 1; f <= 12; ++f) menu_key.choices.push_back({std::to_string(f), "F" + std::to_string(f)});
     model.add("settings", Kind::Button, "log", "Open the log")
         .in_group("Folders")
         .disabled_when([this](const re::launcher::Model&) {
@@ -125,8 +133,13 @@ void Launcher::declare() {
             return has_save(dir()) ? std::string() : tr("No game has been saved yet.");
         });
 
-    // For one start only: passed to the game, never stored.
     model.add_page("workshop", "Workshop", true);
+    model.add("workshop", Kind::Check, "cheats", "Teleporter for testers")
+        .in_group("Testing")
+        .with_help("In the game F10 then has a tab that takes you into every mission and map.")
+        .with_default("0")
+        .stored("game", "", "cheats");
+    // The rest is for one start only: passed to the game, never stored.
     const char* const once = "For one start";
     Control& shot = model.add("workshop", Kind::Path, "-shot", "Screenshot, then quit");
     shot.in_group(once).with_help("The window stays hidden.").as_switch("-shot");
@@ -162,6 +175,7 @@ void Launcher::restyle() {
     const std::string who = side == "1" ? "Red Star" : side == "2" ? "Terraflux" : "Side asked in the game";
     const std::string how = renderer == "d3d9" ? ", Direct3D 9" : renderer == "gdi" ? ", software" : "";
     t.piece_lines["settings"] = who + how;
+    t.piece_lines["workshop"] = "Teleporter, and tests for one start";
     box_.refresh();
 }
 

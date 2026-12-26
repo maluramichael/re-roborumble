@@ -10,7 +10,7 @@ Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble fold
 
 ![The launcher: the picture built from the art of the game on the left, the settings and the game folder on the right](images/launcher.png)
 
-The launcher finds the game, keeps the settings in `roborumble.ini` (films, side, renderer) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
+The launcher finds the game, keeps the settings in `roborumble.ini` (films, side, renderer, the key of the settings menu) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
 
 `roborumble.exe` works without the launcher too: put it into your Robo Rumble folder and start it.
 
@@ -43,6 +43,17 @@ The menu is played with the mouse. The arrow keys and `Enter` work too, `Esc` sk
 | Win or lose at once, as in the original | `Shift`+`W`+`N`, `Shift`+`L`+`S` |
 
 Resting the pointer on a robot names its weapon and legs. Tip lines at the bottom say what to do next.
+
+## Settings menu and teleporter
+
+`F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`). Side, films and renderer count from the next start.
+
+With "Teleporter for testers" turned on (launcher, Workshop, or `cheats = 1` in `roborumble.ini`) the menu has a second tab. "Mission or map" names every map of your game data, "Go there" takes you into it:
+
+- Red Star 1 to 16 are played as usual. Winning leads on to the briefing of the next one.
+- Terraflux and the other maps show their ground alone, without robots, to look around. `F10` leads out again.
+
+"What you have" chooses the account and what the professor has sold: as you carry it now, as in a new game, or everything. A jump saves nothing: your saved games stay as they are unless you save over them yourself.
 
 ## Saves
 

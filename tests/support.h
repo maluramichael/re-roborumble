@@ -39,6 +39,17 @@ int run_program(const std::wstring& name, const std::vector<std::wstring>& args)
 // Starts it hidden, sends it the clicks once its window has been up for wait milliseconds, and returns its exit code.
 int click_to_quit(const std::vector<std::wstring>& args, const std::vector<Click>& clicks, int wait);
 
+// A key pressed in the hidden game (down and up, F10 as a system key) and a line its log then holds, `times` times in
+// all; an empty line: nothing to wait for.
+struct Stroke {
+    int key;
+    std::string logged;
+    int times = 1;
+};
+// Starts the game hidden, presses one stroke after the other, waits for the line of each, closes the window and returns
+// the exit code. Windows only.
+int press_to_quit(const std::vector<std::wstring>& args, const std::vector<Stroke>& strokes);
+
 // Robots of a player on free cells of the rings three to five cells about a cell.
 inline std::vector<size_t> gather(rr::World& world, int player, int weapon, rr::Tile about, size_t count) {
     std::vector<size_t> out;

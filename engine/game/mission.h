@@ -78,8 +78,9 @@ public:
     // Throws std::runtime_error.
     // boosters: a bit for each one the player owns.
     // since_warning, if given, counts the ticks since the last warning about the own base and outlives the mission.
+    // view, if given, names a map of maps/ that is shown alone, without robots and rules; side and level are then 0.
     Mission(const PakSet& paks, int side, int level, Renderer& renderer, const Purchases& bought = {},
-            int* since_warning = nullptr);
+            int* since_warning = nullptr, const std::string& view = {});
 
     // One frame of the game, with 5 ticks of the world in 8 frames. The controls have no effect while the camera still
     // flies to the base.

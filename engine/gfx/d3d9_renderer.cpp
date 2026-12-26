@@ -138,6 +138,12 @@ public:
         return id;
     }
 
+    size_t texture_count() const override { return textures_.size(); }
+    void drop_textures(size_t keep) override {
+        textures_.resize(keep);
+        nudges_.resize(keep);
+    }
+
     void update_texture(int texture, const Image& image) override {
         IDirect3DTexture9* target = textures_[texture].get();
         D3DLOCKED_RECT lock;

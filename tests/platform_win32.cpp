@@ -58,6 +58,34 @@ int finish(const Child& child) {
     return static_cast<int>(code);
 }
 
+// The window of the started game; null if it ends or does not show one.
+HWND window_of(const Child& child) {
+    HWND window = nullptr;
+    while (!window && GetTickCount() - child.started < kPatience &&
+           WaitForSingleObject(child.process.hProcess, 10) == WAIT_TIMEOUT) {
+        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"re-roborumble", nullptr)) != nullptr;) {
+            DWORD owner = 0;
+            GetWindowThreadProcessId(w, &owner);
+            if (owner == child.process.dwProcessId) window = w;
+        }
+    }
+    return window;
+}
+
+// Waits until the log of the programs next to the test holds `line` that many times; false if the game ends first.
+bool logged(const Child& child, const std::string& line, int times) {
+    const DWORD from = GetTickCount();
+    for (;;) {
+        const std::vector<uint8_t> data = read_file(exe_folder() + L"\\roborumble.log");
+        const std::string text(data.begin(), data.end());
+        int found = 0;
+        for (size_t at = text.find(line); at != std::string::npos; at = text.find(line, at + 1)) ++found;
+        if (found >= times) return true;
+        if (GetTickCount() - from > 60 * 1000 || WaitForSingleObject(child.process.hProcess, 20) != WAIT_TIMEOUT)
+            return false;
+    }
+}
+
 }  // namespace
 
 std::wstring temp_folder(const wchar_t* name) {
@@ -100,19 +128,34 @@ int click_to_quit(const std::vector<std::wstring>& args, const std::vector<Click
         re::test::check(false, "the game starts");
         return -1;
     }
-    HWND window = nullptr;
-    while (!window && GetTickCount() - child.started < kPatience &&
-           WaitForSingleObject(child.process.hProcess, 10) == WAIT_TIMEOUT) {
-        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"re-roborumble", nullptr)) != nullptr;) {
-            DWORD owner = 0;
-            GetWindowThreadProcessId(w, &owner);
-            if (owner == child.process.dwProcessId) window = w;
-        }
-    }
+    const HWND window = window_of(child);
     re::test::check(window != nullptr, "its window");
     Sleep(static_cast<DWORD>(wait));
     for (const Click& at : clicks)
         if (window) PostMessageW(window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(at.x, at.y));
+    return finish(child);
+}
+
+int press_to_quit(const std::vector<std::wstring>& args, const std::vector<Stroke>& strokes) {
+    std::vector<std::wstring> hidden = args;
+    hidden.insert(hidden.begin(), L"-background");
+    Child child;
+    if (!start(hidden, child)) {
+        re::test::check(false, "the game starts");
+        return -1;
+    }
+    const HWND window = window_of(child);
+    re::test::check(window != nullptr, "its window");
+    for (const Stroke& stroke : strokes) {
+        if (!window) break;
+        const bool system = stroke.key == VK_F10;
+        PostMessageW(window, system ? WM_SYSKEYDOWN : WM_KEYDOWN, static_cast<WPARAM>(stroke.key), 0);
+        PostMessageW(window, system ? WM_SYSKEYUP : WM_KEYUP, static_cast<WPARAM>(stroke.key), 0);
+        if (stroke.logged.empty() || logged(child, stroke.logged, stroke.times)) continue;
+        re::test::check(false, "the log says: " + stroke.logged);
+        break;
+    }
+    if (window) PostMessageW(window, WM_CLOSE, 0, 0);
     return finish(child);
 }
 

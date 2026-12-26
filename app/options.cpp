@@ -102,14 +102,22 @@ std::string with_ini_value(const std::string& text, const std::string& key, cons
     return out;
 }
 
+std::optional<std::string> ini_value_in(const std::wstring& path, const std::string& key) {
+    return ini_value_of(text_of(path), key);
+}
+
+void set_ini_value(const std::wstring& path, const std::string& key, const std::string& value) {
+    const std::string out = with_ini_value(text_of(path), key, value);
+    std::ofstream(stream_name(path), std::ios::binary) << out;
+}
+
 std::optional<int> ini_number(const std::wstring& path, const std::string& key) {
-    if (const std::optional<std::string> value = ini_value_of(text_of(path), key)) return std::atoi(value->c_str());
+    if (const std::optional<std::string> value = ini_value_in(path, key)) return std::atoi(value->c_str());
     return std::nullopt;
 }
 
 void set_ini_number(const std::wstring& path, const std::string& key, int value) {
-    const std::string out = with_ini_value(text_of(path), key, std::to_string(value));
-    std::ofstream(stream_name(path), std::ios::binary) << out;
+    set_ini_value(path, key, std::to_string(value));
 }
 
 Backend renderer_setting(const std::wstring& path) {

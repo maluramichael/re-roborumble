@@ -254,11 +254,13 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::string& model, c
 }
 
 Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, const Purchases& bought,
-                 int* since_warning)
+                 int* since_warning, const std::string& view)
     : renderer_(renderer), names_(material_table(paks)), owned_(bought.boosters) {
     if (since_warning) since_warning_ = since_warning;
     const std::string letter = side == 0 ? "a" : "b";
-    const std::string name = level == 0 ? "credits" : letter + (level < 10 ? "-0" : "-") + std::to_string(level);
+    const std::string name = !view.empty() ? view
+                             : level == 0  ? "credits"
+                                           : letter + (level < 10 ? "-0" : "-") + std::to_string(level);
     const std::map<std::string, std::string> v = ini_values(paks.read("adjust.ini"));
     rules_ = parse_camera_rules(paks.read("adjust.ini"));
 
@@ -295,7 +297,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
     black_ = renderer.add_texture({1, 1, {0xFF000000u}});
 
     // Only Red Star has rules so far; the missions of Terraflux show no robots.
-    if (side == 0) {
+    if (side == 0 && view.empty()) {
         world_.emplace(paks, side, level, bought);
         // Missions 5 and 6 start with stages already gone: nothing blows up and nothing is told for them.
         for (int i = 0; i < kPlayers; ++i) shown_stages_[i] = world_->base(i).stages;

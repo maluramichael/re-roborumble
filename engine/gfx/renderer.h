@@ -55,6 +55,10 @@ public:
     virtual ~Renderer() = default;
     virtual const char* name() const = 0;
     virtual int add_texture(const Image& image) = 0;
+    // How many textures there are.
+    virtual size_t texture_count() const = 0;
+    // Gives up every texture from number `keep` on: those of a mission that is over.
+    virtual void drop_textures(size_t keep) = 0;
     // New pixels for a texture; the size stays.
     virtual void update_texture(int texture, const Image& image) = 0;
     // False: nothing can be drawn now (device lost).

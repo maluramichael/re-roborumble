@@ -43,8 +43,6 @@ constexpr unsigned kWeaponParts = 1u << 2 | 1u << 3 | 1u << 4, kDefenseParts = 1
 constexpr int kBackspace = 8;
 constexpr size_t kNameLength = 24;
 constexpr int kNameDelayMs = 800;  // talker_desc_timeout in adjust.ini
-// The campaign account at its start, as the original shows it above the leader.
-constexpr int kStartMoney = 2500000;
 constexpr const char* kClickSound = "wav/menu1.wav";
 constexpr const char* kBannerSound = "wav/window.wav";
 // Top left of the preview window.
@@ -543,6 +541,30 @@ void Menu::won(const Report& report) {
     character_ = kRobo;
     previous_ = Talk();
     say("prompt_for_save");
+}
+
+void Menu::jump(int side, int level, int money, const Purchases& bought) {
+    new_campaign();
+    load_side(side);
+    last_side_ = side + 1;
+    money_ = money;
+    variables_ = {{"CURRENT_LEVEL", level},
+                  {"BOOSTERS", static_cast<int>(bought.boosters)},
+                  {"UPGRADES", static_cast<int>(bought.upgrades)},
+                  {"INVENTIONS", static_cast<int>(bought.inventions)}};
+    screen_ = Screen::kTalk;
+    home();
+    sounds_.clear();
+}
+
+void Menu::home() {
+    if (screen_ != Screen::kTalk) return;
+    bandit_.reset();
+    banner_.clear();
+    previous_ = Talk();
+    view_ = 0;
+    character_ = kRobo;
+    say("do_menu");
 }
 
 int Menu::level() const {

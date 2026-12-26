@@ -78,6 +78,9 @@ public:
         return static_cast<int>(textures_.size()) - 1;
     }
 
+    size_t texture_count() const override { return textures_.size(); }
+    void drop_textures(size_t keep) override { textures_.resize(keep); }
+
     void update_texture(int texture, const Image& image) override { textures_[texture] = image; }
 
     bool begin_frame(int width, int height, uint32_t clear) override {

@@ -7,7 +7,7 @@ The automated tests know that a mission can be won. They do not know whether a f
 ## How it works
 
 1. There is no release to download yet: [build the engine](building.md), then put `roborumble.exe` and the launcher into your game folder ([manual](manual.md)).
-2. Pick a mission from the table. There is no mission select. To get to mission 7, start a new Red Star campaign and press `Shift`+`W`+`N` in missions 1 to 6, which wins them at once, as in the original. Save after a report to come back later.
+2. Pick a mission from the table. To get there, turn on "Teleporter for testers" under Workshop in the launcher, start the game and press `F10`: the tab Teleporter takes you into any mission, from the main menu or out of another one. You choose whether you keep your purchases, start as in a new game or get everything ([manual](manual.md#settings-menu-and-teleporter)).
 3. Play it next to the original: the real game if you can run it, otherwise the video.
 4. [Open an issue](https://github.com/maluramichael/re-roborumble/issues/new/choose) and tell us what differs. "Everything felt right" is a useful report too.
 

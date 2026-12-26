@@ -200,3 +200,42 @@ RE_TEST_DATA(app_renderer_from_the_settings) {
     check(used({L"-renderer", L"d3d9"}) == "renderer d3d9", "the switch before it");
 #endif
 }
+
+#ifdef _WIN32
+// The menu behind F10 with real key messages: from the first screen into Red Star 1, out of that mission into Red
+// Star 2. Saved games stay as they are.
+RE_TEST_DATA(app_internal_menu_teleports) {
+    const std::wstring ini = rr::test::temp_folder(L"teleport") + L"/roborumble.ini";
+    const std::string settings = "cheats = 1\nskip_intro = 1\nrenderer = gdi\n";
+    rr::test::write_file(ini, {settings.begin(), settings.end()});
+    const auto saves = [] {
+        std::vector<std::vector<uint8_t>> out;
+        for (int slot = 1; slot <= 9; ++slot)
+            out.push_back(rr::test::read_file(rr::test::exe_folder() + L"/rr-save" + std::to_wstring(slot) + L".txt"));
+        return out;
+    };
+    const auto before = saves();
+    rr::test::remove_file(rr::test::exe_folder() + L"/roborumble.log");
+    _putenv_s("ROBORUMBLE_MENU_TEST", "1");
+    const std::string menu = "internal menu: ", go = menu + "Teleporter go";
+    const int code = rr::test::press_to_quit({L"-data", rr::test::widen(game_dir), L"-ini", ini},
+                                             {{VK_F10, menu + "Game last_side ask"},
+                                              {VK_PRIOR, menu + "Teleporter level Red Star 1"},
+                                              {VK_DOWN, menu + "Teleporter kit as carried"},
+                                              {VK_DOWN, go},
+                                              {VK_RETURN, "teleport: a-01"},
+                                              // In the mission from here on.
+                                              {VK_F10, go, 2},
+                                              {VK_ESCAPE, menu + "closed", 2},
+                                              {VK_F10, go, 3},
+                                              {VK_UP, ""},
+                                              {VK_UP, menu + "Teleporter level Red Star 1", 2},
+                                              {VK_RIGHT, menu + "Teleporter level Red Star 2"},
+                                              {VK_DOWN, ""},
+                                              {VK_DOWN, go, 4},
+                                              {VK_RETURN, "teleport: a-02"}});
+    _putenv_s("ROBORUMBLE_MENU_TEST", "");
+    check(code == 0, "exit code " + std::to_string(code));
+    check(saves() == before, "no saved game was touched");
+}
+#endif

@@ -24,6 +24,8 @@ namespace rr {
 class Menu {
 public:
     static constexpr int kWidth = 640, kHeight = 480;
+    // The campaign account at its start, as the original shows it above the leader.
+    static constexpr int kStartMoney = 2500000;
     enum class Screen { kIntro, kChoose, kTalk };
 
     // last_side is what the original keeps as LastSidePlayed: 0 on the first start, which begins with the talk of the
@@ -40,6 +42,11 @@ public:
     void type(char c);
     // The mission is won: back in the room, the robot asks whether to save, then the advisor reports.
     void won(const Report& report);
+    // For the teleporter (internal_menu.h): the campaign stands before this mission, with this money and these
+    // purchases, in the room behind it.
+    void jump(int side, int level, int money, const Purchases& bought);
+    // And back to the answers of the robot, the main menu. Does nothing before a side is chosen.
+    void home();
     // Time passes: the name of a button appears after the pointer rested on it.
     void tick(int milliseconds);
 

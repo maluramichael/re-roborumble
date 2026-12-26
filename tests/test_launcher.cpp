@@ -65,7 +65,11 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
     std::set<std::string> keys = in_source("app/options.cpp", "ini_(?:number|value_of)\\([^;]*\"([a-z_]+)\"\\)");
     const std::set<std::string> of_main = in_source("app/main.cpp", "ini_number\\([^;]*\"([a-z_]+)\"");
     keys.insert(of_main.begin(), of_main.end());
-    check(keys == std::set<std::string>{"last_side", "renderer", "skip_intro"}, "the settings of the engine were read");
+    // And what the menu behind F10 reads and writes.
+    const std::set<std::string> of_menu = in_source("engine/game/internal_menu.cpp", "\"\", \"([a-z_]+)\"");
+    keys.insert(of_menu.begin(), of_menu.end());
+    check(keys == std::set<std::string>{"cheats", "last_side", "menu_key", "renderer", "skip_intro"},
+          "the settings of the engine were read");
 
     Rig rig;
     const std::vector<std::string> missing = rig.launcher.model.uncovered_switches({switches.begin(), switches.end()});

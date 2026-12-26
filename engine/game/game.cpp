@@ -13,6 +13,9 @@ namespace {
 constexpr const char* kDoorSound = "wav/door.wav";
 constexpr int kLevelBaseline = 110;  // of "LEVEL %d" on the door
 constexpr int kShutStep = 30;        // the step_ at which closing doors have met
+// What the teleporter's "everything" gives: the money, and every booster, base upgrade and invention.
+constexpr int kAllMoney = 99999999;
+constexpr Purchases kAllBought{(1u << kBoosters) - 1, (1u << kUpgrades) - 1, (1u << kInventions) - 1};
 // Before the intro of a new campaign the original darkens the shut doors in 22 steps of at least 60 ms.
 constexpr int kFadeFrames = 80;
 
@@ -27,6 +30,7 @@ Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std
     menu_texture_ = renderer_.add_texture(menu_.picture());
     door_texture_ = renderer_.add_texture(menu_.picture());  // same size, painted when the doors are needed
     film_texture_ = renderer_.add_texture(menu_.picture());
+    own_textures_ = renderer_.texture_count();
     if (menu_.last_side()) {
         // The original opens the doors on the main menu. Shut until the films are over; the next frame opens them.
         shut_doors(menu_.level(), Behind::kOpen);
@@ -35,6 +39,39 @@ Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std
     }
     // With a side the original shows the logos alone: the intro belongs to a new campaign.
     start_films(0, menu_.last_side() ? Films::kIntro : Films::kShows);
+}
+
+void Game::add_internal_menu(re::menu::Store store, bool cheats) {
+    internal_ = std::make_unique<InternalMenu>(paks_, std::move(store), cheats);
+    internal_texture_ = renderer_.add_texture(menu_.picture());  // same size, painted when the menu is open
+    own_textures_ = renderer_.texture_count();
+}
+
+// Nothing is saved by a jump: the campaign only stands somewhere else, and only a slot picked in the room keeps it.
+void Game::teleport(const Jump& jump) {
+    end_mission();
+    report_.reset();
+    if (!jump.level) {
+        jumped_ = "menu";
+        return menu_.home();
+    }
+    const Level& to = *jump.level;
+    jumped_ = to.map;
+    if (!to.number) {
+        // A map alone: the campaign of the menu stays as it is.
+        mission_ = std::make_unique<Mission>(paks_, 0, 0, renderer_, Purchases{}, &since_warning_, to.map);
+        mission_->input({Event::Type::kMove, pointer_x_, pointer_y_, 0}, held_);
+        return;
+    }
+    const int money = jump.kit == Kit::kCarried ? menu_.money()
+                      : jump.kit == Kit::kFresh ? Menu::kStartMoney
+                                                : kAllMoney;
+    const Purchases bought = jump.kit == Kit::kCarried ? menu_.purchases()
+                             : jump.kit == Kit::kFresh ? Purchases{}
+                                                       : kAllBought;
+    menu_.jump(to.side, to.number, money, bought);
+    since_warning_ = 0;
+    start_campaign_mission(to.number);
 }
 
 void Game::start_films(int first, int end) {
@@ -66,6 +103,16 @@ void Game::input(const Event& event) {
             break;
         default:
             break;
+    }
+    if (internal_) {
+        // Not over the films, the credits or the doors. The end of a key held always gets there.
+        const bool busy = films_ || credits_ || doors(), was_open = internal_->is_open();
+        if ((was_open || !busy || event.type != Event::Type::kKey) && internal_->input(event)) {
+            // A frame being drawn with the mouse ends: its button comes up over the menu.
+            if (!was_open && internal_->is_open() && mission_) mission_->input({Event::Type::kBlur, 0, 0, 0}, held_);
+            if (const std::optional<Jump> jump = internal_->take_jump()) teleport(*jump);
+            return;
+        }
     }
     if (films_) {
         const bool key =
@@ -99,7 +146,13 @@ void Game::input(const Event& event) {
     if (menu_.take_new_campaign()) shut_doors(1, Behind::kIntro);
 }
 
+void Game::end_mission() {
+    mission_.reset();
+    renderer_.drop_textures(own_textures_);
+}
+
 void Game::start_mission(int level) {
+    end_mission();
     mission_ = std::make_unique<Mission>(paks_, menu_.side(), level, renderer_, menu_.purchases(), &since_warning_);
     mission_->input({Event::Type::kMove, pointer_x_, pointer_y_, 0}, held_);
     level_ = level;
@@ -129,6 +182,7 @@ int Game::covered() const {
 }
 
 void Game::frame() {
+    if (internal_open()) return;
     if (films_) {
         films_->tick();
         end_films();
@@ -149,7 +203,7 @@ void Game::frame() {
                 if (level_ == 16) start_films(Films::kOutro2, Films::kOutro2 + 1);
                 start_mission(level_);
             } else if (behind_ == Behind::kDebriefing) {
-                mission_.reset();
+                end_mission();
                 menu_.won(*report_);
                 // 0x411230: outro and credits, then the hideout.
                 if (level_ == 16) {
@@ -176,11 +230,13 @@ void Game::frame() {
     clock_ += 1000;
     menu_.tick(clock_ / kFramesPerSecond);
     clock_ %= kFramesPerSecond;
-    if (const int level = menu_.take_start()) {
-        start_mission(level);
-        // 0x404580: a film before the briefing of the last mission.
-        if (level == 16) start_films(Films::kAliens, Films::kAliens + 1);
-    }
+    if (const int level = menu_.take_start()) start_campaign_mission(level);
+}
+
+void Game::start_campaign_mission(int level) {
+    start_mission(level);
+    // 0x404580: a film before the briefing of the last mission.
+    if (level == 16) start_films(Films::kAliens, Films::kAliens + 1);
 }
 
 void Game::roll_credits() {
@@ -207,6 +263,11 @@ void Game::draw(float x, float y, float scale) {
         renderer_.draw_quad(menu_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
     }
     if (doors()) draw_doors(x, y, scale);
+    if (internal_open()) {
+        if (internal_->changed()) renderer_.update_texture(internal_texture_, internal_->picture());
+        renderer_.clear_depth();
+        renderer_.draw_quad(internal_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
+    }
 }
 
 // Each half of the picture of the door slides in from its side, cut off at the edge of the picture.
@@ -227,7 +288,7 @@ void Game::draw_doors(float x, float y, float scale) {
 }
 
 const char* Game::ambience() const {
-    return mission_ && !films_ ? mission_->ambience() : nullptr;
+    return mission_ && !films_ && !internal_open() ? mission_->ambience() : nullptr;
 }
 
 std::vector<std::string> Game::take_sounds() {

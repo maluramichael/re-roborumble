@@ -9,6 +9,7 @@
 
 #include "game/credits.h"
 #include "game/films.h"
+#include "game/internal_menu.h"
 #include "game/menu.h"
 #include "game/mission.h"
 
@@ -30,6 +31,13 @@ public:
     // The 640x480 picture at (x, y) of the open frame, scale times as large.
     void draw(float x = 0, float y = 0, float scale = 1);
 
+    // The menu behind F10 (internal_menu.h): the settings, read and written through `store`, and with cheats the
+    // teleporter. Without this call there is none. While it is open the game stands still.
+    void add_internal_menu(re::menu::Store store, bool cheats);
+    const InternalMenu* internal_menu() const { return internal_.get(); }  // null without
+    // The map the teleporter has just led to, "menu" for the main menu; empty without a jump.
+    std::string take_jumped() { return std::exchange(jumped_, {}); }
+
     Menu& menu() { return menu_; }
     const Films* films() const { return films_.get(); }        // null once they are over
     const Credits* credits() const { return credits_.get(); }  // after the last mission
@@ -37,7 +45,7 @@ public:
     bool doors() const { return step_ >= 0; }
     bool quit() const { return menu_.quit(); }
     // A mission without rules yet has no pointer of its own and shows the system's.
-    bool system_pointer() const { return mission_ && !mission_->world(); }
+    bool system_pointer() const { return mission_ && !mission_->world() && !internal_open(); }
     std::vector<std::string> take_sounds();
     // What goes on beside them (the rain); null for none.
     const char* ambience() const;
@@ -49,6 +57,10 @@ private:
     // What lies behind the doors once they are shut.
     enum class Behind { kRestart, kDebriefing, kOpen, kIntro };
     void start_mission(int level);
+    void end_mission();                      // and give up its textures
+    void start_campaign_mission(int level);  // with the film that goes before it
+    void teleport(const Jump& jump);
+    bool internal_open() const { return internal_ && internal_->is_open(); }
     void start_films(int first, int end = Films::kShows);
     void end_films();  // once they are done
     void shut_doors(int level, Behind behind);
@@ -69,14 +81,18 @@ private:
     // Ticks since the own base was last reported under attack. The original counts them from its start, over all
     // missions.
     int since_warning_ = 0;
-    int level_ = 1;                 // of mission_
+    int level_ = 1;  // of mission_
+    std::unique_ptr<InternalMenu> internal_;
+    int internal_texture_ = 0;
+    std::string jumped_;
     std::optional<Report> report_;  // of mission_, once won
     std::set<int> held_;
     int pointer_x_ = -1, pointer_y_ = -1;
     int menu_texture_ = 0, door_texture_ = 0, film_texture_ = 0;
-    int clock_ = 0;  // sixtieths of a millisecond
-    int step_ = -1;  // frames the doors have moved, -1 without doors
-    int faded_ = 0;  // frames the shut doors have darkened, before the intro
+    size_t own_textures_ = 0;  // of the renderer: what lies beyond belongs to the mission
+    int clock_ = 0;            // sixtieths of a millisecond
+    int step_ = -1;            // frames the doors have moved, -1 without doors
+    int faded_ = 0;            // frames the shut doors have darkened, before the intro
     bool closing_ = false;
     Behind behind_ = Behind::kOpen;
     std::vector<std::string> sounds_;

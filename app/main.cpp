@@ -1,5 +1,6 @@
 // roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-shot <png>] [-quit <frames>] [-background] [-skipintro]
 //            [-ini <file>]
+// F10 (menu_key in roborumble.ini) opens the settings, with cheats = 1 also a teleporter (game/internal_menu.h).
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
 // 3 no game data. Errors also go to roborumble.log next to the program.
 #ifdef _WIN32
@@ -54,6 +55,16 @@ void play(const rr::PakSet& paks, const std::vector<std::string>& sounds, const 
     voices.ambient(loop ? sample(loop) : nullptr);
 }
 
+// roborumble.ini for the menu behind F10; without a file it keeps nothing.
+re::menu::Store settings_of(const std::wstring& ini) {
+    return {[ini](const char*, const char* key) {
+                return ini.empty() ? std::optional<std::string>() : rr::ini_value_in(ini, key);
+            },
+            [ini](const char*, const char* key, const std::string& value) {
+                if (!ini.empty()) rr::set_ini_value(ini, key, value);
+            }};
+}
+
 // The films, the menu and the missions, at the largest whole scale that fits.
 int run(const rr::Options& options) {
     const std::wstring folder = rr::find_pak_folder(options.data.empty() ? rr::program_folder() : options.data);
@@ -84,7 +95,11 @@ int run(const rr::Options& options) {
     int last_side = ini.empty() ? 0 : rr::ini_number(ini, "last_side").value_or(0);
     rr::Game game(paks, *renderer, rr::program_folder(), skip ? std::wstring() : folder + L"/../PAK2", last_side);
     const bool shot = !options.shot.empty();
-    double due = 0;  // frames not run yet
+    // Unseen the menu behind F10 stays shut, as nobody could close it; a test may ask for it.
+    if (!rr::background_mode() || std::getenv("ROBORUMBLE_MENU_TEST"))
+        game.add_internal_menu(settings_of(ini), !ini.empty() && rr::ini_number(ini, "cheats").value_or(0) != 0);
+    std::string internal_row = "closed";  // of that menu, for the log
+    double due = 0;                       // frames not run yet
 
 #ifdef _WIN32
     // One millisecond for the waits below and a clock that does not tick in steps of 15.6 ms (that made the camera
@@ -105,6 +120,12 @@ int run(const rr::Options& options) {
             event.x = outside ? -1 : static_cast<int>(std::floor(view.to_virtual_x(static_cast<float>(event.x))));
             event.y = outside ? -1 : static_cast<int>(std::floor(view.to_virtual_y(static_cast<float>(event.y))));
             game.input(event);
+            if (const rr::InternalMenu* internal = game.internal_menu(); internal) {
+                const std::string row = internal->selected();
+                if (row != internal_row) re::log_line("internal menu: %s", row.c_str());
+                internal_row = row;
+            }
+            if (const std::string to = game.take_jumped(); !to.empty()) re::log_line("teleport: %s", to.c_str());
         }
         const auto started = std::chrono::steady_clock::now();
         // A stall does not make the camera jump: at most a quarter of a second is caught up.

@@ -29,6 +29,10 @@ std::optional<Backend> backend_named(const std::string& name);
 std::optional<std::string> ini_value_of(const std::string& text, const std::string& key);
 std::string with_ini_value(const std::string& text, const std::string& key, const std::string& value);
 
+// The value of the line "key = value" in the ini file at path.
+std::optional<std::string> ini_value_in(const std::wstring& path, const std::string& key);
+// Replaces that line or appends it; every other line stays. A folder that cannot be written keeps the old file.
+void set_ini_value(const std::wstring& path, const std::string& key, const std::string& value);
 // The number of the line "key = number" in the ini file at path.
 std::optional<int> ini_number(const std::wstring& path, const std::string& key);
 // Replaces that line or appends it; every other line stays. A folder that cannot be written keeps the old file.

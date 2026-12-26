@@ -18,6 +18,7 @@ add_library(rr_engine STATIC
   game/gates.cpp
   game/grid.cpp
   game/hazards.cpp
+  game/internal_menu.cpp
   game/light.cpp
   game/menu.cpp
   game/bandit.cpp

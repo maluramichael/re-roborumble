@@ -16,6 +16,13 @@ constexpr wchar_t kClass[] = L"re-roborumble";
 LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     Window* self = reinterpret_cast<Window*>(GetWindowLongPtrW(window, GWLP_USERDATA));
     switch (message) {
+        // F10, the key of the internal menu, comes as a system key. Handed on it would open the window's own menu,
+        // which then takes the arrows.
+        case WM_SYSKEYDOWN:
+        case WM_SYSKEYUP:
+            if (wparam != VK_F10) return DefWindowProcW(window, message, wparam, lparam);
+            if (self) self->push({message == WM_SYSKEYDOWN ? Event::Type::kKey : Event::Type::kKeyUp, 0, 0, VK_F10});
+            return 0;
         case WM_KEYDOWN:
             if (self) self->push({Event::Type::kKey, 0, 0, static_cast<int>(wparam)});
             return 0;
