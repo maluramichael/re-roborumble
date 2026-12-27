@@ -1,5 +1,6 @@
 #include "assets/map.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -11,7 +12,9 @@ namespace rr {
 namespace {
 
 constexpr size_t kCellBytes = 9;
-constexpr uint32_t kMaxSide = 512;  // the largest map of the game has 100 cells
+constexpr uint32_t kMinSide = 2, kMaxSide = 512;  // the largest map of the game has 100 cells
+constexpr uint8_t kDeepest = 4;                   // height step
+constexpr int kMaxOutside = 100;                  // cells an obstacle may lie off the map; those of the game lie one
 
 void need(bool ok, const std::string& what) {
     if (!ok) throw std::runtime_error(what);
@@ -21,6 +24,7 @@ int number(const std::string& field, const std::string& where) {
     char* end = nullptr;
     const long value = std::strtol(field.c_str(), &end, 10);
     need(!field.empty() && *end == 0, where + ": not a number: " + field);
+    if (value < -kLargestWhole || value > kLargestWhole) refuse_number(where);
     return static_cast<int>(value);
 }
 
@@ -44,7 +48,7 @@ Battlefield load_battlefield(const PakSet& paks, const std::string& name) {
         return static_cast<uint32_t>(bf[at] | bf[at + 1] << 8 | bf[at + 2] << 16) | static_cast<uint32_t>(bf[at + 3])
                                                                                         << 24;
     };
-    need(bf.size() >= 8 && u32(0) >= 1 && u32(4) >= 1 && u32(0) <= kMaxSide && u32(4) <= kMaxSide &&
+    need(bf.size() >= 8 && u32(0) >= kMinSide && u32(4) >= kMinSide && u32(0) <= kMaxSide && u32(4) <= kMaxSide &&
              bf.size() == 8 + static_cast<size_t>(u32(0)) * u32(4) * kCellBytes,
          base + ".bf: bad size");
 
@@ -62,6 +66,7 @@ Battlefield load_battlefield(const PakSet& paks, const std::string& name) {
         cell.liquid_turn = bytes[5];
         cell.level = bytes[6];
         cell.jitter = {bytes[7], bytes[8]};
+        need(cell.level <= kDeepest, base + ".bf: height step out of range");
         need(cell.texture < field.textures.size(), base + ".bf: texture index out of range");
         need(cell.liquid == kNoTexture || cell.liquid < field.textures.size(), base + ".bf: liquid index out of range");
     }
@@ -76,12 +81,19 @@ Map load_map(const PakSet& paks, const std::string& name) {
     map.diagonals = paks.read(base + ".flp");
     need(map.diagonals.size() == 128 * 128 / 8, base + ".flp: bad size");
 
+    const auto near = [&map](int x, int y) {
+        return x >= -kMaxOutside && y >= -kMaxOutside && x < map.field.width + kMaxOutside &&
+               y < map.field.height + kMaxOutside;
+    };
     for (const std::string& line : text_lines(paks.read(base + ".map"))) {
         const std::vector<std::string> f = split(line, ',');
         const std::string where = base + ".map";
         need(f.size() == 5, where + ": " + line);
         map.objects.push_back(
             {f[0], number(f[1], where), number(f[2], where), number(f[3], where), number(f[4], where)});
+        const MapObject& object = map.objects.back();
+        need(near(object.x, object.y), where + ": off the map: " + line);
+        need(object.flags >= 0 && object.flags <= kDeepest, where + ": height step out of range: " + line);
     }
 
     int lights = -1;
@@ -91,6 +103,8 @@ Map load_map(const PakSet& paks, const std::string& name) {
         need(std::sscanf(line.c_str(), "x=%f y=%f z=%f r=%f g=%f b=%f intensity=%f range=%f shadow=%d", &l.x, &l.y,
                          &l.z, &l.r, &l.g, &l.b, &l.intensity, &l.range, &l.shadow) == 9,
              base + ".lts: " + line);
+        for (const float value : {l.x, l.y, l.z, l.r, l.g, l.b, l.intensity, l.range})
+            if (!(std::fabs(value) <= kLargestReal)) refuse_number(base + ".lts: " + line);
         map.lights.push_back(l);
     }
     need(lights == static_cast<int>(map.lights.size()), base + ".lts: LightNo does not match");
@@ -99,7 +113,8 @@ Map load_map(const PakSet& paks, const std::string& name) {
     for (const std::string& line : text_lines(paks.read(base + ".ini"))) {
         const std::vector<std::string> f = split(line, '=');
         if (f.size() != 2) continue;  // the section
-        const float value = std::strtof(f[1].c_str(), nullptr);
+        const std::string where = base + ".ini: " + line;
+        const float value = real_number(f[1], where);
         if (f[0] == "lightX")
             s.light_x = value;
         else if (f[0] == "lightY")
@@ -107,7 +122,7 @@ Map load_map(const PakSet& paks, const std::string& name) {
         else if (f[0] == "lightZ")
             s.light_z = value;
         else if (f[0] == "shadow_level")
-            s.shadow_level = static_cast<int>(value);
+            s.shadow_level = whole_part(value, where);
         else if (f[0] == "battlefieldAmbient")
             s.ground_ambient = value;
         else if (f[0] == "obstacleAmbient")
@@ -115,7 +130,7 @@ Map load_map(const PakSet& paks, const std::string& name) {
         else if (f[0] == "fogScale")
             s.fog_scale = value;
         else if (f[0] == "fogColor")
-            s.fog_color = static_cast<int>(value);
+            s.fog_color = whole_part(value, where);
     }
 
     for (const std::string& line : text_lines(paks.read(base + ".trg"))) {
@@ -124,6 +139,7 @@ Map load_map(const PakSet& paks, const std::string& name) {
         need(std::sscanf(line.c_str(), "pos:(%d,%d) obst_pos:(%d,%d) type: %d name: %31s", &t.x, &t.y, &t.obstacle_x,
                          &t.obstacle_y, &t.type, kind) == 6,
              base + ".trg: " + line);
+        need(near(t.x, t.y) && near(t.obstacle_x, t.obstacle_y), base + ".trg: off the map: " + line);
         t.name = kind;
         map.triggers.push_back(t);
     }
@@ -135,6 +151,8 @@ Map load_map(const PakSet& paks, const std::string& name) {
         StartRobot r{};
         need(std::sscanf(robots[i].c_str(), "%d %d %d %d %d %d", &r[0], &r[1], &r[2], &r[3], &r[4], &r[5]) == 6,
              base + ".ir: " + robots[i]);
+        need(r[0] >= 0 && r[0] < map.field.width && r[1] >= 0 && r[1] < map.field.height,
+             base + ".ir: off the map: " + robots[i]);
         map.robots.push_back(r);
     }
     return map;
@@ -149,6 +167,8 @@ std::vector<Base> parse_lgd(const std::vector<uint8_t>& data) {
         bases[i].state = record[0];
         std::memcpy(&bases[i].x, record + 0x0c, 3 * sizeof(float));
         std::memcpy(&bases[i].rings, record + 0x28, sizeof(int32_t));
+        for (const float place : {bases[i].x, bases[i].y, bases[i].z})
+            if (!(std::fabs(place) <= static_cast<float>(kLargestWhole))) refuse_number(".lgd: place of a base");
     }
     return bases;
 }
@@ -169,11 +189,12 @@ std::map<std::string, ObstacleClass> load_obstacle_classes(const PakSet& paks) {
         } else if (section) {
             const std::vector<std::string> f = split(line, '=');
             if (f.size() != 2) continue;
-            const float value = std::strtof(f[1].c_str(), nullptr);
+            const std::string where = "obstcls.ini: " + line;
+            const float value = real_number(f[1], where);
             // Some lines end in blanks, so no whole line is compared.
             const std::string key = lower(f[0]);
             if (key == "lightmult") section->light_mult = value;
-            if (key == "angle") section->angle = static_cast<int>(value);
+            if (key == "angle") section->angle = whole_part(value, where);
             if (key == "level") section->level = value;
             if (key == "loadscale") section->scale = value;
             if (key == "centerx") section->center_x = value;
@@ -181,8 +202,8 @@ std::map<std::string, ObstacleClass> load_obstacle_classes(const PakSet& paks) {
             if (key == "lightlevel") section->light_level = value;
             if (key == "ambient") section->ambient = value != 0;
             if (key == "active") section->switched = value != 0;
-            if (key == "frame1") section->shut_frame = static_cast<int>(value);
-            if (key == "frame2") section->open_frame = static_cast<int>(value);
+            if (key == "frame1") section->shut_frame = whole_part(value, where);
+            if (key == "frame2") section->open_frame = whole_part(value, where);
             for (int turn = 0; turn < 4; ++turn) {
                 if (key == "disp_x_" + std::to_string(turn)) section->place[turn][0] = value;
                 if (key == "disp_y_" + std::to_string(turn)) section->place[turn][1] = value;

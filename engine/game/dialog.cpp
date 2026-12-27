@@ -68,6 +68,7 @@ DialogFile parse_dialog(const std::string& text) {
             in_entry = false;
             const std::string command = line.substr(indent);
             const std::vector<std::string> parts = words(command);
+            if (parts.empty()) continue;  // white space other than blanks and tabs
             if (parts[0] == "YOU")
                 node->you = true;
             else if (parts[0] != "TALKER" && parts[0] != "SWITCH")

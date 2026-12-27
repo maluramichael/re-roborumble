@@ -13,6 +13,12 @@ namespace {
 
 constexpr float kCell = 200;
 constexpr uint32_t kBorder = 0x2800011;
+// Of an obstacle on the map, in world units: raise_tops counts in 16.16, and the largest map ends at 102400.
+constexpr float kFarthest = 400000, kHighest = 8000;
+
+[[noreturn]] void refuse_size(const MapObject& object) {
+    throw std::runtime_error("obstacle " + object.kind + ": too large for a map");
+}
 
 // The mask of an obstacle: the first layer of elements/<model>.m, "w,d" and then d rows of w characters.
 struct Mask {
@@ -204,7 +210,9 @@ std::array<float, 2> place(const MeshVertex& v, const Footprint& foot, const Map
     }
     x += turn == 1 ? foot.depth * kCell : turn == 2 ? kCell : 0;
     y += turn == 2 ? foot.depth * kCell : turn == 3 ? kCell : 0;
-    return {x + object.x * kCell, y + object.y * kCell};
+    const std::array<float, 2> at{x + object.x * kCell, y + object.y * kCell};
+    if (!(std::fabs(at[0]) <= kFarthest && std::fabs(at[1]) <= kFarthest)) refuse_size(object);
+    return at;
 }
 
 Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& bases) {
@@ -251,6 +259,7 @@ Grid load_grid(const PakSet& paks, const Map& map, const std::vector<Base>& base
                     const MeshVertex& v = part.vertices.at(face.vertex[i]);
                     const std::array<float, 2> at = place(v, foot, object);
                     corners[i] = {at[0], at[1], v.z * foot.scale_z - object.flags * 75.0f};
+                    if (!(std::fabs(corners[i][2]) <= kHighest)) refuse_size(object);
                 }
                 raise_tops(grid, lows, corners);
             }

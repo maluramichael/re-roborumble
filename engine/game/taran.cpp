@@ -40,7 +40,7 @@ void World::load_track(const Map& map, const std::vector<uint8_t>& adjust_ini) {
     const auto value = [&](const char* key) {
         const auto found = adjust.find(key);
         if (found == adjust.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
-        return static_cast<float>(std::atof(found->second.c_str()));
+        return real_number(found->second, std::string("adjust.ini: ") + key);
     };
     car_speed_ = value("taran_speed");
     car_min_ = value("a13_taran_min_speed");

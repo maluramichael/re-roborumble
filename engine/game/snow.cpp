@@ -25,7 +25,7 @@ constexpr float kFocal = 637;  // of the picture across: a flake is snow_scale /
 float ini_number(const std::map<std::string, std::string>& values, const char* key) {
     const auto found = values.find(key);
     if (found == values.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
-    return std::stof(found->second);
+    return real_number(found->second, std::string("adjust.ini: ") + key);
 }
 
 uint32_t ini_colour(const std::map<std::string, std::string>& values, const char* key) {
@@ -33,7 +33,8 @@ uint32_t ini_colour(const std::map<std::string, std::string>& values, const char
     int red = 0, green = 0, blue = 0;
     if (found == values.end() || std::sscanf(found->second.c_str(), "%d,%d,%d", &red, &green, &blue) != 3)
         throw std::runtime_error(std::string("adjust.ini: bad ") + key);
-    return static_cast<uint32_t>(red << 16 | green << 8 | blue);
+    const auto part = [](int value) { return static_cast<uint32_t>(std::clamp(value, 0, 255)); };
+    return part(red) << 16 | part(green) << 8 | part(blue);
 }
 
 // Its own seed per weather: nothing else in the game draws from it.
@@ -49,7 +50,7 @@ Sky snow_sky(const std::map<std::string, std::string>& values) {
             number("snow_z_scale"),
             number("snow_z_start"),
             -number("snow_init_z"),
-            static_cast<int>(number("snow_angle")),
+            whole_part(number("snow_angle"), "adjust.ini: snow_angle"),
             number("snow_remove_dist")};
 }
 
@@ -80,7 +81,7 @@ bool Sky::gone(const Camera& camera, const View& view, float x, float y, float z
 Snow::Snow(const std::vector<uint8_t>& adjust_ini, const View& view) : view_(view) {
     const std::map<std::string, std::string> values = ini_values(adjust_ini);
     const auto number = [&](const char* key) { return ini_number(values, key); };
-    const auto whole = [&](const char* key) { return static_cast<int>(number(key)); };
+    const auto whole = [&](const char* key) { return whole_part(number(key), std::string("adjust.ini: ") + key); };
     count_ = std::clamp(whole("num_snow_drops"), 0, 4096);
     speed_ = number("snow_speed");
     speed_spread_ = number("snow_speed_difference");

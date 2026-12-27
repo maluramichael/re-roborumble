@@ -24,7 +24,7 @@ constexpr int kRingFrames = 200;
 float value(const std::map<std::string, std::string>& values, const char* key) {
     const auto found = values.find(key);
     if (found == values.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
-    return std::strtof(found->second.c_str(), nullptr);
+    return real_number(found->second, std::string("adjust.ini: ") + key);
 }
 
 // A heading of the original is a byte, halves round to even.
@@ -202,14 +202,15 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
             };
             if (&part == highest) top = moved(part.vertices[summit])[2];
             for (const Face& face : part.faces) {
-                if (out.frames.empty()) out.owner.at(face.material).push_back(object), out.last = face.material;
+                if (face.material >= skins.size()) throw std::runtime_error(model + ": face of an unknown material");
+                if (out.frames.empty()) out.owner[face.material].push_back(object), out.last = face.material;
                 for (const uint16_t index : face.vertex) {
                     const MeshVertex& v = part.vertices.at(index);
                     const std::array<float, 3> at = moved(v);
                     // The original draws these with x and y swapped and stands them on their lowest point.
                     lowest = first ? at[2] : std::min(lowest, at[2]);
                     first = false;
-                    skins.at(face.material).push_back({at[1], at[0], at[2], v.u, v.v});
+                    skins[face.material].push_back({at[1], at[0], at[2], v.u, v.v});
                 }
             }
         }
@@ -228,7 +229,7 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>&
     const std::map<std::string, std::string> values = ini_values(reflux, section);
     const auto number = [&](const char* key, float fallback) {
         const auto found = values.find(key);
-        return found == values.end() ? fallback : std::strtof(found->second.c_str(), nullptr);
+        return found == values.end() ? fallback : real_number(found->second, "reflux.ini [" + section + "]: " + key);
     };
     const auto file = values.find("PartFile");
     if (file == values.end()) throw std::runtime_error("reflux.ini [" + section + "]: no PartFile");
@@ -236,8 +237,8 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>&
     // The defaults of the original.
     Part part = load_part(paks, model, model + ".msa", number("LoadScale", 0.6f));
     part.pivot_z = number("PivotZ", 0);
-    part.loop_begin = static_cast<int>(number("ShopLoopBegin", 0));
-    part.loop_end = static_cast<int>(number("ShopLoopEnd", 30));
+    part.loop_begin = whole_part(number("ShopLoopBegin", 0), "reflux.ini: ShopLoopBegin");
+    part.loop_end = whole_part(number("ShopLoopEnd", 30), "reflux.ini: ShopLoopEnd");
     return part;
 }
 
@@ -284,7 +285,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
     diamond_z_ = value(v, "cukierek_level");
     diamond_speed_ = value(v, "cukierek_rotate_speed");
     // The original takes the top twelve bits of the colour alpha << 24 | white, with their sign, as the light level.
-    const uint32_t alpha = static_cast<uint32_t>(value(v, "base_alpha"));
+    const uint32_t alpha = static_cast<uint32_t>(whole_part(value(v, "base_alpha"), "adjust.ini: base_alpha"));
     const int shade = static_cast<int>((static_cast<int32_t>(alpha << 24 | 0xFFFFFF) >> 20 & 0x1E00) >> 9);
     const float base_scale = value(v, "main_base_load_scale"), diamond_scale = value(v, "cukierek_load_scale");
     for (const char* colour : {"r", "y", "g"}) {
@@ -305,7 +306,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         light_mult_ = value(v, "robot_static_light_mult");
         ambient_ = value(v, "robot_ambient");
         car_light_ = {value(v, "taran_light_radius"), value(v, "taran_static_light_mult"),
-                      static_cast<uint32_t>(value(v, "taran_ambient"))};
+                      static_cast<uint32_t>(whole_part(value(v, "taran_ambient"), "adjust.ini: taran_ambient"))};
         flame_ = load_animated(paks, "effect/jetflame", "effect/jetflame.msa", 1.0f, 15);
         // Heights of the original count downwards.
         flame_level_ = value(v, "jetpack_flame_level");

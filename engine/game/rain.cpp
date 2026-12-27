@@ -23,7 +23,7 @@ Rain::Rain(const std::vector<uint8_t>& adjust_ini, const View& view, const std::
     : view_(view), fans_(fans) {
     const std::map<std::string, std::string> values = ini_values(adjust_ini);
     const auto number = [&](const char* key) { return ini_number(values, key); };
-    const auto whole = [&](const char* key) { return static_cast<int>(number(key)); };
+    const auto whole = [&](const char* key) { return whole_part(number(key), std::string("adjust.ini: ") + key); };
     count_ = std::clamp(whole("num_drops"), 1, 4096);
     speed_ = number("rain_speed");
     speed_spread_ = number("rain_speed_difference");

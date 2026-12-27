@@ -66,26 +66,27 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
     const auto value = [&](const char* key) {
         const auto found = adjust.find(key);
         if (found == adjust.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
-        return static_cast<float>(std::atof(found->second.c_str()));
+        return real_number(found->second, std::string("adjust.ini: ") + key);
     };
-    acid_damage_ = static_cast<int>(value("acid_damage"));
+    const auto whole = [&](const char* key) { return whole_part(value(key), std::string("adjust.ini: ") + key); };
+    acid_damage_ = whole("acid_damage");
     muzzle_.fill(100);  // about what the legs make, until the mission says (set_muzzle)
-    oil_ticks_ = static_cast<int>(value("oil_timeout"));
-    oil_range_ = static_cast<int>(value("oil_range"));
-    oil_fuse_ = static_cast<int>(value("oil_grenade_timeout"));
-    freeze_ticks_ = static_cast<int>(value("freeze_timeout"));
-    ice_ticks_ = static_cast<int>(value("nitro_timeout"));
-    nitro_range_ = static_cast<int>(value("grenade_range"));
-    nitro_fuse_ = static_cast<int>(value("grenade_timeout"));
-    wind_max_ = static_cast<int>(value("blower_max_speed"));
-    glow_speed_ = static_cast<int>(value("switch_glow_update_speed"));
-    fan_glow_speed_ = static_cast<int>(value("switch_glow_add_speed"));
+    oil_ticks_ = whole("oil_timeout");
+    oil_range_ = whole("oil_range");
+    oil_fuse_ = whole("oil_grenade_timeout");
+    freeze_ticks_ = whole("freeze_timeout");
+    ice_ticks_ = whole("nitro_timeout");
+    nitro_range_ = whole("grenade_range");
+    nitro_fuse_ = whole("grenade_timeout");
+    wind_max_ = whole("blower_max_speed");
+    glow_speed_ = whole("switch_glow_update_speed");
+    fan_glow_speed_ = whole("switch_glow_add_speed");
     wind_north_ = value("blower_y");
     wind_south_ = value("blower_y2");
     robot_radius_ = value("robot_radius");
-    throw_damage_ = static_cast<int>(value("magneton_damage"));
-    crash_damage_ = static_cast<int>(value("magneton_jebut_damage"));
-    magnet_base_ = static_cast<int>(value("magnetic_damage"));
+    throw_damage_ = whole("magneton_damage");
+    crash_damage_ = whole("magneton_jebut_damage");
+    magnet_base_ = whole("magnetic_damage");
     throw_speed_ = value("small_magnet_hspeed");
     throw_slows_ = value("small_magnet_hdecel");
     throw_radius_ = value("illegal_pos_radius");
@@ -93,22 +94,22 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
     throw_falls_ = value("small_magnet_vdecel");
     throw_bounce_ = value("small_magnet_bounce");
     throw_stops_ = value("small_magnet_stop_level");
-    throw_spin_ = static_cast<int>(value("small_magnet_rot_speed"));
-    throw_spin_decay_ = static_cast<int>(value("small_magnet_rot_decel"));
-    zap_damage_ = static_cast<int>(value("buzzer_damage"));
-    zap_water_ = static_cast<int>(value("buzzer_water_damage"));
-    zap_ticks_ = static_cast<int>(value("buzzer_shoot_timeout"));
-    zap_delay_ = static_cast<int>(value("buzzer_const_frame"));
-    zap_range_ = static_cast<int>(value("boostered_buzzer_range"));
-    field_wait_max_ = static_cast<int>(value("forcefield_timeout"));
-    field_power_ = static_cast<int>(value("force_field_initial_power"));
-    field_base_damage_ = static_cast<int>(value("force_field_base_damage"));
+    throw_spin_ = whole("small_magnet_rot_speed");
+    throw_spin_decay_ = whole("small_magnet_rot_decel");
+    zap_damage_ = whole("buzzer_damage");
+    zap_water_ = whole("buzzer_water_damage");
+    zap_ticks_ = whole("buzzer_shoot_timeout");
+    zap_delay_ = whole("buzzer_const_frame");
+    zap_range_ = whole("boostered_buzzer_range");
+    field_wait_max_ = whole("forcefield_timeout");
+    field_power_ = whole("force_field_initial_power");
+    field_base_damage_ = whole("force_field_base_damage");
     field_low_ = value("force_field_tollerance1");
     field_high_ = value("force_field_tollerance2");
     for (int i = 0; i < kParts; ++i) {
         const auto legs = ini_values(reflux_ini, "Legs" + std::to_string(i));
         const auto found = legs.find("MaxWaterLevel");
-        wade_[i] = found == legs.end() ? 0 : std::atoi(found->second.c_str());  // 0x442e00
+        wade_[i] = found == legs.end() ? 0 : whole_number(found->second, "reflux.ini: MaxWaterLevel");  // 0x442e00
     }
 }
 

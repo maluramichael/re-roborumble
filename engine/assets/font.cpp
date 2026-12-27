@@ -6,6 +6,11 @@
 #include "assets/picture.h"
 
 namespace rr {
+namespace {
+
+constexpr int kMaxBaseline = 4096;  // the largest picture
+
+}  // namespace
 
 Font::Font(const std::vector<uint8_t>& pcx, const std::vector<uint8_t>& fnt) : picture_(decode_pcx(pcx)) {
     if (fnt.size() != 256 * 6 * 4) throw std::runtime_error(".fnt: not 256 records");
@@ -22,8 +27,9 @@ Font::Font(const std::vector<uint8_t>& pcx, const std::vector<uint8_t>& fnt) : p
         g = {v[0], v[1], v[2], v[3], v[4], v[5]};
         const bool inside = g.left >= 0 && g.top >= 0 && g.right >= g.left && g.bottom >= g.top &&
                             g.right < picture_.width && g.bottom < picture_.height;
-        if (!inside) g.right = g.left - 1;  // nothing to draw
+        if (!inside) g = {0, 0, -1, 0, g.advance, 0};  // nothing to draw
         if (g.advance < 0 || g.advance > 256) throw std::runtime_error(".fnt: bad advance");
+        if (g.baseline < -kMaxBaseline || g.baseline > kMaxBaseline) throw std::runtime_error(".fnt: bad baseline");
     }
 }
 

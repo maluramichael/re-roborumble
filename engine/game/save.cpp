@@ -8,6 +8,7 @@
 namespace rr {
 namespace {
 
+constexpr int kMostMoney = 1000000000;  // far above what a campaign pays, and still safe to add to
 constexpr const char* kHead = "re-roborumble save 1";
 
 std::wstring path_of(const std::wstring& folder, int slot) {
@@ -37,6 +38,7 @@ std::optional<SaveGame> read_save(const std::wstring& folder, int slot) {
         else
             save.variables[key] = std::atoi(value.c_str());
     }
+    if (save.money < -kMostMoney || save.money > kMostMoney) return {};
     if (!complete || save.variables["CURRENT_LEVEL"] < 1) return {};
     return save;
 }

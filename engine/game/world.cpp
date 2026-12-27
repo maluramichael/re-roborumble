@@ -96,7 +96,7 @@ int angle_between(int a, int b) {
 int number(const std::map<std::string, std::string>& values, const std::string& key, const std::string& where) {
     const auto found = values.find(key);
     if (found == values.end()) throw std::runtime_error(where + ": no " + key);
-    return std::atoi(found->second.c_str());
+    return whole_number(found->second, where + ": " + key);
 }
 
 }  // namespace
@@ -173,8 +173,8 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
         const auto values = ini_values(reflux, "Legs" + std::to_string(i));
         const auto speed = values.find("WalkSpeed"), turn = values.find("TurnSpeed");
         // The defaults of the original.
-        walk_speed_[i] = speed == values.end() ? 3.0f : static_cast<float>(std::atof(speed->second.c_str()));
-        turn_speed_[i] = turn == values.end() ? 10 : std::atoi(turn->second.c_str());
+        walk_speed_[i] = speed == values.end() ? 3.0f : real_number(speed->second, "reflux.ini: WalkSpeed");
+        turn_speed_[i] = turn == values.end() ? 10 : whole_number(turn->second, "reflux.ini: TurnSpeed");
     }
     const std::string name = level == 0 ? "credits" : (level < 10 ? "a-0" : "a-") + std::to_string(level);
     const std::vector<Base> bases = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
@@ -197,6 +197,8 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
         bases_[i] = {
             {static_cast<int>(bases[i].x / kCell), static_cast<int>(bases[i].y / kCell)}, bases[i].state != 0, 3, full};
         bases_[i].full = full;
+        if (bases_[i].standing && !grid_.inside(bases_[i].at))
+            throw std::runtime_error(name + ".lgd: base off the map");
         if (level == 0) bases_[i].standing = false;
         // The code of the last mission takes the computer's base away (0x5166b0), which lies where the own one does.
         if (level == 16 && i == 1) bases_[i].standing = false;
@@ -207,9 +209,13 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     // The ring of the wave is as wide as its model, which the original loads at a tenth.
     for (const MeshObject& part : load_model(paks, "effect/disturb.msh").objects)
         for (const MeshVertex& v : part.vertices) wave_unit_ = std::max(wave_unit_, v.x * 0.1f);
-    for (const StartRobot& r : map.robots)
+    for (const StartRobot& r : map.robots) {
+        const auto below = [](int value, int count) { return value >= 0 && value < count; };
+        if (!below(r[2], kPlayers) || !below(r[3], kParts) || !below(r[4], kParts) || !below(r[5] + 1, kBoosters + 1))
+            throw std::runtime_error(name + ".ir: a robot of unknown parts");
         add({r[2], r[3], r[4], r[5], (static_cast<float>(r[0]) + 0.5f) * kCell,
              (static_cast<float>(r[1]) + 0.5f) * kCell});
+    }
     set_the_stage();
     // Only what a base builds has a price (0x4b1e90).
     for (Robot& r : robots_) r.unpaid = true;

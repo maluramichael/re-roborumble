@@ -49,14 +49,14 @@ std::string model_of(unsigned char c) {
 
 Credits::Credits(const PakSet& paks, Renderer& renderer) : paks_(paks), mission_(paks, 0, 0, renderer) {
     const std::map<std::string, std::string> v = ini_values(paks.read("adjust.ini"));
-    const auto number = [&](const char* key) { return std::strtof(v.at(key).c_str(), nullptr); };
+    const auto number = [&](const char* key) { return ini_number(v, key); };
     centre_ = number("credits_font_center");
     small_ = number("credits_small_text_scale");
     big_ = number("credits_big_text_scale");
     small_disp_ = number("credits_small_font_disp");
     big_disp_ = number("credits_big_font_disp");
     height_ = number("credits_chars_height");
-    pause_ = static_cast<int>(number("credits_pause"));
+    pause_ = whole_part(number("credits_pause"), "adjust.ini: credits_pause");
     const std::vector<uint8_t> dat = paks.read("credits.dat");
     std::string line;
     for (const uint8_t c : dat) {

@@ -57,7 +57,7 @@ Bandit::Bandit(const PakSet& paks, uint32_t seed) {
         if (found == values.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
         return found->second;
     };
-    const auto number = [&](const char* key) { return std::atoi(text(key).c_str()); };
+    const auto number = [&](const char* key) { return whole_number(text(key), std::string("adjust.ini: ") + key); };
     const auto triple = [&](const char* key) {
         std::array<int, 3> out{};
         if (std::sscanf(text(key).c_str(), "%d,%d,%d", &out[0], &out[1], &out[2]) != 3)

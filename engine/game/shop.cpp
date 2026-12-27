@@ -128,11 +128,11 @@ void Mission::load_shop(const PakSet& paks) {
         std::sscanf(setting(key).c_str(), "%u,%u,%u", &r, &g, &b);
         return rgb565(r << 16 | g << 8 | b);
     };
-    warning_pause_ = std::atoi(setting("bua_timeout").c_str());
-    alarm_delay_ = std::atoi(setting("alarm_sound_delay").c_str());
+    warning_pause_ = whole_number(setting("bua_timeout"), "adjust.ini: bua_timeout");
+    alarm_delay_ = whole_number(setting("alarm_sound_delay"), "adjust.ini: alarm_sound_delay");
     category_colour_ = colour("shop_categories_color");
     value_colour_ = colour("shop_values_color");
-    popup_frames_ = std::atoi(setting("hint_initial_popup_time").c_str());
+    popup_frames_ = whole_number(setting("hint_initial_popup_time"), "adjust.ini: hint_initial_popup_time");
 
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
     // The tables end one part short of kParts; the last one is on no build screen of a campaign.
@@ -141,7 +141,7 @@ void Mission::load_shop(const PakSet& paks) {
         const auto legs = ini_values(reflux, "Legs" + std::to_string(i));
         const auto number = [](const std::map<std::string, std::string>& values, const char* key) {
             const auto found = values.find(key);
-            return found == values.end() ? 0 : std::atoi(found->second.c_str());
+            return found == values.end() ? 0 : whole_number(found->second, std::string("reflux.ini: ") + key);
         };
         const auto row = [&](int label, int value) {
             return std::pair{lang_text(lang_, label), std::to_string(value)};
@@ -157,7 +157,7 @@ void Mission::load_shop(const PakSet& paks) {
             {row(754, kSpeed[i]), row(755, number(legs, "InitialEnergy")), row(756, number(legs, "MetalCost"))}};
     }
 
-    const float booster_scale = static_cast<float>(std::atof(setting("shop_booster_load_scale").c_str()));
+    const float booster_scale = real_number(setting("shop_booster_load_scale"), "adjust.ini: shop_booster_load_scale");
     for (int i = 0; world_ && i < kBoosters; ++i) {
         std::string line = lang_text(lang_, 760 + i);
         if (const size_t at = line.find("%d"); at != std::string::npos)

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <stdexcept>
 
 #include "assets/text.h"
@@ -12,8 +13,15 @@
 namespace rr {
 namespace {
 
+constexpr float kFarthest = 1e6f;  // the largest coordinate of the game is 99000
+
 void need(bool ok, const char* what) {
     if (!ok) throw std::runtime_error(what);
+}
+
+template <class Numbers>
+void need_near(const Numbers& numbers, const char* what) {
+    need(std::all_of(std::begin(numbers), std::end(numbers), [](float v) { return std::fabs(v) <= kFarthest; }), what);
 }
 
 // Little endian reader that never leaves its range.
@@ -183,10 +191,18 @@ Model parse_mesh(const std::vector<uint8_t>& data, const std::vector<uint8_t>& s
     for (MeshObject& object : model.objects)
         for (MeshVertex& v : object.vertices) v.v = 1 - v.v;
     // elements/redstill.msh is empty: nothing stands there.
-    for (const MeshObject& object : model.objects)
+    for (const MeshObject& object : model.objects) {
+        need_near(object.matrix, "mesh: bad matrix");
+        need_near(object.point, "mesh: bad pivot");
+        for (const MeshVertex& v : object.vertices) {
+            need_near(std::array{v.x, v.y, v.z}, "mesh: vertex out of range");
+            // elements/lighthan.msh has a u of 1.7e38 on a face that is not drawn.
+            need(std::isfinite(v.u) && std::isfinite(v.v), "mesh: bad texture coordinates");
+        }
         for (const Face& face : object.faces)
             for (const uint16_t index : face.vertex)
                 need(index < object.vertices.size(), "mesh: face index out of range");
+    }
     return model;
 }
 
@@ -205,6 +221,7 @@ Animation parse_animation(const std::vector<uint8_t>& data) {
         for (uint32_t i = 0; i < count; ++i) {
             need(in.get<uint16_t>() == i, "animation: record order");
             frame[i] = in.get<std::array<float, 12>>();
+            need_near(frame[i], "animation: matrix out of range");
         }
     }
     return animation;
@@ -292,9 +309,9 @@ MaterialTable material_table(const PakSet& paks) {
     }
     const std::vector<uint8_t> reflux = paks.read("reflux.ini");
     for (const auto& [kind, count] : {std::pair{"Head", "HeadCount"}, std::pair{"Legs", "LegCount"}}) {
-        const int parts = std::stoi(ini_values(reflux, "Parts").at(count));
+        const int parts = whole_number(ini_value(reflux, "Parts", count, "reflux.ini"), "reflux.ini: number of parts");
         for (int i = 0; i < parts; ++i)
-            add("robots/" + ini_values(reflux, kind + std::to_string(i)).at("PartFile"), "txt/");
+            add("robots/" + ini_value(reflux, kind + std::to_string(i), "PartFile", "reflux.ini"), "txt/");
     }
     for (const char* name :
          {"speed", "turnspd", "firepwr", "range", "b-ffreq", "b-shield", "b-cloak", "b-maxwep", "b-maxdef"})

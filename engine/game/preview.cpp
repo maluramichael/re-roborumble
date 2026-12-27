@@ -365,27 +365,19 @@ SpotRules spot_rules(const std::vector<uint8_t>& adjust_ini) {
         if (found == values.end()) throw std::runtime_error(std::string("adjust.ini: no ") + key);
         return found->second.c_str();
     };
-    const auto real = [&](const char* key) { return static_cast<float>(std::atof(text(key))); };
+    const auto real = [&](const char* key) { return real_number(text(key), std::string("adjust.ini: ") + key); };
+    const auto whole = [&](const char* key) { return whole_number(text(key), std::string("adjust.ini: ") + key); };
     const auto colour = [&](const char* key) {
         unsigned r = 0, g = 0, b = 0;
         if (std::sscanf(text(key), "%u,%u,%u", &r, &g, &b) != 3)
             throw std::runtime_error(std::string("adjust.ini: bad ") + key);
         return std::min(r, 255u) << 16 | std::min(g, 255u) << 8 | std::min(b, 255u);
     };
-    return {colour("spot_flash_color"),
-            colour("spot4_flash_color"),
-            colour("spot3_flash_color"),
-            real("spot3_start_val"),
-            real("spot3_amplitude"),
-            real("spotlight_range"),
-            real("spotlight_full"),
-            real("spotlight_level"),
-            real("spot4_radius"),
-            real("spot4_range"),
-            real("spot4_full"),
-            real("spot4_level"),
-            std::atoi(text("spot_frame_disp")),
-            std::atoi(text("spot4_frame_disp"))};
+    return {colour("spot_flash_color"), colour("spot4_flash_color"), colour("spot3_flash_color"),
+            real("spot3_start_val"),    real("spot3_amplitude"),     real("spotlight_range"),
+            real("spotlight_full"),     real("spotlight_level"),     real("spot4_radius"),
+            real("spot4_range"),        real("spot4_full"),          real("spot4_level"),
+            whole("spot_frame_disp"),   whole("spot4_frame_disp")};
 }
 
 void add_mover(std::vector<Scene::Batch>& batches, const Mover& mover, int tick, const std::vector<Posed>& posed) {
