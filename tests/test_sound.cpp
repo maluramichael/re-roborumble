@@ -2,12 +2,16 @@
 // camera, which sound of a mission starts where, and which track of the CD belongs to what is on screen.
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/map.h"

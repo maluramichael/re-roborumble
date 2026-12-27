@@ -1,4 +1,10 @@
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+#include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 
