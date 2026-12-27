@@ -39,6 +39,15 @@ jobs:
           python -I tools/progress.py --check
           if ($LASTEXITCODE -ne 0) { throw "progress is stale" }
 
+      - name: Tests of the Python tools
+        if: matrix.part == 'check'
+        shell: pwsh
+        run: |
+          foreach ($test in "guard", "test_pak", "test_formats") {
+            python -I "tools/$test.py"
+            if ($LASTEXITCODE -ne 0) { throw "tools/$test.py failed" }
+          }
+
       # No runner image brings v141_xp and the Windows SDK 7.1A.
       - name: Install v141_xp and SDK 7.1A
         shell: pwsh

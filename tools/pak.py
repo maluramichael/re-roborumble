@@ -6,7 +6,7 @@ uv run --no-project python -I tools/pak.py extract <pak or folder> <out folder>
 
 import struct
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from guard import limit  # noqa: E402
@@ -42,7 +42,7 @@ def target(out, name):
     """Where an entry goes below out. Names come from the file, so they must not leave it."""
     out = Path(out).resolve()
     path = (out / name.replace("\\", "/")).resolve()
-    if not path.is_relative_to(out):
+    if PureWindowsPath(name).anchor or not path.is_relative_to(out):  # C: is a plain folder name outside Windows
         raise ValueError(f"{name!r} leaves the output folder")
     return path
 
