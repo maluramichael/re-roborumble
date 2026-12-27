@@ -1,6 +1,8 @@
 // The parts of support.h that need the system: macOS.
+#include <fcntl.h>
 #include <signal.h>
 #include <spawn.h>
+#include <sys/file.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -18,6 +20,21 @@
 extern char** environ;
 
 namespace rr::test {
+
+namespace {
+
+// The programs write one log beside themselves, which some cases read afterwards: until this process ends, no other
+// one starts them.
+void only_one_at_a_time() {
+    static const int lock = [] {
+        const int file = open(narrow(exe_folder() + L"/started.lock").c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0644);
+        if (file >= 0) flock(file, LOCK_EX);
+        return file;
+    }();
+    static_cast<void>(lock);
+}
+
+}  // namespace
 
 std::wstring temp_folder(const wchar_t* name) {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / name;
@@ -40,6 +57,7 @@ std::unique_ptr<Renderer> other_renderer(HWND__*) {
 }
 
 int run_program(const std::wstring& name, const std::vector<std::wstring>& args) {
+    only_one_at_a_time();
     std::vector<std::string> words = {narrow(exe_folder() + L"/" + name)};
     for (const std::wstring& arg : args) words.push_back(narrow(arg));
     std::vector<char*> argv;
