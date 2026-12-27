@@ -39,7 +39,7 @@ Epic #5277. Angelegt und nacheinander gesperrt: #5278 (Schritt 1), #5279 (Schrit
 
 Schritte 4 bis 8 sind #5291 bis #5295, ebenfalls Kinder von #5277 und nacheinander gesperrt (Schritt 4 wartet auf #5280).
 
-Meilenstein 2 (Red Star 2 bis 16) ist Epic #5312 mit der Zerlegungskarte #5313 (wartet auf #5295). Meilenstein 3 (Terraflux, Finale, danach Komfort und Release) ist Epic #5314 mit der Zerlegungskarte #5315 (wartet auf #5312).
+Meilenstein 2 (Red Star 2 bis 16) ist Epic #5312 mit der Zerlegungskarte #5313 (wartet auf #5295). Meilenstein 3 (Terraflux, Finale) ist Epic #6644, zerlegt mit #5315; das frühere Epic #5314 ist verworfen.
 
 ## Meilenstein 2: Red Star 2 bis 16
 
@@ -63,13 +63,50 @@ Epic #5312, zerlegt am 19.12.2026 (#5313). Die Karten laufen in dieser Reihenfol
 
 Die Missionen 4, 6, 7 und 12 haben keine eigene KI-Datei in der Exe (belegt an den Dateinamen in `rr_soft.exe`, `exploration.md`).
 
-## Nach Meilenstein 1
+## Meilenstein 3: Terraflux 1 bis 16
 
-1. Red Star 2 bis 16: je Mission Regeln und KI aus der Exe, neue Waffen und Beine, Autopilot bis dorthin.
-2. Einkauf zwischen den Missionen (Spion, Professor, Booster, Erfindungen, Spielautomat).
-3. Terraflux 1 bis 16, Alien-Finale, Abspann.
-4. Mehrspieler (`dm1` bis `dm9`), Editor.
-5. Moderne Steuerung, freie Auflösung, Launcher, Setup, CI, Release.
+Epic #6644, zerlegt am 27.12.2026 (#5315). Die Karten laufen in Spielreihenfolge, jede ist durch die vorige gesperrt. Fertig heißt wie bei Meilenstein 2: der Autopilot gewinnt die Missionen mit echten Eingaben, ab dem Spielstand nach der Mission davor. Am Ende spielt er beide Kampagnen vom Start bis zum Abspann.
+
+**Der Mensch ist hier Spieler 1** (an den Karten belegt): in `b-01`, `b-03` und `b-13` steht nur die zweite Basis der `.lgd`, und die Roboter mit Red-Star-Teilen gehören in den `.ir` Spieler 0. Die Engine setzt den Menschen bisher fest auf 0 (`kHuman`).
+
+Setup und Takt der Missionen stehen in `rr_soft.exe` in der zweiten Hälfte (ab Eintrag 20) der Tabellen `0x52f4f0` und `0x52f420`, die Schalter in `0x52f590`:
+
+| Mission | Setup | Takt | KI-Datei | Karte |
+|---|---|---|---|---|
+| 1 | `0x5015b0` | `0x5014a0` | | #6645 |
+| 2 | `0x502130` | `0x501630` | `ai_b2` | #6646 |
+| 3 | `0x502850` | `0x502700` | | #6646 |
+| 4 | `0x503090` | `0x502910` | `ai_b4` | #6647 |
+| 5 | `0x506240` | `0x503260` | `ai_b5` | #6647 |
+| 6 | `0x507230` | `0x5064f0` | | #6648 |
+| 7 | `0x507d60` | `0x5075a0` | `ai_b7` | #6648 |
+| 8 | `0x508cc0` | `0x507ea0` | | #6649 |
+| 9 | `0x509440` | `0x508e30`, Schalter `0x5093a0` | `ai_b9` | #6649 |
+| 10 | `0x50ac70` | `0x509590` | `ai_b10` | #6650 |
+| 11 | `0x50b370` | `0x50ace0` | | #6650 |
+| 12 | `0x50d3c0` | `0x50c1f0`, Schalter `0x50ca50` | `ai_b12` | #6651 |
+| 13 | `0x50fb00` | `0x50f8f0` | | #6651 |
+| 14 | `0x511520` | `0x50fb90` | | #6652 |
+| 15 | `0x5137d0` | `0x511ab0` | `ai_b15` | #6652 |
+| 16 | `0x5166b0` | `0x513ee0`, Schalter `0x515ec0` | `ai_alien` | #6653 |
+
+Die Zuordnung der KI-Dateien folgt den Dateinamen in der Exe (**angenommen**). Mission 16 teilen sich beide Seiten: `b-16` und `a-16` haben dieselbe Karte, dieselben Auslöser, Lichter, Basen und Roboter (Dateien verglichen).
+
+## Komfort und erstes Release
+
+Epic #6654, unabhängig von Terraflux: das erste Release wartet nicht auf die zweite Kampagne.
+
+| Inhalt | Karte |
+|---|---|
+| Release 0.1.0: Installer auf `anvil::setup`, Release-Build, Projektseite | #6655 |
+| Musik, Stimmen, Ton nach Entfernung | #6656 |
+| Menü im Spiel, Optionen, Hilfe, Pause, offene Zeilen der Fortschrittsliste | #6657 |
+| Vollbild, freie Auflösung mit skalierter Oberfläche | #6658 |
+| Moderne Steuerung als Option | #6659 |
+
+## Danach
+
+Mehrspieler auf `dm1` bis `dm9` (#6660, nach Terraflux), dann der Karteneditor (#6661). Beide Karten zerlegen zuerst.
 
 ## Offen
 

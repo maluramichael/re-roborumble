@@ -1,6 +1,6 @@
 # Architecture
 
-An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. Today the first mission of Red Star plays from the logos to the debriefing; the other missions have no rules yet.
+An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. The Red Star campaign plays from the logos to the credits; the missions of Terraflux have no rules yet.
 
 ## Layers
 
@@ -27,7 +27,7 @@ app        command line, wiring, main loop, sound
 
 `tools/oracle` is not part of the engine: it runs the original with a stand-in `DDRAW.dll` that records its pictures (`docs/oracle.md`, German). Only there is anything hooked.
 
-Fighting, the computer of a mission and its end are in `engine/game/combat.cpp`; the other missions will join them.
+Fighting and the end of a mission are in `engine/game/combat.cpp`, the computer opponents of the missions in `engine/game/ai.cpp`.
 
 ## Data flow
 
