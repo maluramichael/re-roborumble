@@ -17,7 +17,7 @@ struct Yuv410 {
     int chroma_height() const { return (height + 3) / 4; }
 };
 
-// Decodes one frame into picture, which an empty frame leaves as it was. Throws std::runtime_error.
+// Decodes one frame into picture, which an empty frame and a broken one leave as it was. Throws std::runtime_error.
 void decode_indeo5(const uint8_t* data, size_t size, Yuv410& picture);
 
 }  // namespace rr

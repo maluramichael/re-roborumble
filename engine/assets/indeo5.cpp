@@ -359,7 +359,8 @@ void decode_indeo5(const uint8_t* data, size_t size, Yuv410& picture) {
     in.get(8);              // frame number
     if (type == 4) return;  // nothing changes
     if (type != 0) fail("not a key frame");
-    read_group_header(in, picture);
+    Yuv410 next;  // a frame that breaks off must not leave a new size with the old planes
+    read_group_header(in, next);
     const int frame_flags = static_cast<int>(in.get(8));
     if (frame_flags & 1) in.get(24);     // size of the header
     if (frame_flags & 0x10) in.get(16);  // checksum
@@ -370,10 +371,11 @@ void decode_indeo5(const uint8_t* data, size_t size, Yuv410& picture) {
     in.align();
 
     std::vector<Macroblock> luma_blocks;
-    const int width = picture.chroma_width(), height = picture.chroma_height();
-    decode_plane(in, frame_flags, mb_book, true, picture.width, picture.height, luma_blocks, picture.y);
-    decode_plane(in, frame_flags, mb_book, false, width, height, luma_blocks, picture.v);
-    decode_plane(in, frame_flags, mb_book, false, width, height, luma_blocks, picture.u);
+    const int width = next.chroma_width(), height = next.chroma_height();
+    decode_plane(in, frame_flags, mb_book, true, next.width, next.height, luma_blocks, next.y);
+    decode_plane(in, frame_flags, mb_book, false, width, height, luma_blocks, next.v);
+    decode_plane(in, frame_flags, mb_book, false, width, height, luma_blocks, next.u);
+    picture = std::move(next);
 }
 
 }  // namespace rr

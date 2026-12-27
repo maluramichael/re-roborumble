@@ -7,6 +7,9 @@
 namespace rr {
 namespace {
 
+constexpr int kMaxTiming = 10000000;  // of rate and scale, so that they can be multiplied by the ticks of a second
+constexpr int kMaxSampleRate = 192000;
+
 uint32_t u32(const uint8_t* p) {
     return p[0] | p[1] << 8 | p[2] << 16 | static_cast<uint32_t>(p[3]) << 24;
 }
@@ -61,6 +64,10 @@ Avi read_avi(std::vector<uint8_t> data) {
     walk(avi, 12, avi.data.size(), 0, video);
     if (avi.width <= 0 || avi.height <= 0 || avi.rate <= 0 || avi.scale <= 0 || avi.frames.empty())
         throw std::runtime_error("avi: no video");
+    if (avi.rate > kMaxTiming || avi.scale > kMaxTiming) throw std::runtime_error("avi: bad frame rate");
+    const bool plain = (avi.channels == 1 || avi.channels == 2) && (avi.bits == 8 || avi.bits == 16) &&
+                       avi.sample_rate > 0 && avi.sample_rate <= kMaxSampleRate;
+    if (!avi.sound.empty() && !plain) throw std::runtime_error("avi: odd sound format");
     return avi;
 }
 
