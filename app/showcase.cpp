@@ -33,6 +33,7 @@ Recording::Recording(const PakSet& paks, Renderer& renderer, const Showcase& sho
     format.fps = kFramesPerSecond;
     format.audio_rate = kRate;
     if (!recorder_.open(utf8(showcase.video), format)) throw std::runtime_error(recorder_.error());
+    re::log_line("showcase: music %s", showcase.music ? "on" : "off, the films run silently");
 }
 
 pilot::Watch Recording::watch() {
