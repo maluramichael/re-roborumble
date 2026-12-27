@@ -60,7 +60,7 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 - Search before you write: use or extend the helper that exists. The same logic or value in two places becomes one, when both change for the same reason.
 - Do not let huge files and functions grow. Put new code into a file of its own and move out the part you work on, by topic.
 - Every resource has one owner that frees it. No `new`, `delete` or `malloc`, a raw pointer never owns, every member has a value where it is declared.
-- Game files, saves and network data are untrusted: check sizes, counts, offsets and nesting before you allocate, index or loop. Broken data throws an exception that names the file, it never crashes.
+- Game files, saves and network data are untrusted: check sizes, counts, offsets and nesting before you allocate, index or loop. Broken data throws an exception that names the file, it never crashes. A new reader gets its line in `tests/test_broken_files.cpp`; numbers of text files go through `real_number` and `whole_number` (`engine/assets/text.h`).
 - No chains like `a->b()->c()->d()`: pass in what is needed. Name a class after what it does, not `Manager`, `Helper` or `Util`.
 - A variable earns its line when it names something new, is used more than once or is expensive. No leftovers in the diff.
 - A comment says only what the code cannot: a trap, a reason, the source of a fact, an oddity of the original. Never what the next line does. Comments get old, so read the code itself, and change or delete the comment together with the code.

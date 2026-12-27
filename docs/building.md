@@ -19,6 +19,19 @@ Tests that need game data look for it in `.local/game` and are skipped without i
 
 Game and test runs of scripts and agents use the background mode (`ROBORUMBLE_BACKGROUND=1`): the window is off screen and there are no dialogs.
 
+### Broken files and the sanitizers
+
+`tests/test_broken_files.cpp` damages files at random places, always the same ones: the game's own when they are there, made-up ones otherwise. A reader may accept them or throw a `std::runtime_error`, nothing else. A new reader gets its line there. `ROBORUMBLE_TEST_BROKEN_ROUNDS=20` changes every file 20 times as often.
+
+The job `sanitizers` in `.github/workflows/platforms.yml` runs the tests without game data on Linux under clang's address, leak and undefined behaviour checks. The same with game data, on Linux or in WSL:
+
+```
+F="-fsanitize=address,undefined,float-divide-by-zero -fno-sanitize-recover=all -fno-omit-frame-pointer -g1 -O1"
+cmake -S . -B .local/build-sanitizers -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ "-DCMAKE_C_FLAGS=$F" "-DCMAKE_CXX_FLAGS=$F" "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$PWD/.local/bin-sanitizers"
+cmake --build .local/build-sanitizers --parallel
+ROBORUMBLE_BACKGROUND=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy .local/bin-sanitizers/roborumble_test <game folder> broken
+```
+
 ## Screenshots of the README
 
 ```
