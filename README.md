@@ -39,7 +39,7 @@ Do you remember how Robo Rumble played? Play a mission next to the original and 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: the Terraflux campaign, multiplayer, music, the voices of the menu characters and the in-game menus.
+Still missing: the Terraflux campaign, multiplayer and the in-game menus.
 
 ## Screenshots
 

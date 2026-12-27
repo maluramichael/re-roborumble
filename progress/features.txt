@@ -21,10 +21,10 @@ Platform | Fullscreen and any resolution | -
 Platform | Mouse cursor and clicks | app_clicks_to_quit,menu_runs_and_renders
 
 Audio and video | Weapon sounds | wav_chunks,weapon_sounds_parse,mission_a1_draws_an_enemy_attack
-Audio and video | Sound effects of impacts and explosions | -
-Audio and video | Positional sound in the mission | -
-Audio and video | Music tracks | -
-Audio and video | Voices of the menu characters | -
+Audio and video | Sound effects of impacts and explosions | sound_impacts_and_explosions,sound_obstacles_of_the_maps,sound_speakers_keep_their_time
+Audio and video | Positional sound in the mission | sound_places_from_the_camera,sound_positions_reach_the_mixer,sound_mixer_volume_and_panning
+Audio and video | Music tracks | sound_track_of_every_screen_and_mission,sound_music_plays_from_the_game_folder,sound_music_file_is_found,sound_music_decodes_repeats_and_ends
+Audio and video | Voices of the menu characters (the game has none) | sound_talks_have_no_voices
 Audio and video | Logos and intro films with subtitles (Indeo 5) | video_films_as_ffmpeg_decodes_them,films_run_in_order_and_skip_by_group,app_film_sound_reaches_the_device
 Audio and video | Outro and alien films in the campaign | autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign,campaign_losing_the_last_mission_plays_its_film
 Audio and video | Skip intro setting | app_setting_skip_intro,app_options,app_clicks_to_quit

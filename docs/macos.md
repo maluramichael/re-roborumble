@@ -30,7 +30,7 @@ CMake picks the file, the rest of the code knows only the header.
 | Part | Windows | macOS |
 | --- | --- | --- |
 | Window, mouse, keyboard (`platform/window.h`) | `window.cpp` (Win32, GDI) | `window_sdl.cpp` on `re::sdl::Window` of anvil |
-| Sound (`platform/sound.h`) | `sound_win32.cpp` (waveOut) | `sound_sdl.cpp`, a small mixer on `re::sdl::AudioOutput` |
+| Sound (`platform/sound.h`) | `sound_win32.cpp` (waveOut) | `sound_sdl.cpp` on `re::sdl::AudioOutput`; both only play what `mixer.cpp` mixes |
 | Files and folders (`platform/files.h`) | `files_win32.cpp` | `files_posix.cpp` |
 | Graphics card (`gfx/renderer.h`) | `d3d9_renderer.cpp` | none (`d3d9_none.cpp`): software |
 | Tests (`tests/support.h`) | `platform_win32.cpp` | `platform_posix.cpp` |

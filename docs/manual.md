@@ -10,7 +10,7 @@ Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble fold
 
 ![The launcher: the picture built from the art of the game on the left, the settings and the game folder on the right](images/launcher.png)
 
-The launcher finds the game, keeps the settings in `roborumble.ini` (films, side, renderer, the key of the settings menu) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
+The launcher finds the game, keeps the settings in `roborumble.ini` (films, side, renderer, volumes, the key of the settings menu) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
 
 `roborumble.exe` works without the launcher too: put it into your Robo Rumble folder and start it.
 
@@ -46,7 +46,19 @@ Resting the pointer on a robot names its weapon and legs. Tip lines at the botto
 
 ## Settings menu and teleporter
 
-`F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`). Side, films and renderer count from the next start.
+`F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`). Side, films and renderer count from the next start, the volumes at once.
+
+### Music and sound
+
+The music is that of the CD, as Ogg Vorbis files: `MUSIC/Track02.ogg` to `Track09.ogg` in the game folder or in its `DATA`. GOG's version brings them. From a CD you can copy the audio tracks into files of these names. Without them the game runs without music and says so in `roborumble.log`.
+
+| `roborumble.ini` | |
+|---|---|
+| `music_volume` | 0 to 100, 30 as in the original |
+| `sound_volume` | 0 to 100, 95 as in the original |
+| `reverse_stereo` | `1`: what lies on the right of the picture is heard on the right. The original has the sides swapped, and so has `0` |
+
+All three are in the launcher and behind `F10` too. The original has no recorded voices, its characters talk in text only.
 
 With "Teleporter for testers" turned on (launcher, Workshop, or `cheats = 1` in `roborumble.ini`) the menu has a second tab. "Mission or map" names every map of your game data, "Go there" takes you into it:
 

@@ -771,7 +771,7 @@ Am Orakel gemessen: Laserbolzen an der Wand (Geschoss 108,9 hoch, Feuerball 178,
 
 **Schuss des Kopfs.** Jeder Schuss lässt die Animation des Kopfs einmal ablaufen, ein Bild je Takt (`0x444700` setzt den Zähler, `0x444440` zählt bis zur Bildzahl). `laser.msa` hat 16 gleiche Bilder, der Laserkopf rührt sich also nicht; Chain Gun, Rakete, Puls, Eraser und Heatguided bewegen sich. Der Buzzer hält im Original ein Bild, die Engine behandelt ihn wie die anderen.
 
-**Ton (aus der Exe).** Die Köpfe spielen beim Schuss (`0x51b860`): Chain Gun `wa-chain`, Rakete `wa-rockt`, Heatguided `wa-heat`, Minenleger `wa-mine2`, Oiler `wa-oiler`, Magnet `magnetic`, Laser `wb-laser`, Puls `wb-pulse`, Eraser `wb-erasr`, Buzzer `buzzer`. `engine/platform/sound.cpp` mischt bis zu 8 Klänge (je ein `waveOut`). **Vereinfacht:** das Original dämpft nach der Entfernung im Raum, die Engine spielt voll bis 3000 Einheiten von der Kamera und darüber gar nicht. Aufrufstellen in der Reihenfolge der Liste: `0x444e85`, `0x47f84c`, `0x47d1ac`, `0x4474df`, `0x494182`, `0x4469db`, `0x491ed1`, `0x49304b`, `0x4a2e98`, `0x49ffb2`. Die Tests prüfen Dateien, Parser und die Liste der Klänge; angehört ist es **nicht**, die Testläufe sind stumm.
+**Ton (aus der Exe).** Die Köpfe spielen beim Schuss (`0x51b860`): Chain Gun `wa-chain`, Rakete `wa-rockt`, Heatguided `wa-heat`, Minenleger `wa-mine2`, Oiler `wa-oiler`, Magnet `magnetic`, Laser `wb-laser`, Puls `wb-pulse`, Eraser `wb-erasr`, Buzzer `buzzer`. Wie laut und von welcher Seite, steht unten im Abschnitt „Ton“. Aufrufstellen in der Reihenfolge der Liste: `0x444e85`, `0x47f84c`, `0x47d1ac`, `0x4474df`, `0x494182`, `0x4469db`, `0x491ed1`, `0x49304b`, `0x4a2e98`, `0x49ffb2`. Angehört ist es **nicht**, die Testläufe sind stumm.
 
 Ein zerstörter Robo gibt 10 Feuerbälle (`explosion_no`) im Umkreis von 200, bis 30 Takte verzögert, und zerfällt in die Objekte der Netze seiner Beine und Waffe, die fliegen, fallen und liegen bleiben (48 Takte).
 
@@ -1045,7 +1045,7 @@ Geschoben wird nur auf eine freie Zelle ohne anderen Robo im Umkreis `robot_radi
 - Die Richtung dreht sich je Takt um `small_magnet_rot_speed` (30 von 256), der Wert wird danach mit `small_magnet_rot_decel` (250/256) kleiner: 30, 29, 28 bis 0.
 - Der Flug endet, wenn das Tempo 0 ist (nach 130 Takten, 851,5 weit) und er gelandet ist oder fünfmal aufgesetzt hat, oder beim Aufprall (mit Explosion, `0x45fe30`).
 - Sein Gehen bricht je Takt ab (`0x44fbb0`). Säure und Wasser rechnen mit der Standhöhe, wirken also auch während des Flugs.
-- **Nicht nachgebaut:** der Ton `0x68` beim Aufprall. **Angenommen:** der erste Schritt fällt in den Takt des Treffers (im Orakel einen Takt später).
+- Beim Aufprall auf etwas auf der Karte klingt `colision` (Ton `0x68`, `0x497221`) am Ort des nächsten Schritts. **Angenommen:** der erste Schritt fällt in den Takt des Treffers (im Orakel einen Takt später).
 
 **Buzzer** (`Head11`, Vtable `0x52cb40`, `0x49fca0`, `0x49fe70`). Nach `buzzer_const_frame` (7) Takten entlädt er sich `buzzer_shoot_timeout` + 1 (21) Takte lang und lädt erst danach wieder.
 
@@ -1187,7 +1187,7 @@ Umgesetzt in `engine/game/taran.cpp`, `ai.cpp`, `combat.cpp`, `world.cpp`, `haza
 - **Ventilatoren.** Die Standbilder `19still` schreiben beim Laden der Karte eine Windkarte (`0x45e2e0`, `0xcf1ae0`), ob sie laufen oder nicht: je nach Drehung die zwei Reihen davor und dahinter. In Mission 5 (alle vier um eine Vierteldrehung) sind das in den Spalten x und x+1 die Reihen y-2, y-1 (nach Norden) und y+3, y+4 (nach Süden). Ein Tropfen über so einer Zelle bekommt je Takt `rain_env_infl` (2) mal (0, ∓1, 0,4 aufwärts) dazu. `18still` würde nach oben blasen, Mission 5 hat keins.
 - Unter Höhe 0 schlägt er auf: innerhalb der Karte entsteht ein Ring auf der Höhe `-rain_splash_level` (15), auf Wasser 60 tiefer, und der Tropfen beginnt oben neu.
 - Ein Tropfen ist ein Keil vom Ort vor einem Takt (schwarz) zu zwei Ecken am heutigen (`rain_color`), dort `rain_scale` Bildpunkte zu jeder Seite; Textur `effect/ice.3df`. Ein Aufschlag ist ein Trapez mit halber Seite `rain_splash_scale` (auf Wasser `rain_water_splash_scale`) / Tiefe, die hintere Kante um `rain_splash_perspective` mal Neigung kürzer, Farbe `rain_drop_color`, die vier Bilder von `effect/rain.3df` je zwei Takte. Gemischt wird wie beim Schnee, die Engine addiert.
-- **Geräusch:** `rain1.wav` (Ton `0x6a`) läuft in Schleife. `rain_volume` (-300) setzt die Engine nicht um, sie spielt ihn voll.
+- **Geräusch:** `rain1.wav` (Ton `0x6a`) läuft in Schleife. `rain_volume` ist -300, also 3 dB leiser.
 - **Gewitter** (`disable_storm` = 0): das erste nach 500 Takten, dann alle `storm_recharge` (800) mal 0,5 bis 1. Zum Beginn `thunder1.wav` oder `thunder2.wav`; `storm_timeout` (8) Takte lang blitzt es je Takt mit 1 zu `storm_freq` (2). Ein Blitz hat eine Helligkeit k von 0 bis 29: die Lichtkarte des Bodens bekommt (k/2, k/2, 128) dazu (`0x4ab660`, Blau aus `storm_flash_color`), und eine Lampe bei `storm_light_x/y/z` mit Reichweite `storm_light_range` (quadriert) leuchtet (k, k, 255). Dass der Puffer von `0x4ab660` die Lichtkarte des Bodens ist, ist **angenommen**; das Video zeigt das blaue Flackern auf Boden und Wasser.
 - Verglichen mit einer Videoaufnahme von Mission 5 in der DirectX-Fassung: Länge und Richtung der Striche und das Blitzen passen, die schwachen Ringe gehen in der Kompression unter.
 
@@ -1209,7 +1209,7 @@ Umgesetzt in `engine/game/combat.cpp`, `ai.cpp`, `hazards.cpp`, `world.cpp`, `ef
 
 **Bild des Infectors** (ROB-6175; aus der Exe und am Orakel gemessen, `scenarios/infector.txt`). Jedes Geschoss sind drei Kugeln (eine mit Waffenbonus) auf einem Kreis mit Radius 30 quer zum Weg, 25 über seinem Ort, je 85 (von 256) auseinander; sie drehen sich um 14 je Takt, die beiden Geschosse eines Schusses gegenläufig. Jede Kugel ist das Netz `effect/bullet` (Licht `infector_color` 128), davor 10 voraus (`infector_glow_displacement`) der Schein `glow` (Größe 30, Alpha 128) und dahinter eine Spur von 8 Orten wie die der Raketen: `smokea`, Größe 30 (`fire_trail3_size`), Alpha 128, je Takt steigt jeder Ort um 0 bis 3, der neueste fehlt, das Bild am Ort i ist 1 + 2i. Das Geschoss leuchtet orange (255, 180, 0; Reichweite 1200, voll bis 100) auf Robos. Am Orakel: je zwei Geschosse sechs Scheine (Farbe `80ffc896`) und 42 Spur-Sprites (Farbe `80808080`), Kante 41 Bildpunkte bei Tiefe 1469.
 
-**Ton:** `wav/whirlsta` beim Start, `wav/whirlwin` dazu (im Original als Schleife, in der Engine einmal), `wav/infector` beim Schuss, `wav/infect1` beim Treffer. Die Schleife `infect2` am Kranken fehlt.
+**Ton:** `wav/whirlsta` beim Start, `wav/whirlwin` als Schleife am Wirbel, solange er fliegt, `wav/infector` beim Schuss, `wav/infect1` beim Treffer, `wav/infect2` als Schleife am Kranken.
 
 **Tarnung** verkauft der Professor ab dieser Mission, wenn genau ein Maximum-Booster vorhanden ist. Ein getarnter Robo wird weder gesehen noch beschossen, bis er selbst schießt (`0x4453f0`, `0x4448e0`). Ein eigenes Bild dafür hat das Original nach bisherigem Lesen nicht.
 
@@ -1250,6 +1250,73 @@ Umgesetzt in `engine/game/game.cpp`, `films.cpp`, `credits.cpp` und `menu.cpp`, 
 - Ist Mission 16 gewonnen, folgen hinter den Türen `outro.avi` (`0x4e4460`) und dann der Abspann (`0x411230`), danach das Versteck mit eigenen Gesprächen (`pres_ending`, `advisor_ending`, `robo_ending`, `0x4d0600`). Für Seite b gibt es `pres_ending2`.
 - Ist sie verloren, läuft `outro2.avi` (`0x4e47e0`, `0x4d39a0`), dann beginnt die Mission neu.
 - **Abspann** (`0x5193f0`): die Zeilen aus `credits.dat` als 3D-Buchstaben (Modelle unter `credits/`, `0x5189e0`, `0x519130`) auf schwarzer Karte `credits`, dazu dreizehn Robos, die nach festem Drehbuch in Gruppen zwischen vier Ecken laufen und in die Mitte schießen (`0x518560`, `0x5178a0`). Eine Seite bleibt, bis kein Schuss mehr fliegt, mindestens anderthalb Sekunden. **Vereinfachung**: das Original wartet, bis kein Licht mehr brennt. Enter, Esc und Leertaste beenden ihn, P hält an. Mit dem Orakel verglichen (`g_level` auf 16 gesetzt, dann die Missionsfrage bejaht).
+
+## Ton
+
+Alles aus `rr_soft.exe` gelesen (ROB-6656), angehört ist nichts, die Testläufe sind stumm. Belege: `tests/test_sound.cpp`.
+
+### Musik
+
+Die Titel sind Spuren der CD, das Original spielt sie über MCI (`0x4e8488`). `0x4e8740` (Modus, Missionsnummer ab 0) wechselt sie und tut nichts, wenn der Modus schon läuft. Meldet MCI das Ende (`0x404b80`), entscheidet `0x4e8690`, wie es weitergeht. Die Nummern stehen in `adjust.ini`: `menu_track_no` 2, `first_game_track` 3, `last_game_track` 9.
+
+| Bildschirm | Spur | Stelle |
+|---|---|---|
+| Logos, Intro und alle anderen Filme | keine, der Film stoppt die Musik | `0x4ebfb0` (Aufruf `0x4ec099`) |
+| erster Start: Präsident und Wahl der Seite | keine | erst das Versteck setzt den Modus |
+| Hauptmenü, Versteck, Professor, Briefing, Auswertung | 2, in Schleife | `0x4d13b0` |
+| Mission | 3 + (Mission - 1) mod 7, danach die nächste, nach 9 wieder 3 | `0x4045cd` |
+| Abspann | 8, in Schleife | `0x5193f0` (Aufruf `0x519447`) |
+
+| Mission | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| erste Spur | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 3 | 4 |
+
+- Eine verlorene Mission, die neu beginnt, behält die laufende Musik: der Modus ist noch derselbe.
+- Ein Netzspiel beginnt mit Spur 3 (`0x411667`). Die Karten ohne Regeln im Teleporter nehmen dieselbe.
+- Die Engine liest `MUSIC/Track02.ogg` bis `Track09.ogg` im Spielordner oder in `DATA`, wohin sie das Setup von GOG legt. Fehlen sie, bleibt es still, mit einer Zeile im Log. Von der CD selbst spielt sie nicht.
+- **Lautstärke:** `MusicVolume` in `rrumble.ini` (Vorgabe 30) ist der Anteil am Regler der CD im Mixer, gleichmäßig von 0 bis 100. In der Engine `music_volume` in `roborumble.ini`.
+
+### Stimmen
+
+**Es gibt keine.** `WAV.PAK` hat 89 Klänge, alle in `wav/`, keiner ist Sprache. Keine Zeile der elf `.dlg` nennt einen Klang, und `0x51c6f0` lädt nur die Effekte. Die Figuren sprechen allein im Text.
+
+### Klänge ohne Ort
+
+`0x51b3b0` (Nummer, Lautstärke, Panorama, Schleife). Lautstärken sind Hundertstel Dezibel, wie DirectSound sie nimmt. Dazu kommen `sound_fx_volume` (-100) und der Regler der Effekte. Klingt derselbe noch, beginnt er von vorn. So klingen Menü, Bauschirm, Befehle, Meldungen und Wetter. Leiser sind `teksty` am Fortschritt des Baus (`scanner_volume`, -500) und der Regen (`rain_volume`, -300).
+
+Der Regler (`SoundFXVolume`, Vorgabe 95, `0x51d6d0`) nimmt 2^((1300 - 13 · Wert) / 100) weg, der Exponent ganzzahlig: 95 kostet 0,01 dB, 30 kostet 5,12 dB, 0 kostet 81,92 dB. In der Engine `sound_volume` in `roborumble.ini`.
+
+### Klänge mit Ort
+
+`0x51b860` startet sie, `0x51b1cc` rechnet Lautstärke und Panorama, in jedem Bild neu (`0x51bd40`).
+
+- **Lautstärke:** min(0, 200 - d² · 0,00015 · 1,2) mit d als Abstand zum Kamerapunkt in seiner Höhe. In der Entfernung 1000 also voll, bei 2000 fehlen 5,2 dB, bei 4000 26,8 dB. Unter -4000 schweigt ein Klang, über -3000 kommt er wieder (`sound_attenuation`, `sound_stop_volume`, `sound_start_volume`).
+- **Panorama:** `sound_pan_level` (-5000) mal dem Anteil, um den der Ort vom Auge aus rechts liegt. Bei DirectSound macht ein negativer Wert links lauter: **das Original vertauscht die Seiten.** Was rechts im Bild liegt, kommt von links. `reverse_stereo` in `adjust.ini` dreht das um, in der Engine die gleichnamige Einstellung; Vorgabe ist das Original.
+- `0x51ba60` bindet einen Klang an etwas, das sich bewegt: Raketen, Kugeln des Infectors, Seelen.
+- Solange die Einstellungen offen sind, schweigen sie.
+
+| Klang | Wann und wo | Stelle |
+|---|---|---|
+| der des Kopfs | beim Schuss am Robo | oben |
+| `expl_big` | ein Robo wird zerstört | `0x43c42b`, `0x440083` |
+| `expl_bas` | eine Basis verliert eine Stufe, beim Fall zweimal | `0x41e4b7`, `0x41e893`, `0x41e8f1` |
+| `bounce` | ein Trümmerteil setzt mit Tempo 1 oder mehr auf | `0x48cda4` |
+| `ricoch1`, `ricoch2` | am Opfer der Chain Gun, 35 Takte nach dem Treffer, je Takt 1 zu 20 | `0x43a60d` |
+| `luski` | danach einmal | `0x43a513` |
+| `liquid` | ein Robo am Boden kommt aus dem Trockenen in Wasser oder Säure | `0x43a965` |
+| `colision` | Magnetkopf trifft einen Robo (am Schützen), Geworfener prallt auf | `0x446b5f`, `0x497221` |
+| `forcest` | ein Kraftfeld entsteht, an beiden Robos | mit jeder neuen Verbindung |
+| `nuke` | auch bei jeder Bombe der verstärkten Nuke | `0x49d2b4` |
+| `scanner` | ein Robo wird fertig: der eigene ohne Ort, andere an ihrer Basis | `0x4789d9` |
+| `money` | die Seele beginnt zu wachsen, geht mit ihr mit | `0x4f480f` |
+| `gate`, `but-on`, `but-stop` | Tor setzt sich in Gang, Schalter gedrückt, losgelassen (der des Ventilators nur losgelassen) | `0x4a94a8`, `0x4eabbd`, `0x4eab60`, `0x4eb45c` |
+| `air-in`, `air-out`, `steam` | Pumpen (`11ani`, `11still`) und Dampf (`AIR-SMOK`) im Takt aus `obstcls.ini` | `0x4a8201`, `0x45d900` |
+
+- **Treffer und kleine Explosionen sind stumm:** ihr Klang `0x34` wird nie geladen, ebenso die der Beine.
+- **Hindernisse:** ein Klang beginnt, sobald (Bild + `soundStartFrame`) durch `soundFrameCnt` teilbar ist, mit `soundAttenuation` als Lautstärke. Die Ventilatoren (`18ani`, `19ani`) haben keine `soundFrameCnt` und bleiben stumm. Gleiche Hindernisse, die alle bis 2000 auseinanderliegen (`static_sound_identity_dist`), klingen einmal in ihrer Mitte (`0x4a6570`).
+- **Angenommen:** ein Takt je Bild auch für den ruhenden Teil der Pumpe; das Original zählt dort jedes zweite gezeichnete Bild.
+- **Nicht nachgebaut:** `throwmin` der fliegenden Mine, die es in der Engine nicht gibt.
+- Filme behalten ihre eigene Lautstärke. **Angenommen**, das Original spielt sie über Video für Windows.
 
 ## Scheinwerfer (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen, ROB-5531)
 
