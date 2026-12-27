@@ -17,7 +17,7 @@ Ausgaben, auch auf GitHub ohne Spieldaten.
 Aufzeichnen ist ein eigener Schritt mit Spieldaten: --record liest .local/bin/test-results.json (schreibt das
 Testprogramm bei einem Lauf ohne Filter neben sich, re-sacredgold tests/main.cpp) und übernimmt es nur, wenn kein
 Fall übersprungen wurde (ein Lauf ohne Spieldaten zählt nicht). A run older than the last line of verlauf.csv
-is not taken either.
+is not taken either. A case that the program lacks on this system, but the source has, keeps its last result.
   {"failures": 0, "cases": {"name": true, ...}, "skipped": [...], "progress": {"schluessel": [erledigt, gesamt]}}
 
 Aufruf:
@@ -210,6 +210,11 @@ def render(features, results: dict, rows: list[dict]) -> dict[Path, str]:
     return {SVG: svg(rows), MD: "\n".join(md) + "\n", README: place_status(read_text(README), block)}
 
 
+def cases_in_source() -> set[str]:
+    macro = re.compile(rf"\b(?:{'|'.join(TEST_MACROS)})\((\w+)\)")
+    return {name for path in (REPO / "tests").glob("*.cpp") for name in macro.findall(read_text(path))}
+
+
 def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
     if not TEST_RESULTS.exists():
         print(f"keine test-results.json: erst {TEST_EXE} ohne Filter mit Spieldaten laufen lassen (oder --run)")
@@ -227,7 +232,10 @@ def record(features, rows: list[dict]) -> tuple[dict, list[dict]] | None:
         return None
     if raw.get("failures", 1):
         print(f"letzter Lauf mit {raw.get('failures')} Fehlern, Stand wird trotzdem übernommen")
-    results = {"cases": sorted(k for k, v in raw.get("cases", {}).items() if v is True),
+    ran = raw.get("cases", {})
+    # A case that exists only on another system (Windows: the one with Direct3D 9) keeps its last recorded result.
+    elsewhere = (set(load_results().get("cases", [])) - set(ran)) & cases_in_source()
+    results = {"cases": sorted({k for k, v in ran.items() if v is True} | elsewhere),
                "progress": {k: raw["progress"][k] for k in sorted(raw.get("progress", {}))}}
     m = measure(features, results)
     d, tot = count(m)
