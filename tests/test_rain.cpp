@@ -27,11 +27,13 @@ RE_TEST_DATA(red_star_5_has_rain_and_storms_and_red_star_4_none) {
     }
     rr::Mission dry(paks, 0, 4, *soft);
     dry.frame({});
-    check(!dry.rain() && !dry.ambience(), "none in mission 4");
+    check(!dry.rain() && dry.going_sounds().empty(), "none in mission 4");
     std::vector<rr::Image> pictures, flashes;
     for (rr::Renderer* renderer : {soft.get(), d3d9.get()}) {
         rr::Mission mission(paks, 0, 5, *renderer);
-        check(mission.ambience() && std::string(mission.ambience()) == "wav/rain1.wav", "the rain sounds");
+        const std::vector<rr::Cue> rain = mission.going_sounds();
+        check(rain.size() == 1 && rain[0].name == "wav/rain1.wav" && rain[0].volume == -300 && !rain[0].at,
+              "the rain sounds, from everywhere");
         const auto picture = [&](std::vector<rr::Image>& into) {
             rr::Image image;
             check(renderer->begin_frame(1280, 960, 0xFF000000u), "a frame");
@@ -42,8 +44,8 @@ RE_TEST_DATA(red_star_5_has_rain_and_storms_and_red_star_4_none) {
         int first_thunder = -1, storms = 0, lit = 0;
         for (int i = 0; i < 2000; ++i) {  // frames
             mission.frame({});
-            for (const std::string& sound : mission.take_sounds())
-                if (sound == "wav/thunder1.wav" || sound == "wav/thunder2.wav") {
+            for (const rr::Cue& sound : mission.take_sounds())
+                if (sound.name == "wav/thunder1.wav" || sound.name == "wav/thunder2.wav") {
                     ++storms;
                     if (first_thunder < 0) first_thunder = i;
                 }

@@ -95,10 +95,6 @@ constexpr int kNukeBursts = 150, kNukeBurstRange = 1000, kNukeBurstDelay = 40;
 constexpr float kNukeBurstLift = 100;      // over the seat of the bearer, or over level 0 for a bomb (0x49c3c0)
 constexpr float kBurstHalf = 60 * kReach;  // a fire ball of size 60 (0x4620b4)
 constexpr float kHitSpread = 100;          // how far beside the robot hit its burst may be (0x489fa0)
-// What a head sounds like when it fires, by its number (the calls of 0x51b860 in the code of the heads).
-constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
-                                       nullptr,    "nuke",     "wb-laser", "wb-pulse", "wb-erasr", "buzzer",
-                                       "nitrogen", "disturb",  "whirlsta", "infector"};
 // The ill robot (0x43e7c0; adjust.ini): infected_no sparks of infected_size within infected_radius, infected_level.
 constexpr int kIllSparks = 20;
 constexpr float kIllSize = 20, kIllRadius = 40, kIllHeight = 30;
@@ -278,11 +274,11 @@ void Mission::advance_effects() {
     age(clouds_, kCloudTicks);
     if (snow_) {
         snow_->tick(camera_);
-        if (snow_->gusted()) sounds_.push_back("wav/wind.wav");
+        if (snow_->gusted()) sound("wind");
     }
     if (rain_) {
         rain_->tick(camera_, world.grid());
-        if (rain_->thunder()) sounds_.push_back("wav/thunder" + std::to_string(rain_->thunder()) + ".wav");
+        if (rain_->thunder()) sound(rain_->thunder() == 1 ? "thunder1" : "thunder2");
     }
     age(dusts_, static_cast<int>(dust_.size()));
     age(shards_, kShardTicks);
@@ -303,21 +299,15 @@ void Mission::advance_effects() {
         }
         if (s.z >= ground) continue;
         s.z = ground;
+        if (std::fabs(s.dz) >= 1) sound_at("bounce", {s.x, s.y, s.z});  // 0x48cda4
         s.dz *= -0.4f;
         s.dx *= 0.6f, s.dy *= 0.6f, s.spin *= 0.6f;
         s.glow >>= 1;
     }
 
     const std::vector<Robot>& robots = world.robots();
-    for (const Robot& r : robots) {
-        if (r.shot_at != world.ticks() || std::hypot(r.x - camera_.x, r.y - camera_.y) > kEarshot) continue;
-        if (r.weapon >= static_cast<int>(std::size(kShotSounds)) || !kShotSounds[r.weapon]) continue;
-        const std::string name = std::string("wav/") + kShotSounds[r.weapon] + ".wav";
-        if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(name);
-        // ponytail: once; the original loops it as long as the whirlwind flies.
-        if (r.weapon == kHolo) sounds_.push_back("wav/whirlwin.wav");
-        if (r.weapon == kNukeHead) shake_ = std::max(shake_, kNukeShake);
-    }
+    for (const Robot& r : robots)
+        if (r.shot_at == world.ticks() && r.weapon == kNukeHead) shake_ = std::max(shake_, kNukeShake);
     for (const Robot& r : robots) {
         if (r.dead || r.dust_at != world.ticks()) continue;
         if (r.legs == kCubeLegs) {
@@ -449,14 +439,14 @@ void Mission::advance_effects() {
         const MainBase& b = world.base(i);
         if (b.stages >= shown_stages_[i]) continue;
         shown_stages_[i] = b.stages;
-        sounds_.push_back("wav/expl_bas.wav");
+        const float x = b.at.x * 200.0f + 100, y = b.at.y * 200.0f + 100;  // 200 to a cell
+        sound_at("expl_bas", {x, y, stand(x, y)});
         if (i == kHuman) say(lang_text(lang_, b.standing ? 16 : 17));
         if (b.standing) {
             shake_ = kShakePictures;
             continue;
         }
-        sounds_.push_back("wav/expl_bas.wav");
-        const float x = b.at.x * 200.0f + 100, y = b.at.y * 200.0f + 100;       // 200 to a cell
+        sound_at("expl_bas", {x, y, stand(x, y)});
         const float up = stand(x, y) - kRobotOver + kBurstHeight + kBurstLift;  // 0x48c2c0
         for (int n = 0; n < kBursts; ++n)
             bursts_.push_back({x + random(kRuinSpread), y + random(kRuinSpread), up,
@@ -466,15 +456,14 @@ void Mission::advance_effects() {
     for (const Blast& blast : world.blasts()) {
         if (blast.sound) {
             if (blast.cloud) clouds_.push_back({blast.x, blast.y, kCloudUp - blast.z, 0});
-            if (std::hypot(blast.x - camera_.x, blast.y - camera_.y) > kEarshot) continue;
-            const std::string name = std::string("wav/") + blast.sound + ".wav";
-            if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(name);
+            sound_at(blast.sound, {blast.x, blast.y, (blast.cloud ? -blast.z : stand(blast.x, blast.y)) + blast.up});
             continue;
         }
         if (blast.nuke) {
             // Its own noise: seed_ stays as it was, so that nothing else in the picture moves.
             // A bomb has no bearer to measure from: it goes off on level 0.
             const float from = blast.robot == Blast::kNobody ? 0 : pose(robots[blast.robot]).second;
+            if (blast.robot == Blast::kNobody) sound_at("nuke", {blast.x, blast.y, 0});  // 0x49d2b4
             const float z = from + kNukeBurstLift + kBurstLift;
             uint32_t n = static_cast<uint32_t>(world.ticks() * 977 + static_cast<int>(blast.x));
             for (int i = 0; i < kNukeBursts; ++i) {
@@ -528,9 +517,7 @@ void Mission::advance_effects() {
             continue;
         }
         const Robot& robot = robots[blast.robot];
-        // ponytail: the original loops infect2 at an ill robot besides.
-        if (blast.ill && std::hypot(robot.x - camera_.x, robot.y - camera_.y) <= kEarshot)
-            sounds_.push_back("wav/infect1.wav");
+        if (blast.ill) sound_at("infect1", place_in_world(robot));
         if (blast.thrown) {  // where the robot is, 0x497080
             bursts_.push_back({blast.x, blast.y, stand(robot) + kBurstLift, 0});
             continue;
@@ -548,7 +535,8 @@ void Mission::advance_effects() {
             bursts_.push_back({blast.x, blast.y, level(blast.weapon) + kBurstLift, 0});  // on an obstacle (0x489f50)
             continue;
         }
-        for (int i = 0; i < kBursts; ++i)  // 0x48c4e4
+        sound_at("expl_big", place_in_world(robot));  // 0x43c42b
+        for (int i = 0; i < kBursts; ++i)             // 0x48c4e4
             bursts_.push_back({blast.x + random(kBurstSpread), blast.y + random(kBurstSpread),
                                stand(robot) + kBurstHeight + kBurstLift,
                                -static_cast<int>(noise(++seed_) % kBurstDelay)});
@@ -602,6 +590,14 @@ void Mission::advance_effects() {
         // A folded cube has no weapon to lose.
         if (armed) shatter(weapons_.at(robot.weapon).model, 0, height, turn + robot.turret * kTurn, 0);
     }
+}
+
+Place Mission::soul_at(const Soul& soul) const {
+    if (!world_) return {};
+    const Robot& r = world_->robots()[soul.robot];
+    const int on_the_way = std::max(0, soul.age - kSoulDelay - kSoulGrow);
+    const float t = on_the_way / static_cast<float>(std::max(1, soul.ticks - kSoulDelay - kSoulGrow));
+    return {r.x + (soul.to_x - r.x) * t, r.y + (soul.to_y - r.y) * t, kSoulHeight};
 }
 
 float Mission::seat_at(const std::vector<Robot>& robots, const Shot& shot, float x, float y) const {
@@ -1347,9 +1343,8 @@ void Mission::draw_effects(const View& view) {
         const int grown = soul.age - kSoulDelay, under_way = grown - kSoulGrow;
         if (grown < 0) continue;
         const float scale = under_way < 0 ? 1 + kSoulStep * grown : std::max(1.0f, kSoulMax - kSoulStep * under_way);
-        const float t = std::max(0, under_way) / static_cast<float>(std::max(1, soul.ticks - kSoulDelay - kSoulGrow));
         const Robot& r = robots[soul.robot];
-        const float x = r.x + (soul.to_x - r.x) * t, y = r.y + (soul.to_y - r.y) * t;
+        const Place at = soul_at(soul);
         const uint32_t light = grey(40 + static_cast<int>(10 * std::sin(frames_ * 16 * kTurn)));
         const float turn = (r.heading + 128) * kTurn;
         const auto [frame, height] = pose(r);
@@ -1361,9 +1356,9 @@ void Mission::draw_effects(const View& view) {
                 batch.points = skins[m];
                 for (Scene::Point& p : batch.points) {
                     const float px = p.x * wide, py = p.y * wide;
-                    p.x = x + px * c - py * s;
-                    p.y = y + px * s + py * c;
-                    p.z = kSoulHeight + z + p.z * tall;
+                    p.x = at.x + px * c - py * s;
+                    p.y = at.y + px * s + py * c;
+                    p.z = at.z + z + p.z * tall;
                     p.light = light;
                 }
                 batch.adding = true;

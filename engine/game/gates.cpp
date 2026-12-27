@@ -75,6 +75,8 @@ void World::move_gates() {
         });
         if (held != plate.held) plate.cap = held ? 0x40 : 0x80;
         if (held && !plate.held) plate.glows.push_back(0);
+        if (held != plate.held)  // 0x4eab60, 0x4eabbd
+            hear(plate.at.x * 200.0f + 100, plate.at.y * 200.0f + 100, held ? "but-on" : "but-stop", 100);
         plate.held = held;
         for (int& phase : plate.glows) phase = std::min(phase + glow_speed_, plate.cap);
         plate.glows.erase(std::remove(plate.glows.begin(), plate.glows.end(), 0x80), plate.glows.end());
@@ -120,6 +122,7 @@ void World::move_gates() {
                 gate.state = gate.state == Gate::kClosing ? Gate::kShut : Gate::kOpen;
         } else if (gate.state != goal) {
             gate.state = gate.state == Gate::kShut ? Gate::kOpening : Gate::kClosing;
+            hear(gate.at.x * 200.0f + 100, gate.at.y * 200.0f + 100, "gate", 100);  // 0x4a94a8
         }
     }
 }

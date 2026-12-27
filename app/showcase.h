@@ -2,13 +2,13 @@
 // unseen and without a sound device, the current step at the top right. ffmpeg comes from PATH.
 #pragma once
 #include <cstdint>
-#include <map>
 #include <string>
 #include <vector>
 
 #include "assets/font.h"
 #include "assets/pak.h"
 #include "game/game.h"
+#include "game/soundscape.h"
 #include "gfx/image.h"
 #include "gfx/renderer.h"
 #include "pilot/pilot.h"
@@ -19,6 +19,7 @@ namespace rr {
 
 struct Showcase {
     std::wstring video;    // the .mp4 to write
+    std::wstring paks;     // the folder of the archives, the music lies beside it
     double speed = 1;      // 1 or more: how much faster the video runs than the game
     bool music = true;     // false: no background music; the films, whose sound has music in it, then run silently
     bool d3d9 = true;      // draw with Direct3D 9 into a window nobody sees; else, or without a device, in software
@@ -44,18 +45,16 @@ private:
     void step(const std::string& text);
     void picture();
     void note(const std::string& text) const;
-    const std::vector<uint8_t>* sample(const std::string& name);
 
-    const PakSet& paks_;
     Renderer& renderer_;
     Showcase showcase_;
     Font font_;
     Mixer mixer_;
+    Soundscape soundscape_;
     re::VideoRecorder recorder_;
     re::VideoPacer pacer_;
     Image image_, caption_;
-    std::map<std::string, std::vector<uint8_t>> samples_;
-    std::vector<std::string> sounds_;  // asked for since the last picture
+    std::vector<Cue> sounds_;  // asked for since the last picture
     std::vector<int16_t> sound_;
     bool failed_ = false;
     bool unseen_ = false;  // the pilot rehearses

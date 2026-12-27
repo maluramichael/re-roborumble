@@ -18,13 +18,17 @@ add_library(rr_engine STATIC
   game/gates.cpp
   game/grid.cpp
   game/hazards.cpp
+  game/hearing.cpp
   game/internal_menu.cpp
   game/light.cpp
   game/menu.cpp
   game/bandit.cpp
   game/minimap.cpp
   game/snow.cpp
+  game/soundscape.cpp
+  game/speakers.cpp
   game/mission.cpp
+  game/mission_sounds.cpp
   game/path.cpp
   game/preview.cpp
   game/rain.cpp
@@ -36,6 +40,7 @@ add_library(rr_engine STATIC
   gfx/png.cpp
   gfx/soft_renderer.cpp
   platform/mixer.cpp
+  platform/music.cpp
   platform/sound.cpp)
 if(WIN32)
   target_sources(rr_engine PRIVATE gfx/d3d9_renderer.cpp platform/files_win32.cpp platform/sound_win32.cpp
@@ -47,4 +52,4 @@ else()
   target_link_libraries(rr_engine PUBLIC anvil::sdl)
 endif()
 target_include_directories(rr_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(rr_engine PUBLIC anvil::core)
+target_link_libraries(rr_engine PUBLIC anvil::core PRIVATE stb_vorbis)

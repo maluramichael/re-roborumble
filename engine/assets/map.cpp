@@ -182,17 +182,28 @@ std::map<std::string, ObstacleClass> load_obstacle_classes(const PakSet& paks) {
                                 f.size() == 5 ? f[4] : std::string()};
     }
     ObstacleClass* section = nullptr;
+    ObstacleSound* sound = nullptr;
     for (const std::string& line : text_lines(paks.read("obstcls.ini"))) {
         if (line.size() > 2 && line.front() == '[' && line.back() == ']') {
-            const auto found = classes.find(lower(line.substr(1, line.size() - 2)));
+            const std::string name = lower(line.substr(1, line.size() - 2));
+            const auto found = classes.find(name);
             section = found == classes.end() ? nullptr : &found->second;
-        } else if (section) {
+            sound = section ? &section->sound : nullptr;
+            // The part of an animated class that rests has a section of its own, only for its sound.
+            for (auto& [kind, c] : classes)
+                if (!section && lower(c.still) == name) sound = &c.still_sound;
+        } else if (sound) {
             const std::vector<std::string> f = split(line, '=');
             if (f.size() != 2) continue;
             const std::string where = "obstcls.ini: " + line;
             const float value = real_number(f[1], where);
             // Some lines end in blanks, so no whole line is compared.
             const std::string key = lower(f[0]);
+            if (key == "sound") sound->number = whole_part(value, where);
+            if (key == "soundstartframe") sound->start = whole_part(value, where);
+            if (key == "soundframecnt") sound->every = whole_part(value, where);
+            if (key == "soundattenuation") sound->volume = whole_part(value, where);
+            if (!section) continue;
             if (key == "lightmult") section->light_mult = value;
             if (key == "angle") section->angle = whole_part(value, where);
             if (key == "level") section->level = value;

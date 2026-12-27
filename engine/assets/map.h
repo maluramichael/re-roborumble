@@ -72,6 +72,13 @@ struct Map {
     std::vector<uint8_t> diagonals;  // .flp: a set bit splits the cell from its top right to its bottom left
 };
 
+// sound, soundStartFrame, soundFrameCnt and soundAttenuation of obstcls.ini.
+struct ObstacleSound {
+    int number = -1;           // as the original counts its sounds, -1 none
+    int start = 0, every = 0;  // in ticks, 0: never
+    int volume = 0;
+};
+
 struct ObstacleClass {
     std::string model;     // elements/<model>.msh
     int width, depth;      // in cells
@@ -85,7 +92,8 @@ struct ObstacleClass {
     float level = 0, scale = 1, center_x = 0, center_y = 0, light_level = -100;
     std::array<std::array<float, 2>, 4> place{};
     bool ambient = false, switched = false;
-    int open_frame = 0, shut_frame = 0;  // of a gate: frame2 and frame1 of its .msa
+    int open_frame = 0, shut_frame = 0;    // of a gate: frame2 and frame1 of its .msa
+    ObstacleSound sound{}, still_sound{};  // the second from the section of `still`
 };
 
 // A main base of maps/<name>/<name>.lgd: four of them, state 0 is none, state 3 has its vortex.

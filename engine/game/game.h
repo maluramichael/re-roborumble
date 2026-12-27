@@ -46,9 +46,20 @@ public:
     bool quit() const { return menu_.quit(); }
     // A mission without rules yet has no pointer of its own and shows the system's.
     bool system_pointer() const { return mission_ && !mission_->world() && !internal_open(); }
-    std::vector<std::string> take_sounds();
-    // What goes on beside them (the rain); null for none.
-    const char* ambience() const;
+    std::vector<Cue> take_sounds();
+    // What goes on beside them for as long as it is asked for (the rain).
+    std::vector<Cue> going_sounds() const;
+    // The mission on screen or that of the credits, whose places are heard from its camera; null without.
+    const Mission* heard() const { return credits_ ? &credits_->mission() : mission_.get(); }
+    // The settings are open.
+    bool paused() const { return internal_open(); }
+    // The track of the CD for what is on screen, 0 for silence. One that does not repeat is followed by next_track().
+    struct Music {
+        int track = 0;
+        bool repeats = false;
+    };
+    Music music() const;
+    void next_track();
     std::vector<std::string> take_unbuilt() { return menu_.take_unbuilt(); }
     // The sound of the films as a WAV file, when it changes; empty for silence.
     std::optional<std::vector<uint8_t>> take_film_sound() { return std::exchange(film_sound_, std::nullopt); }
@@ -57,6 +68,7 @@ private:
     // What lies behind the doors once they are shut.
     enum class Behind { kRestart, kDebriefing, kOpen, kIntro };
     void start_mission(int level);
+    void start_music(int level);
     void end_mission();                      // and give up its textures
     void start_campaign_mission(int level);  // with the film that goes before it
     void teleport(const Jump& jump);
@@ -82,6 +94,7 @@ private:
     // missions.
     int since_warning_ = 0;
     int level_ = 1;  // of mission_
+    int track_ = 0;  // of the music in mission_
     std::unique_ptr<InternalMenu> internal_;
     int internal_texture_ = 0;
     std::string jumped_;
@@ -95,7 +108,7 @@ private:
     int faded_ = 0;            // frames the shut doors have darkened, before the intro
     bool closing_ = false;
     Behind behind_ = Behind::kOpen;
-    std::vector<std::string> sounds_;
+    std::vector<Cue> sounds_;
 };
 
 }  // namespace rr

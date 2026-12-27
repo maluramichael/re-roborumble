@@ -97,7 +97,7 @@ RE_TEST_DATA(internal_menu_teleports) {
     const int frames = game.mission()->frames();
     player.frames(120);
     check(game.mission()->frames() == frames, "the game stands still");
-    check(game.ambience() == nullptr, "and is silent");
+    check(game.going_sounds().empty(), "and is silent");
     rr::write_png(shots + L"/teleporter-mission.png", picture(game, *renderer));
     player.down(re::kVkEscape);
     player.down(re::kVkEscape);
@@ -151,11 +151,11 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkNext);
     if (!player.is("Game last_side ask")) return;
     picture(game, *renderer);
-    player.click(185, 168);
+    player.click(185, 132);
     if (!player.is("Teleporter level Terraflux 1 (map only)")) return;  // the choice is kept
-    player.click(320, 240);
+    player.click(320, 204);
     player.is("Teleporter kit as carried");  // everything is the last: round to the first
-    player.click(320, 240, rr::Event::Type::kRightClick);
+    player.click(320, 204, rr::Event::Type::kRightClick);
     player.is("Teleporter kit everything");
     player.press(re::kVkEscape);
 
@@ -169,6 +169,17 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkDown, 2);
     player.press(re::kVkLeft);
     check(ini["menu_key"] == "9", "F9 from now on");
+    // The volumes and the sides.
+    player.press(re::kVkDown);
+    player.is("Game music_volume 30");
+    player.press(re::kVkRight);
+    player.press(re::kVkDown);
+    player.press(re::kVkLeft);
+    player.press(re::kVkDown);
+    player.press(re::kVkRight);
+    check(ini["music_volume"] == "35" && ini["sound_volume"] == "90" && ini["reverse_stereo"] == "1",
+          "music " + ini["music_volume"] + ", sounds " + ini["sound_volume"] + ", swapped " + ini["reverse_stereo"]);
+    rr::write_png(shots + L"/settings.png", picture(game, *renderer));
     player.press(re::kVkF10);
     check(game.internal_menu()->is_open(), "F10 does nothing any more");
     player.press(re::kVkF9);

@@ -12,6 +12,7 @@ namespace rr {
 namespace {
 
 constexpr int kWidth = 1920, kHeight = 1080, kRate = 48000;
+constexpr double kLoudness = 0.5;  // room for all that sounds together
 // The 4:3 picture of the game in the middle: the engine has no wider view.
 constexpr float kScale = 2.25f;
 constexpr int kLeft = (kWidth - 1440) / 2;
@@ -21,11 +22,11 @@ constexpr int kCaptionScale = 2, kCaptionWidth = kLeft / kCaptionScale, kCaption
 }  // namespace
 
 Recording::Recording(const PakSet& paks, Renderer& renderer, const Showcase& showcase)
-    : paks_(paks),
-      renderer_(renderer),
+    : renderer_(renderer),
       showcase_(showcase),
       font_(paks.read("eusml1.pcx"), paks.read("eusml1.fnt")),
-      mixer_(kRate),
+      mixer_(kRate, kLoudness),
+      soundscape_(paks, mixer_, showcase.paks, showcase.music),
       pacer_(showcase.speed) {
     re::VideoFormat format;
     format.width = kWidth;
@@ -52,13 +53,6 @@ pilot::Watch Recording::watch() {
     return watch;
 }
 
-const std::vector<uint8_t>* Recording::sample(const std::string& name) {
-    if (!paks_.contains(name)) return nullptr;
-    std::vector<uint8_t>& data = samples_[name];
-    if (data.empty()) data = paks_.read(name);
-    return &data;
-}
-
 // The same sound starts once a picture, however many frames of the game lie in it.
 void Recording::frame(Game& game) {
     if (unseen_) {  // a try that may be lost: nothing of it goes into the video
@@ -67,14 +61,12 @@ void Recording::frame(Game& game) {
         game.take_unbuilt();
         return;
     }
-    for (std::string& name : game.take_sounds())
-        if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(std::move(name));
-    if (auto wav = game.take_film_sound()) mixer_.film(showcase_.music ? std::move(*wav) : std::vector<uint8_t>());
-    mixer_.ambient(game.ambience() ? sample(game.ambience()) : nullptr);
+    for (Cue& cue : game.take_sounds())
+        if (std::none_of(sounds_.begin(), sounds_.end(), [&](const Cue& known) { return known.name == cue.name; }))
+            sounds_.push_back(std::move(cue));
     game.take_unbuilt();
     if (!pacer_.step()) return;
-    for (const std::string& name : sounds_)
-        if (const std::vector<uint8_t>* data = sample(name)) mixer_.play(*data);
+    soundscape_.update(game, sounds_);
     sounds_.clear();
     // A screen saver or a locked screen takes the Direct3D device: the run stands still until it is back.
     for (int second = 0; !renderer_.begin_frame(kWidth, kHeight, 0); ++second) {

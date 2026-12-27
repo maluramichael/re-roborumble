@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "game/sound_settings.h"
+
 namespace rr {
 
 enum class Backend { kAuto, kD3d9, kGdi };
@@ -45,5 +47,7 @@ void set_ini_number(const std::wstring& path, const std::string& key, int value)
 Backend renderer_setting(const std::wstring& path);
 // skip_intro = 0|1 in the ini file at path, 1 if it says nothing; then that default is written into it.
 bool skip_intro_setting(const std::wstring& path);
+// music_volume and sound_volume from 0 to 100, reverse_stereo = 0|1.
+SoundSettings sound_setting(const std::wstring& path);
 
 }  // namespace rr

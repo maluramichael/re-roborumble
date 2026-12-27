@@ -68,7 +68,8 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
     // And what the menu behind F10 reads and writes.
     const std::set<std::string> of_menu = in_source("engine/game/internal_menu.cpp", "\"\", \"([a-z_]+)\"");
     keys.insert(of_menu.begin(), of_menu.end());
-    check(keys == std::set<std::string>{"cheats", "last_side", "menu_key", "renderer", "skip_intro"},
+    check(keys == std::set<std::string>{"cheats", "last_side", "menu_key", "music_volume", "renderer", "reverse_stereo",
+                                        "skip_intro", "sound_volume"},
           "the settings of the engine were read");
 
     Rig rig;
@@ -103,7 +104,10 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
     const std::wstring ini = rr::widen(rig.ini);
     check(rr::renderer_setting(ini) == rr::Backend::kD3d9 && rr::ini_number(ini, "last_side") == 1,
           "and the engine reads it");
-    Rig odd("last_side = 9\nrenderer = glide\nskip_intro = 2\n");
+    Rig odd(
+        "last_side = 9\nrenderer = glide\nskip_intro = 2\nmusic_volume = 200\nsound_volume = -5\nreverse_stereo = 3\n");
+    check(odd.value("music_volume") == "100" && odd.value("sound_volume") == "0" && odd.value("reverse_stereo") == "1",
+          "the volumes between 0 and 100");
     check(odd.value("last_side") == "0" && odd.value("renderer") == "auto" && odd.value("skip_intro") == "1",
           "shown as the engine takes it");
 }

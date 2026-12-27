@@ -83,7 +83,8 @@ constexpr int kSpeed[] = {100, 110, 110, 60, 140, 90, 70, 50, 100, 90, 80, 60, 1
 
 // Where the energy bar stands: base_status_* of adjust.ini.
 constexpr int kBarLeft = 400, kBarRight = 619, kBarTop = 460, kBarHeight = 8, kBarStep = 20;
-constexpr int kBarThird = 73;  // one level of energy
+constexpr int kScannerVolume = -500;  // adjust.ini: scanner_volume, of each part of the line
+constexpr int kBarThird = 73;         // one level of energy
 
 bool inside(const Slot& slot, int x, int y) {
     return x >= slot.x1 && x <= slot.x2 && y >= slot.y1 && y <= slot.y2;
@@ -209,14 +210,14 @@ void Mission::open_shop() {
     ++openings_;
     // The tip lines of the first two visits.
     hint_ = openings_ == 1 ? 602 : openings_ == 2 ? 605 : 0;
-    sounds_.push_back("wav/shop-on.wav");
+    sound("shop-on");
 }
 
 void Mission::shop_input(World& world, const Event& event) {
     const auto close = [&] {
         building_ = false;
         hint_ = openings_ == 1 ? 604 : 0;  // after the first visit: the tip about the map display
-        sounds_.push_back("wav/shop-off.wav");
+        sound("shop-off");
     };
     switch (event.type) {
         case Event::Type::kMove:
@@ -231,17 +232,17 @@ void Mission::shop_input(World& world, const Event& event) {
             for (int i = 0; i < 8 && world.fixed_choice().first < 0; ++i) {
                 if (inside(kWeapons[i], event.x, event.y) && world.offers_weapon(i)) {
                     chosen_weapon_ = i;
-                    sounds_.push_back("wav/shop-on.wav");
+                    sound("shop-on");
                 }
                 if (inside(kLegs[i], event.x, event.y) && world.offers_legs(i)) {
                     chosen_legs_ = i;
-                    sounds_.push_back("wav/shop-on.wav");
+                    sound("shop-on");
                 }
             }
             // A second click puts the booster back.
             if (const int i = part_under(event.x, event.y) - 2 * kParts; i >= 0) {
                 chosen_booster_ = chosen_booster_ == i ? -1 : i;
-                sounds_.push_back("wav/shop-on.wav");
+                sound("shop-on");
             }
             if (inside(kMiddle, event.x, event.y)) order(world);
             break;
@@ -267,14 +268,14 @@ void Mission::order(World& world) {
     hint_ = 0;
     if (!paid) return;
     line_at_ = frames_;
-    sounds_.push_back("wav/release.wav");
+    sound("release");
 }
 
 void Mission::say(std::string text, bool quiet) {
     messages_.push_back(std::move(text));
     if (messages_.size() > kMessages) messages_.pop_front();
     message_frames_ = kMessageStay;
-    if (!quiet) sounds_.push_back("wav/window.wav");
+    if (!quiet) sound("window");
 }
 
 // The status lines of the view (docs/exploration.md): the base 0x41e23c, a robot 0x4400a4, a bonus 0x492160. Only the
@@ -285,7 +286,7 @@ void Mission::announce(const World& world) {
     const MainBase& own = world.base(kHuman);
     if (alarm_ > 0) {
         --alarm_;
-        if (alarm_ == 0) sounds_.push_back("wav/alarm2.wav");
+        if (alarm_ == 0) sound("alarm2");
     }
     // A hit on the own base warns, unless the last warning is too fresh. The line is not repeated below itself.
     ++*since_warning_;
@@ -293,18 +294,17 @@ void Mission::announce(const World& world) {
         *since_warning_ = 0;
         std::string line = lang_text(lang_, 18);
         if (messages_.empty() || messages_.back() != line) say(std::move(line));
-        sounds_.push_back("wav/alarm2.wav");
+        sound("alarm2");
         alarm_ = alarm_delay_;
     }
 
     // By the bonus: speed, defense, weapon, intelligence.
     constexpr int kLines[] = {10, 12, 11, 13};
-    constexpr const char* kSounds[] = {"wav/boostspd.wav", "wav/boostdef.wav", "wav/boostwpn.wav", nullptr};
+    constexpr const char* kSounds[] = {"boostspd", "boostdef", "boostwpn", nullptr};
     for (const Pickup& p : world.pickups()) {
         const Robot& r = robots[p.robot];
         if (r.player == kHuman) say(lang_text(lang_, kLines[p.bonus - 1]), true);
-        const char* sound = kSounds[p.bonus - 1];
-        if (sound && std::hypot(r.x - camera_.x, r.y - camera_.y) <= kEarshot) sounds_.push_back(sound);
+        if (const char* taken = kSounds[p.bonus - 1]) sound_at(taken, place_in_world(r));
     }
     for (const Blast& blast : world.blasts())
         if (blast.death && robots[blast.robot].player == kHuman) say(lang_text(lang_, 15));
@@ -313,12 +313,17 @@ void Mission::announce(const World& world) {
 void Mission::advance_hud(const World& world, size_t robots_before) {
     for (size_t i = robots_before; i < world.robots().size(); ++i) {
         const Robot& robot = world.robots()[i];
-        if (robot.player != kHuman) continue;
+        if (robot.player != kHuman) {  // 0x4789d9: heard where it is built
+            const Tile base = world.base(robot.player).at;
+            const float x = base.x * 200.0f + 100, y = base.y * 200.0f + 100;
+            if (!robot.unpaid) sound_at("scanner", {x, y, stand(x, y)});
+            continue;
+        }
         // Both two-legged chassis have the same name, a letter tells them apart.
         const std::string letter = robot.legs == 0 ? " A" : robot.legs == 8 ? " B" : "";
         say(lang_text(lang_, 562) + ": " + lang_text(lang_, 700 + robot.weapon) + " + " +
             lang_text(lang_, 716 + robot.legs) + letter + ".");
-        sounds_.push_back("wav/scanner.wav");
+        sound("scanner");
     }
     if (!messages_.empty() && --message_frames_ <= 0) {
         messages_.pop_front();
@@ -332,7 +337,7 @@ void Mission::advance_hud(const World& world, size_t robots_before) {
             world.build_time(kHuman, world.cost(queue.front().weapon, queue.front().legs, queue.front().booster));
         done = (total - queue.front().ticks_left) * kProgress / std::max(1, total);
     }
-    if (done > progress_) sounds_.push_back("wav/teksty.wav");
+    if (done > progress_) sound("teksty", kScannerVolume);
     progress_ = done;
 }
 

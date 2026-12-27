@@ -5,6 +5,7 @@
 #include <map>
 
 #include "assets/picture.h"
+#include "game/sound_settings.h"
 #include "re/vk.h"
 
 namespace rr {
@@ -23,6 +24,8 @@ constexpr const char* kSides[] = {"0", "1", "2"};  // last_side of roborumble.in
 constexpr const char* kRenderers[] = {"auto", "d3d9", "gdi"};
 constexpr const char* kKits[] = {"as carried", "as in a new game", "everything"};
 
+constexpr SoundSettings kSound;
+
 std::string label_of(std::string_view id) {
     static const std::map<std::string, std::string, std::less<>> kLabels = {{"0", "ask"},
                                                                             {"1", "Red Star"},
@@ -34,6 +37,9 @@ std::string label_of(std::string_view id) {
                                                                             {"skip_intro", "Skip logos and intro"},
                                                                             {"renderer", "Renderer"},
                                                                             {"menu_key", "Key of this menu, F"},
+                                                                            {"music_volume", "Music volume"},
+                                                                            {"sound_volume", "Sound volume"},
+                                                                            {"reverse_stereo", "Swap left and right"},
                                                                             {"level", "Mission or map"},
                                                                             {"kit", "What you have"},
                                                                             {"go", "Go there"},
@@ -95,6 +101,7 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
     };
     hooks.hint = [](std::string_view id) -> std::string {
         if (id == "last_side" || id == "skip_intro" || id == "renderer") return "Counts from the next start.";
+        if (id == "reverse_stereo") return "The original has left and right swapped.";
         return {};
     };
     menu_ = re::menu::Menu(entries(), std::move(hooks));
@@ -108,6 +115,9 @@ std::vector<Entry> InternalMenu::entries() const {
         {"skip_intro", "Game", Kind::Toggle, "", "skip_intro", 1},
         {"renderer", "Game", Kind::Choice, "", "renderer", 0, 0, 2, 1, kRenderers},
         {"menu_key", "Game", Kind::Number, "", "menu_key", 10, 1, 12, 1},
+        {"music_volume", "Game", Kind::Number, "", "music_volume", kSound.music, 0, 100, 5},
+        {"sound_volume", "Game", Kind::Number, "", "sound_volume", kSound.effects, 0, 100, 5},
+        {"reverse_stereo", "Game", Kind::Toggle, "", "reverse_stereo", kSound.reverse_stereo},
     };
     if (names_.empty()) return out;
     const auto cheat = [&](const char* id, Kind kind, int max, const char* const* names) {

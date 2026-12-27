@@ -11,6 +11,9 @@ namespace rr {
 namespace {
 
 constexpr const char* kDoorSound = "wav/door.wav";
+// The tracks of the CD (rr_soft.exe 0x4e8740; adjust.ini: menu_track_no, first_game_track, last_game_track). A mission
+// starts with one by its number and goes on through all of them, in a circle.
+constexpr int kMenuTrack = 2, kFirstTrack = 3, kLastTrack = 9, kCreditsTrack = 8;
 constexpr int kLevelBaseline = 110;  // of "LEVEL %d" on the door
 constexpr int kShutStep = 30;        // the step_ at which closing doors have met
 // What the teleporter's "everything" gives: the money, and every booster, base upgrade and invention.
@@ -60,6 +63,7 @@ void Game::teleport(const Jump& jump) {
     if (!to.number) {
         // A map alone: the campaign of the menu stays as it is.
         mission_ = std::make_unique<Mission>(paks_, 0, 0, renderer_, Purchases{}, &since_warning_, to.map);
+        start_music(0);
         mission_->input({Event::Type::kMove, pointer_x_, pointer_y_, 0}, held_);
         return;
     }
@@ -159,6 +163,11 @@ void Game::start_mission(int level) {
     report_.reset();
 }
 
+// A mission begun again after a loss keeps the music that plays (0x4045cd is only on the way from the menu).
+void Game::start_music(int level) {
+    track_ = kFirstTrack + std::max(level - 1, 0) % (kLastTrack - kFirstTrack + 1);
+}
+
 void Game::shut_doors(int level, Behind behind) {
     Image door = decode_tga(paks_.read("effect/door.tga"));
     const std::vector<uint8_t> lang = paks_.read("lang.ini");
@@ -172,7 +181,7 @@ void Game::shut_doors(int level, Behind behind) {
     faded_ = 0;
     closing_ = true;
     behind_ = behind;
-    sounds_.emplace_back(kDoorSound);
+    sounds_.push_back({kDoorSound});
 }
 
 // Measured on the original: they speed up, shut in 30 frames and open in 15.
@@ -213,7 +222,7 @@ void Game::frame() {
             }
             closing_ = false;
             step_ = 0;
-            sounds_.emplace_back(kDoorSound);
+            sounds_.push_back({kDoorSound});
         } else if (!closing_ && covered() <= 0) {
             step_ = -1;
         }
@@ -235,6 +244,7 @@ void Game::frame() {
 
 void Game::start_campaign_mission(int level) {
     start_mission(level);
+    start_music(level);
     // 0x404580: a film before the briefing of the last mission.
     if (level == 16) start_films(Films::kAliens, Films::kAliens + 1);
 }
@@ -287,18 +297,32 @@ void Game::draw_doors(float x, float y, float scale) {
     strip(640 - in, 0.5f, (320 + in) / 640.0f);
 }
 
-const char* Game::ambience() const {
-    return mission_ && !films_ && !internal_open() ? mission_->ambience() : nullptr;
+std::vector<Cue> Game::going_sounds() const {
+    return heard() && !films_ && !internal_open() ? heard()->going_sounds() : std::vector<Cue>();
 }
 
-std::vector<std::string> Game::take_sounds() {
-    std::vector<std::string> out = std::exchange(sounds_, {});
-    for (std::string& sound : menu_.take_sounds()) out.push_back(std::move(sound));
+std::vector<Cue> Game::take_sounds() {
+    std::vector<Cue> out = std::exchange(sounds_, {});
+    for (std::string& sound : menu_.take_sounds()) out.push_back({std::move(sound)});
     if (credits_)
-        for (std::string& sound : credits_->take_sounds()) out.push_back(std::move(sound));
+        for (Cue& sound : credits_->take_sounds()) out.push_back(std::move(sound));
     if (mission_)
-        for (std::string& sound : mission_->take_sounds()) out.push_back(std::move(sound));
+        for (Cue& sound : mission_->take_sounds()) out.push_back(std::move(sound));
     return out;
+}
+
+// The original changes the track where the program goes from one of these to another; a film stops it (0x4ebfb0).
+Game::Music Game::music() const {
+    if (films_) return {};
+    if (credits_due_) return {kCreditsTrack, true};
+    if (mission_) return {track_, false};
+    // The first start is silent up to the hideout: the president and the choice of a side.
+    if (menu_.screen() != Menu::Screen::kTalk) return {};
+    return {kMenuTrack, true};
+}
+
+void Game::next_track() {
+    if (track_ != 0) track_ = track_ < kLastTrack ? track_ + 1 : kFirstTrack;
 }
 
 }  // namespace rr

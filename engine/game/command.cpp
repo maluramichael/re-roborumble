@@ -121,11 +121,11 @@ void Mission::click(World& world, int x, int y, bool ctrl) {
         if (robots[*hit].player == kHuman && ctrl) {
             drop_others();
             if (!selected_.erase(*hit)) selected_.insert(*hit);
-            sounds_.push_back("wav/click.wav");
+            sound("click");
             return;
         }
         const bool attack = robots[*hit].player != kHuman && own_selected(world);
-        sounds_.push_back(attack ? "wav/set-enmy.wav" : "wav/click.wav");
+        sound(attack ? "set-enmy" : "click");
         if (attack) {
             drop_others();
             for (size_t i = robots.size(); i-- > 0;)
@@ -138,7 +138,7 @@ void Mission::click(World& world, int x, int y, bool ctrl) {
     }
     if (!own_selected(world)) return;
     const std::optional<Tile> cell = ground_cell(x, y);
-    if (cell && send(world, *cell)) sounds_.push_back(mark_red_ ? "wav/set-enmy.wav" : "wav/go-there.wav");
+    if (cell && send(world, *cell)) sound(mark_red_ ? "set-enmy" : "go-there");
 }
 
 bool Mission::send(World& world, Tile cell) {
@@ -271,7 +271,7 @@ void Mission::input(const Event& event, const std::set<int>& held) {
                 flight_ = 1;
                 break;
             }
-            if (!selected_.empty()) sounds_.push_back("wav/click.wav");
+            if (!selected_.empty()) sound("click");
             selected_.clear();
             break;
         case Event::Type::kKey:

@@ -32,8 +32,10 @@
 #include "game/world.h"
 #include "platform/files.h"
 #include "platform/mixer.h"
+#include "platform/music.h"
 #include "re/test.h"
 #include "support.h"
+#include "tone_ogg.h"
 
 using re::test::check;
 using rr::test::temp_folder;
@@ -185,11 +187,23 @@ void draw_with(const rr::Font& font) {
 
 void mix(const Bytes& wav) {
     rr::Mixer mixer(44100);
-    mixer.play(wav);
-    mixer.ambient(&wav);
+    const auto file = std::make_shared<const Bytes>(wav);
+    mixer.play(file);
+    mixer.play(file, -500, 2000, true);
+    mixer.film(wav);
     std::vector<int16_t> out(2 * 2000);
     for (int i = 0; i < 3; ++i) mixer.render(out.data(), out.size() / 2);
     rr::peak_of(rr::parse_wav(wav));
+}
+
+// Half a second of the music, twice from its start.
+void listen(const Bytes& ogg) {
+    rr::MusicStream music(ogg, "broken.ogg");
+    std::vector<int16_t> out(2 * 4000);
+    for (int i = 0; i < 2; ++i) {
+        music.read(out.data(), out.size() / 2);
+        music.rewind();
+    }
 }
 
 void run_all(const Bytes& data) {
@@ -217,6 +231,7 @@ const std::vector<Format>& formats() {
         {"txt", [](const Bytes& b) { rr::parse_mesh(bytes("Mesh: a"), b); }},
         {"lgd", [](const Bytes& b) { rr::parse_lgd(b); }},
         {"wav", mix},
+        {"ogg", listen},
         {"dlg", run_all},
         {"scr", [](const Bytes& b) { rr::parse_intro(text_of(b)); }},
         {"seq", [](const Bytes& b) { rr::parse_seq(text_of(b)); }},
@@ -462,8 +477,9 @@ std::vector<std::pair<std::string, Bytes>> small_map(const std::string& extensio
     return files;
 }
 
-rr::PakSet small_paks(const std::vector<std::pair<std::string, Bytes>>& files) {
-    const std::wstring folder = temp_folder(L"broken-map");
+// A folder for each case: they run next to each other.
+rr::PakSet small_paks(const std::vector<std::pair<std::string, Bytes>>& files, const wchar_t* name = L"broken-map") {
+    const std::wstring folder = temp_folder(name);
     write_file(folder + L"/bkg.pak", archive_of(files));
     return rr::PakSet(folder);
 }
@@ -472,8 +488,13 @@ rr::PakSet small_paks(const std::vector<std::pair<std::string, Bytes>>& files) {
 
 // Every reader on zeros, ones and noise of many lengths, behind the first bytes it asks for.
 RE_TEST(broken_files_of_every_kind) {
-    const std::vector<std::string> heads = {
-        "", "BMSH", std::string("BMSA\1\0\0\0\1\0\0\0", 12), "RIFF    WAVE", "3df v1.1\nyiq\n", ":a\n>>b\n    "};
+    const std::vector<std::string> heads = {"",
+                                            "BMSH",
+                                            std::string("BMSA\1\0\0\0\1\0\0\0", 12),
+                                            "RIFF    WAVE",
+                                            std::string("OggS\0\2", 6),
+                                            "3df v1.1\nyiq\n",
+                                            ":a\n>>b\n    "};
     Dice dice(0x2468ace1u);
     for (const Format& format : formats())
         for (const std::string& head : heads)
@@ -499,6 +520,7 @@ RE_TEST(broken_made_up_files) {
         {"pcx", small_pcx()},
         {"3df", small_texture()},
         {"wav", wav_of(22050, Bytes(300, 200))},
+        {"ogg", rr::test::tone_ogg()},
         {"dlg", bytes(":a\r\nTALKER\r\n  >>b\r\n    text@more #x\r\nIF v = 1 THEN b ELSE a\r\n:b\r\nGOTO a\r\n")},
         {"scr", bytes("president_text one \\\r\ntwo\r\nside_a_text three\r\n")},
         {"seq", bytes("2\r\n0 -35 4100 4100 -1500 90\r\n90 0 4100 4100 -1500 90\r\n")},
@@ -576,7 +598,7 @@ RE_TEST(broken_numbers) {
         check(refuses([&] { rr::real_number(text, "a"); }), std::string(text) + " is refused");
     check(refuses([] { rr::whole_part(4e9f, "a"); }), "a real number too large for a whole one is refused");
     for (const char* line : {"shadow_level = nan", "fogColor = 1e30"})
-        check(refuses([&] { rr::load_map(small_paks(small_map("ini", bytes(line))), "m"); }), line);
+        check(refuses([&] { rr::load_map(small_paks(small_map("ini", bytes(line)), L"broken-numbers"), "m"); }), line);
 }
 
 RE_TEST(broken_models) {

@@ -1,9 +1,3 @@
-#ifdef _WIN32
-#include <windows.h>
-
-#include <mmsystem.h>
-#endif
-
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -11,6 +5,7 @@
 #include "assets/pak.h"
 #include "options.h"
 #include "platform/files.h"
+#include "platform/mixer.h"
 #include "platform/sound.h"
 #include "re/test.h"
 #include "support.h"
@@ -30,17 +25,12 @@ RE_TEST(wav_chunks) {
     check(sample.format_size == 16 && sample.size == 2 && sample.data && *sample.data == 'a', "format and samples");
     check(rr::parse_wav(std::vector<uint8_t>(wav.begin(), wav.end() - 1)).data == nullptr, "cut short");
     check(rr::parse_wav(file("no wave")).data == nullptr, "no wave");
-    // Two samples of silence, more often than there are voices. A machine without sound has nothing to open.
+    // Two samples of silence.
     std::vector<uint8_t> silence = wav;
     silence[silence.size() - 2] = silence.back() = 0;
-    rr::Voices voices;
-    bool played = true;
-    for (int n = 0; n < 10; ++n) played &= voices.play(silence);
-#ifdef _WIN32
-    played |= waveOutGetNumDevs() == 0;
-#endif
-    check(played, "ten sounds on eight voices");
-    check(!voices.play(file("no wave")), "what is no wave is not played");
+    rr::Mixer mixer(44100);
+    check(mixer.play(std::make_shared<const std::vector<uint8_t>>(silence)) != 0, "a wave is played");
+    check(mixer.play(std::make_shared<const std::vector<uint8_t>>(file("no wave"))) == 0, "what is no wave is not");
 }
 
 // Nothing is played here: the voices are only fed what the parser accepts.
@@ -62,6 +52,17 @@ RE_TEST(app_options) {
     check(!rr::parse_options({L"-nope"}, options).empty(), "unknown switch");
     check(!options.skip_intro && rr::parse_options({L"-skipintro"}, options).empty() && options.skip_intro,
           "-skipintro");
+}
+
+RE_TEST(app_settings_of_the_sound) {
+    const std::wstring ini = rr::test::temp_folder(L"ini-sound") + L"/roborumble.ini";
+    rr::test::remove_file(ini);
+    rr::SoundSettings read = rr::sound_setting(ini);
+    check(read.music == 30 && read.effects == 95 && !read.reverse_stereo, "as the original without a file");
+    const std::string text = "music_volume = 250\nsound_volume = 40\nreverse_stereo = 1\n";
+    rr::test::write_file(ini, {text.begin(), text.end()});
+    read = rr::sound_setting(ini);
+    check(read.music == 100 && read.effects == 40 && read.reverse_stereo, "from the file, held between 0 and 100");
 }
 
 RE_TEST(app_setting_skip_intro) {
@@ -170,11 +171,7 @@ RE_TEST_DATA(app_film_sound_reaches_the_device) {
                       &peak) == 3,
           "in the known form");
     check(given > 1 && peak > 1000, "a film with something to hear");
-    bool device = true;
-#ifdef _WIN32
-    device = waveOutGetNumDevs() != 0;
-#endif
-    check(!device || (played > 1.5f && played <= given + 0.1f), "the device took it: " + std::to_string(played) + " s");
+    check(played > 1.5f && played <= given + 0.1f, "and was played: " + std::to_string(played) + " s");
 }
 
 RE_TEST_DATA(app_starts_and_quits) {

@@ -4,8 +4,8 @@
 #include <windows.h>
 #endif
 
+#include <algorithm>
 #include <cstdlib>
-
 #include "assets/pak.h"
 #include "options.h"
 #include "platform/files.h"
@@ -53,6 +53,8 @@ std::string as_the_engine_reads(const std::string& key, const std::string& value
     if (key == "last_side") return number == 1 || number == 2 ? std::to_string(number) : "0";
     if (key == "cheats") return number ? "1" : "0";
     if (key == "menu_key") return number >= 1 && number <= 12 ? std::to_string(number) : "10";
+    if (key == "music_volume" || key == "sound_volume") return std::to_string(std::clamp(number, 0, 100));
+    if (key == "reverse_stereo") return number ? "1" : "0";
     return backend_named(value) ? value : "auto";
 }
 
@@ -121,6 +123,23 @@ void Launcher::declare() {
                             .with_help("Opens the settings while you play.")
                             .stored("game", "", "menu_key");
     for (int f = 1; f <= 12; ++f) menu_key.choices.push_back({std::to_string(f), "F" + std::to_string(f)});
+    const SoundSettings sound;
+    model.add("settings", Kind::Slider, "music_volume", "Music volume")
+        .in_group("Sound")
+        .with_range(0, 100, 5)
+        .with_default(std::to_string(sound.music))
+        .with_help("Needs MUSIC/Track02.ogg to Track09.ogg in the game folder, as GOG has them.")
+        .stored("game", "", "music_volume");
+    model.add("settings", Kind::Slider, "sound_volume", "Sound volume")
+        .in_group("Sound")
+        .with_range(0, 100, 5)
+        .with_default(std::to_string(sound.effects))
+        .stored("game", "", "sound_volume");
+    model.add("settings", Kind::Check, "reverse_stereo", "Swap left and right")
+        .in_group("Sound")
+        .with_default("0")
+        .with_help("The original plays what lies on the right of the picture on the left.")
+        .stored("game", "", "reverse_stereo");
     model.add("settings", Kind::Button, "log", "Open the log")
         .in_group("Folders")
         .disabled_when([this](const re::launcher::Model&) {

@@ -4,8 +4,6 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "re/log.h"
-
 namespace rr {
 
 Sample parse_wav(const std::vector<uint8_t>& file) {
@@ -38,13 +36,6 @@ int peak_of(const Sample& sample) {
         peak = std::max(peak, std::abs(static_cast<int>(value)));
     }
     return peak;
-}
-
-void log_film_sound(const std::string& name, const Sample& sample, double seconds_played, int peak) {
-    uint32_t bytes_per_second = 0;
-    std::memcpy(&bytes_per_second, sample.format + 8, 4);
-    re::log_line("film sound %s: %.1f s given, %.1f s played, peak %d", name.c_str(),
-                 bytes_per_second ? static_cast<double>(sample.size) / bytes_per_second : 0, seconds_played, peak);
 }
 
 }  // namespace rr

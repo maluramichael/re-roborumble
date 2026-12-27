@@ -233,7 +233,7 @@ RE_TEST_DATA(the_view_tells_what_happens_to_the_own_side) {
     rr::World& world = *mission.world();
     const auto frame = [&] {
         mission.frame({});
-        for (std::string& sound : mission.take_sounds()) sounds.push_back(std::move(sound));
+        for (rr::Cue& sound : mission.take_sounds()) sounds.push_back(std::move(sound.name));
     };
     const auto lines = [&](const std::string& text) {
         return std::count(mission.messages().begin(), mission.messages().end(), text);

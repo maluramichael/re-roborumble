@@ -14,18 +14,21 @@
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
-#include <map>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/pak.h"
 #include "game/game.h"
+#include "game/soundscape.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "options.h"
 #include "platform/files.h"
+#include "platform/mixer.h"
 #include "platform/sound.h"
 #include "platform/window.h"
 #include "re/log.h"
@@ -40,29 +43,15 @@ int fail(int code, const std::string& what) {
     return code;
 }
 
-// Sounds play over each other, `loop` (null for none) goes on beside them. Silent in background mode.
-void play(const rr::PakSet& paks, const std::vector<std::string>& sounds, const char* loop) {
-    static std::map<std::string, std::vector<uint8_t>> loaded;  // a voice reads the memory while it plays
-    static rr::Voices voices;                                   // after the samples: it closes first
-    if (rr::background_mode()) return;
-    const auto sample = [&](const std::string& name) -> const std::vector<uint8_t>* {
-        if (!paks.contains(name)) return nullptr;
-        std::vector<uint8_t>& data = loaded[name];
-        if (data.empty()) data = paks.read(name);
-        return &data;
-    };
-    for (const std::string& name : sounds)
-        if (const std::vector<uint8_t>* data = sample(name)) voices.play(*data);
-    voices.ambient(loop ? sample(loop) : nullptr);
-}
-
-// roborumble.ini for the menu behind F10; without a file it keeps nothing.
-re::menu::Store settings_of(const std::wstring& ini) {
+// roborumble.ini for the menu behind F10; without a file it keeps nothing. `changed` is called after a change.
+re::menu::Store settings_of(const std::wstring& ini, std::function<void()> changed) {
     return {[ini](const char*, const char* key) {
                 return ini.empty() ? std::optional<std::string>() : rr::ini_value_in(ini, key);
             },
-            [ini](const char*, const char* key, const std::string& value) {
-                if (!ini.empty()) rr::set_ini_value(ini, key, value);
+            [ini, changed = std::move(changed)](const char*, const char* key, const std::string& value) {
+                if (ini.empty()) return;
+                rr::set_ini_value(ini, key, value);
+                changed();
             }};
 }
 
@@ -74,6 +63,7 @@ int run(const rr::Options& options) {
     if (!options.record.empty()) {
         rr::Showcase showcase;
         showcase.video = options.record;
+        showcase.paks = folder;
         showcase.speed = options.speed;
         showcase.music = !options.no_music;
         showcase.stop_after = options.quit_after;
@@ -105,9 +95,18 @@ int run(const rr::Options& options) {
     int last_side = ini.empty() ? 0 : rr::ini_number(ini, "last_side").value_or(0);
     rr::Game game(paks, *renderer, rr::program_folder(), skip ? std::wstring() : folder + L"/../PAK2", last_side);
     const bool shot = !options.shot.empty();
+    constexpr int kSoundRate = 44100;
+    rr::Mixer mixer(kSoundRate);
+    rr::Soundscape soundscape(paks, mixer, folder);
+    const auto set_sound = [&] {
+        if (!ini.empty()) soundscape.set(rr::sound_setting(ini));
+    };
+    set_sound();
+    const rr::SoundOutput output(kSoundRate, [&mixer](int16_t* out, size_t pairs) { mixer.render(out, pairs); });
     // Unseen the menu behind F10 stays shut, as nobody could close it; a test may ask for it.
     if (!rr::background_mode() || std::getenv("ROBORUMBLE_MENU_TEST"))
-        game.add_internal_menu(settings_of(ini), !ini.empty() && rr::ini_number(ini, "cheats").value_or(0) != 0);
+        game.add_internal_menu(settings_of(ini, set_sound),
+                               !ini.empty() && rr::ini_number(ini, "cheats").value_or(0) != 0);
     std::string internal_row = "closed";  // of that menu, for the log
     double due = 0;                       // frames not run yet
 
@@ -151,9 +150,7 @@ int run(const rr::Options& options) {
             rr::set_ini_number(ini, "last_side", last_side);
         }
         window.show_pointer(game.system_pointer());
-        play(paks, game.take_sounds(), game.ambience());
-        if (auto wav = game.take_film_sound())
-            rr::play_film_sound(std::move(*wav), game.films() ? game.films()->name() : std::string());
+        soundscape.update(game, game.take_sounds());
         for (const std::string& what : game.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
 
         if (renderer->begin_frame(width, height, 0)) {

@@ -546,6 +546,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
             hit_base(to_x, to_y, r.player, magnet_base_);
             return;
         }
+        hear(r.x, r.y, "colision");  // 0x446b5f, beside that of the shot
         const float x = robots_[victim].x - r.x, y = robots_[victim].y - r.y;
         // The direction is that of the line between the two, their heights in it (0x496f64).
         const float down = depth(robots_[victim].x, robots_[victim].y) - depth(r.x, r.y);

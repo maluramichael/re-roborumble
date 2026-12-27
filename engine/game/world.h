@@ -243,7 +243,8 @@ struct Blast {
     // Only a sound to be heard at (x, y), of wav/; a cloud is that of a nitrogrenade, z below level 0.
     const char* sound = nullptr;
     bool cloud = false;
-    float z = 0;  // below level 0: of a cloud, of a placed fire ball and (ill) of the ball of the infector
+    float z = 0;   // below level 0: of a cloud, of a placed fire ball and (ill) of the ball of the infector
+    float up = 0;  // of a sound, over the ground
 };
 
 // One of the four bombs a nuke with the weapon bonus throws (rr_soft.exe 0x49cd84, 0x49ce90). Where it comes down it
@@ -547,7 +548,7 @@ private:
     Shot lob(int robot, float from_x, float from_y, float to_x, float to_y);
     void fire_nitro(int robot, float x, float y);
     void burst_nitro(const Shot& shot);
-    void hear(float x, float y, const char* sound);
+    void hear(float x, float y, const char* sound, float up = 0);
     void tick_ice();
     void roll(Shot& shot);
     bool oiled(const Robot& robot, bool strong) const;
@@ -618,6 +619,7 @@ private:
     bool shield_ = false;
     static constexpr Tile kFanSwitch{22, 33};  // of mission A5 (0x4f86a0)
     std::vector<Plate> plates_;
+    bool fan_pressed_ = false;
     int glow_speed_ = 4, fan_glow_speed_ = 20, fan_glow_ = 0;  // adjust.ini: switch_glow_*_speed
     uint32_t weapons_ = 0, legs_ = 0;                          // a bit per part the mission offers
     std::pair<int, int> choice_{-1, -1};

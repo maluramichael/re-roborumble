@@ -161,6 +161,9 @@ void World::blow_fans() {
     if (fans_.empty()) return;
     const bool pressed = std::any_of(robots_.begin(), robots_.end(),
                                      [](const Robot& r) { return !r.dead && cell(r.x, r.y) == kFanSwitch; });
+    // 0x4eb3f0: only the release is heard, unlike on the switch of a gate.
+    if (fan_pressed_ && !pressed) hear(kFanSwitch.x * kCell + 100, kFanSwitch.y * kCell + 100, "but-stop", 100);
+    fan_pressed_ = pressed;
     wind_ += pressed ? wind_ < wind_max_ : -(wind_ > 0);
     // Its switch has the same glow as one of a gate, up to the top and straight back down (0x4f90e0).
     fan_glow_ = std::clamp(fan_glow_ + (pressed ? fan_glow_speed_ : -fan_glow_speed_), 0, 0x40);
@@ -223,6 +226,7 @@ void World::fling() {
                 hurt(static_cast<int>(t.victim), t.kill ? kKill : crash_damage_, t.from);
                 blasts_.push_back({r.x, r.y, t.victim, false});
                 blasts_.back().thrown = true;
+                if (grid_.inside(cell(x, y)) && x >= 0 && y >= 0) hear(x, y, "colision");  // 0x497221
             }
             const float ground = depth(r.x, r.y);
             if (z > 0 && ground < z) {
@@ -314,7 +318,11 @@ void World::link(int robot) {
                                  }),
                   fields_.end());
     for (const size_t i : wanted)
-        if (!linked(self, i)) fields_.push_back({self, i});
+        if (!linked(self, i)) {
+            fields_.push_back({self, i});
+            hear(r.x, r.y, "forcest");
+            hear(robots_[i].x, robots_[i].y, "forcest");
+        }
 }
 
 // rr_soft.exe 0x4a39a0, 0x4a315c: every tick a beam hurts each robot of another player that stands on its way, once a
@@ -381,9 +389,10 @@ void World::fire_nitro(int robot, float to_x, float to_y) {
     shots_.push_back(std::move(shot));
 }
 
-void World::hear(float x, float y, const char* sound) {
+void World::hear(float x, float y, const char* sound, float up) {
     Blast blast{x, y, Blast::kNobody, false};
     blast.sound = sound;
+    blast.up = up;
     blasts_.push_back(blast);
 }
 

@@ -1,7 +1,8 @@
-// Sounds that overlap, as the original mixes them, and the sound of a film.
+// The .wav files of the game and the way of what is mixed (mixer.h) to the ear.
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -21,25 +22,20 @@ Sample parse_wav(const std::vector<uint8_t>& file);
 // Loudest sample of 16 bit sound, 0 to 32768.
 int peak_of(const Sample& sample);
 
-class Voices {
+// The sound device: it pulls 16 bit stereo pairs at `rate` from `render`, which runs on a thread of its own. In
+// background mode or without a device nothing is heard, but the samples are pulled all the same, at the pace of the
+// clock.
+class SoundOutput {
 public:
-    Voices();
-    ~Voices();
-    // Starts the .wav beside what still plays; with all voices taken the oldest gives way. `wav` has to stay as long
-    // as the Voices do. False if it is no wave file or there is nothing to play it on.
-    bool play(const std::vector<uint8_t>& wav);
-    // Repeats `wav` beside all voices for as long as it is asked for; null ends it. To be called every frame.
-    void ambient(const std::vector<uint8_t>* wav);
+    using Render = std::function<void(int16_t* out, size_t pairs)>;
+    SoundOutput(int rate, Render render);
+    ~SoundOutput();  // render does not run any more
+    SoundOutput(const SoundOutput&) = delete;
+    SoundOutput& operator=(const SoundOutput&) = delete;
 
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
-
-// The sound of the film `name`, in place of the one before; an empty one stops it. The one that ends is logged:
-// how much of it the device took. Silent in background mode, but the device takes it all the same.
-void play_film_sound(std::vector<uint8_t> wav, const std::string& name);
-// That log line.
-void log_film_sound(const std::string& name, const Sample& sample, double seconds_played, int peak);
 
 }  // namespace rr

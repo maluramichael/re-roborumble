@@ -1,5 +1,6 @@
 #include "options.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cwchar>
 #include <fstream>
@@ -139,6 +140,14 @@ bool skip_intro_setting(const std::wstring& path) {
     if (const std::optional<int> value = ini_number(path, "skip_intro")) return *value != 0;
     set_ini_number(path, "skip_intro", 1);
     return true;
+}
+
+SoundSettings sound_setting(const std::wstring& path) {
+    SoundSettings out;
+    out.music = std::clamp(ini_number(path, "music_volume").value_or(out.music), 0, 100);
+    out.effects = std::clamp(ini_number(path, "sound_volume").value_or(out.effects), 0, 100);
+    out.reverse_stereo = ini_number(path, "reverse_stereo").value_or(0) != 0;
+    return out;
 }
 
 }  // namespace rr

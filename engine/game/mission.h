@@ -18,9 +18,11 @@
 #include "assets/map.h"
 #include "assets/mesh.h"
 #include "assets/pak.h"
+#include "game/hearing.h"
 #include "game/preview.h"
 #include "game/rain.h"
 #include "game/snow.h"
+#include "game/speakers.h"
 #include "game/world.h"
 #include "platform/window.h"
 
@@ -64,9 +66,6 @@ constexpr Sides kBuildLight{0, 0xFFFFFF, 0, 0xFFFFFF, 0xFFFFFF, 0};
 struct Box {
     int x1, y1, x2, y2;
 };
-
-// ponytail: heard or not, the original turns the sound down with the distance; this far from the camera it is silent.
-inline constexpr float kEarshot = 3000;
 
 class Credits;
 
@@ -117,8 +116,10 @@ public:
     const Camera& camera() const { return camera_; }
     const Snow* snow() const { return snow_ ? &*snow_ : nullptr; }
     const Rain* rain() const { return rain_ ? &*rain_ : nullptr; }
-    // The sound that goes on as long as it is asked for, as a name in the archives; null for none.
-    const char* ambience() const { return rain_ ? "wav/rain1.wav" : nullptr; }
+    // What sounds for as long as it is asked for: the rain, ill robots, whirlwinds.
+    std::vector<Cue> going_sounds() const;
+    // Where the things now are that a sound goes along with, by the source of its cue.
+    std::map<uint32_t, Place> moving_sources() const;
     bool flying() const { return flight_ < 1; }
     // Puts the camera somewhere and ends the flight.
     void look(const Camera& camera);
@@ -143,8 +144,8 @@ public:
     void set_spin(int spin) { spin_ = spin; }
     // The messages on the mission view, the oldest first.
     const std::deque<std::string>& messages() const { return messages_; }
-    // Sounds to play since the last call, as names in the archives.
-    std::vector<std::string> take_sounds() { return std::exchange(sounds_, {}); }
+    // Sounds to start since the last call.
+    std::vector<Cue> take_sounds() { return std::exchange(sounds_, {}); }
     // The number of the frame on screen, which the vortex and the diamonds turn with.
     int frames() const { return frames_; }
     void set_frames(int frames) { frames_ = frames; }
@@ -286,6 +287,12 @@ private:
     void draw_tooltip(float x, float y, float scale);
     // A new message line with its sound; a quiet one has none.
     void say(std::string text, bool quiet = false);
+    void sound(const char* name, int volume = 0);  // from everywhere, a name in wav/
+    void sound_at(const char* name, const Place& at, uint32_t source = 0);
+    Place place_in_world(const Robot& robot) const;
+    Place place_in_world(const Shot& shot) const;
+    Place soul_at(const Soul& soul) const;
+    void advance_sounds();
     // The status lines of the last tick and their sounds. Before advance_effects: the warning about the base goes above
     // the line of the stage it loses.
     void announce(const World& world);
@@ -482,7 +489,10 @@ private:
     int warning_pause_ = 0, alarm_delay_ = 0;   // bua_timeout, alarm_sound_delay
     int alarm_ = 0;                             // ticks until the alarm sounds again
     int progress_ = 0;                          // of the robot being built, 0 to 50
-    std::vector<std::string> sounds_;
+    std::vector<Cue> sounds_;
+    std::vector<Speaker> speakers_;
+    // By robot: the ticks the bullets of a chain gun still glance off it, and whether its cell is a liquid, -1 unknown.
+    std::vector<int> ringing_, in_liquid_;
 };
 
 }  // namespace rr

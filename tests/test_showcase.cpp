@@ -8,7 +8,6 @@
 #include "options.h"
 #include "pilot/pilot.h"
 #include "platform/files.h"
-#include "platform/mixer.h"
 #include "re/test.h"
 #include "showcase.h"
 #include "support.h"
@@ -85,30 +84,6 @@ RE_TEST(showcase_switches) {
     check(!rr::parse_options({L"-showcase-speed", L"0.5"}, options).empty(), "not slower than the game");
     check(!rr::parse_options({L"-showcase-speed", L"fast"}, options).empty(), "a number");
     check(!rr::parse_options({L"-showcase-record"}, options).empty(), "a file");
-}
-
-RE_TEST(showcase_mixer) {
-    // 8 bit mono at half the rate of the mixer: four samples make eight pairs.
-    const std::string header("RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x64\0\0\0\x64\0\0\0\x01\0\x08\0data", 40);
-    std::string bytes = header + std::string("\x04\0\0\0", 4) + "\xC0\xC0\xC0\xC0";  // 64 above the middle
-    const std::vector<uint8_t> wav(bytes.begin(), bytes.end());
-    rr::Mixer mixer(200);
-    int16_t out[20] = {};
-    check(mixer.play(wav), "a wave file");
-    mixer.render(out, 10);
-    check(out[0] == 8192 && out[1] == 8192 && out[15] == 8192 && out[16] == 0 && out[19] == 0,
-          "half of 64 * 256 on both sides for the length of the sample, then silence");
-    mixer.ambient(&wav);
-    mixer.render(out, 10);
-    check(out[0] == 8192 && out[19] == 8192, "the loop goes on");
-    mixer.ambient(nullptr);
-    mixer.film(wav);
-    mixer.film({});
-    mixer.render(out, 10);
-    check(out[0] == 0, "an empty film sound stops the one before");
-    for (int i = 0; i < 20; ++i) mixer.play(wav);
-    mixer.render(out, 10);
-    check(out[0] == 32767, "eight voices at most, clipped");
 }
 
 // The pictures and the sounds taken along change nothing: the same mission ends the same way.

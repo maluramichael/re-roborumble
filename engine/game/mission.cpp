@@ -270,6 +270,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
     height_ = map.field.height;
     bases_ = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
     scene_ = load_scene(paks, name, renderer, true);
+    speakers_ = load_speakers(paks, map);
     if (side < 0 || side >= kBases) throw std::runtime_error(name + ": no such side");
     if (level == 16) {
         // rr_soft.exe 0x4725b0: the cells of the first texture are no part of the map, and the rows from 63 on are not
@@ -416,6 +417,7 @@ void Mission::frame(const Controls& controls) {
             world_->tick();
             announce(*world_);
             advance_effects();
+            advance_sounds();
             sync_bases();
         }
         advance_hud(*world_, before);

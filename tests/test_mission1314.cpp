@@ -278,8 +278,8 @@ RE_TEST_DATA(red_star_14_has_snow_and_red_star_13_none) {
         std::vector<int> gusts;  // the frames
         for (int i = 0; i < 3000; ++i) {
             mission.frame({});
-            for (const std::string& sound : mission.take_sounds())
-                if (sound == "wav/wind.wav") gusts.push_back(i);
+            for (const rr::Cue& sound : mission.take_sounds())
+                if (sound.name == "wav/wind.wav") gusts.push_back(i);
         }
         if (level == 13)
             check(gusts.empty(), "no wind in mission 13");

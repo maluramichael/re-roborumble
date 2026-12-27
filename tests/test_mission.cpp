@@ -1259,7 +1259,7 @@ RE_TEST_DATA(mission_a1_map_display) {
     };
     const auto heard = [&] {
         std::string names;
-        for (const std::string& name : pair.software->take_sounds()) names += name + " ";
+        for (const rr::Cue& cue : pair.software->take_sounds()) names += cue.name + " ";
         return names;
     };
 
@@ -1331,8 +1331,8 @@ RE_TEST_DATA(mission_a1_builds_a_robot) {
     const auto move = [&](int x, int y) { send(rr::Event::Type::kMove, x, y); };
     const auto press = [&](int key) { send(rr::Event::Type::kKey, 0, 0, key); };
     const auto heard = [&](const char* name) {
-        const std::vector<std::string> sounds = pair.software->take_sounds();
-        return std::find(sounds.begin(), sounds.end(), name) != sounds.end();
+        const std::vector<rr::Cue> sounds = pair.software->take_sounds();
+        return std::any_of(sounds.begin(), sounds.end(), [&](const rr::Cue& cue) { return cue.name == name; });
     };
     constexpr int kSpace = 0x20, kEnter = 0x0D, kEscape = 0x1B;
 
@@ -1616,7 +1616,7 @@ RE_TEST_DATA(mission_a1_draws_an_enemy_attack) {
     std::set<std::string> heard;
     for (int frame = 0; target.hp == target.max_hp && frame < 1500; ++frame) {
         pair.run({}, 1);
-        for (const std::string& sound : pair.software->take_sounds()) heard.insert(sound);
+        for (const rr::Cue& sound : pair.software->take_sounds()) heard.insert(sound.name);
     }
     check(target.hp < target.max_hp, "an enemy hit");
     check(heard.count("wav/wb-laser.wav") == 1, "its laser is heard");

@@ -21,7 +21,8 @@ public:
     void key(int vk);
     bool done() const { return done_; }
     void draw(float x, float y, float scale) { mission_.draw(x, y, scale); }
-    std::vector<std::string> take_sounds() { return mission_.take_sounds(); }
+    std::vector<Cue> take_sounds() { return mission_.take_sounds(); }
+    const Mission& mission() const { return mission_; }
 
     // How many pages have come up, and the lines of the one on screen.
     int page() const { return page_; }
