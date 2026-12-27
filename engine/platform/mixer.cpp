@@ -1,6 +1,7 @@
 #include "platform/mixer.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <utility>
@@ -68,7 +69,7 @@ void Mixer::add(Track& t, int rate, std::vector<int32_t>& sum) {
                 t.sample = {};
                 return;
             }
-            t.at -= static_cast<double>(frames);
+            t.at = std::fmod(t.at, static_cast<double>(frames));  // a step can be longer than the sound
         }
         const size_t first = static_cast<size_t>(t.at);
         const size_t second = first + 1 < frames ? first + 1 : t.repeat ? 0 : first;

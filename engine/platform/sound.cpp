@@ -24,6 +24,9 @@ Sample parse_wav(const std::vector<uint8_t>& file) {
     }
     // 16 bytes of a PCMWAVEFORMAT, of which the first two say PCM.
     if (!out.data || out.format_size < 16 || out.format[0] != 1 || out.format[1] != 0) return {};
+    uint32_t rate = 0;
+    std::memcpy(&rate, out.format + 4, 4);
+    if (rate == 0 || rate > kMaxSampleRate) return {};
     return out;
 }
 

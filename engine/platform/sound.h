@@ -8,6 +8,8 @@
 
 namespace rr {
 
+constexpr uint32_t kMaxSampleRate = 192000;
+
 // The two chunks of a .wav file in memory. Both are empty if it is not a wave file of plain samples.
 struct Sample {
     const uint8_t* format = nullptr;

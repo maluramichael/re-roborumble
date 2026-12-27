@@ -1,6 +1,7 @@
 // Sound on SDL2 (macOS): the voices are added up in the callback of re::sdl::AudioOutput (anvil), which stays silent in
 // background mode.
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -48,7 +49,8 @@ struct Track {
     // Adds itself to the stereo sums; false once it has ended.
     bool add(std::vector<int>& sums) {
         for (size_t i = 0; i + 1 < sums.size(); i += 2, at += step) {
-            if (repeats && at >= static_cast<double>(frames)) at -= static_cast<double>(frames);
+            // A step can be longer than the sound.
+            if (repeats && frames && at >= static_cast<double>(frames)) at = std::fmod(at, static_cast<double>(frames));
             const size_t now = static_cast<size_t>(at);
             if (now >= frames) return false;
             const size_t next = std::min(now + 1, frames - 1);
