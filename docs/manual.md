@@ -76,7 +76,7 @@ A victory brings the report of your advisor, pays the bonuses into your account 
 
 ## Recording the autopilot
 
-`roborumble -showcase-record run.mp4` plays all 16 missions with the autopilot of the tests, mouse and keyboard only, and ends by itself. No window shows and no sound plays. It draws with Direct3D 9 unless `-renderer gdi` asks for software, which is several times slower. The video is 1920x1080 at 60 pictures a second, with the current step at the top right. The game's 4:3 picture sits in the middle, as the engine has no wider view. It needs `ffmpeg` in the `PATH`.
+`roborumble -showcase-record run.mp4` plays all 16 missions with the autopilot of the tests, mouse and keyboard only, and ends by itself. A lost try of a mission is not in the video: each try is played unseen first, and the winning one once more for the picture; the log names both, with their place in the video. No window shows and no sound plays. It draws with Direct3D 9 unless `-renderer gdi` asks for software, which is several times slower. The video is 1920x1080 at 60 pictures a second, with the current step at the top right. The game's 4:3 picture sits in the middle, as the engine has no wider view. It needs `ffmpeg` in the `PATH`.
 
 The whole run is several hours of game time, lost tries included, so give it `-showcase-speed`. The films of the campaign carry their music in their sound: with `-showcase-nomusic` they run silently, their subtitles stay. `-quit <n>` ends the video after `n` pictures. The saved games of the run lie beside the video and are removed at the end; yours are not touched.
 

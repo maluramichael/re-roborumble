@@ -40,11 +40,12 @@ pilot::Watch Recording::watch() {
     watch.check = [this](bool ok, const std::string& what) {
         if (ok) return;
         failed_ = true;
-        re::log_line("showcase: not as planned: %s", what.c_str());
+        note("not as planned: " + what);
     };
-    watch.report = [](const std::string& line) { re::log_line("showcase: %s", line.c_str()); };
+    watch.report = [this](const std::string& line) { note(line); };
     watch.frame = [this](Game& game) { frame(game); };
     watch.step = [this](const std::string& text) { step(text); };
+    watch.rehearse = [this](bool on) { unseen_ = on; };
     watch.read = showcase_.read_frames;
     watch.whole_films = true;
     return watch;
@@ -59,6 +60,12 @@ const std::vector<uint8_t>* Recording::sample(const std::string& name) {
 
 // The same sound starts once a picture, however many frames of the game lie in it.
 void Recording::frame(Game& game) {
+    if (unseen_) {  // a try that may be lost: nothing of it goes into the video
+        game.take_sounds();
+        game.take_film_sound();
+        game.take_unbuilt();
+        return;
+    }
     for (std::string& name : game.take_sounds())
         if (std::find(sounds_.begin(), sounds_.end(), name) == sounds_.end()) sounds_.push_back(std::move(name));
     if (auto wav = game.take_film_sound()) mixer_.film(showcase_.music ? std::move(*wav) : std::vector<uint8_t>());
@@ -113,7 +120,7 @@ void Recording::step(const std::string& text) {
     }
     std::string flat = text;
     std::replace(flat.begin(), flat.end(), '\n', ' ');
-    re::log_line("showcase: %s", flat.c_str());
+    note(flat);
 
     int top = 0, advance = 0;
     const int line_height = font_.glyph('W', top, advance).height + 6;
@@ -122,6 +129,12 @@ void Recording::step(const std::string& text) {
     for (size_t i = 0; i < lines.size(); ++i)
         font_.draw(caption_, (kCaptionWidth - font_.width(lines[i])) / 2, static_cast<int>(i + 1) * line_height,
                    lines[i]);
+}
+
+// A log line with the place in the video, for chapters and for cutting.
+void Recording::note(const std::string& text) const {
+    re::log_line("showcase: [%.1f] %s%s", static_cast<double>(recorder_.frames()) / kFramesPerSecond, text.c_str(),
+                 unseen_ ? " (unseen)" : "");
 }
 
 void Recording::hold(int seconds) {

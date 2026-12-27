@@ -44,6 +44,20 @@ void end_film(Player& player, const std::string& name) {
     player.frames(1);  // as the key press does: the mission behind the film starts on the same frame either way
 }
 
+// A lost try of a mission is not for a recording: it has each try played unseen first, on a game of its own, and the
+// one that wins once more for the picture. The game is deterministic, so that goes the same way. True without a
+// rehearsal.
+bool worth_showing(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch, const std::wstring& folder,
+                   const std::function<bool(Player&)>& play) {
+    if (!watch.rehearse) return true;
+    watch.rehearse(true);
+    rr::Game game(paks, renderer, folder);
+    Player player{game, renderer, {}, watch};
+    const bool won = play(player);
+    watch.rehearse(false);
+    return won;
+}
+
 }  // namespace
 
 // Saves into the third slot when the advisor asks, after a mission that is won.
@@ -193,16 +207,20 @@ bool save_after_the_fourth_mission(const rr::PakSet& paks, rr::Renderer& rendere
     if (!save_after_the_third_mission(paks, renderer, watch, folder, shots)) return false;
     bool won = false;
     for (int attempt = 0; attempt < 12 && !won; ++attempt) {
+        const auto play = [&](Player& player) {
+            if (!load_and_start(player, 4)) return false;
+            player.shot(L"m4-start");
+            for (int i = 0; i < 1200 && player.game.mission()->flying(); ++i) player.frames(1);
+            player.frames(attempt * 37);
+            ambush(player);
+            const rr::World& world = *player.game.mission()->world();
+            tell(watch, 4, world);
+            return world.outcome() == rr::Outcome::kWon;
+        };
+        if (!worth_showing(paks, renderer, watch, folder, play)) continue;
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots, watch};
-        if (!load_and_start(player, 4)) return false;
-        player.shot(L"m4-start");
-        for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
-        player.frames(attempt * 37);
-        ambush(player);
-        const rr::World& world = *game.mission()->world();
-        tell(watch, 4, world);
-        if (world.outcome() != rr::Outcome::kWon) continue;
+        if (!play(player)) continue;
         player.shot(L"m4-won");
         save_won_mission(player, "gh");
         watch.claim(player.says("Verlorene Robos") && game.menu().level() == 5, "the debriefing of the advisor");
@@ -434,19 +452,23 @@ bool save_after_the_twelfth_mission(const rr::PakSet& paks, rr::Renderer& render
     for (const int level : {11, 12}) {
         bool won = false;
         for (int attempt = 0; attempt < 8 && !won; ++attempt) {
+            const auto play = [&](Player& player) {
+                if (!load_and_start(player, level)) return false;
+                player.shot(level == 11 ? L"m11-start" : L"m12-start");
+                for (int i = 0; i < 1200 && player.game.mission()->flying(); ++i) player.frames(1);
+                player.frames(attempt * 7);
+                if (level == 11)
+                    shut_the_cubes(player);
+                else
+                    corner_the_jets(player);
+                const rr::World& world = *player.game.mission()->world();
+                tell(watch, level, world);
+                return world.outcome() == rr::Outcome::kWon;
+            };
+            if (!worth_showing(paks, renderer, watch, folder, play)) continue;
             rr::Game game(paks, renderer, folder);
             Player player{game, renderer, shots, watch};
-            if (!load_and_start(player, level)) return false;
-            player.shot(level == 11 ? L"m11-start" : L"m12-start");
-            for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
-            player.frames(attempt * 7);
-            if (level == 11)
-                shut_the_cubes(player);
-            else
-                corner_the_jets(player);
-            const rr::World& world = *game.mission()->world();
-            tell(watch, level, world);
-            if (world.outcome() != rr::Outcome::kWon) continue;
+            if (!play(player)) continue;
             player.shot(level == 11 ? L"m11-won" : L"m12-won");
             save_won_mission(player, level == 11 ? "uv" : "wx");
             won = game.menu().level() == level + 1;
@@ -465,18 +487,22 @@ bool save_after_the_fourteenth_mission(const rr::PakSet& paks, rr::Renderer& ren
     for (const int level : {13, 14}) {
         bool won = false;
         for (int attempt = 0; attempt < 8 && !won; ++attempt) {
+            const auto play = [&](Player& player) {
+                if (!load_and_start(player, level)) return false;
+                player.shot(level == 13 ? L"m13-start" : L"m14-start");
+                player.frames(attempt * 37);
+                if (level == 13)
+                    slip_past_the_cars(player);
+                else
+                    bomb_the_far_base(player);
+                const rr::World& world = *player.game.mission()->world();
+                tell(watch, level, world);
+                return world.outcome() == rr::Outcome::kWon;
+            };
+            if (!worth_showing(paks, renderer, watch, folder, play)) continue;
             rr::Game game(paks, renderer, folder);
             Player player{game, renderer, shots, watch};
-            if (!load_and_start(player, level)) return false;
-            player.shot(level == 13 ? L"m13-start" : L"m14-start");
-            player.frames(attempt * 37);
-            if (level == 13)
-                slip_past_the_cars(player);
-            else
-                bomb_the_far_base(player);
-            const rr::World& world = *game.mission()->world();
-            tell(watch, level, world);
-            if (world.outcome() != rr::Outcome::kWon) continue;
+            if (!play(player)) continue;
             player.shot(level == 13 ? L"m13-won" : L"m14-won");
             save_won_mission(player, level == 13 ? "yz" : "ab");
             won = game.menu().level() == level + 1;
@@ -494,17 +520,22 @@ bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& rend
     if (!save_after_the_fourteenth_mission(paks, renderer, watch, folder, shots)) return false;
     bool won = false;
     for (int attempt = 0; attempt < 8 && !won; ++attempt) {
+        const auto play = [&](Player& player) {
+            if (!load_and_start(player, 15, {"I:weakest first", "I:shielded start", "I:self repair"})) return false;
+            player.shot(L"m15-start");
+            for (int i = 0; i < 1200 && player.game.mission()->flying(); ++i) player.frames(1);
+            // The strike wins from about every second start time; a lost one is loaded again and started a little
+            // later.
+            player.frames(attempt * 49);
+            strike_first(player);
+            const rr::World& world = *player.game.mission()->world();
+            tell(watch, 15, world);
+            return world.outcome() == rr::Outcome::kWon;
+        };
+        if (!worth_showing(paks, renderer, watch, folder, play)) continue;
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots, watch};
-        if (!load_and_start(player, 15, {"I:weakest first", "I:shielded start", "I:self repair"})) return false;
-        player.shot(L"m15-start");
-        for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
-        // The strike wins from about every second start time; a lost one is loaded again and started a little later.
-        player.frames(attempt * 49);
-        strike_first(player);
-        const rr::World& world = *game.mission()->world();
-        tell(watch, 15, world);
-        if (world.outcome() != rr::Outcome::kWon) continue;
+        if (!play(player)) continue;
         player.shot(L"m15-won");
         save_won_mission(player, "cd");
         won = game.menu().level() == 16;

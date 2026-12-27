@@ -26,8 +26,9 @@ struct Watch {
     std::function<void(const std::string& line)> report;          // the end of each mission
     std::function<void(rr::Game& game)> frame;                    // after every frame of the game
     std::function<void(const std::string& step)> step;            // what the pilot does now, lines split by '\n'
-    int read = 0;              // frames a dialog stays after a click, for someone who reads along
-    bool whole_films = false;  // the films of the campaign run to their end instead of being skipped
+    std::function<void(bool on)> rehearse;  // set by who shows only winning tries: what comes while on is not shown
+    int read = 0;                           // frames a dialog stays after a click, for someone who reads along
+    bool whole_films = false;               // the films of the campaign run to their end instead of being skipped
 
     void claim(bool ok, const std::string& what) const {
         if (check) check(ok, what);

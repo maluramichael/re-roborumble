@@ -43,6 +43,7 @@ private:
     void frame(Game& game);
     void step(const std::string& text);
     void picture();
+    void note(const std::string& text) const;
     const std::vector<uint8_t>* sample(const std::string& name);
 
     const PakSet& paks_;
@@ -57,6 +58,7 @@ private:
     std::vector<std::string> sounds_;  // asked for since the last picture
     std::vector<int16_t> sound_;
     bool failed_ = false;
+    bool unseen_ = false;  // the pilot rehearses
 };
 
 // The whole run with the data in `pak_folder`, on saved games of its own beside the video. 0 if the campaign was won
