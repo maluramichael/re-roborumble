@@ -14,6 +14,8 @@ namespace {
 
 constexpr int kMaxRate = 192000;
 constexpr size_t kMaxFile = 256u << 20;  // the tracks of the CD have 2 to 5 MB
+// All the decoder may take: it believes the lengths in the file, a broken one asked for 2 GB.
+constexpr size_t kDecoderMemory = 4u << 20;
 
 struct Close {
     void operator()(FILE* file) const { std::fclose(file); }
@@ -23,6 +25,7 @@ struct Close {
 
 struct MusicStream::Decoder {
     std::vector<uint8_t> file;  // read while it plays
+    std::vector<char> memory = std::vector<char>(kDecoderMemory);
     stb_vorbis* vorbis = nullptr;
     int rate = 0;
 
@@ -37,9 +40,10 @@ struct MusicStream::Decoder {
 MusicStream::MusicStream(std::vector<uint8_t> file, const std::string& name) : decoder_(std::make_unique<Decoder>()) {
     decoder_->file = std::move(file);
     if (decoder_->file.empty() || decoder_->file.size() > kMaxFile) throw std::runtime_error(name + ": no music file");
+    const stb_vorbis_alloc memory{decoder_->memory.data(), static_cast<int>(decoder_->memory.size())};
     int error = 0;
     decoder_->vorbis =
-        stb_vorbis_open_memory(decoder_->file.data(), static_cast<int>(decoder_->file.size()), &error, nullptr);
+        stb_vorbis_open_memory(decoder_->file.data(), static_cast<int>(decoder_->file.size()), &error, &memory);
     if (!decoder_->vorbis)
         throw std::runtime_error(name + ": not an Ogg Vorbis file (error " + std::to_string(error) + ")");
     const unsigned rate = stb_vorbis_get_info(decoder_->vorbis).sample_rate;
