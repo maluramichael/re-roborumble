@@ -1,7 +1,7 @@
 # Own engine for Robo Rumble. Windows XP and later: pwsh -File tools/build.ps1. macOS: sh tools/build-mac.sh
 # (docs/macos.md).
 cmake_minimum_required(VERSION 3.20)
-project(roborumble VERSION 0.1.0 LANGUAGES CXX)
+project(roborumble VERSION 0.1.0 LANGUAGES C CXX)
 if(WIN32)
   enable_language(RC)
 endif()
@@ -33,6 +33,8 @@ if(NOT WIN32)
   set(ANVIL_SDL ON)
 endif()
 FetchContent_MakeAvailable(anvil)
+
+add_subdirectory(third_party/stb_vorbis)
 
 # Warnings as errors for our own code only (anvil sets its own).
 if(WIN32)
