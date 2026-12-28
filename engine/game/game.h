@@ -42,10 +42,12 @@ public:
     const Films* films() const { return films_.get(); }        // null once they are over
     const Credits* credits() const { return credits_.get(); }  // after the last mission
     Mission* mission() { return mission_.get(); }              // null in the menu
+    // Esc in a mission: the room is on screen, the mission stands still behind it.
+    bool in_room() const { return room_; }
     bool doors() const { return step_ >= 0; }
     bool quit() const { return menu_.quit(); }
     // A mission without rules yet has no pointer of its own and shows the system's.
-    bool system_pointer() const { return mission_ && !mission_->world() && !internal_open(); }
+    bool system_pointer() const { return mission_ && !mission_->world() && !room_ && !internal_open(); }
     std::vector<Cue> take_sounds();
     // What goes on beside them for as long as it is asked for (the rain).
     std::vector<Cue> going_sounds() const;
@@ -71,6 +73,8 @@ private:
     void start_music(int level);
     void end_mission();                      // and give up its textures
     void start_campaign_mission(int level);  // with the film that goes before it
+    void open_room();
+    void menu_input(const Event& event);
     void teleport(const Jump& jump);
     bool internal_open() const { return internal_ && internal_->is_open(); }
     void start_films(int first, int end = Films::kShows);
@@ -90,6 +94,7 @@ private:
     std::unique_ptr<Credits> credits_;
     bool credits_due_ = false;  // the last mission is won: outro, credits, then the doors open
     std::unique_ptr<Mission> mission_;
+    bool room_ = false;  // the menu is on screen over mission_ (Esc)
     // Ticks since the own base was last reported under attack. The original counts them from its start, over all
     // missions.
     int since_warning_ = 0;

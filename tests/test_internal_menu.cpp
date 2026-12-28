@@ -9,54 +9,15 @@
 #include "game/game.h"
 #include "gfx/png.h"
 #include "platform/files.h"
+#include "player.h"
 #include "re/test.h"
 #include "re/vk.h"
 #include "support.h"
 
 using re::test::check;
-
-namespace {
-
-// The settings of the menu in memory.
-re::menu::Store store_in(std::map<std::string, std::string>& values) {
-    return {[&values](const char*, const char* key) -> std::optional<std::string> {
-                const auto found = values.find(key);
-                return found == values.end() ? std::nullopt : std::optional<std::string>(found->second);
-            },
-            [&values](const char*, const char* key, const std::string& value) { values[key] = value; }};
-}
-
-struct Player {
-    rr::Game& game;
-    void down(int key) { game.input({rr::Event::Type::kKey, 0, 0, key}); }
-    void up(int key) { game.input({rr::Event::Type::kKeyUp, 0, 0, key}); }
-    void press(int key, int times = 1) {
-        for (int i = 0; i < times; ++i) down(key), up(key);
-    }
-    void click(int x, int y, rr::Event::Type type = rr::Event::Type::kClick) {
-        game.input({type, x, y, 0});
-        if (type == rr::Event::Type::kClick) game.input({rr::Event::Type::kRelease, x, y, 0});
-    }
-    void frames(int n) {
-        for (int i = 0; i < n; ++i) game.frame();
-    }
-    std::string selected() const { return game.internal_menu()->selected(); }
-    bool is(const std::string& row) const {
-        check(selected() == row, "selected '" + selected() + "', not '" + row + "'");
-        return selected() == row;
-    }
-};
-
-rr::Image picture(rr::Game& game, rr::Renderer& renderer) {
-    rr::Image out;
-    if (renderer.begin_frame(640, 480, 0)) {
-        game.draw();
-        renderer.end_frame(&out);
-    }
-    return out;
-}
-
-}  // namespace
+using rr::test::picture;
+using rr::test::Player;
+using rr::test::store_in;
 
 RE_TEST_DATA(internal_menu_teleports) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
@@ -151,11 +112,11 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkNext);
     if (!player.is("Game last_side ask")) return;
     picture(game, *renderer);
-    player.click(185, 132);
+    player.click(185, 96);
     if (!player.is("Teleporter level Terraflux 1 (map only)")) return;  // the choice is kept
-    player.click(320, 204);
+    player.click(320, 168);
     player.is("Teleporter kit as carried");  // everything is the last: round to the first
-    player.click(320, 204, rr::Event::Type::kRightClick);
+    player.click(320, 168, rr::Event::Type::kRightClick);
     player.is("Teleporter kit everything");
     player.press(re::kVkEscape);
 

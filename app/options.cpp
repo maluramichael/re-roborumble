@@ -150,4 +150,26 @@ SoundSettings sound_setting(const std::wstring& path) {
     return out;
 }
 
+OptionValues option_values(const std::wstring& path, OptionValues values) {
+    values.sound = sound_setting(path);
+    CameraSpeeds& camera = values.camera;
+    camera.scroll = std::clamp(ini_number(path, "scroll_speed").value_or(camera.scroll), 0, 100);
+    camera.rotate = std::clamp(ini_number(path, "rotate_speed").value_or(camera.rotate), 0, 100);
+    camera.zoom = std::clamp(ini_number(path, "zoom_speed").value_or(camera.zoom), 0, 100);
+    return values;
+}
+
+void set_option_values(const std::wstring& path, const OptionValues& values) {
+    const std::pair<const char*, int> lines[] = {
+        {"music_volume", values.sound.music},
+        {"sound_volume", values.sound.effects},
+        {"reverse_stereo", values.sound.reverse_stereo},
+        {"scroll_speed", values.camera.scroll},
+        {"rotate_speed", values.camera.rotate},
+        {"zoom_speed", values.camera.zoom},
+    };
+    for (const auto& [key, value] : lines)
+        if (ini_number(path, key) != value) set_ini_number(path, key, value);
+}
+
 }  // namespace rr

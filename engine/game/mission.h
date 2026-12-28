@@ -19,6 +19,7 @@
 #include "assets/mesh.h"
 #include "assets/pak.h"
 #include "game/hearing.h"
+#include "game/option_values.h"
 #include "game/preview.h"
 #include "game/rain.h"
 #include "game/snow.h"
@@ -114,6 +115,12 @@ public:
     float flight(const Robot& from, int weapon, int age) const;
 
     const Camera& camera() const { return camera_; }
+    // As the options page has them.
+    void set_speeds(const CameraSpeeds& speeds) {
+        rules_.scroll_speed = static_cast<float>(speeds.scroll);
+        rules_.rotate_speed = static_cast<float>(speeds.rotate);
+        rules_.zoom_speed = static_cast<float>(speeds.zoom);
+    }
     const Snow* snow() const { return snow_ ? &*snow_ : nullptr; }
     const Rain* rain() const { return rain_ ? &*rain_ : nullptr; }
     // What sounds for as long as it is asked for: the rain, ill robots, whirlwinds.
@@ -129,6 +136,12 @@ public:
     void hide_hud() { hud_ = false; }
     // The build screen is open instead of the map; the game goes on behind it.
     bool building() const { return building_; }
+    // P: the game stands still, the camera and the commands do not.
+    bool paused() const { return paused_; }
+    // F1: the list of keys is over the picture.
+    bool helping() const { return help_; }
+    // D was pressed since the last call: the picture now on screen is to be saved.
+    bool take_screenshot_request() { return std::exchange(picture_due_, false); }
     // Won or lost and the message put away with Enter.
     bool ended() const { return ended_; }
     // How long the game has run.
@@ -299,6 +312,10 @@ private:
 
     void load_shop(const PakSet& paks);
     void open_shop();
+    // What a key does beside the commands of the robots (mission_keys.cpp).
+    void key_command(int key, const std::set<int>& held);
+    void fly_to(const Camera& camera);
+    void draw_overlay(float x, float y, float scale);
     void shop_input(World& world, const Event& event);
     void order(World& world);
     // Messages and the line of the production, one tick or frame further.
@@ -331,6 +348,9 @@ private:
     Scene scene_;
     int width_ = 0, height_ = 0;  // of the map, in cells
     std::vector<Base> bases_;
+    bool paused_ = false, help_ = false, picture_due_ = false;
+    std::array<std::optional<Camera>, 4> stored_;  // by F5 to F8
+    int dim_texture_ = 0;                          // a checkerboard over the whole picture
     void sync_bases();
     std::vector<Animated> rings_, diamonds_;
     std::optional<World> world_;

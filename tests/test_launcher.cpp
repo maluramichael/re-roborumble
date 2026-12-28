@@ -69,7 +69,7 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
     const std::set<std::string> of_menu = in_source("engine/game/internal_menu.cpp", "\"\", \"([a-z_]+)\"");
     keys.insert(of_menu.begin(), of_menu.end());
     check(keys == std::set<std::string>{"cheats", "last_side", "menu_key", "music_volume", "renderer", "reverse_stereo",
-                                        "skip_intro", "sound_volume"},
+                                        "rotate_speed", "scroll_speed", "skip_intro", "sound_volume", "zoom_speed"},
           "the settings of the engine were read");
 
     Rig rig;

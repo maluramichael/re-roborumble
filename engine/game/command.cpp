@@ -33,6 +33,10 @@ constexpr int kShift = 0x10, kControl = 0x11, kSpace = 0x20;
 
 void Mission::load_commands(const PakSet& paks) {
     if (!world_) return;
+    Image dim{640, 480, std::vector<uint32_t>(static_cast<size_t>(640) * 480, 0)};
+    for (size_t i = 0; i < dim.pixels.size(); ++i)
+        if ((i % 640 + i / 640) % 2 == 0) dim.pixels[i] = 0xFF000000u;
+    dim_texture_ = renderer_.add_texture(dim);
     for (int i = 0; i < 4; ++i) {
         Image image = decode_pcx(paks.read("effect/mouse" + std::to_string(i + 1) + ".pcx"));
         make_transparent(image, 0);
@@ -209,7 +213,9 @@ void Mission::input(const Event& event, const std::set<int>& held) {
     World& world = *world_;
     if (over()) {
         if (event.type == Event::Type::kMove) pointer_x_ = event.x, pointer_y_ = event.y;
-        if (event.type == Event::Type::kKey && event.key == re::kVkReturn) ended_ = true;
+        // Esc leaves a mission that is over as Enter does (rr_soft.exe 0x4047d5).
+        if (event.type == Event::Type::kKey && (event.key == re::kVkReturn || event.key == re::kVkEscape))
+            ended_ = true;
         return;
     }
     if (event.type == Event::Type::kKey && held.count(kShift) != 0) {
@@ -218,6 +224,7 @@ void Mission::input(const Event& event, const std::set<int>& held) {
             return world.decide(win ? Outcome::kWon : Outcome::kLost);
     }
     if (building_) return shop_input(world, event);
+    if (event.type == Event::Type::kKey) key_command(event.key, held);
     // Enter turns the camera to the nearest quarter, as after the shake of a blown base (rr_soft.exe 0x409d10).
     // ponytail: as the jumps of the camera in 15 pictures, the original takes 10.
     if (event.type == Event::Type::kKey && event.key == re::kVkReturn && !flying()) {
@@ -264,8 +271,7 @@ void Mission::input(const Event& event, const std::set<int>& held) {
             break;
         case Event::Type::kRightClick:
             // On the map display the camera jumps there.
-            // ponytail: one jump a click; the original also follows while the right button is held, which needs an
-            // event for letting it go.
+            // ponytail: one jump a click; the original also follows while the right button is held.
             if (const auto at = on_minimap(event.x, event.y)) {
                 camera_.x = (*at)[0], camera_.y = (*at)[1];
                 flight_ = 1;
@@ -284,6 +290,7 @@ void Mission::input(const Event& event, const std::set<int>& held) {
             break;
         case Event::Type::kKeyUp:
         case Event::Type::kChar:
+        case Event::Type::kRightRelease:
             break;
     }
 }

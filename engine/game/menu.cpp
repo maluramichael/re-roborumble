@@ -168,7 +168,8 @@ void Menu::new_campaign() {
     money_ = kStartMoney;
     spy_price_ = -1;
     report_.reset();
-    typing_ = list_ = haggled_ = false;
+    typing_ = list_ = haggled_ = in_mission_ = false;
+    held_ = 0;
     bandit_.reset();
     banner_.clear();
     talk_ = previous_ = Talk();
@@ -308,7 +309,7 @@ void Menu::say(std::string label) {
     variables_["NUM_AVAILABLE_GAMES"] = saved;
     typing_ = list_ = false;
     said_ = label;
-    Talk talk = dialogs_[character_].run(label, variables_);
+    Talk talk = dialogs_[character_].run(label, variables_, in_mission_);
     std::string list;
     std::vector<std::string> unbuilt;
     for (const std::string& command : talk.unbuilt) {
@@ -339,6 +340,10 @@ void Menu::say(std::string label) {
         new_campaign();
         last_side_ = 0;
         restarted_ = true;
+    } else if (talk.missing == "return_to_game") {
+        leave_ = Leave::kResume;
+    } else if (talk.missing == "restart_game") {
+        leave_ = Leave::kRestart;
     } else if (talk.missing == "play_level") {
         start_ = variables_["CURRENT_LEVEL"];
     } else if (talk.missing == "do_save") {
@@ -557,6 +562,14 @@ void Menu::jump(int side, int level, int money, const Purchases& bought) {
     sounds_.clear();
 }
 
+void Menu::pause_mission() {
+    in_mission_ = true;
+    leave_ = Leave::kNone;
+    held_ = 0;
+    typing_ = list_ = false;
+    home();
+}
+
 void Menu::home() {
     if (screen_ != Screen::kTalk) return;
     bandit_.reset();
@@ -589,8 +602,10 @@ Menu::Box Menu::box() const {
     for (const Choice& choice : talk_.choices)
         for (const std::string& line : choice.lines) {
             ++lines;
-            // The values of the report stand in a column that does not widen the bubble.
-            widest = std::max(widest, text_.width(line.substr(0, line.find('\\'))));
+            // The values of the report stand in a column that does not widen the bubble. The original measures a
+            // setting with its "#name", which leaves the room for the value beside it.
+            const std::string whole = choice.setting.empty() ? line : line + " #" + choice.setting;
+            widest = std::max(widest, text_.width(whole.substr(0, whole.find('\\'))));
         }
     if (kind() == Kind::kTalker) {
         // From the right: the portrait stands below the tip of the tail.
@@ -606,9 +621,10 @@ Menu::Box Menu::box() const {
     for (const std::string& line : talk_.caption) widest = std::max(widest, text_.width(line) - (list_ ? 6 : 36));
     // An answer takes 25 rows of the picture, every further line of it 20, though they are drawn kPitch apart.
     const int height = 20 * lines + 5 * static_cast<int>(talk_.choices.size()) + 18 + caption_height();
-    if (!talk_.you) {  // a talker offering answers, with its tail to the right
+    if (!talk_.you) {  // a talker offering answers, with its tail to the right; a wide one grows to the right
         const int top = std::min(339, 401 - height);
-        return {std::max(5, 421 - widest - 51), top, 421, top + height};
+        const int left = std::max(5, 421 - widest - 51);
+        return {left, top, std::max(421, left + widest + 51), top + height};
     }
     const int top = std::max(50, 190 - height);
     const int right = std::min(631, 230 + widest + 51);  // a wide one moves left to stay on the screen
@@ -661,7 +677,11 @@ void Menu::click(int x, int y) {
         return;
     }
     const int button = button_at(x, y);
-    if (button >= 0) return talk_to(button);
+    if (button >= 0) {
+        if (!in_mission_) return talk_to(button);
+        if (button == kRobo) home();
+        return;
+    }
     if (kind() == Kind::kChoices) {
         const int line = line_at(y);
         if (line >= 0) choose(line);
@@ -671,7 +691,17 @@ void Menu::click(int x, int y) {
 }
 
 void Menu::choose(int line) {
-    const std::string target = talk_.choices[static_cast<size_t>(line)].target;
+    const Choice& choice = talk_.choices[static_cast<size_t>(line)];
+    // A setting keeps its page: a switch flips at once, a slider moves while the button is held (hold()).
+    if (!choice.setting.empty()) {
+        if (choice.setting == "sound_reverse") {
+            options_.sound.reverse_stereo = !options_.sound.reverse_stereo;
+            options_changed_ = dirty_ = true;
+            sounds_.emplace_back(kClickSound);
+        }
+        return hold_slider(line, -1);
+    }
+    const std::string target = choice.target;
     say(target);
 }
 
@@ -718,6 +748,10 @@ void Menu::key(int vk) {
         return;
     }
     const int count = kind() == Kind::kChoices ? static_cast<int>(talk_.choices.size()) : 0;
+    if (vk == re::kVkEscape && in_mission_) {
+        leave_ = Leave::kResume;
+        return;
+    }
     if (vk == re::kVkEscape) {
         character_ = kRobo;
         return say("areyousure_quit");
@@ -736,6 +770,7 @@ void Menu::key(int vk) {
 }
 
 void Menu::tick(int milliseconds) {
+    if (held_) move_slider();
     if (bandit_) {
         bandit_->tick(milliseconds);
         for (std::string& sound : bandit_->take_sounds()) sounds_.push_back(std::move(sound));
@@ -935,6 +970,7 @@ void Menu::paint_room() {
                 const std::vector<std::string>& lines = talk_.choices[i].lines;
                 for (size_t j = 0; j < lines.size(); ++j)
                     font.draw(picture_, x, y + kPitch * static_cast<int>(j), lines[j], true, talk_.choices[i].disabled);
+                if (!talk_.choices[i].setting.empty()) paint_setting(talk_.choices[i].setting, b, y, font);
                 y += 20 * static_cast<int>(lines.size()) + 5;
             }
         } else {

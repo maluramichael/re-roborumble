@@ -63,11 +63,10 @@ int SDLCALL watch(void* to, SDL_Event* event) {
         case SDL_MOUSEBUTTONUP: {
             const bool left = event->button.button == SDL_BUTTON_LEFT, down = event->type == SDL_MOUSEBUTTONDOWN;
             const bool right = event->button.button == SDL_BUTTON_RIGHT;
-            if (left || (right && down))
+            if (left || right)
                 window.push(at(handle,
-                               right  ? Event::Type::kRightClick
-                               : down ? Event::Type::kClick
-                                      : Event::Type::kRelease,
+                               right ? (down ? Event::Type::kRightClick : Event::Type::kRightRelease)
+                                     : (down ? Event::Type::kClick : Event::Type::kRelease),
                                event->button.x, event->button.y));
             break;
         }

@@ -14,6 +14,7 @@
 #include "assets/pak.h"
 #include "game/bandit.h"
 #include "game/dialog.h"
+#include "game/option_values.h"
 #include "game/preview.h"
 #include "game/report.h"
 #include "game/world.h"
@@ -49,6 +50,23 @@ public:
     void home();
     // Time passes: the name of a button appears after the pointer rested on it.
     void tick(int milliseconds);
+    // The right button: it raises the slider under the mouse as long as it is held, as the left one (click) lowers it.
+    void right_click(int x, int y);
+    // A button let go.
+    void release();
+
+    // The room over a running mission (Esc): the robot with the answers of do_menu_in_game and nobody else.
+    void pause_mission();
+    // The mission is gone: the room is that of the campaign again.
+    void mission_over() { in_mission_ = false; }
+    // How the player has left that room, once. A new campaign or a loaded game leave it through take_new_campaign()
+    // and take_loaded().
+    enum class Leave { kNone, kResume, kRestart };
+    Leave take_leave() { return std::exchange(leave_, Leave::kNone); }
+
+    const OptionValues& options() const { return options_; }
+    void set_options(const OptionValues& options) { options_ = options, dirty_ = true; }
+    bool take_options_changed() { return std::exchange(options_changed_, false); }
 
     // The picture, repainted if something changed since the last call.
     const Image& picture();
@@ -114,6 +132,12 @@ private:
     void notice(const std::string& what);
     void choose(int line);
     void advance();
+    // The number behind a slider, null for the other settings.
+    int* slider(const std::string& setting);
+    void move_slider();
+    // Holds the button over the line, if it is a slider.
+    void hold_slider(int line, int direction);
+    void paint_setting(const std::string& setting, const Box& box, int baseline, const Font& font);
     Kind kind() const;
     Box box() const;
     int caption_height() const;
@@ -170,6 +194,11 @@ private:
     int slot_ = 0;
     bool typing_ = false;
     bool list_ = false;  // the bubble is a list with a heading
+    bool in_mission_ = false;
+    Leave leave_ = Leave::kNone;
+    OptionValues options_;
+    bool options_changed_ = false;
+    int held_ = 0;  // direction of the button held over a slider
 };
 
 }  // namespace rr

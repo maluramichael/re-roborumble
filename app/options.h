@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "game/sound_settings.h"
+#include "game/option_values.h"
 
 namespace rr {
 
@@ -49,5 +49,10 @@ Backend renderer_setting(const std::wstring& path);
 bool skip_intro_setting(const std::wstring& path);
 // music_volume and sound_volume from 0 to 100, reverse_stereo = 0|1.
 SoundSettings sound_setting(const std::wstring& path);
+// What the options pages of the game change: the sound settings above and scroll_speed, rotate_speed and zoom_speed
+// from 0 to 100. A speed the file does not name stays as in `values`.
+OptionValues option_values(const std::wstring& path, OptionValues values);
+// Writes what differs from the file.
+void set_option_values(const std::wstring& path, const OptionValues& values);
 
 }  // namespace rr

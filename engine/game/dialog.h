@@ -15,7 +15,8 @@ namespace rr {
 struct Choice {
     std::string target;
     std::vector<std::string> lines;
-    bool disabled = false;  // shown, stippled, and takes no click
+    bool disabled = false;     // shown, stippled, and takes no click
+    std::string setting = {};  // the "#name" at the end of its line: its value stands beside it
 };
 
 struct Node {
@@ -60,7 +61,8 @@ public:
     // Labels are looked up in the character's file first, then in common.dlg.
     Dialog(DialogFile character, DialogFile common);
     const std::string& first() const { return character_.first; }
-    Talk run(const std::string& label, Variables& variables) const;
+    // In a mission the main menu is another one (rr_soft.exe 0x4cb284).
+    Talk run(const std::string& label, Variables& variables, bool in_mission = false) const;
 
 private:
     DialogFile character_, common_;

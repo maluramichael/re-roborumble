@@ -254,6 +254,7 @@ void Mission::shop_input(World& world, const Event& event) {
             if (event.key == kSpace || event.key == kEscape) close();
             break;
         case Event::Type::kRelease:
+        case Event::Type::kRightRelease:
         case Event::Type::kKeyUp:
         case Event::Type::kBlur:
         case Event::Type::kChar:
@@ -564,7 +565,6 @@ void Mission::draw_hud(float x, float y, float scale) {
         write(yellow_, x, y, scale, 530, 20, lang_text(lang_, 504) + ": " + std::to_string(world_->funds(kHuman)));
     for (size_t i = 0; i < messages_.size(); ++i)
         write(red_, x, y, scale, 10, 20 + 20 * static_cast<int>(i), messages_[i]);
-    if (hint_ != 0 && !over()) draw_tip(x, y, scale, hint_);
 
     const std::deque<Order>& queue = world_->orders(kHuman);
     if (queue.empty()) return;

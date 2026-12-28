@@ -48,6 +48,7 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
         case WM_LBUTTONDOWN:
         case WM_LBUTTONUP:
         case WM_RBUTTONDOWN:
+        case WM_RBUTTONUP:
             // The window keeps the mouse while the left button is down, so a drag ends wherever it is let go.
             if (message == WM_LBUTTONDOWN) SetCapture(window);
             if (message == WM_LBUTTONUP) ReleaseCapture();
@@ -55,6 +56,7 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
                 self->push({message == WM_MOUSEMOVE     ? Event::Type::kMove
                             : message == WM_LBUTTONDOWN ? Event::Type::kClick
                             : message == WM_LBUTTONUP   ? Event::Type::kRelease
+                            : message == WM_RBUTTONUP   ? Event::Type::kRightRelease
                                                         : Event::Type::kRightClick,
                             GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam), 0});
             return 0;

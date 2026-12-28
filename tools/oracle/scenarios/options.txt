@@ -1,0 +1,109 @@
+# The options of a running mission (ROB-6657): A1 as in start.txt, Esc to the briefing room and through the three
+# options pages. Every answer of the menu leads back to it, the options first ask with a bubble of the robot.
+# -Seconds 400 -Fps 200.
+
+frames 300
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+click 530 130
+frames 300
+click 200 250
+frames 200
+click 360 435
+frames 250
+click 200 250
+frames 250
+click 115 435
+frames 250
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 300 169
+frames 200
+click 200 300
+frames 200
+click 380 169
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot g00-view
+
+key 27
+frames 200
+click 300 197
+frames 250
+move 600 300
+frames 60
+shot g06-options-ask
+click 300 300
+frames 250
+move 600 300
+frames 60
+shot g07-options
+click 300 97
+frames 250
+move 600 300
+frames 60
+shot g08-sound
+click 300 358
+frames 250
+move 600 300
+frames 60
+shot g09-sound-switched
+click 300 383
+frames 250
+move 600 300
+frames 60
+shot g10-menu
+click 300 197
+frames 250
+click 300 300
+frames 250
+click 300 122
+frames 250
+move 600 300
+frames 60
+shot g11-video
+click 300 383
+frames 250
+click 300 197
+frames 250
+click 300 300
+frames 250
+click 300 147
+frames 250
+move 600 300
+frames 60
+shot g12-controls
+click 300 308
+frames 250
+move 600 300
+frames 60
+shot g13-scroll-lowered
+click 300 383
+frames 250
+key 27
+frames 400
+move 600 300
+frames 60
+shot g14-back-in-mission
+quit

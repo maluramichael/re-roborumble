@@ -23,6 +23,7 @@
 
 #include "assets/pak.h"
 #include "game/game.h"
+#include "game/screenshot.h"
 #include "game/soundscape.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
@@ -98,14 +99,16 @@ int run(const rr::Options& options) {
     constexpr int kSoundRate = 44100;
     rr::Mixer mixer(kSoundRate);
     rr::Soundscape soundscape(paks, mixer, folder);
-    const auto set_sound = [&] {
-        if (!ini.empty()) soundscape.set(rr::sound_setting(ini));
+    const auto apply_settings = [&] {
+        if (ini.empty()) return;
+        game.menu().set_options(rr::option_values(ini, game.menu().options()));
+        soundscape.set(game.menu().options().sound);
     };
-    set_sound();
+    apply_settings();
     const rr::SoundOutput output(kSoundRate, [&mixer](int16_t* out, size_t pairs) { mixer.render(out, pairs); });
     // Unseen the menu behind F10 stays shut, as nobody could close it; a test may ask for it.
     if (!rr::background_mode() || std::getenv("ROBORUMBLE_MENU_TEST"))
-        game.add_internal_menu(settings_of(ini, set_sound),
+        game.add_internal_menu(settings_of(ini, apply_settings),
                                !ini.empty() && rr::ini_number(ini, "cheats").value_or(0) != 0);
     std::string internal_row = "closed";  // of that menu, for the log
     double due = 0;                       // frames not run yet
@@ -150,13 +153,22 @@ int run(const rr::Options& options) {
             rr::set_ini_number(ini, "last_side", last_side);
         }
         window.show_pointer(game.system_pointer());
+        if (game.menu().take_options_changed()) {
+            soundscape.set(game.menu().options().sound);
+            if (!ini.empty()) rr::set_option_values(ini, game.menu().options());
+        }
         soundscape.update(game, game.take_sounds());
         for (const std::string& what : game.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
 
         if (renderer->begin_frame(width, height, 0)) {
             game.draw(view.x, view.y, view.scale);
             rr::Image readback;
-            const bool shown = renderer->end_frame(shot ? &readback : nullptr);
+            const bool picture = game.mission() && game.mission()->take_screenshot_request();
+            const bool shown = renderer->end_frame(shot || picture ? &readback : nullptr);
+            if (picture) {
+                const std::string name = shown ? rr::save_screenshot(rr::program_folder(), readback) : std::string();
+                re::log_line("screenshot: %s", name.empty() ? "failed" : name.c_str());
+            }
             if (shot) {
                 if (!shown) return fail(1, "cannot read the frame back");
                 return rr::write_png(options.shot, readback) ? 0 : fail(1, "cannot write the screenshot");

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <tuple>
 #include "assets/pak.h"
 #include "options.h"
 #include "platform/files.h"
@@ -53,7 +54,9 @@ std::string as_the_engine_reads(const std::string& key, const std::string& value
     if (key == "last_side") return number == 1 || number == 2 ? std::to_string(number) : "0";
     if (key == "cheats") return number ? "1" : "0";
     if (key == "menu_key") return number >= 1 && number <= 12 ? std::to_string(number) : "10";
-    if (key == "music_volume" || key == "sound_volume") return std::to_string(std::clamp(number, 0, 100));
+    if (key == "music_volume" || key == "sound_volume" || key == "scroll_speed" || key == "rotate_speed" ||
+        key == "zoom_speed")
+        return std::to_string(std::clamp(number, 0, 100));
     if (key == "reverse_stereo") return number ? "1" : "0";
     return backend_named(value) ? value : "auto";
 }
@@ -140,6 +143,16 @@ void Launcher::declare() {
         .with_default("0")
         .with_help("The original plays what lies on the right of the picture on the left.")
         .stored("game", "", "reverse_stereo");
+    const CameraSpeeds camera;
+    for (const auto& [key, label, speed] :
+         {std::tuple<const char*, const char*, int>{"scroll_speed", "Scroll speed", camera.scroll},
+          {"rotate_speed", "Turning speed", camera.rotate},
+          {"zoom_speed", "Zoom speed", camera.zoom}})
+        model.add("settings", Kind::Slider, key, label)
+            .in_group("Camera")
+            .with_range(0, 100, 5)
+            .with_default(std::to_string(speed))
+            .stored("game", "", key);
     model.add("settings", Kind::Button, "log", "Open the log")
         .in_group("Folders")
         .disabled_when([this](const re::launcher::Model&) {

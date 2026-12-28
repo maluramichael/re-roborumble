@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "assets/pak.h"
+#include "assets/picture.h"
 #include "options.h"
 #include "platform/files.h"
 #include "platform/mixer.h"
@@ -69,6 +70,25 @@ RE_TEST(app_settings_of_the_sound) {
     rr::test::write_file(ini, {text.begin(), text.end()});
     read = rr::sound_setting(ini);
     check(read.music == 100 && read.effects == 40 && read.reverse_stereo, "from the file, held between 0 and 100");
+}
+
+RE_TEST(app_settings_of_the_options_pages) {
+    const std::wstring ini = rr::test::temp_folder(L"ini-options") + L"/roborumble.ini";
+    const std::string text = "# mine\nzoom_speed = 300\n";
+    rr::test::write_file(ini, {text.begin(), text.end()});
+    rr::OptionValues values;
+    values.camera.scroll = 70;  // as adjust.ini would say
+    values = rr::option_values(ini, values);
+    check(values.camera.scroll == 70 && values.camera.rotate == 50 && values.camera.zoom == 100 &&
+              values.sound.effects == 95,
+          "what the file does not name stays");
+    values.camera.rotate = 12;
+    values.sound.reverse_stereo = true;
+    rr::set_option_values(ini, values);
+    const rr::OptionValues read = rr::option_values(ini, {});
+    check(read.camera.rotate == 12 && read.camera.scroll == 70 && read.sound.reverse_stereo, "written and read back");
+    const std::vector<uint8_t> data = rr::test::read_file(ini);
+    check(std::string(data.begin(), data.end()).rfind("# mine", 0) == 0, "other lines stay");
 }
 
 RE_TEST(app_setting_skip_intro) {
@@ -219,6 +239,8 @@ RE_TEST_DATA(app_internal_menu_teleports) {
     };
     const auto before = saves();
     rr::test::remove_file(rr::test::exe_folder() + L"/roborumble.log");
+    const std::wstring screenshot = rr::test::exe_folder() + L"/ref00000.tga";
+    rr::test::remove_file(screenshot);
     _putenv_s("ROBORUMBLE_MENU_TEST", "1");
     const std::string menu = "internal menu: ", go = menu + "Teleporter go";
     const int code = rr::test::press_to_quit({L"-data", rr::test::widen(game_dir), L"-ini", ini},
@@ -236,9 +258,14 @@ RE_TEST_DATA(app_internal_menu_teleports) {
                                               {VK_RIGHT, menu + "Teleporter level Red Star 2"},
                                               {VK_DOWN, ""},
                                               {VK_DOWN, go, 4},
-                                              {VK_RETURN, "teleport: a-02"}});
+                                              {VK_RETURN, "teleport: a-02"},
+                                              // The key D of a mission: its picture into ref00000.tga.
+                                              {'D', "screenshot: ref00000.tga"}});
     _putenv_s("ROBORUMBLE_MENU_TEST", "");
     check(code == 0, "exit code " + std::to_string(code));
     check(saves() == before, "no saved game was touched");
+    const rr::Image shot = rr::decode_tga(rr::test::read_file(screenshot));
+    check(shot.width == 640 && shot.height == 480, "the picture of the screen is in it");
+    rr::test::remove_file(screenshot);
 }
 #endif

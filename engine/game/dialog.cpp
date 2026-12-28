@@ -15,10 +15,13 @@ std::vector<std::string> words(const std::string& line) {
     return out;
 }
 
-// "Volume #sound_fx_volume" -> "Volume"
-std::string without_setting(std::string line) {
+// "Volume #sound_fx_volume" -> "Volume" and the setting "sound_fx_volume"
+std::string without_setting(std::string line, std::string& setting) {
     const size_t at = line.rfind(" #");
-    if (at != std::string::npos && at + 2 < line.size() && line[at + 2] >= 'a' && line[at + 2] <= 'z') line.erase(at);
+    if (at != std::string::npos && at + 2 < line.size() && line[at + 2] >= 'a' && line[at + 2] <= 'z') {
+        setting = line.substr(at + 2);
+        line.erase(at);
+    }
     return line;
 }
 
@@ -26,7 +29,7 @@ void add_text(Choice& choice, const std::string& line) {
     size_t from = 0;
     for (size_t at; (at = line.find('@', from)) != std::string::npos; from = at + 1)
         choice.lines.push_back(line.substr(from, at - from));
-    choice.lines.push_back(without_setting(line.substr(from)));
+    choice.lines.push_back(without_setting(line.substr(from), choice.setting));
 }
 
 void trim_blank_lines(DialogFile& file) {
@@ -108,10 +111,11 @@ std::vector<IntroLine> parse_intro(const std::string& text) {
 Dialog::Dialog(DialogFile character, DialogFile common)
     : character_(std::move(character)), common_(std::move(common)) {}
 
-Talk Dialog::run(const std::string& start, Variables& variables) const {
+Talk Dialog::run(const std::string& start, Variables& variables, bool in_mission) const {
     Talk talk;
     std::string label = start;
     for (int jumps = 0; jumps < 32; ++jumps) {  // a script that only jumps ends here
+        if (in_mission && label == "do_menu") label = "do_menu_in_game";
         const Node* node = nullptr;
         for (const DialogFile* file : {&character_, &common_}) {
             const auto it = file->nodes.find(label);

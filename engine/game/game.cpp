@@ -30,6 +30,11 @@ Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std
       menu_(paks, std::move(save_folder), last_side),
       big_(paks.read("bigfont.pcx"), paks.read("bigfont.fnt")),
       films_folder_(std::move(films_folder)) {
+    const CameraRules rules = parse_camera_rules(paks_.read("adjust.ini"));
+    OptionValues options;
+    options.camera = {static_cast<int>(rules.scroll_speed), static_cast<int>(rules.rotate_speed),
+                      static_cast<int>(rules.zoom_speed)};
+    menu_.set_options(options);
     menu_texture_ = renderer_.add_texture(menu_.picture());
     door_texture_ = renderer_.add_texture(menu_.picture());  // same size, painted when the doors are needed
     film_texture_ = renderer_.add_texture(menu_.picture());
@@ -133,25 +138,79 @@ void Game::input(const Event& event) {
         return;
     }
     if (doors()) return;
-    if (mission_) {
-        if (!repeated) mission_->input(event, held_);
-        if (mission_->ended()) {
-            const bool won = mission_->world()->outcome() == Outcome::kWon;
-            shut_doors(level_ + won, won ? Behind::kDebriefing : Behind::kRestart);
-        }
-        return;
+    if (!mission_ || room_) return menu_input(event);
+    const World* world = mission_->world();
+    // rr_soft.exe 0x4047d5. On the build screen Esc closes that.
+    if (event.type == Event::Type::kKey && event.key == re::kVkEscape && !repeated && world &&
+        world->outcome() == Outcome::kRunning && !mission_->building())
+        return open_room();
+    if (!repeated) mission_->input(event, held_);
+    if (mission_->ended()) {
+        const bool won = mission_->world()->outcome() == Outcome::kWon;
+        shut_doors(level_ + won, won ? Behind::kDebriefing : Behind::kRestart);
     }
-    // The menu keeps its pointer where it left.
-    if (event.type == Event::Type::kMove && event.x >= 0) menu_.move(event.x, event.y);
-    if (event.type == Event::Type::kClick) menu_.click(event.x, event.y);
-    if (event.type == Event::Type::kKey) menu_.key(event.key);
-    if (event.type == Event::Type::kChar) menu_.type(static_cast<char>(event.key));
-    if (const int level = menu_.take_loaded()) shut_doors(level, Behind::kOpen);
-    if (menu_.take_new_campaign()) shut_doors(1, Behind::kIntro);
+}
+
+void Game::open_room() {
+    // A frame being drawn with the mouse ends here.
+    mission_->input({Event::Type::kBlur, 0, 0, 0}, held_);
+    room_ = true;
+    if (pointer_x_ >= 0) menu_.move(pointer_x_, pointer_y_);
+    menu_.pause_mission();
+}
+
+void Game::menu_input(const Event& event) {
+    switch (event.type) {
+        // The menu keeps its pointer where it left.
+        case Event::Type::kMove:
+            if (event.x >= 0) menu_.move(event.x, event.y);
+            break;
+        case Event::Type::kClick:
+            menu_.click(event.x, event.y);
+            break;
+        case Event::Type::kRightClick:
+            menu_.right_click(event.x, event.y);
+            break;
+        case Event::Type::kRelease:
+        case Event::Type::kRightRelease:
+        case Event::Type::kBlur:
+            menu_.release();
+            break;
+        case Event::Type::kKey:
+            menu_.key(event.key);
+            break;
+        case Event::Type::kChar:
+            menu_.type(static_cast<char>(event.key));
+            break;
+        case Event::Type::kKeyUp:
+            break;
+    }
+    if (const int level = menu_.take_loaded()) {
+        end_mission();
+        shut_doors(level, Behind::kOpen);
+    }
+    if (menu_.take_new_campaign()) {
+        end_mission();
+        shut_doors(1, Behind::kIntro);
+    }
+    switch (menu_.take_leave()) {
+        case Menu::Leave::kNone:
+            break;
+        case Menu::Leave::kResume:
+            room_ = false;
+            menu_.mission_over();
+            mission_->input({Event::Type::kMove, pointer_x_, pointer_y_, 0}, held_);
+            break;
+        case Menu::Leave::kRestart:
+            start_mission(level_);
+            break;
+    }
 }
 
 void Game::end_mission() {
     mission_.reset();
+    room_ = false;
+    menu_.mission_over();
     renderer_.drop_textures(own_textures_);
 }
 
@@ -228,7 +287,8 @@ void Game::frame() {
         }
         return;
     }
-    if (mission_) {
+    if (mission_ && !room_) {
+        mission_->set_speeds(menu_.options().camera);
         mission_->frame(controls_of(held_, pointer_x_, pointer_y_));
         const World* world = mission_->world();
         if (!report_ && world && world->outcome() == Outcome::kWon)
@@ -264,7 +324,7 @@ void Game::draw(float x, float y, float scale) {
         return;
     }
     if (credits_) return credits_->draw(x, y, scale);
-    if (mission_) {
+    if (mission_ && !room_) {
         mission_->draw(x, y, scale);
     } else {
         // While the doors shut on a game just loaded or a new one, the room as it was stays behind them.
@@ -298,7 +358,7 @@ void Game::draw_doors(float x, float y, float scale) {
 }
 
 std::vector<Cue> Game::going_sounds() const {
-    return heard() && !films_ && !internal_open() ? heard()->going_sounds() : std::vector<Cue>();
+    return heard() && !films_ && !room_ && !internal_open() ? heard()->going_sounds() : std::vector<Cue>();
 }
 
 std::vector<Cue> Game::take_sounds() {

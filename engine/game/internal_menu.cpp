@@ -5,7 +5,7 @@
 #include <map>
 
 #include "assets/picture.h"
-#include "game/sound_settings.h"
+#include "game/option_values.h"
 #include "re/vk.h"
 
 namespace rr {
@@ -25,6 +25,7 @@ constexpr const char* kRenderers[] = {"auto", "d3d9", "gdi"};
 constexpr const char* kKits[] = {"as carried", "as in a new game", "everything"};
 
 constexpr SoundSettings kSound;
+constexpr CameraSpeeds kCamera;
 
 std::string label_of(std::string_view id) {
     static const std::map<std::string, std::string, std::less<>> kLabels = {{"0", "ask"},
@@ -40,6 +41,9 @@ std::string label_of(std::string_view id) {
                                                                             {"music_volume", "Music volume"},
                                                                             {"sound_volume", "Sound volume"},
                                                                             {"reverse_stereo", "Swap left and right"},
+                                                                            {"scroll_speed", "Scroll speed"},
+                                                                            {"rotate_speed", "Turning speed"},
+                                                                            {"zoom_speed", "Zoom speed"},
                                                                             {"level", "Mission or map"},
                                                                             {"kit", "What you have"},
                                                                             {"go", "Go there"},
@@ -118,6 +122,9 @@ std::vector<Entry> InternalMenu::entries() const {
         {"music_volume", "Game", Kind::Number, "", "music_volume", kSound.music, 0, 100, 5},
         {"sound_volume", "Game", Kind::Number, "", "sound_volume", kSound.effects, 0, 100, 5},
         {"reverse_stereo", "Game", Kind::Toggle, "", "reverse_stereo", kSound.reverse_stereo},
+        {"scroll_speed", "Game", Kind::Number, "", "scroll_speed", kCamera.scroll, 0, 100, 5},
+        {"rotate_speed", "Game", Kind::Number, "", "rotate_speed", kCamera.rotate, 0, 100, 5},
+        {"zoom_speed", "Game", Kind::Number, "", "zoom_speed", kCamera.zoom, 0, 100, 5},
     };
     if (names_.empty()) return out;
     const auto cheat = [&](const char* id, Kind kind, int max, const char* const* names) {
@@ -157,6 +164,8 @@ bool InternalMenu::input(const Event& event) {
             break;
         case Type::kRelease:
             return std::exchange(clicked_, false) || is_open();
+        case Type::kRightRelease:
+            return is_open();
         case Type::kKey: {
             if (held_ && event.key == held_) return true;
             const bool toggles = event.key == re::kVkF1 - 1 + menu_.value("menu_key");
