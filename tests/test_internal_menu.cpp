@@ -112,7 +112,7 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkNext);
     if (!player.is("Game last_side ask")) return;
     picture(game, *renderer);
-    player.click(185, 60);
+    player.click(290, 60);  // past the tab of the controls
     if (!player.is("Teleporter level Terraflux 1 (map only)")) return;  // the choice is kept
     player.click(320, 132);
     player.is("Teleporter kit as carried");  // everything is the last: round to the first
@@ -150,7 +150,7 @@ RE_TEST_DATA(internal_menu_teleports) {
         check(rr::test::read_file(saves + L"/rr-save" + std::to_wstring(slot) + L".txt").empty(), "nothing saved");
 }
 
-// Without cheats the menu has the settings alone.
+// Without cheats the menu has the settings and the controls alone.
 RE_TEST_DATA(internal_menu_hides_the_teleporter_without_cheats) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
@@ -163,7 +163,7 @@ RE_TEST_DATA(internal_menu_hides_the_teleporter_without_cheats) {
     check(!game.internal_menu()->is_open(), "the key is F5 here");
     player.press(re::kVkF5);
     player.press(re::kVkPrior);
-    player.is("Game last_side ask");
+    player.is("Controls modern_controls off");
     player.press(re::kVkNext);
     player.is("Game last_side ask");
 }

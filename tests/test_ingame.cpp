@@ -3,6 +3,8 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -12,6 +14,7 @@
 #include "game/save.h"
 #include "game/screenshot.h"
 #include "gfx/png.h"
+#include "options.h"
 #include "platform/files.h"
 #include "player.h"
 #include "re/test.h"
@@ -351,4 +354,231 @@ RE_TEST_DATA(ingame_camera_keys) {
                   what);
     }
     check(!game.mission()->helping(), "Ctrl+F1 shows no help");
+}
+
+// The modern controls (modern_controls of roborumble.ini), from the file to the robots: the start of mission 1 with
+// nothing but their inputs.
+RE_TEST_DATA(ingame_modern_controls_play_the_start_of_mission_1) {
+    InMission at(game_dir);
+    rr::Game& game = *at.game;
+    Player& player = *at.player;
+    rr::Mission* mission = game.mission();
+    if (!mission || !mission->world()) return check(false, "in mission A1");
+    rr::World& world = *mission->world();
+    const std::wstring file = rr::test::temp_folder(L"ini-modern") + L"/roborumble.ini";
+    rr::set_ini_value(file, "modern_controls", "1");
+    rr::set_ini_value(file, "key_screenshot", "F11");
+    rr::set_ini_value(file, "key_up", "nonsense");
+    game.menu().set_options(rr::option_values(file, game.menu().options()));
+    const rr::ModernControls modern = game.menu().options().modern;
+    check(modern.on && modern.screenshot == 0x7A && modern.up == 'W' && modern.attack_move == 'Q',
+          "read from the file, a wrong name keeps the default");
+    player.frames(600);  // the flight to the base
+
+    const auto camera = [&] { return mission->camera(); };
+    const auto held = [&](int key) {
+        player.down(key);
+        player.frames(20);
+        player.up(key);
+    };
+    const auto mouse = [&](Type type, int x, int y, int turn = 0) { game.input({type, x, y, turn}); };
+    const auto right = [&](int x, int y) { player.click(x, y, Type::kRightClick); };
+
+    // The view: keys, wheel and middle button.
+    const rr::Camera start = camera();
+    held('D');
+    const rr::Camera moved = camera();
+    check(moved.x != start.x || moved.y != start.y, "D moves the view");
+    check(!mission->take_screenshot_request(), "and takes no picture");
+    held('A');
+    check(std::abs(camera().x - start.x) < 1 && std::abs(camera().y - start.y) < 1, "A back");
+    held('W'), held('S');
+    player.press(0x7A);
+    check(mission->take_screenshot_request(), "the key bound takes it");
+    mouse(Type::kWheel, 0, 0, -120);
+    check(camera().z < start.z, "the wheel towards the hand zooms out");
+    mouse(Type::kWheel, 0, 0, 120);
+    check(camera().z == start.z, "and back in");
+    mouse(Type::kMove, 320, 200);
+    mouse(Type::kMiddleClick, 320, 200);
+    mouse(Type::kMove, 360, 160);  // the mission starts with the lowest pitch: up
+    check(camera().heading != start.heading && camera().pitch != start.pitch, "the middle button turns and tilts");
+    mouse(Type::kMove, 320, 200);
+    mouse(Type::kMiddleRelease, 320, 200);
+    check(camera().heading == start.heading && camera().pitch == start.pitch, "and back");
+    mouse(Type::kMove, 360, 240);
+    check(camera().heading == start.heading, "not once it is let go");
+
+    // Where a left click on the map display leads, tried out: the pixel that brings the view nearest to a place.
+    const auto pixel_of = [&](float x, float y) {
+        int best_x = -1, best_y = -1;
+        float best = 1e12f;
+        for (int py = 0; py < 200; py += 2)
+            for (int px = 440; px < 640; px += 2) {
+                const rr::Camera before = camera();
+                player.click(px, py);
+                const float far = std::hypot(camera().x - x, camera().y - y);
+                if ((camera().x != before.x || camera().y != before.y) && far < best)
+                    best = far, best_x = px, best_y = py;
+            }
+        check(best < 600, "the left button on the map display moves the view there");
+        return std::pair{best_x, best_y};
+    };
+    const auto centre = [&](size_t robot) -> std::optional<std::pair<int, int>> {
+        const std::optional<rr::Box> box = mission->box_of(world.robots()[robot]);
+        if (!box) return std::nullopt;
+        return std::pair{(box->x1 + box->x2) / 2, (box->y1 + box->y2) / 2};
+    };
+
+    // Build: the first head and the first legs the mission offers, as on the original's screen.
+    constexpr std::pair<int, int> kHeads[] = {{72, 64},  {83, 153},  {94, 245},  {104, 334},
+                                              {153, 63}, {163, 153}, {171, 246}, {184, 329}};
+    constexpr std::pair<int, int> kLegs[] = {{502, 62}, {491, 151}, {481, 247}, {472, 329},
+                                             {581, 64}, {568, 151}, {561, 246}, {547, 331}};
+    const size_t before = world.robots().size();
+    player.press(re::kVkSpace);
+    check(mission->building(), "Space opens the build screen");
+    for (int i = 0; i < 8; ++i)
+        if (world.offers_weapon(i)) {
+            player.click(kHeads[i].first, kHeads[i].second);
+            break;
+        }
+    for (int i = 0; i < 8; ++i)
+        if (world.offers_legs(i)) {
+            player.click(kLegs[i].first, kLegs[i].second);
+            break;
+        }
+    player.click(323, 119);  // the robot in the middle
+    right(323, 119);         // the right button closes the screen
+    check(!mission->building() && !world.orders(0).empty(), "ordered");
+    for (int i = 0; i < 6000 && world.robots().size() == before; ++i) game.frame();
+    if (world.robots().size() == before) return check(false, "the robot is built");
+    const size_t mine = world.robots().size() - 1;
+    player.frames(120);
+
+    // Select, keep the group, deselect, bring it back.
+    const auto home_pixel = pixel_of(world.robots()[mine].x, world.robots()[mine].y);
+    player.click(home_pixel.first, home_pixel.second);
+    const auto own = centre(mine);
+    if (!own) return check(false, "the robot is in the picture");
+    player.click(own->first, own->second);
+    check(mission->selected() == std::set<size_t>{mine}, "the left button selects");
+    player.down(re::kVkControl);
+    player.press('1');
+    player.up(re::kVkControl);
+    right(own->first, own->second);
+    check(mission->selected().count(mine), "the right button deselects no more");
+    player.click(320, 400);
+    check(mission->selected().empty(), "the left one does, on empty ground");
+    player.press('1');
+    check(mission->selected() == std::set<size_t>{mine}, "Ctrl+1 keeps a group, 1 brings it");
+    player.frames(60);
+
+    // Order: the right button sends, the left one does not.
+    const rr::Tile home = world.robots()[mine].target;
+    right(320, 400);
+    const rr::Tile sent = world.robots()[mine].target;
+    check(sent != home, "the right button sends");
+    player.click(200, 400);
+    check(world.robots()[mine].target == sent, "the left one does not");
+    player.press('1');
+
+    // Attack: march towards the nearest enemy with the attack-move.
+    const auto nearest_enemy = [&] {
+        size_t found = 0;
+        float best = 1e12f;
+        const rr::Robot& from = world.robots()[mine];
+        for (size_t i = 0; i < world.robots().size(); ++i) {
+            const rr::Robot& other = world.robots()[i];
+            const float far = std::hypot(other.x - from.x, other.y - from.y);
+            if (other.player != 0 && !other.dead && far < best) best = far, found = i;
+        }
+        check(best < 1e12f, "there is an enemy");
+        return found;
+    };
+    const size_t enemy = nearest_enemy();
+    // The pixel first: trying them out deselects.
+    const auto enemy_pixel = pixel_of(world.robots()[enemy].x, world.robots()[enemy].y);
+    player.press('1');
+    player.frames(60);
+    player.click(enemy_pixel.first, enemy_pixel.second);
+    const auto theirs = centre(enemy);
+    if (!theirs) return check(false, "the enemy is in the picture");
+    player.press('Q');
+    player.click(theirs->first, theirs->second);
+    check(world.robots()[mine].order == static_cast<int>(enemy), "the key and a click on an enemy attack it");
+    const int hp = world.robots()[enemy].hp;
+    for (int i = 0; i < 6000 && world.robots()[enemy].hp == hp && !world.robots()[mine].dead; ++i) game.frame();
+    check(world.shots_fired(0) > 0 && world.robots()[enemy].hp < hp, "and it is hit");
+    at.shot("modern-attack");
+}
+
+// The attack-move: it fights what comes into reach and walks on to where it was sent.
+RE_TEST_DATA(ingame_modern_attack_move_fights_on_its_way) {
+    InMission at(game_dir);
+    rr::Game& game = *at.game;
+    Player& player = *at.player;
+    rr::Mission* mission = game.mission();
+    if (!mission || !mission->world()) return check(false, "in mission A1");
+    rr::World& world = *mission->world();
+    rr::OptionValues options = game.menu().options();
+    options.modern.on = true;
+    game.menu().set_options(options);
+    player.frames(600);
+
+    const rr::Camera camera = mission->camera();
+    const rr::Tile goal{static_cast<int>(camera.x / 200) + 2, static_cast<int>(camera.y / 200)};
+    const auto found = rr::test::gather(world, 0, 1, goal, 1);
+    if (found.empty()) return check(false, "a robot of ours");
+    const size_t mine = found.front();
+    player.frames(10);
+    const std::optional<rr::Box> box = mission->box_of(world.robots()[mine]);
+    if (!box) return check(false, "in the picture");
+    player.click((box->x1 + box->x2) / 2, (box->y1 + box->y2) / 2);
+    player.press('Q');
+    player.click(320, 240);  // the ground in the middle of the picture
+    const rr::Tile to = world.robots()[mine].target;
+    // An enemy beside it: it takes it on by itself.
+    const rr::Tile here{static_cast<int>(world.robots()[mine].x / 200), static_cast<int>(world.robots()[mine].y / 200)};
+    const auto enemies = rr::test::gather(world, 1, 0, here, 1);
+    if (enemies.empty()) return check(false, "an enemy");
+    const size_t enemy = enemies.front();
+    for (int i = 0; i < 1200 && world.robots()[mine].order < 0; ++i) game.frame();
+    check(world.robots()[mine].order == static_cast<int>(enemy), "it attacks the enemy it sees");
+    for (int i = 0; i < 6000 && !world.robots()[enemy].dead; ++i) game.frame();
+    check(world.robots()[enemy].dead && !world.robots()[mine].dead, "and destroys it");
+    player.frames(4);
+    check(world.robots()[mine].target == to, "then it goes on to where it was sent");
+}
+
+// The keys of the modern set in the F10 menu, and their list behind F1.
+RE_TEST_DATA(ingame_modern_keys_in_the_menu_and_the_help) {
+    InMission at(game_dir);
+    rr::Game& game = *at.game;
+    Player& player = *at.player;
+    if (!game.mission() || !game.mission()->world()) return check(false, "in mission A1");
+    player.frames(600);
+    player.press(re::kVkF10);
+    player.press(re::kVkPrior);  // it opens on the teleporter, left of it
+    player.is("Controls modern_controls off");
+    player.press(re::kVkReturn);
+    check(at.ini["modern_controls"] == "1", "switched on in the file");
+    player.press(re::kVkDown);
+    player.press(re::kVkReturn);
+    player.press(re::kVkEscape);  // gives up, the menu stays
+    check(game.internal_menu()->is_open() && at.ini.count("key_up") == 0, "Esc leaves the key as it is");
+    player.press(re::kVkReturn);
+    player.press(re::kVkSpace);  // cannot be bound
+    player.press('I');
+    check(at.ini["key_up"] == "I", "the next key is taken: " + at.ini["key_up"]);
+    player.is("Controls key_up I");
+    at.shot("modern-menu");
+    player.press(re::kVkEscape);
+
+    rr::OptionValues options = game.menu().options();
+    options.modern.on = true;
+    game.menu().set_options(options);
+    player.press(re::kVkF1);
+    player.frames(2);
+    at.shot("modern-help");
 }

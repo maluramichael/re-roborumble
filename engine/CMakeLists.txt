@@ -24,6 +24,7 @@ add_library(rr_engine STATIC
   game/menu.cpp
   game/menu_options.cpp
   game/mission_keys.cpp
+  game/modern_controls.cpp
   game/screenshot.cpp
   game/bandit.cpp
   game/minimap.cpp

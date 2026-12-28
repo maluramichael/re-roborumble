@@ -72,20 +72,27 @@ LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             TrackMouseEvent(&track);
         }
             [[fallthrough]];
+        case WM_MBUTTONDOWN:
+        case WM_MBUTTONUP:
         case WM_LBUTTONDOWN:
         case WM_LBUTTONUP:
         case WM_RBUTTONDOWN:
         case WM_RBUTTONUP:
-            // The window keeps the mouse while the left button is down, so a drag ends wherever it is let go.
-            if (message == WM_LBUTTONDOWN) SetCapture(window);
-            if (message == WM_LBUTTONUP) ReleaseCapture();
+            // The window keeps the mouse while the left or middle button is down, so a drag ends wherever it is let go.
+            if (message == WM_LBUTTONDOWN || message == WM_MBUTTONDOWN) SetCapture(window);
+            if (message == WM_LBUTTONUP || message == WM_MBUTTONUP) ReleaseCapture();
             if (self)
                 self->push({message == WM_MOUSEMOVE     ? Event::Type::kMove
                             : message == WM_LBUTTONDOWN ? Event::Type::kClick
                             : message == WM_LBUTTONUP   ? Event::Type::kRelease
                             : message == WM_RBUTTONUP   ? Event::Type::kRightRelease
+                            : message == WM_MBUTTONDOWN ? Event::Type::kMiddleClick
+                            : message == WM_MBUTTONUP   ? Event::Type::kMiddleRelease
                                                         : Event::Type::kRightClick,
                             GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam), 0});
+            return 0;
+        case WM_MOUSEWHEEL:
+            if (self) self->push({Event::Type::kWheel, 0, 0, GET_WHEEL_DELTA_WPARAM(wparam)});
             return 0;
         case WM_SETCURSOR:
             if (LOWORD(lparam) != HTCLIENT || (self && self->pointer_shown()))

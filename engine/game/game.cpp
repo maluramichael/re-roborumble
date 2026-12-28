@@ -24,7 +24,7 @@ constexpr int kFadeFrames = 80;
 
 bool points(Event::Type type) {
     return type != Event::Type::kKey && type != Event::Type::kKeyUp && type != Event::Type::kChar &&
-           type != Event::Type::kBlur;
+           type != Event::Type::kBlur && type != Event::Type::kWheel;
 }
 
 // The event with its pointer in pixels of the picture that `fit` places, through the middle of the pixel of the frame
@@ -61,6 +61,7 @@ Event Game::on_map(Event event) const {
 
 void Game::enter_mission() {
     mission_->set_size(layout_.width, layout_.height);
+    mission_->set_modern(menu_.options().modern);
     mission_->input(on_map({Event::Type::kMove, pointer_x_, pointer_y_, 0}), held_);
 }
 
@@ -188,6 +189,7 @@ void Game::input(const Event& from) {
     const Event at = on_map(from);
     const bool click = at.type == Event::Type::kClick || at.type == Event::Type::kRightClick;
     const bool beside = click && (at.x < 0 || at.y < 0 || at.x >= layout_.width || at.y >= layout_.height);
+    mission_->set_modern(menu_.options().modern);
     if (!repeated && !beside) mission_->input(at, held_);
     if (mission_->ended()) {
         const bool won = mission_->world()->outcome() == Outcome::kWon;
@@ -228,6 +230,9 @@ void Game::menu_input(const Event& event) {
             menu_.type(static_cast<char>(event.key));
             break;
         case Event::Type::kKeyUp:
+        case Event::Type::kMiddleClick:
+        case Event::Type::kMiddleRelease:
+        case Event::Type::kWheel:
             break;
     }
     if (const int level = menu_.take_loaded()) {
@@ -335,7 +340,9 @@ void Game::frame() {
     if (mission_ && !room_) {
         mission_->set_speeds(menu_.options().camera);
         const Event at = on_map({Event::Type::kMove, pointer_x_, pointer_y_, 0});
-        mission_->frame(controls_of(held_, at.x, at.y, mission_->picture_width(), mission_->picture_height()));
+        mission_->set_modern(menu_.options().modern);
+        mission_->frame(controls_of(held_, at.x, at.y, mission_->picture_width(), mission_->picture_height(),
+                                    menu_.options().modern));
         const World* world = mission_->world();
         if (!report_ && world && world->outcome() == Outcome::kWon)
             report_ = make_report(*world, parse_records(paks_.read("hiscores.dat"), menu_.side(), level_), level_,

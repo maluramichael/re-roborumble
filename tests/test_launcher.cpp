@@ -69,9 +69,12 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
     // And what the menu behind F10 reads and writes.
     const std::set<std::string> of_menu = in_source("engine/game/internal_menu.cpp", "\"\", \"([a-z_]+)\"");
     keys.insert(of_menu.begin(), of_menu.end());
-    check(keys == std::set<std::string>{"cheats", "last_side", "menu_key", "music_volume", "renderer", "resolution",
-                                        "reverse_stereo", "rotate_speed", "scroll_speed", "skip_intro", "sound_volume",
-                                        "wide_view", "window_mode", "zoom_speed"},
+    check(keys == std::set<std::string>{"cheats",     "key_attack_move", "key_down",     "key_left",
+                                        "key_right",  "key_screenshot",  "key_up",       "last_side",
+                                        "menu_key",   "modern_controls", "music_volume", "renderer",
+                                        "resolution", "reverse_stereo",  "rotate_speed", "scroll_speed",
+                                        "skip_intro", "sound_volume",    "wide_view",    "window_mode",
+                                        "zoom_speed"},
           "the settings of the engine were read");
 
     Rig rig;
@@ -110,6 +113,9 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
         "last_side = 9\nrenderer = glide\nskip_intro = 2\nmusic_volume = 200\nsound_volume = -5\nreverse_stereo = 3\n");
     check(odd.value("music_volume") == "100" && odd.value("sound_volume") == "0" && odd.value("reverse_stereo") == "1",
           "the volumes between 0 and 100");
+    const Rig keys("key_up = i\nkey_left = Space\n");
+    check(keys.value("key_up") == "I" && keys.value("key_left") == "A",
+          "a key as the engine takes it: " + keys.value("key_up") + " " + keys.value("key_left"));
     check(odd.value("last_side") == "0" && odd.value("renderer") == "auto" && odd.value("skip_intro") == "1",
           "shown as the engine takes it");
 }

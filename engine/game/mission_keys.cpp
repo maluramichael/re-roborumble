@@ -64,7 +64,9 @@ void Mission::draw_overlay(float x, float y, float scale) {
     renderer_.draw(dim_texture_, dim, 6);
     x += static_cast<float>(inset_x()) * scale;
     y += static_cast<float>(inset_y()) * scale;
-    if (help_) {
+    if (help_ && modern_.on) {
+        draw_modern_help(x, y, scale);
+    } else if (help_) {
         for (int i = 0;; i += 2) {
             const std::string key = lang_text(lang_, kKeyboardHelp + i);
             if (key.empty() || key.front() == '.') break;

@@ -257,6 +257,9 @@ void Mission::shop_input(World& world, const Event& event) {
             break;
         case Event::Type::kRelease:
         case Event::Type::kRightRelease:
+        case Event::Type::kMiddleClick:
+        case Event::Type::kMiddleRelease:
+        case Event::Type::kWheel:
         case Event::Type::kKeyUp:
         case Event::Type::kBlur:
         case Event::Type::kChar:

@@ -61,6 +61,8 @@ std::string as_the_engine_reads(const std::string& key, const std::string& value
     if (key == "window_mode") return value == "borderless" ? value : "window";
     if (key == "resolution") return size_named(value) ? value : "auto";
     if (key == "wide_view") return number ? "1" : "0";
+    if (key == "modern_controls") return number ? "1" : "0";
+    if (key.rfind("key_", 0) == 0) return key_name(key_code(value));
     return backend_named(value) ? value : "auto";
 }
 
@@ -190,6 +192,30 @@ void Launcher::declare() {
             return has_save(dir()) ? std::string() : tr("No game has been saved yet.");
         });
 
+    model.add_page("controls", "Controls");
+    model.add("controls", Kind::Check, "modern_controls", "Modern controls")
+        .in_group("Mouse and keys")
+        .with_default("0")
+        .with_help(
+            "Right button orders, wheel zooms, middle button turns, the keys below move the view. Off: the "
+            "controls of the original.")
+        .stored("game", "", "modern_controls");
+    const ModernControls modern;
+    for (const auto& [key, label, vk] :
+         {std::tuple<const char*, const char*, int>{"key_up", "Move the view up", modern.up},
+          {"key_left", "Move the view left", modern.left},
+          {"key_down", "Move the view down", modern.down},
+          {"key_right", "Move the view right", modern.right},
+          {"key_attack_move", "Attack-move", modern.attack_move},
+          {"key_screenshot", "Screenshot", modern.screenshot}}) {
+        Control& bound = model.add("controls", Kind::Choice, key, label)
+                             .in_group("Keys of the modern controls")
+                             .with_default(key_name(vk))
+                             .stored("game", "", key);
+        for (int code = '0'; code <= 0x7B; ++code)
+            if (const std::string name = key_name(code); !name.empty()) bound.choices.push_back({name, name});
+    }
+
     model.add_page("workshop", "Workshop", true);
     model.add("workshop", Kind::Check, "cheats", "Teleporter for testers")
         .in_group("Testing")
@@ -251,6 +277,7 @@ void Launcher::restyle() {
     const std::string who = side == "1" ? "Red Star" : side == "2" ? "Terraflux" : "Side asked in the game";
     const std::string how = renderer == "d3d9" ? ", Direct3D 9" : renderer == "gdi" ? ", software" : "";
     t.piece_lines["settings"] = who + how;
+    t.piece_lines["controls"] = model.value("modern_controls") == "1" ? "Modern mouse and keys" : "As in the original";
     t.piece_lines["workshop"] = "Teleporter, and tests for one start";
     box_.refresh();
 }
@@ -271,7 +298,8 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     if (ref.ini != "game") return re::launcher::Launcher::read_value(control, ini, ref);
     // As the engine reads it: no sections, the first line of a key counts.
     const std::optional<std::string> value = ini_value_of(ini.text(), ref.key);
-    if (!value) return std::nullopt;
+    // A key the engine does not know stays its default.
+    if (!value || (ref.key.rfind("key_", 0) == 0 && key_code(*value) < 0)) return std::nullopt;
     return as_the_engine_reads(ref.key, *value);
 }
 

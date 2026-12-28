@@ -174,8 +174,25 @@ SoundSettings sound_setting(const std::wstring& path) {
     return out;
 }
 
+ModernControls modern_setting(const std::wstring& path) {
+    ModernControls out;
+    const auto bound = [](const std::optional<std::string>& name, int otherwise) {
+        const int vk = key_code(name.value_or(""));
+        return vk < 0 ? otherwise : vk;
+    };
+    out.on = ini_number(path, "modern_controls").value_or(0) != 0;
+    out.up = bound(ini_value_in(path, "key_up"), out.up);
+    out.left = bound(ini_value_in(path, "key_left"), out.left);
+    out.down = bound(ini_value_in(path, "key_down"), out.down);
+    out.right = bound(ini_value_in(path, "key_right"), out.right);
+    out.attack_move = bound(ini_value_in(path, "key_attack_move"), out.attack_move);
+    out.screenshot = bound(ini_value_in(path, "key_screenshot"), out.screenshot);
+    return out;
+}
+
 OptionValues option_values(const std::wstring& path, OptionValues values) {
     values.sound = sound_setting(path);
+    values.modern = modern_setting(path);
     CameraSpeeds& camera = values.camera;
     camera.scroll = std::clamp(ini_number(path, "scroll_speed").value_or(camera.scroll), 0, 100);
     camera.rotate = std::clamp(ini_number(path, "rotate_speed").value_or(camera.rotate), 0, 100);

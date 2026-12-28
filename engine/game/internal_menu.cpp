@@ -55,7 +55,14 @@ std::string label_of(std::string_view id) {
         {"level", "Mission or map"},
         {"kit", "What you have"},
         {"go", "Go there"},
-        {"home", "Back to the main menu"}};
+        {"home", "Back to the main menu"},
+        {"modern_controls", "Modern controls"},
+        {"key_up", "Move the view up"},
+        {"key_left", "Move the view left"},
+        {"key_down", "Move the view down"},
+        {"key_right", "Move the view right"},
+        {"key_attack_move", "Attack-move"},
+        {"key_screenshot", "Screenshot"}};
     const auto found = kLabels.find(id);
     return found != kLabels.end() ? found->second : std::string(id);
 }
@@ -104,6 +111,8 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
     re::menu::Hooks hooks;
     hooks.label = label_of;
     hooks.changed = [this](const char*, int) { menu_.save(store_); };
+    hooks.key_name = key_name;
+    hooks.key_code = key_code;
     hooks.act = [this](const char* id) {
         Jump jump;
         jump.kit = static_cast<Kit>(menu_.value("kit"));
@@ -116,6 +125,8 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
         if (id == "window_mode") return "Alt+Enter switches too.";
         if (id == "wide_view") return "Off: the 4:3 picture of the original.";
         if (id == "reverse_stereo") return "The original has left and right swapped.";
+        if (id == "modern_controls") return "Right button orders, wheel zooms, middle button turns.";
+        if (id.rfind("key_", 0) == 0) return "Enter or a click, then the new key: A to Z, 0 to 9, F1 to F12.";
         return {};
     };
     menu_ = re::menu::Menu(entries(), std::move(hooks));
@@ -139,6 +150,14 @@ std::vector<Entry> InternalMenu::entries() const {
         {"resolution", "Game", Kind::Choice, "", "resolution", 0, 0, kLastSize, 1, kWindowSizes},
         {"wide_view", "Game", Kind::Toggle, "", "wide_view", 1},
     };
+    const ModernControls modern;
+    out.push_back({"modern_controls", "Controls", Kind::Toggle, "", "modern_controls", 0});
+    out.push_back({"key_up", "Controls", Kind::Key, "", "key_up", modern.up});
+    out.push_back({"key_left", "Controls", Kind::Key, "", "key_left", modern.left});
+    out.push_back({"key_down", "Controls", Kind::Key, "", "key_down", modern.down});
+    out.push_back({"key_right", "Controls", Kind::Key, "", "key_right", modern.right});
+    out.push_back({"key_attack_move", "Controls", Kind::Key, "", "key_attack_move", modern.attack_move});
+    out.push_back({"key_screenshot", "Controls", Kind::Key, "", "key_screenshot", modern.screenshot});
     if (names_.empty()) return out;
     const auto cheat = [&](const char* id, Kind kind, int max, const char* const* names) {
         Entry entry{id, "Teleporter", kind, nullptr, nullptr, 0, 0, max, 1, names};
@@ -178,10 +197,23 @@ bool InternalMenu::input(const Event& event) {
         case Type::kRelease:
             return std::exchange(clicked_, false) || is_open();
         case Type::kRightRelease:
+        case Type::kMiddleClick:
+        case Type::kMiddleRelease:
+        case Type::kWheel:
             return is_open();
         case Type::kKey: {
             if (held_ && event.key == held_) return true;
             const bool toggles = event.key == re::kVkF1 - 1 + menu_.value("menu_key");
+            // A row that waits for its new key takes the next one that can be bound; Esc gives up.
+            if (is_open() && menu_.capturing()) {
+                if (event.key == re::kVkEscape || toggles)
+                    menu_.nav(Nav::Back);
+                else if (!key_name(event.key).empty())
+                    menu_.capture(event.key);
+                held_ = event.key;
+                dirty_ = true;
+                return true;
+            }
             if (!is_open()) {
                 if (!toggles) return false;
                 held_ = event.key;

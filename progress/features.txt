@@ -203,7 +203,7 @@ Multiplayer | Multiplayer maps dm1 to dm9 | -
 
 Editor | Map editor | -
 
-Comfort | Modern controls | -
+Comfort | Modern controls | ingame_modern_controls_play_the_start_of_mission_1,ingame_modern_attack_move_fights_on_its_way,ingame_modern_keys_in_the_menu_and_the_help
 Comfort | Free resolution with a scaled interface | display_layout_keeps_the_pages_and_widens_the_mission,display_mission_in_other_sizes
 Comfort | Launcher with settings | launcher_every_switch_and_setting_has_a_control,launcher_keeps_ini_files_of_players,launcher_checks_the_game_folder,launcher_plays_the_game_with_the_settings
 Comfort | Menu behind F10 with the settings and a teleporter for testers | internal_menu_teleports,internal_menu_hides_the_teleporter_without_cheats,internal_menu_every_level_loads,app_internal_menu_teleports

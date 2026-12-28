@@ -114,7 +114,8 @@ bool Mission::own_selected(const World& world) const {
 }
 
 // An enemy can be selected too, to look at it; own and enemy robots do not mix unless own ones were there first. A
-// click on an enemy with own robots selected also sends them to attack it.
+// click on an enemy with own robots selected also sends them to attack it. With the modern controls the left button
+// orders nothing: it selects, and on empty ground it deselects.
 void Mission::click(World& world, int x, int y, bool ctrl) {
     const std::vector<Robot>& robots = world.robots();
     const auto drop_others = [&] {
@@ -128,21 +129,31 @@ void Mission::click(World& world, int x, int y, bool ctrl) {
             sound("click");
             return;
         }
-        const bool attack = robots[*hit].player != kHuman && own_selected(world);
-        sound(attack ? "set-enmy" : "click");
-        if (attack) {
-            drop_others();
-            for (size_t i = robots.size(); i-- > 0;)
-                if (selected_.count(i)) world.attack(i, *hit);
-        } else {
-            selected_.clear();
-        }
-        selected_.insert(*hit);
+        if (!modern_.on && robots[*hit].player != kHuman && own_selected(world)) return attack_selected(world, *hit);
+        sound("click");
+        selected_ = {*hit};
+        return;
+    }
+    if (modern_.on) {
+        if (!ctrl) selected_.clear();
         return;
     }
     if (!own_selected(world)) return;
     const std::optional<Tile> cell = ground_cell(x, y);
     if (cell && send(world, *cell)) sound(mark_red_ ? "set-enmy" : "go-there");
+}
+
+void Mission::attack_selected(World& world, size_t enemy) {
+    const std::vector<Robot>& robots = world.robots();
+    sound("set-enmy");
+    for (auto it = selected_.begin(); it != selected_.end();)
+        it = robots[*it].player == kHuman ? std::next(it) : selected_.erase(it);
+    for (size_t i = robots.size(); i-- > 0;)
+        if (selected_.count(i)) {
+            marches_.erase(i);
+            world.attack(i, enemy);
+        }
+    selected_.insert(enemy);
 }
 
 bool Mission::send(World& world, Tile cell) {
@@ -158,7 +169,10 @@ bool Mission::send(World& world, Tile cell) {
             mark_red_ = true;
     const std::vector<Robot>& robots = world.robots();
     for (size_t i = robots.size(); i-- > 0;)
-        if (robots[i].player == kHuman && selected_.count(i)) world.move(i, cell);
+        if (robots[i].player == kHuman && selected_.count(i)) {
+            marches_.erase(i);
+            world.move(i, cell);
+        }
     return true;
 }
 
@@ -223,6 +237,7 @@ void Mission::input(const Event& event, const std::set<int>& held) {
         if (win || (held.count('L') != 0 && held.count('S') != 0))
             return world.decide(win ? Outcome::kWon : Outcome::kLost);
     }
+    if (modern_.on && modern_input(world, event, held)) return;
     if (building_) return shop_input(world, event);
     if (event.type == Event::Type::kKey) key_command(event.key, held);
     // Enter turns the camera to the nearest quarter, as after the shake of a blown base (rr_soft.exe 0x409d10).
@@ -291,6 +306,9 @@ void Mission::input(const Event& event, const std::set<int>& held) {
         case Event::Type::kKeyUp:
         case Event::Type::kChar:
         case Event::Type::kRightRelease:
+        case Event::Type::kMiddleClick:
+        case Event::Type::kMiddleRelease:
+        case Event::Type::kWheel:
             break;
     }
 }
@@ -387,7 +405,8 @@ void Mission::draw_pointer(float x, float y, float scale) {
     if (!world_ || pointer_x_ < 0 || pointer_y_ < 0) return;
     const std::optional<size_t> over = robot_at(*world_, pointer_x_, pointer_y_);
     const bool enemy = over && world_->robots()[*over].player != kHuman;
-    const int which = own_selected(*world_) ? (enemy ? 2 : 1) : (enemy ? 3 : 0);
+    // An armed attack-move shows the pointer of an attack.
+    const int which = arming_ ? 2 : own_selected(*world_) ? (enemy ? 2 : 1) : (enemy ? 3 : 0);
     // Its tip is two pixels in from the corner of the 32x32 picture.
     renderer_.draw_quad(pointers_[which], x + ((pointer_x_ & ~1) - 2) * scale, y + (pointer_y_ - 2) * scale, 32 * scale,
                         32 * scale);

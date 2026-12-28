@@ -58,6 +58,31 @@ The menu is played with the mouse. The arrow keys and `Enter` work too, `Esc` sk
 
 Resting the pointer on a robot names its weapon and legs. Tip lines at the bottom say what to do next.
 
+### Modern controls
+
+The table above is that of the original. A second set of mouse and keys can be switched on in the launcher (page Controls), behind `F10` (tab Controls) or with `modern_controls = 1` in `roborumble.ini`. `F1` then lists it in the mission. What it does not name stays as above.
+
+| In a mission | Modern controls |
+|---|---|
+| Scroll | `W`, `A`, `S`, `D`, the arrow keys or the edge of the screen |
+| Zoom | mouse wheel |
+| Turn and tilt the view | drag with the middle button |
+| Select | left button: click or pull a frame; `Ctrl` and click adds one; empty ground deselects |
+| Walk, attack | right button on the ground or on an enemy |
+| Attack-move | `Q`, then a left click: the selected robots go there and fight whatever comes into reach on the way |
+| Keep a group, select it | `Ctrl` and `1` to `6`, then `1` to `6` |
+| Small map, top right | left click: move the camera there; right click: send the selected robots there |
+| Screenshot | `F12` (`D` moves the view in this set) |
+
+| `roborumble.ini` | Default |
+|---|---|
+| `modern_controls` | `0`, the controls of the original |
+| `key_up`, `key_left`, `key_down`, `key_right` | `W`, `A`, `S`, `D` |
+| `key_attack_move` | `Q` |
+| `key_screenshot` | `F12` |
+
+A key is `A` to `Z`, `0` to `9` or `F1` to `F12`; anything else counts as the default.
+
 ## Settings menu and teleporter
 
 `F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`). Side, films and renderer count from the next start, the window and the volumes at once.
@@ -74,7 +99,7 @@ The music is that of the CD, as Ogg Vorbis files: `MUSIC/Track02.ogg` to `Track0
 
 All three are in the launcher and behind `F10` too. The original has no recorded voices, its characters talk in text only.
 
-With "Teleporter for testers" turned on (launcher, Workshop, or `cheats = 1` in `roborumble.ini`) the menu has a second tab. "Mission or map" names every map of your game data, "Go there" takes you into it:
+With "Teleporter for testers" turned on (launcher, Workshop, or `cheats = 1` in `roborumble.ini`) the menu has a tab for it. "Mission or map" names every map of your game data, "Go there" takes you into it:
 
 - Red Star 1 to 16 are played as usual. Winning leads on to the briefing of the next one.
 - Terraflux and the other maps show their ground alone, without robots, to look around. `F10` leads out again.

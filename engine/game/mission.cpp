@@ -94,14 +94,15 @@ void cull(std::vector<Scene::Point>& points, const std::array<float, 3>& sight) 
 
 }  // namespace
 
-Controls controls_of(const std::set<int>& keys, int x, int y, int width, int height) {
+Controls controls_of(const std::set<int>& keys, int x, int y, int width, int height, const ModernControls& modern) {
     const auto held = [&](int vk) { return keys.count(vk) != 0; };
     const bool inside = x >= 0 && y >= 0 && x < width && y < height;
     Controls c;
-    c.left = held(0x25) || (inside && x < 5);
-    c.up = held(0x26) || (inside && y < 5);
-    c.right = held(0x27) || (inside && x >= width - 5);
-    c.down = held(0x28) || (inside && y >= height - 5);
+    const auto bound = [&](int vk) { return modern.on && held(vk); };
+    c.left = held(0x25) || bound(modern.left) || (inside && x < 5);
+    c.up = held(0x26) || bound(modern.up) || (inside && y < 5);
+    c.right = held(0x27) || bound(modern.right) || (inside && x >= width - 5);
+    c.down = held(0x28) || bound(modern.down) || (inside && y >= height - 5);
     c.turn_left = held(0x2E);   // Del
     c.turn_right = held(0x22);  // Page Down
     c.zoom_in = held(0x2D);     // Insert
@@ -402,6 +403,20 @@ void Mission::set_size(int width, int height) {
     if (rain_) rain_->set_view(map_view(0, 0, 1));
 }
 
+void Mission::zoom(float notches) {
+    // Four notches from the nearest to the farthest at the speed of adjust.ini.
+    camera_.z = std::clamp(camera_.z + notches * 5 * rules_.zoom_speed, -rules_.min_zoom, -rules_.max_zoom);
+}
+
+void Mission::orbit(float turn, float tilt) {
+    camera_.heading = heading_of(camera_.heading + turn);
+    // steer() keeps the pitch in whole steps, so what is less waits.
+    tilt_due_ += tilt;
+    const float whole = std::trunc(tilt_due_);
+    tilt_due_ -= whole;
+    camera_.pitch = std::clamp(camera_.pitch + whole, kLowestPitch, kHighestPitch);
+}
+
 void Mission::look(const Camera& camera) {
     camera_ = camera;
     flight_ = 1;
@@ -422,6 +437,7 @@ void Mission::frame(const Controls& controls) {
         const size_t before = world_->robots().size();
         for (ticks_due_ += 5; ticks_due_ >= 8; ticks_due_ -= 8) {
             world_->tick();
+            march(*world_);
             announce(*world_);
             advance_effects();
             advance_sounds();

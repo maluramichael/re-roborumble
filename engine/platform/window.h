@@ -15,10 +15,24 @@ namespace rr {
 bool background_mode();
 
 // Input in client pixels (kClick and kRelease: the left button, kRightClick and kRightRelease: the right one); key is a
-// virtual key code, with kChar the character typed (code page 1252). A pointer that leaves the client area moves to -1,
-// -1; kBlur: the window lost the keyboard, held keys are released.
+// virtual key code, with kChar the character typed (code page 1252), with kWheel the turn (120 a notch, away from the
+// hand positive; no place). A pointer that leaves the client area moves to -1, -1; kBlur: the window lost the keyboard,
+// held keys are released.
 struct Event {
-    enum class Type { kMove, kClick, kRelease, kRightClick, kKey, kKeyUp, kBlur, kChar, kRightRelease };
+    enum class Type {
+        kMove,
+        kClick,
+        kRelease,
+        kRightClick,
+        kKey,
+        kKeyUp,
+        kBlur,
+        kChar,
+        kRightRelease,
+        kMiddleClick,
+        kMiddleRelease,
+        kWheel
+    };
     Type type;
     int x, y, key;
 };

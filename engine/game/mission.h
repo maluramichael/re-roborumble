@@ -37,8 +37,9 @@ struct Controls {
 
 // The keys held (virtual key codes) and the pointer in the picture of width x height: arrows and the edges of the
 // picture scroll, Del and Page Down turn, Insert and Page Up zoom, Home and End tilt. A pointer outside the picture
-// does nothing.
-Controls controls_of(const std::set<int>& keys, int x, int y, int width = 640, int height = 480);
+// does nothing. With the modern controls their four keys scroll too.
+Controls controls_of(const std::set<int>& keys, int x, int y, int width = 640, int height = 480,
+                     const ModernControls& modern = {});
 
 // The camera values of adjust.ini. Throws std::runtime_error if one is missing.
 struct CameraRules {
@@ -99,6 +100,13 @@ public:
     // cheats of the original. Once won or lost the mission only takes Enter, which ends it. Does nothing in a mission
     // without rules.
     void input(const Event& event, const std::set<int>& held);
+    // With them on (modern_controls.cpp) the right button orders and the left one only selects, the wheel zooms, the
+    // middle button turns and tilts, their key and a click march a group that fights on its way, and Ctrl keeps a
+    // group.
+    void set_modern(const ModernControls& modern) {
+        modern_ = modern;
+        if (!modern_.on) arming_ = turning_ = false;
+    }
     // Indices into world()->robots().
     const std::set<size_t>& selected() const { return selected_; }
     // Empty if the robot is not in the picture.
@@ -287,6 +295,17 @@ private:
     std::optional<size_t> robot_at(const World& world, int x, int y) const;
     bool own_selected(const World& world) const;
     void click(World& world, int x, int y, bool ctrl);
+    // The selected own robots go after the enemy.
+    void attack_selected(World& world, size_t enemy);
+    // True: the event was one of the modern controls and is done.
+    bool modern_input(World& world, const Event& event, const std::set<int>& held);
+    // Sends the selected own robots to the cell; they stop for every enemy their heads find on the way.
+    void attack_move(World& world, Tile cell);
+    void march(World& world);  // one tick of those
+    void zoom(float notches);
+    // Heading and pitch further by so much, in 256ths of a turn.
+    void orbit(float turn, float tilt);
+    void draw_modern_help(float x, float y, float scale);
     void drag(const World& world, int x, int y);
     void group(const World& world, size_t number, bool keep);
     void draw_mark(const View& view);
@@ -475,6 +494,16 @@ private:
     bool ended_ = false;
 
     // The commands of the player.
+    ModernControls modern_;
+    bool arming_ = false;   // the key of the attack-move came: the next left click is its goal
+    bool turning_ = false;  // the middle button is down, last seen at (turn_x_, turn_y_)
+    int turn_x_ = 0, turn_y_ = 0;
+    float tilt_due_ = 0;  // of the middle button, less than a whole step of the pitch
+    struct March {
+        Tile to;
+        bool fighting = false;
+    };
+    std::map<size_t, March> marches_;  // robots on an attack-move
     std::set<size_t> selected_, before_drag_;
     std::array<std::vector<size_t>, 6> groups_;
     bool pressed_ = false, dragging_ = false, add_ = false;  // add_: Ctrl was down when the button went down
