@@ -29,18 +29,19 @@ Do you remember how Robo Rumble played? Play a mission next to the original and 
 - **Your own robots**: weapons on legs, boosters, alien bonuses, the professor's shop and the slot machine.
 - **Two renderers**: Direct3D 9 and a software renderer that give the same picture but for a handful of pixels.
 - **Full screen at your resolution** (`Alt+Enter`): a mission fills the screen and shows more of the map; the original's 4:3 picture is one setting away.
+- **Modern controls** as an option: right click orders, wheel zoom, WASD and attack-move, with keys you choose.
 - **Saves** between missions.
 - **A launcher** with a control for every setting. No admin rights needed.
 
 ## Status
 
 <!-- status:start -->
-**Features: 160 of 184 (87 %).** Data 8/8, Platform 5/5, Audio and video 8/8, Menus 14/14, Economy 9/9, Build screen 5/5, Battle 23/23, Camera 12/13, Firepower chassis 9/9, Brainpower chassis 8/8, Firepower weapons 11/11, Brainpower weapons 8/8, Boosters 9/9, Alien bonuses 4/4, Terrain 7/7, Firepower campaign 17/17, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 3/5. As of 2026-12-28 02:52, details in [docs/progress.md](docs/progress.md).
+**Features: 161 of 184 (88 %).** Data 8/8, Platform 5/5, Audio and video 8/8, Menus 14/14, Economy 9/9, Build screen 5/5, Battle 23/23, Camera 12/13, Firepower chassis 9/9, Brainpower chassis 8/8, Firepower weapons 11/11, Brainpower weapons 8/8, Boosters 9/9, Alien bonuses 4/4, Terrain 7/7, Firepower campaign 17/17, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 4/5. As of 2026-12-28 03:45, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: the Terraflux campaign, multiplayer and the in-game menus.
+Still missing: the Terraflux campaign and multiplayer.
 
 ## Screenshots
 
