@@ -694,8 +694,8 @@ void Menu::choose(int line) {
     const Choice& choice = talk_.choices[static_cast<size_t>(line)];
     // A setting keeps its page: a switch flips at once, a slider moves while the button is held (hold()).
     if (!choice.setting.empty()) {
-        if (choice.setting == "sound_reverse") {
-            options_.sound.reverse_stereo = !options_.sound.reverse_stereo;
+        if (bool* on = toggle(choice.setting)) {
+            *on = !*on;
             options_changed_ = dirty_ = true;
             sounds_.emplace_back(kClickSound);
         }

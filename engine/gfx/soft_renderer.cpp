@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 
+#include "gfx/gamma.h"
 #include "gfx/renderer.h"
 #include "platform/window.h"
 
@@ -28,14 +29,39 @@ int64_t bias(const Point& a, const Point& b) {
     return (b.y == a.y && b.x > a.x) || b.y < a.y ? 0 : -1;
 }
 
-// The column or row of the texel at t. Without std::floor, which is a call in a 32 bit build.
-int wrap(double t, int size) {
-    const double at = static_cast<float>(t) * static_cast<double>(size) + kTexelNudge;
-    int i = static_cast<int>(at);
-    i -= at < i;
+// Number i of a row of texels that repeats.
+int wrap(int i, int size) {
     if ((size & (size - 1)) == 0) return i & (size - 1);
     i %= size;
     return i < 0 ? i + size : i;
+}
+
+// Without std::floor, which is a call in a 32 bit build.
+int whole_below(double at) {
+    const int i = static_cast<int>(at);
+    return i - (at < i);
+}
+
+// Where t lies in a row of texels.
+double texels_at(double t, int size) {
+    return static_cast<float>(t) * static_cast<double>(size) + kTexelNudge;
+}
+
+// The column or row of the texel at t.
+int texel_at(double t, int size) {
+    return wrap(whole_below(texels_at(t, size)), size);
+}
+
+// The two texels whose middles lie around t, and how far it is from the first to the second, in 256 steps as a graphics
+// card counts them.
+struct Between {
+    int first, second;
+    uint32_t share;
+};
+Between between(double t, int size) {
+    const int at = whole_below((texels_at(t, size) - 0.5) * 256 + 0.5);
+    const int first = whole_below(at / 256.0);
+    return {wrap(first, size), wrap(first + 1, size), static_cast<uint32_t>(at - first * 256)};
 }
 
 // Narrows the columns [from, to), counted from the left of the box, to those where an edge function is not below zero.
@@ -89,11 +115,16 @@ public:
         frame_.height = height;
         frame_.pixels.assign(static_cast<size_t>(width) * height, clear | 0xFF000000u);
         depth_.assign(frame_.pixels.size(), 0.0f);
-        adding_ = false;
+        blend_ = Blend::kCover;
+        filtering_ = false;
         return true;
     }
 
-    void set_adding(bool on) override { adding_ = on; }
+    void set_blend(Blend blend) override { blend_ = blend; }
+    void set_filtering(bool on) override { filtering_ = on; }
+    void set_gamma(float gamma) override {
+        if (gamma != gamma_.value()) gamma_ = Gamma(gamma);
+    }
 
     void clear_depth() override { depth_.assign(depth_.size(), 0.0f); }
 
@@ -154,7 +185,12 @@ private:
         // Locals, so that writing a pixel does not make the compiler read them again.
         const uint32_t* const texels = image.pixels.data();
         const int wide = image.width, high = image.height;
-        const bool adding = adding_;
+        const Blend blend = blend_;
+        const bool filtering = filtering_ && !glow, brighter = gamma_.changes();
+        const auto texel_of = [&](int column, int line) {
+            const uint32_t texel = texels[static_cast<size_t>(line) * wide + column];
+            return brighter ? gamma_(texel) : texel;
+        };
         const double pair = in[0].pair;
         for (int y = top; y < bottom; ++y) {
             const int64_t cy = static_cast<int64_t>(y) * kSub + kSub / 2;
@@ -179,10 +215,19 @@ private:
                 // Affine, without perspective correction, as the software renderer of the original maps.
                 const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / whole;
                 const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / whole - (x % 2 ? 0 : pair);
-                uint32_t texel = texels[static_cast<size_t>(wrap(v, high)) * wide + wrap(u, wide)];
+                uint32_t texel = 0;
+                if (filtering) {
+                    const Between across = between(u, wide), down = between(v, high);
+                    texel = mixed(
+                        mixed(texel_of(across.first, down.first), texel_of(across.second, down.first), across.share),
+                        mixed(texel_of(across.first, down.second), texel_of(across.second, down.second), across.share),
+                        down.share);
+                } else {
+                    texel = texel_of(texel_at(u, wide), texel_at(v, high));
+                }
                 // Alpha 0 is a hole (the pointer).
                 if (!glow && texel >> 24 == 0) continue;
-                if (!glow && !adding) depths[x] = z;
+                if (!glow && blend == Blend::kCover) depths[x] = z;
                 if (lit) {
                     // As the pixel shader of Direct3D: texel times light over 255, rounded.
                     const auto mix = [&](int shift, double Point::* channel) {
@@ -197,20 +242,34 @@ private:
                     };
                     texel = (texel & 0xFF000000u) | mix(16, &Point::r) | mix(8, &Point::g) | mix(0, &Point::b);
                 }
-                row[x] = glow ? rgb565(row[x] | texel) : adding ? add(row[x], texel) : texel;
+                row[x] = glow ? rgb565(row[x] | texel) : over(blend, row[x], texel);
             }
         }
     }
 
-    static uint32_t add(uint32_t under, uint32_t over) {
-        uint32_t sum = 0xFF000000u;
-        for (int shift = 0; shift < 24; shift += 8)
-            sum |= std::min<uint32_t>((under >> shift & 255) + (over >> shift & 255), 255) << shift;
-        return sum;
+    // `share` of 256 steps on the way from one colour to the other, alpha too.
+    static uint32_t mixed(uint32_t from, uint32_t to, uint32_t share) {
+        uint32_t out = 0;
+        for (int shift = 0; shift < 32; shift += 8)
+            out |= ((from >> shift & 255) * (256 - share) + (to >> shift & 255) * share + 128) >> 8 << shift;
+        return out;
+    }
+
+    static uint32_t over(Blend blend, uint32_t under, uint32_t texel) {
+        if (blend == Blend::kCover) return texel;
+        uint32_t out = 0xFF000000u;
+        for (int shift = 0; shift < 24; shift += 8) {
+            const uint32_t below = under >> shift & 255, above = texel >> shift & 255;
+            out |= (blend == Blend::kAdd ? std::min(below + above, 255u) : (below * (255 - above) + 127) / 255)
+                   << shift;
+        }
+        return out;
     }
 
     HWND__* window_;
-    bool adding_ = false;
+    Blend blend_ = Blend::kCover;
+    bool filtering_ = false;
+    Gamma gamma_;
     Image frame_;
     std::vector<float> depth_;  // 24 bit steps, larger is nearer
     std::vector<Image> textures_;

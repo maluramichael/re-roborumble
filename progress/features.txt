@@ -92,7 +92,7 @@ Camera | Main bases with their vortex and diamond | lgd_holds_four_bases,mission
 Camera | Jump to a base (Ctrl+F1 to F4) | ingame_camera_keys
 Camera | Pause | ingame_help_and_pause
 Camera | Screenshot | app_internal_menu_teleports
-Camera | Texture filter, mipmaps and shadows switches | -
+Camera | Texture filter, mipmaps and shadows switches | gfx_display_options,shadow_of_a_robot_from_above,ingame_options_change_sound_and_camera,ingame_keys_and_gamma_change_the_picture
 Camera | Coloured dynamic lights | mission_a1_draws_a_fight,a_robot_takes_the_floor_light_of_a_shot,a_blown_base_draws_its_rings
 Camera | Light and shadows of a map | light_and_shadow_as_the_original,corners_of_obstacles_share_their_light,preview_takes_the_half_texture_when_it_shrinks,preview_renders_every_map
 Camera | Mini map | mission_a1_map_display

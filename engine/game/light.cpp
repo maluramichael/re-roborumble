@@ -228,4 +228,29 @@ uint32_t ShadowMask::shade(uint32_t light, int x, int y) const {
     return ((light >> 16 & 255) * s >> 8) << 16 | ((light >> 8 & 255) * s >> 8) << 8 | ((light & 255) * s >> 8);
 }
 
+Image robot_shadow(const std::vector<Position>& triangles, float scale, float down) {
+    constexpr int kSize = 32;
+    std::vector<uint8_t> mask(size_t{kSide} * kSide, 0);
+    for (size_t t = 0; t + 2 < triangles.size(); t += 3) {
+        std::array<std::array<int, 2>, 3> corners{};
+        for (size_t i = 0; i < 3; ++i) {
+            const Position& at = triangles[t + i];
+            corners[i] = {static_cast<int>(std::lrint((0.5f - at[0] * scale) * kSize + 0.5)),
+                          static_cast<int>(std::lrint((0.5f + at[1] * scale) * kSize + down + 0.5))};
+        }
+        fill(mask, corners);
+    }
+    const auto shade = [&](int x, int y) { return mask[static_cast<size_t>(y) * kSide + x] ? 0x80 : 0xFF; };
+    Image out{kSize, kSize, {}};
+    for (int y = 0; y < kSize; ++y)
+        for (int x = 0; x < kSize; ++x) {
+            // Each texel is the mean of itself and its neighbours above and to the left; the first ones have none.
+            const int left = shade(x, y);
+            const int seen =
+                x && y ? (shade(x - 1, y - 1) + shade(x, y - 1) + shade(x - 1, y) + shade(x, y)) / 4 : left;
+            out.pixels.push_back(0xFF000000u | static_cast<uint32_t>(255 - seen) * 0x010101u);
+        }
+    return out;
+}
+
 }  // namespace rr

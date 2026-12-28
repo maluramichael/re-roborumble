@@ -49,6 +49,10 @@ std::string label_of(std::string_view id) {
         {"music_volume", "Music volume"},
         {"sound_volume", "Sound volume"},
         {"reverse_stereo", "Swap left and right"},
+        {"texture_filter", "Smooth textures"},
+        {"mipmaps", "Mip-maps"},
+        {"robot_shadows", "Shadows of robots"},
+        {"gamma", "Gamma"},
         {"scroll_speed", "Scroll speed"},
         {"rotate_speed", "Turning speed"},
         {"zoom_speed", "Zoom speed"},
@@ -124,6 +128,10 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
         if (id == "last_side" || id == "skip_intro" || id == "renderer") return "Counts from the next start.";
         if (id == "window_mode") return "Alt+Enter switches too.";
         if (id == "wide_view") return "Off: the 4:3 picture of the original.";
+        if (id == "texture_filter") return "F in a mission. The 3D version of the original had it on.";
+        if (id == "mipmaps") return "M in a mission. The 3D version of the original had them on.";
+        if (id == "robot_shadows") return "S in a mission. The 3D version of the original had them on.";
+        if (id == "gamma") return "25 changes nothing, more is brighter.";
         if (id == "reverse_stereo") return "The original has left and right swapped.";
         if (id == "modern_controls") return "Right button orders, wheel zooms, middle button turns.";
         if (id.rfind("key_", 0) == 0) return "Enter or a click, then the new key: A to Z, 0 to 9, F1 to F12.";
@@ -150,6 +158,11 @@ std::vector<Entry> InternalMenu::entries() const {
         {"resolution", "Game", Kind::Choice, "", "resolution", 0, 0, kLastSize, 1, kWindowSizes},
         {"wide_view", "Game", Kind::Toggle, "", "wide_view", 1},
     };
+    const PictureOptions picture;
+    out.push_back({"texture_filter", "Picture", Kind::Toggle, "", "texture_filter", picture.filter});
+    out.push_back({"mipmaps", "Picture", Kind::Toggle, "", "mipmaps", picture.mipmaps});
+    out.push_back({"robot_shadows", "Picture", Kind::Toggle, "", "robot_shadows", picture.shadows});
+    out.push_back({"gamma", "Picture", Kind::Number, "", "gamma", picture.gamma, 0, 100, 5});
     const ModernControls modern;
     out.push_back({"modern_controls", "Controls", Kind::Toggle, "", "modern_controls", 0});
     out.push_back({"key_up", "Controls", Kind::Key, "", "key_up", modern.up});

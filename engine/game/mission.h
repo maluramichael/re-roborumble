@@ -107,6 +107,9 @@ public:
         modern_ = modern;
         if (!modern_.on) arming_ = turning_ = false;
     }
+    // How the map is drawn. The keys F, M and S change it.
+    void set_picture(const PictureOptions& options) { options_ = options; }
+    const PictureOptions& picture_options() const { return options_; }
     // Indices into world()->robots().
     const std::set<size_t>& selected() const { return selected_; }
     // Empty if the robot is not in the picture.
@@ -204,6 +207,7 @@ private:
         int loop_begin = 0, loop_end = 30;  // the frames a walk repeats
         // The textures of the materials by palette level, for the levels the appear effect uses.
         std::array<std::vector<Scene::Batch>, 16> glows;
+        std::optional<Scene::Batch> shadow;  // made when it is first drawn, see shadow_of()
     };
     // A font of the game, its letters put into textures when first written.
     struct Letters {
@@ -279,6 +283,8 @@ private:
     // The light of the ground at a point with what flashes there, scaled and raised.
     uint32_t light_at(float x, float y, float mult, float add, const std::vector<Flash>& flashes = {}) const;
     void draw_robots(const World& world, const View& view);
+    void draw_shadows(const World& world, const View& view);
+    const Scene::Batch& shadow_of(Part& part, bool alien);
     // Things that stand in the world and take the light of the fire like the robots: the letters of the credits.
     struct Prop {
         Scene::Batch batch;  // its points in the world
@@ -342,7 +348,11 @@ private:
     int inset_x() const { return (picture_width_ - 640) / 2; }
     int inset_y() const { return (picture_height_ - 480) / 2; }
     View map_view(float x, float y, float scale) const {
-        return game_view(x, y, scale, picture_width_, picture_height_);
+        View view = game_view(x, y, scale, picture_width_, picture_height_);
+        view.mipmaps = options_.mipmaps;
+        // Blended texels need the place of each pixel, the pairs give two of them the same.
+        view.pairs = view.pairs && !options_.filter;
+        return view;
     }
     // What a key does beside the commands of the robots (mission_keys.cpp).
     void key_command(int key, const std::set<int>& held);
@@ -492,6 +502,8 @@ private:
     int opened_ = -1;
     void cut_map();  // once a frame: opens the map and holds the camera inside it
     bool ended_ = false;
+
+    PictureOptions options_;
 
     // The commands of the player.
     ModernControls modern_;

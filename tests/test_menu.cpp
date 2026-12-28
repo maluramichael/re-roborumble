@@ -151,6 +151,20 @@ RE_TEST(light_and_shadow_as_the_original) {
     check(below.shade(0xBEBEBE, 0, 0) == 0x656565, "the second texel row of a corner is two rows further");
 }
 
+// The Direct3D program of the original: half off below the model, softer on the edges, nothing beside it.
+RE_TEST(shadow_of_a_robot_from_above) {
+    // A square of 100 units, half as wide as the picture.
+    const std::vector<rr::Position> square = {{-50, -50, 0}, {50, -50, 0}, {50, 50, 0},
+                                              {-50, -50, 0}, {50, 50, 0},  {-50, 50, 0}};
+    const rr::Image shadow = rr::robot_shadow(square, 0.005f, 0);
+    const auto texel = [&](int x, int y) { return shadow.pixels[static_cast<size_t>(y) * 32 + x] & 255; };
+    check(shadow.width == 32 && shadow.height == 32 && texel(16, 16) == 127, "half in the middle");
+    check(texel(3, 16) == 0 && texel(28, 16) == 0 && texel(16, 3) == 0 && texel(16, 28) == 0, "nothing beside it");
+    size_t soft = 0;
+    for (int x = 0; x < 32; ++x) soft += texel(x, 16) > 0 && texel(x, 16) < 127;
+    check(soft == 2, "one soft texel on each side, " + std::to_string(soft));
+}
+
 RE_TEST(corners_of_obstacles_share_their_light) {
     rr::Welds welds;
     const int first = 0, second = 0;  // two objects, in the order of the .map

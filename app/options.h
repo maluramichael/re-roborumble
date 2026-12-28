@@ -66,7 +66,8 @@ SoundSettings sound_setting(const std::wstring& path);
 // modern_controls = 0|1 and the keys of that set, key_up = W and so on; a key the file names wrongly stays the default.
 ModernControls modern_setting(const std::wstring& path);
 // What the options pages of the game change: the sound settings above and scroll_speed, rotate_speed and zoom_speed
-// from 0 to 100. A speed the file does not name stays as in `values`. modern_setting() comes along.
+// from 0 to 100, texture_filter, mipmaps and robot_shadows = 0|1 and gamma from 0 to 100, 25 of which changes nothing.
+// What the file does not name stays as in `values`. modern_setting() comes along.
 OptionValues option_values(const std::wstring& path, OptionValues values);
 // Writes what differs from the file.
 void set_option_values(const std::wstring& path, const OptionValues& values);

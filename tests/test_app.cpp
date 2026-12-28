@@ -84,9 +84,12 @@ RE_TEST(app_settings_of_the_options_pages) {
           "what the file does not name stays");
     values.camera.rotate = 12;
     values.sound.reverse_stereo = true;
+    values.picture.filter = values.picture.shadows = true;
+    values.picture.gamma = 40;
     rr::set_option_values(ini, values);
     const rr::OptionValues read = rr::option_values(ini, {});
     check(read.camera.rotate == 12 && read.camera.scroll == 70 && read.sound.reverse_stereo, "written and read back");
+    check(read.picture == values.picture, "the page of the picture too");
     const std::vector<uint8_t> data = rr::test::read_file(ini);
     check(std::string(data.begin(), data.end()).rfind("# mine", 0) == 0, "other lines stay");
 }

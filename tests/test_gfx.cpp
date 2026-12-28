@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,26 @@ rr::Image scene(rr::Renderer& renderer, int texture, int width, int height) {
     return out;
 }
 
+// What the display options add: blended texels, a texture taken off what is there, and a gamma.
+rr::Image smooth_scene(rr::Renderer& renderer, int texture, int width, int height) {
+    rr::Image out;
+    renderer.set_gamma(1.5f);
+    if (renderer.begin_frame(width, height, 0x203040)) {
+        renderer.set_filtering(true);
+        const rr::Vertex floor[] = {{0, 0, 0, 0, 900}, {99.5f, 0, 2, 0, 900},  {99.5f, 79, 2, 2, 900},
+                                    {0, 0, 0, 0, 900}, {99.5f, 79, 2, 2, 900}, {0, 79, 0, 2, 900}};
+        renderer.draw(texture, floor, 6);
+        renderer.set_blend(rr::Blend::kDarken);
+        const rr::Vertex shade[] = {{10, 10, 0, 0, 1000}, {80, 14, 1, 0, 1000}, {30, 70, 0, 1, 1000}};
+        renderer.draw(texture, shade, 3);
+        renderer.set_blend(rr::Blend::kCover);
+        renderer.set_filtering(false);
+        renderer.end_frame(&out);
+    }
+    renderer.set_gamma(1);
+    return out;
+}
+
 // Without a graphics card (the runners of the CI) Direct3D 9 draws with WARP, the software driver of Microsoft.
 bool drawn_by_warp() {
     const HMODULE library = LoadLibraryW(L"d3d9.dll");
@@ -117,8 +138,65 @@ RE_TEST(gfx_renderers_match) {
         check(differ <= allowed, "same picture, " + std::to_string(differ) + " pixels differ by up to " +
                                      std::to_string(most) + ":" + first);
     }
+    // A graphics card blends with 8 bits of its own, so the steps may differ a little.
+    const rr::Image left = smooth_scene(*soft, a, 100, 96), right = smooth_scene(*d3d9, b, 100, 96);
+    check(left.pixels.size() == 9600 && right.pixels.size() == 9600, "both read the smooth frame back");
+    size_t apart = 0;
+    int most = 0;
+    for (size_t i = 0; i < left.pixels.size() && i < right.pixels.size(); ++i) {
+        int step = 0;
+        for (const int shift : {0, 8, 16})
+            step = std::max(step, std::abs(static_cast<int>(left.pixels[i] >> shift & 255) -
+                                           static_cast<int>(right.pixels[i] >> shift & 255)));
+        most = std::max(most, step);
+        apart += step > 6;
+    }
+    check(apart <= left.pixels.size() / 50,
+          "same smooth picture, " + std::to_string(apart) + " pixels apart, by up to " + std::to_string(most));
 }
 #endif
+
+RE_TEST(gfx_display_options) {
+    const auto soft = rr::make_soft_renderer(nullptr);
+    const int two = soft->add_texture({2, 1, {0xFF000000, 0xFFFFFFFF}});
+    const int grey = soft->add_texture({1, 1, {0xFF7F7F7F}}), white = soft->add_texture({1, 1, {0xFFFFFFFF}});
+    rr::Image out;
+    const auto wide = [&](bool filter) {
+        soft->begin_frame(16, 1, 0);
+        soft->set_filtering(filter);
+        const rr::Vertex all[] = {{0, 0, 0, 0}, {16, 0, 1, 0}, {16, 1, 1, 1},
+                                  {0, 0, 0, 0}, {16, 1, 1, 1}, {0, 1, 0, 1}};
+        soft->draw(two, all, 6);
+        soft->end_frame(&out);
+        return std::set<uint32_t>(out.pixels.begin(), out.pixels.end()).size();
+    };
+    check(wide(false) == 2, "the nearest texel");
+    check(wide(true) > 4, "steps between the two");
+    check(wide(false) == 2, "and off again");
+
+    soft->begin_frame(1, 1, 0);
+    const auto cover = [&](int texture) {
+        const rr::Vertex all[] = {{0, 0, 0, 0, 100}, {4, 0, 0, 0, 100}, {0, 4, 0, 0, 100}};
+        soft->draw(texture, all, 3);
+    };
+    cover(white);
+    soft->set_blend(rr::Blend::kDarken);
+    cover(grey);
+    soft->end_frame(&out);
+    check(out.pixels[0] == 0xFF808080, "grey takes half off");
+
+    // round(255 * (127 / 255) ^ (1 / 2)); black, white and what was added before the change too.
+    soft->set_gamma(2);
+    soft->begin_frame(1, 1, 0);
+    cover(grey);
+    soft->end_frame(&out);
+    check(out.pixels[0] == 0xFFB4B4B4, "gamma 2");
+    soft->set_gamma(1);
+    soft->begin_frame(1, 1, 0);
+    cover(grey);
+    soft->end_frame(&out);
+    check(out.pixels[0] == 0xFF7F7F7F, "gamma 1 changes nothing");
+}
 
 RE_TEST(gfx_fill_rule) {
     const auto soft = rr::make_soft_renderer(nullptr);

@@ -148,6 +148,7 @@ void Mission::draw_modern_help(float x, float y, float scale) {
         {"Space", "build"},
         {"P", "pause"},
         {key_name(modern_.screenshot), "screenshot"},
+        {"F, M", "smooth textures, mip-maps"},
         {"Esc", "menu"}};
     int row = 40;
     for (const auto& [key, does] : rows) {

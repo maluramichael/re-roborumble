@@ -50,6 +50,12 @@ struct Vertex {
     float pair = 0;
 };
 
+enum class Blend {
+    kCover,
+    kAdd,     // channel by channel up to white; the depth stays as it is
+    kDarken,  // takes the share texel / 255 off each channel; the depth stays as it is
+};
+
 class Renderer {
 public:
     virtual ~Renderer() = default;
@@ -65,8 +71,13 @@ public:
     virtual bool begin_frame(int width, int height, uint32_t clear) = 0;
     // What is drawn after this covers what is there, however deep it lies.
     virtual void clear_depth() = 0;
-    // While on, what is drawn is added to what is there, channel by channel up to white, and leaves the depth as it is.
-    virtual void set_adding(bool on) = 0;
+    // How draw() puts its texels over what is there, kCover at the start of a frame.
+    virtual void set_blend(Blend blend) = 0;
+    // While on, draw() blends the four texels around a point instead of taking the nearest; off at the start of a
+    // frame. draw_glow() always takes the nearest. Here the backends may differ by a few steps of a channel.
+    virtual void set_filtering(bool on) = 0;
+    // The gamma every texture is drawn with, those added before too. 1 changes nothing.
+    virtual void set_gamma(float gamma) = 0;
     // Triangle list; count is a multiple of 3. A texel with alpha 0 leaves the pixel alone.
     virtual void draw(int texture, const Vertex* vertices, int count) = 0;
     // The glow of the original (the vortex of a base): as draw(), but the texel is ORed bit by bit into what is there,

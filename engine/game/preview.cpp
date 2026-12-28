@@ -47,7 +47,8 @@ uint32_t nearest(const std::vector<uint32_t>& palette, uint32_t mean) {
     return best;
 }
 
-// Every 2 x 2 texels as their mean, in the colours of the texture: as the original makes its half textures.
+// Every 2 x 2 texels as their mean, in the colours of the texture if it has a palette: as the original makes its half
+// textures. The half one has none.
 Image halved(const Image& image) {
     Image half{image.width / 2, image.height / 2, {}};
     for (int y = 0; y < half.height; ++y)
@@ -77,6 +78,20 @@ bool shrunk(const Vertex& a, const Vertex& b, const Vertex& c, int width, int he
     return steep((b.u - a.u) * width, (c.u - a.u) * width) || steep((b.v - a.v) * height, (c.v - a.v) * height);
 }
 
+// The mipmap whose texels are nearest to the size of a pixel, 0 the texture itself. The mapping is affine, so it is the
+// same all over a triangle, and both backends take the same.
+int mipmap_of(const Vertex& a, const Vertex& b, const Vertex& c, int width, int height) {
+    const float x1 = b.x - a.x, y1 = b.y - a.y, x2 = c.x - a.x, y2 = c.y - a.y;
+    const float area = x1 * y2 - x2 * y1;
+    if (area == 0) return 0;
+    const float u1 = (b.u - a.u) * width, u2 = (c.u - a.u) * width;
+    const float v1 = (b.v - a.v) * height, v2 = (c.v - a.v) * height;
+    const float right = std::hypot(u1 * y2 - u2 * y1, v1 * y2 - v2 * y1);
+    const float down = std::hypot(u2 * x1 - u1 * x2, v2 * x1 - v1 * x2);
+    const float texels = std::max(right, down) / std::fabs(area);
+    return texels > 1 ? static_cast<int>(std::lround(std::log2(std::min(texels, 1e6f)))) : 0;
+}
+
 // One batch per texture file; a file that is missing draws black.
 class Textures {
 public:
@@ -87,7 +102,7 @@ public:
         if (found == batches_.end()) {
             const Image image = paks_.contains(file) ? decode_3df(paks_.read(file)) : Image{1, 1, {0xFF000000u}};
             found = batches_.emplace(file, scene_.batches.size()).first;
-            scene_.batches.push_back(make_batch(renderer_, image));
+            scene_.batches.push_back(make_batch(renderer_, image, true));
         }
         return scene_.batches[found->second].points;
     }
@@ -565,11 +580,19 @@ std::array<float, 2> ground_corner(const Ground& ground, int x, int y) {
     return at;
 }
 
-Scene::Batch make_batch(Renderer& renderer, const Image& image) {
-    const int texture = renderer.add_texture(image);
-    const bool small = image.width < 2 || image.height < 2;
-    const int second = small ? texture : renderer.add_texture(halved(image));
-    return {texture, {}, second, image.width, image.height};
+Scene::Batch make_batch(Renderer& renderer, const Image& image, bool mipmaps) {
+    const auto smallest = [](const Image& of) { return of.width < 2 || of.height < 2; };
+    Scene::Batch batch;
+    batch.texture = batch.half = renderer.add_texture(image);
+    batch.width = image.width, batch.height = image.height;
+    if (smallest(image)) return batch;
+    Image half = halved(image);
+    batch.half = renderer.add_texture(half);
+    while (mipmaps && !smallest(half)) {
+        half = halved(half);
+        batch.smaller.push_back(renderer.add_texture(half));
+    }
+    return batch;
 }
 
 namespace {
@@ -578,7 +601,8 @@ namespace {
 std::map<uint32_t, size_t> ground_batches(Scene& scene, const Ground& ground, Renderer& renderer) {
     const size_t first = scene.batches.size();
     for (const Image& texture : ground.textures)
-        scene.batches.push_back(make_batch(renderer, texture.pixels.empty() ? Image{1, 1, {0xFF000000u}} : texture));
+        scene.batches.push_back(
+            make_batch(renderer, texture.pixels.empty() ? Image{1, 1, {0xFF000000u}} : texture, true));
     // The liquids after the ground, which hides them where it is higher, and before what stands on it.
     std::map<uint32_t, size_t> liquids;
     for (int y = 0; y < ground.height; ++y)
@@ -903,10 +927,19 @@ void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int 
 
 namespace {
 
-// What a batch comes to on screen: its triangles, cut into rows or whole, and the ones of the half size texture.
-struct Built {
-    std::vector<Vertex> vertices, halves;
-};
+// What a batch comes to on screen: its triangles, cut into rows or whole, for the texture, the half sized one and each
+// of Batch::smaller.
+using Built = std::vector<std::vector<Vertex>>;
+
+size_t texture_sizes(const Scene::Batch& batch) {
+    return 2 + batch.smaller.size();
+}
+int texture_of(const Scene::Batch& batch, size_t size) {
+    return size == 0 ? batch.texture : size == 1 ? batch.half : batch.smaller[size - 2];
+}
+Blend blend_of(const Scene::Batch& batch) {
+    return batch.adding ? Blend::kAdd : batch.darkening ? Blend::kDarken : Blend::kCover;
+}
 
 // Pure: it reads its arguments and nothing else, so batches may be built on several threads at once.
 Built build_batch(const Scene::Batch& batch, const Camera& camera, const View& view, bool glow, bool paired,
@@ -920,8 +953,8 @@ Built build_batch(const Scene::Batch& batch, const Camera& camera, const View& v
         float right, down, depth, u, v;
         uint32_t light;
     };
-    Built built;
-    std::vector<Vertex>&vertices = built.vertices, &halves = built.halves;
+    Built built(texture_sizes(batch));
+    const int smallest = batch.half == batch.texture ? 0 : static_cast<int>(built.size()) - 1;
     for (size_t i = first_point; i + 2 < end_point; i += 3) {
         // Five sides add at most five corners to a convex polygon. 19 holds even when rounding makes it concave.
         Seen in[3], out[19], cut[19];
@@ -989,9 +1022,10 @@ Built build_batch(const Scene::Batch& batch, const Camera& camera, const View& v
         };
         for (int k = 2; k < count; ++k) {
             const Vertex a = project(out[0]), b = project(out[k - 1]), c = project(out[k]);
-            const bool small = shrunk(a, b, c, batch.width, batch.height);
-            const int shift = small && batch.half != batch.texture ? 1 : 0;
-            std::vector<Vertex>& to = small ? halves : vertices;
+            const int wanted = view.mipmaps ? mipmap_of(a, b, c, batch.width, batch.height)
+                                            : static_cast<int>(shrunk(a, b, c, batch.width, batch.height));
+            const int shift = std::min(wanted, smallest);
+            std::vector<Vertex>& to = built[static_cast<size_t>(shift)];
             if (!glow) {
                 add_rows(to, {a, b, c}, batch.width >> shift, batch.height >> shift, paired);
                 continue;
@@ -1021,10 +1055,11 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
                 bool paired) {
     glow = glow || batch.oring;
     const Built built = build_batch(batch, camera, view, glow, paired, 0, batch.points.size());
-    if (batch.adding) renderer.set_adding(true);
-    submit_list(renderer, batch.texture, built.vertices, glow, batch.oring);
-    submit_list(renderer, batch.half, built.halves, glow, batch.oring);
-    if (batch.adding) renderer.set_adding(false);
+    const Blend blend = blend_of(batch);
+    if (blend != Blend::kCover) renderer.set_blend(blend);
+    for (size_t size = 0; size < built.size(); ++size)
+        submit_list(renderer, texture_of(batch, size), built[size], glow, batch.oring);
+    if (blend != Blend::kCover) renderer.set_blend(Blend::kCover);
 }
 
 namespace {
@@ -1182,17 +1217,15 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
             }
         if (at == scene.ground) renderer.clear_depth();
         const Scene::Batch& batch = scene.batches[at];
-        if (batch.adding) renderer.set_adding(true);
+        const Blend blend = blend_of(batch);
+        if (blend != Blend::kCover) renderer.set_blend(blend);
         // All of one texture before the other: where two surfaces lie at one depth the later one wins.
-        for (size_t b = starts[at]; b < starts[at + 1]; ++b) {
-            submit_list(renderer, batch.texture, blocks[b]->built.vertices, batch.oring, batch.oring);
-            std::vector<Vertex>().swap(blocks[b]->built.vertices);
-        }
-        for (size_t b = starts[at]; b < starts[at + 1]; ++b) {
-            submit_list(renderer, batch.half, blocks[b]->built.halves, batch.oring, batch.oring);
-            std::vector<Vertex>().swap(blocks[b]->built.halves);
-        }
-        if (batch.adding) renderer.set_adding(false);
+        for (size_t size = 0; size < texture_sizes(batch); ++size)
+            for (size_t b = starts[at]; b < starts[at + 1]; ++b) {
+                submit_list(renderer, texture_of(batch, size), blocks[b]->built[size], batch.oring, batch.oring);
+                std::vector<Vertex>().swap(blocks[b]->built[size]);
+            }
+        if (blend != Blend::kCover) renderer.set_blend(Blend::kCover);
     }
     for (std::thread& helper : helpers) helper.join();
 }

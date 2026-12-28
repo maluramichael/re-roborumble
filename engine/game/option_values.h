@@ -44,10 +44,23 @@ inline int key_code(std::string_view name) {
     return -1;
 }
 
+// The page of the picture. rr_dx5.exe starts with the three switches on; the software renderer, which the engine draws
+// like, has none of them, so they are off here.
+struct PictureOptions {
+    bool filter = false, mipmaps = false, shadows = false;  // the last: of the robots
+    int gamma = 25;                                         // the slider, 0 to 100
+    // 0.5 to 2.5, and 1 changes nothing (rr_dx5.exe 0x4d1b90).
+    float gamma_value() const { return 0.5f + static_cast<float>(gamma) / 50; }
+    bool operator==(const PictureOptions& other) const {
+        return filter == other.filter && mipmaps == other.mipmaps && shadows == other.shadows && gamma == other.gamma;
+    }
+};
+
 struct OptionValues {
     SoundSettings sound;
     CameraSpeeds camera;
     ModernControls modern;
+    PictureOptions picture;
 };
 
 }  // namespace rr

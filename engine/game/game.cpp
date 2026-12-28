@@ -190,7 +190,9 @@ void Game::input(const Event& from) {
     const bool click = at.type == Event::Type::kClick || at.type == Event::Type::kRightClick;
     const bool beside = click && (at.x < 0 || at.y < 0 || at.x >= layout_.width || at.y >= layout_.height);
     mission_->set_modern(menu_.options().modern);
+    mission_->set_picture(menu_.options().picture);
     if (!repeated && !beside) mission_->input(at, held_);
+    if (!(mission_->picture_options() == menu_.options().picture)) menu_.change_picture(mission_->picture_options());
     if (mission_->ended()) {
         const bool won = mission_->world()->outcome() == Outcome::kWon;
         shut_doors(level_ + won, won ? Behind::kDebriefing : Behind::kRestart);
@@ -372,6 +374,7 @@ void Game::roll_credits() {
 
 void Game::draw(const Layout& layout) {
     const float x = layout.page.x, y = layout.page.y, scale = layout.page.scale;
+    renderer_.set_gamma(menu_.options().picture.gamma_value());
     if (films_) {
         if (films_->changed()) renderer_.update_texture(film_texture_, films_->picture());
         renderer_.draw_quad(film_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
@@ -379,6 +382,7 @@ void Game::draw(const Layout& layout) {
     }
     if (credits_) return credits_->draw(x, y, scale);
     if (mission_ && !room_) {
+        mission_->set_picture(menu_.options().picture);
         mission_->draw(layout.view.x, layout.view.y, layout.view.scale);
     } else {
         // While the doors shut on a game just loaded or a new one, the room as it was stays behind them.

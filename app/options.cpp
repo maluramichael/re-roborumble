@@ -197,6 +197,11 @@ OptionValues option_values(const std::wstring& path, OptionValues values) {
     camera.scroll = std::clamp(ini_number(path, "scroll_speed").value_or(camera.scroll), 0, 100);
     camera.rotate = std::clamp(ini_number(path, "rotate_speed").value_or(camera.rotate), 0, 100);
     camera.zoom = std::clamp(ini_number(path, "zoom_speed").value_or(camera.zoom), 0, 100);
+    PictureOptions& picture = values.picture;
+    picture.filter = ini_number(path, "texture_filter").value_or(picture.filter) != 0;
+    picture.mipmaps = ini_number(path, "mipmaps").value_or(picture.mipmaps) != 0;
+    picture.shadows = ini_number(path, "robot_shadows").value_or(picture.shadows) != 0;
+    picture.gamma = std::clamp(ini_number(path, "gamma").value_or(picture.gamma), 0, 100);
     return values;
 }
 
@@ -208,6 +213,10 @@ void set_option_values(const std::wstring& path, const OptionValues& values) {
         {"scroll_speed", values.camera.scroll},
         {"rotate_speed", values.camera.rotate},
         {"zoom_speed", values.camera.zoom},
+        {"texture_filter", values.picture.filter},
+        {"mipmaps", values.picture.mipmaps},
+        {"robot_shadows", values.picture.shadows},
+        {"gamma", values.picture.gamma},
     };
     for (const auto& [key, value] : lines)
         if (ini_number(path, key) != value) set_ini_number(path, key, value);

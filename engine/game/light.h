@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "assets/map.h"
+#include "gfx/image.h"
 
 namespace rr {
 
@@ -76,5 +77,10 @@ private:
     int level_;
     std::vector<uint8_t> mask_;
 };
+
+// The shadow of a robot (rr_dx5.exe 0x418630): the triangles of a model seen from above, 32x32 texels, `scale` of the
+// width of the picture a unit, moved `down` texels. Its texels are what is taken off the ground: half where the model
+// covers it, softer at the edges.
+Image robot_shadow(const std::vector<Position>& triangles, float scale, float down);
 
 }  // namespace rr

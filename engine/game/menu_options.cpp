@@ -25,6 +25,15 @@ int* Menu::slider(const std::string& setting) {
     if (setting == "scroll_speed") return &options_.camera.scroll;
     if (setting == "rotate_speed") return &options_.camera.rotate;
     if (setting == "zoom_speed") return &options_.camera.zoom;
+    if (setting == "gamma") return &options_.picture.gamma;
+    return nullptr;
+}
+
+bool* Menu::toggle(const std::string& setting) {
+    if (setting == "sound_reverse") return &options_.sound.reverse_stereo;
+    if (setting == "filtering") return &options_.picture.filter;
+    if (setting == "mipmaps") return &options_.picture.mipmaps;
+    if (setting == "shadows") return &options_.picture.shadows;
     return nullptr;
 }
 
@@ -65,9 +74,9 @@ void Menu::paint_setting(const std::string& setting, const Box& box, int baselin
         fill(picture_, left, top, *value / 2 + 1, kBarHeight, kYellow);
         return;
     }
-    // What the engine has no switch for reads "inaktiv", as the software renderer of the original does for filtering,
-    // mip-maps, bumps and the shadows of robots.
-    const int number = setting != "sound_reverse" ? 802 : options_.sound.reverse_stereo ? 531 : 530;
+    // Bump mapping and the scroll mode read "inaktiv" in both programs of the original (rr_dx5.exe 0x4d1b5c).
+    const bool* on = toggle(setting);
+    const int number = !on ? 802 : *on ? 531 : 530;
     const std::string value = lang_text(lang_, number);
     font.draw(picture_, box.right - 26 - font.width(value), baseline, value);
 }

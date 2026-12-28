@@ -169,14 +169,14 @@ Mission::Animated Mission::load_animated(const PakSet& paks, const std::string& 
     Animated out;
     for (const Material& material : mesh.materials) {
         const Image image = decode_3df(paks.read(material.texture + ".3df"));
-        out.batches.push_back(make_batch(renderer_, darkened(image, level)));
+        out.batches.push_back(make_batch(renderer_, darkened(image, level), true));
         // "ani_0" names a sequence, its texture is the first picture (sidecar_materials), the others count on.
         if (lower(material.name).rfind("ani", 0) != 0 || material.texture.back() != '0') continue;
         const std::string stem = material.texture.substr(0, material.texture.size() - 1);
         std::vector<Scene::Batch> pictures{out.batches.back()};
         for (int k = 1; paks.contains(stem + std::to_string(k) + ".3df"); ++k)
             pictures.push_back(
-                make_batch(renderer_, darkened(decode_3df(paks.read(stem + std::to_string(k) + ".3df")), level)));
+                make_batch(renderer_, darkened(decode_3df(paks.read(stem + std::to_string(k) + ".3df")), level), true));
         out.sequences.emplace_back(out.batches.size() - 1, std::move(pictures));
     }
 
@@ -626,7 +626,7 @@ void Mission::draw_cars(const World& world, const View& view) {
     }
 }
 
-// The legs, and the weapon on their highest vertex. The original casts no shadow of them. The weapon of a cube grows
+// The legs, and the weapon on their highest vertex. Their shadow is draw_shadows(). The weapon of a cube grows
 // out of it as it unfolds (rr_soft.exe 0x43dde0).
 void Mission::draw_robots(const World& world, const View& view) {
     for (size_t i = 0; i < world.robots().size(); ++i) {
@@ -736,11 +736,13 @@ void Mission::draw(float x, float y, float scale) {
     spot_lights(scene_, frames_, floor_, spot_side);
     light_switches(floor_, spot_side);
     side.insert(side.end(), spot_side.begin(), spot_side.end());
+    renderer_.set_filtering(options_.filter);
     if (ground_) draw_scene(scene_, camera_, view, renderer_, floor_, side);
     draw_mark(view);
     lamps_ = lamps();
     lamps_.insert(lamps_.end(), spot_side.begin(), spot_side.end());
     draw_puddles(view);
+    if (world_ && options_.shadows) draw_shadows(*world_, view);
     if (world_) draw_robots(*world_, view);
     if (world_) draw_cars(*world_, view);
     for (const Prop& prop : props_) {
@@ -766,6 +768,7 @@ void Mission::draw(float x, float y, float scale) {
     draw_shield(view);
     draw_dust(view);
     draw_effects(view);
+    renderer_.set_filtering(false);
     lamps_.clear();
     if (hud_) {
         draw_selection(x, y, scale);

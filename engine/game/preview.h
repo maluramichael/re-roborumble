@@ -54,9 +54,11 @@ struct Scene {
         std::vector<Point> points;  // triangle list
         // For the triangles that show the texture smaller than it is: a copy of half its size (or texture again).
         int half = 0;
-        int width = 1, height = 1;  // of texture, in texels
-        bool adding = false;        // added to what lies below it
-        bool oring = false;         // ORed into what lies below it, in 16 bit colour, lit (liquids)
+        std::vector<int> smaller = {};  // with View::mipmaps: a quarter of its size, an eighth and so on; may be empty
+        int width = 1, height = 1;      // of texture, in texels
+        bool adding = false;            // added to what lies below it
+        bool oring = false;             // ORed into what lies below it, in 16 bit colour, lit (liquids)
+        bool darkening = false;         // takes its texels off what lies below it (the shadows of robots)
     };
     std::vector<Batch> batches;
     std::vector<std::array<float, 3>> centres;  // where each part of the obstacles takes the light of the lamps
@@ -93,8 +95,8 @@ std::array<float, 2> ground_corner(const Ground& ground, int x, int y);
 
 void add_ground(Scene& scene, const Ground& ground, Renderer& renderer);
 
-// A texture with its half sized one, without points yet.
-Scene::Batch make_batch(Renderer& renderer, const Image& image);
+// A texture with its half sized one, without points yet; mipmaps: with the smaller ones too.
+Scene::Batch make_batch(Renderer& renderer, const Image& image, bool mipmaps = false);
 
 // The ground and the obstacles of maps/<name>/. Liquids and animated obstacles stand until animate() moves them.
 // Throws std::runtime_error.
@@ -110,6 +112,9 @@ struct View {
     bool pairs = false;
     // The focal length across in pixels of the picture; 0: the width of the picture.
     int focal = 0;
+    // Each triangle takes the texture whose texels come nearest to a pixel, from Batch::smaller too. Without it only
+    // the half one is used, as in the software renderer of the original.
+    bool mipmaps = false;
     // The focal length across in pixels of the frame.
     float lens() const { return static_cast<float>(focal > 0 ? focal : width) * scale; }
 };

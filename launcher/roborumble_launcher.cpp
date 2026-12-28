@@ -55,13 +55,14 @@ std::string as_the_engine_reads(const std::string& key, const std::string& value
     if (key == "cheats") return number ? "1" : "0";
     if (key == "menu_key") return number >= 1 && number <= 12 ? std::to_string(number) : "10";
     if (key == "music_volume" || key == "sound_volume" || key == "scroll_speed" || key == "rotate_speed" ||
-        key == "zoom_speed")
+        key == "zoom_speed" || key == "gamma")
         return std::to_string(std::clamp(number, 0, 100));
     if (key == "reverse_stereo") return number ? "1" : "0";
     if (key == "window_mode") return value == "borderless" ? value : "window";
     if (key == "resolution") return size_named(value) ? value : "auto";
     if (key == "wide_view") return number ? "1" : "0";
     if (key == "modern_controls") return number ? "1" : "0";
+    if (key == "texture_filter" || key == "mipmaps" || key == "robot_shadows") return number ? "1" : "0";
     if (key.rfind("key_", 0) == 0) return key_name(key_code(value));
     return backend_named(value) ? value : "auto";
 }
@@ -153,6 +154,26 @@ void Launcher::declare() {
         .with_default("1")
         .with_help("Shows more of the map. Off: the 4:3 picture of the original with black borders.")
         .stored("game", "", "wide_view");
+    const PictureOptions picture;
+    for (const auto& [key, label, on, help] :
+         {std::tuple<const char*, const char*, bool, const char*>{
+              "texture_filter", "Smooth textures", picture.filter,
+              "The 3D version of the original had this, mip-maps and shadows on, the software version had none. F "
+              "switches it in a mission."},
+          {"mipmaps", "Mip-maps", picture.mipmaps,
+           "Smaller textures for what is far away, so that it flickers less. M switches them in a mission."},
+          {"robot_shadows", "Shadows of robots", picture.shadows, "S switches them in a mission."}})
+        model.add("settings", Kind::Check, key, label)
+            .in_group("Picture")
+            .with_default(on ? "1" : "0")
+            .with_help(help)
+            .stored("game", "", key);
+    model.add("settings", Kind::Slider, "gamma", "Gamma")
+        .in_group("Picture")
+        .with_range(0, 100, 5)
+        .with_default(std::to_string(picture.gamma))
+        .with_help("25 changes nothing, more is brighter.")
+        .stored("game", "", "gamma");
     const SoundSettings sound;
     model.add("settings", Kind::Slider, "music_volume", "Music volume")
         .in_group("Sound")

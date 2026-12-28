@@ -669,13 +669,22 @@ Die Tasten liest `0x4046f4` (`WM_KEYDOWN`). Umgesetzt in `engine/game/mission_ke
 | Strg+F1 bis F4 | `0x407130` | Flug der Kamera zur Basis 1 bis 4, wenn sie steht |
 | F4 | `0x406ee0` | Kamera halb herum |
 | F5 bis F8 | `0x409a18` | gemerkte Kamera holen, mit Umschalt merken (`lang.ini` 20 und 21) |
-| F, M, S | `0x4048d1`, `0x4048e2`, `0x4049b9` | Schalter für Filter, Mipmaps und Schatten. Der Software-Renderer setzt sie beim Start auf null (`0x41626e`), sie ändern dort nichts Sichtbares |
+| F, M, S | `0x4048d1`, `0x4048e2`, `0x4049b9` | Schalter für Filter, Mipmaps und Schatten. Der Software-Renderer setzt sie beim Start auf null (`0x41626e`), sie ändern dort nichts Sichtbares; siehe „Darstellungsoptionen“ |
 
 Hilfe und Pause schwärzen jeden zweiten Bildpunkt ((x+y) gerade, `0x40b28f`); die TIP-Zeile und PAUSE (`lang.ini` 998) liegen darüber. Die Hilfe zeichnet `0x476480` in zwei Spalten: Taste rechtsbündig bei x 180 in Rot, Text ab x 190 in Gelb, Zeilen ab y 40 alle 20.
 
 **Raum in der Mission.** Nur der Roboter antwortet, Esc führt zurück, die Musik der Mission läuft weiter (`0x4d13f2`). `restart_game` (`0x4ccd53`) und `return_to_game` (`0x4ccd9a`) sind die beiden Ausgänge.
 
-**Optionen.** Regler sind die Einträge `~%d` (`0x4cfc80`). Gehalten ändert jede Runde den Wert um 1, links kleiner, rechts größer, 0 bis 100 (`0x4d1e40` bis `0x4d22a8`). Werte: Musik `0xc6c4d0`, Effekte `0xc6c4d4`, Zoom `0xc6c4d8`, Drehen `0xc6c4dc`, Scrollen `0xc6c4e0`; die drei Kamerawerte sind die Geschwindigkeiten aus `adjust.ini` (`0x409d10`). Die Seite für das Bild zeigt im Software-Renderer "inaktiv"; die Engine zeigt das auch bei Scrollmodus und Gamma.
+**Optionen.** Regler sind die Einträge `~%d` (`0x4cfc80`). Gehalten ändert jede Runde den Wert um 1, links kleiner, rechts größer, 0 bis 100 (`0x4d1e40` bis `0x4d22a8`). Werte: Musik `0xc6c4d0`, Effekte `0xc6c4d4`, Zoom `0xc6c4d8`, Drehen `0xc6c4dc`, Scrollen `0xc6c4e0`; die drei Kamerawerte sind die Geschwindigkeiten aus `adjust.ini` (`0x409d10`). Die Seite für das Bild zeigt im Software-Renderer bis auf Gamma "inaktiv".
+
+**Darstellungsoptionen** (aus `rr_dx5.exe` gelesen, ROB-6719, nicht am laufenden Original verglichen). Nur das Programm für Direct3D hat sie, dort stehen alle drei Schalter am Anfang auf an (`rrumble.ini`, `0x521280`). In der Engine sind sie aus, weil sie das Bild des Software-Renderers zeigt.
+
+- **Tasten:** F `0x4050cc`, M `0x4050dd`, S `0x4051b4`. Bump-Mapping und Scrollmodus lesen auch hier "inaktiv" (`0x4d1630`).
+- **Filter** (`0x4b0480`): bilinear statt des nächsten Texels. Mit Mipmaps wird die nächstliegende Stufe genommen und nicht zwischen zweien überblendet.
+- **Gamma:** Der Regler steht für 0,5 bis 2,5, also 25 für 1 (`0x4d3770`). Die Tabelle (`0x401000`, in `rr_soft.exe` dieselbe) ist round(255 · (i/255)^(1/Gamma)) und wird beim Laden auf die Texel angewandt, nicht auf das fertige Bild. Das Original braucht darum einen Neustart, die Engine nicht.
+- **Schatten der Robos** (`0x43ddb0`, Textur `0x418630`): ein Quadrat von 200 x 200 unter der Mitte, 20 über dem Boden dort (`shd_level`), mit dem Kopf gedreht. Die Textur hat 32 x 32 Texel und zeigt nur die Waffe von oben, in ihrer wahren Größe (`shadow_scale`); jeder Texel ist das Mittel aus sich und den Nachbarn links und oben. Unter der Waffe bleibt die Hälfte des Lichts. Der Würfel (`Legs15`) wirft keinen, die Alien-Beine (`Legs16`) ihren eigenen, größeren (`alien_shadow_*` in `adjust.ini`). Keiner bei einer Neigung der Kamera ab 62/256, keiner, wenn die Mitte des Robos nicht im Bild ist. Bei einem gebauten Robo wird er im zweiten Drittel des Leuchtens stärker.
+
+Annahmen der Engine: Das Leuchten (`draw_glow`) bleibt ungefiltert, und die Mipmap-Stufe wird je Dreieck gewählt statt je Bildpunkt, damit beide Renderer dasselbe Bild zeigen. Die Tiefenprüfung bleibt beim Schatten der Alien-Beine an, das Original schaltet sie dort ab.
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 

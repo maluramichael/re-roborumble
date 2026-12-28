@@ -36,6 +36,17 @@ The original draws 640x480. The menus, talks, films and the build screen keep th
 
 All three are in the launcher and behind `F10` too, where they count at once. In full screen the pointer stays on that screen while a mission is played, so its edges scroll on a desk with two screens.
 
+The original came as a software version and as one for 3D cards. The game looks like the software version; what the other one added can be switched on, on the page Display of the options, with a key in a mission, behind `F10`, in the launcher or here:
+
+| `roborumble.ini` | Key | |
+|---|---|---|
+| `texture_filter` | `F` | `1`: smooth textures instead of square texels |
+| `mipmaps` | `M` | `1`: smaller textures for what is far away, so that it flickers less |
+| `robot_shadows` | `S` | `1`: shadows below the robots. With the modern controls `S` moves the view, take the options then |
+| `gamma` | | 0 to 100; 25 (default) changes nothing, more is brighter |
+
+All of them count at once.
+
 ## Controls
 
 The menu is played with the mouse. The arrow keys and `Enter` work too, `Esc` skips the president's talk, and in the briefing room it asks to quit.
@@ -47,6 +58,7 @@ The menu is played with the mouse. The arrow keys and `Enter` work too, `Esc` sk
 | Zoom | `Insert`, `Page Up` |
 | Tilt | `Home`, `End` |
 | Turn the view to the nearest quarter | `Enter` |
+| Smooth textures, mip-maps, shadows of robots | `F`, `M`, `S` |
 | Build screen | `Space` |
 | Select robots | click, or pull a frame; `Ctrl` and click adds one |
 | Deselect | right button |

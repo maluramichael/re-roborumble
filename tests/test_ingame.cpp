@@ -201,9 +201,18 @@ RE_TEST_DATA(ingame_options_change_sound_and_camera) {
 
     open(122);  // Display
     check(at.answers() == 7, "the display page");
-    for (const int line : {233, 258, 283, 308, 333, 358}) player.click(300, line);
+    for (const int line : {283, 333}) player.click(300, line);
     check(at.answers() == 7 && !game.menu().take_options_changed(), "what reads inaktiv changes nothing");
     at.shot("video");
+    const rr::PictureOptions untouched;
+    check(options().picture == untouched && untouched.gamma_value() == 1, "it starts as the software original");
+    for (const int line : {233, 258, 308}) player.click(300, line);
+    check(options().picture.mipmaps && options().picture.filter && options().picture.shadows && at.answers() == 7 &&
+              game.menu().take_options_changed(),
+          "mip-maps, filter and shadows switch on");
+    at.hold(300, 358, 15, Type::kRightClick);
+    check(options().picture.gamma == 41, "the gamma goes up a step a frame");
+    at.shot("video-changed");
     player.click(300, 383);
     check(at.first() == "return_to_game", "back");
 
@@ -581,4 +590,50 @@ RE_TEST_DATA(ingame_modern_keys_in_the_menu_and_the_help) {
     player.press(re::kVkF1);
     player.frames(2);
     at.shot("modern-help");
+}
+
+RE_TEST_DATA(ingame_keys_and_gamma_change_the_picture) {
+    InMission at(game_dir);
+    rr::Game& game = *at.game;
+    Player& player = *at.player;
+    if (!game.mission() || !game.mission()->world()) return check(false, "in mission A1");
+    player.frames(600);  // the flight to the base
+    const rr::Camera camera = game.mission()->camera();
+    rr::test::gather(*game.mission()->world(), 0, 1,
+                     {static_cast<int>(camera.x / 200) + 1, static_cast<int>(camera.y / 200) + 1}, 3);
+    player.frames(200);  // they have come out of their glow
+    const auto look = [&] { return rr::test::picture(game, *at.renderer).pixels; };
+    const std::vector<uint32_t> before = look();
+    at.shot("picture-plain");
+    const rr::PictureOptions& options = game.menu().options().picture;
+    const std::pair<int, const bool*> keys[] = {
+        {'F', &options.filter}, {'M', &options.mipmaps}, {'S', &options.shadows}};
+    for (const auto& [key, on] : keys) {
+        const std::string name(1, static_cast<char>(key));
+        game.menu().take_options_changed();
+        player.press(key);
+        check(*on && game.menu().take_options_changed(), name + " switches on, and the program hears of it");
+        check(look() != before, name + " changes the picture");
+        at.shot(("picture-" + name).c_str());
+        player.press(key);
+        check(!*on && look() == before, name + " again gives the first picture back");
+    }
+
+    for (const auto& [key, on] : keys) player.press(key);
+    player.frames(1);
+    at.shot("picture-all");
+    for (const auto& [key, on] : keys) player.press(key);
+
+    rr::OptionValues brighter = game.menu().options();
+    brighter.picture.gamma = 60;
+    game.menu().set_options(brighter);
+    const std::vector<uint32_t> bright = look();
+    at.shot("picture-gamma");
+    // Single pixels may get darker, as the glows are ORed into the picture.
+    const auto sum = [](const std::vector<uint32_t>& pixels) {
+        uint64_t green = 0;
+        for (const uint32_t pixel : pixels) green += pixel >> 8 & 255;
+        return green;
+    };
+    check(sum(bright) > sum(before) * 5 / 4, "more gamma makes the picture brighter");
 }

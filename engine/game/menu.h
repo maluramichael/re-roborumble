@@ -66,6 +66,11 @@ public:
 
     const OptionValues& options() const { return options_; }
     void set_options(const OptionValues& options) { options_ = options, dirty_ = true; }
+    // The same for what the player changed outside of the pages, with a key of the mission.
+    void change_picture(const PictureOptions& picture) {
+        options_.picture = picture;
+        options_changed_ = dirty_ = true;
+    }
     bool take_options_changed() { return std::exchange(options_changed_, false); }
 
     // The picture, repainted if something changed since the last call.
@@ -134,6 +139,8 @@ private:
     void advance();
     // The number behind a slider, null for the other settings.
     int* slider(const std::string& setting);
+    // The same for a switch.
+    bool* toggle(const std::string& setting);
     void move_slider();
     // Holds the button over the line, if it is a slider.
     void hold_slider(int line, int direction);

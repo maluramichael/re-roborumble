@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "gfx/gamma.h"
 #include "gfx/glow_lit_ps.h"
 #include "gfx/glow_ps.h"
 #include "gfx/light_ps.h"
@@ -133,6 +134,7 @@ public:
                                nullptr);
         textures_.push_back(std::move(texture));
         nudges_.push_back({kTexelNudge / image.width, kTexelNudge / image.height});
+        images_.emplace_back();
         const int id = static_cast<int>(textures_.size()) - 1;
         update_texture(id, image);
         return id;
@@ -142,16 +144,18 @@ public:
     void drop_textures(size_t keep) override {
         textures_.resize(keep);
         nudges_.resize(keep);
+        images_.resize(keep);
     }
 
     void update_texture(int texture, const Image& image) override {
-        IDirect3DTexture9* target = textures_[texture].get();
-        D3DLOCKED_RECT lock;
-        if (!target || FAILED(target->LockRect(0, &lock, nullptr, 0))) return;
-        for (int y = 0; y < image.height; ++y)
-            std::memcpy(static_cast<char*>(lock.pBits) + y * lock.Pitch,
-                        image.pixels.data() + static_cast<size_t>(y) * image.width, image.width * size_t{4});
-        target->UnlockRect(0);
+        images_[texture] = image;
+        upload(texture);
+    }
+
+    void set_gamma(float gamma) override {
+        if (gamma == gamma_.value()) return;
+        gamma_ = Gamma(gamma);
+        for (size_t i = 0; i < images_.size(); ++i) upload(static_cast<int>(i));
     }
 
     bool begin_frame(int width, int height, uint32_t clear) override {
@@ -172,13 +176,10 @@ public:
         device_->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
         device_->SetRenderState(D3DRS_ZENABLE, TRUE);
         device_->SetRenderState(D3DRS_ZFUNC, D3DCMP_GREATEREQUAL);
-        device_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-        device_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
         device_->SetRenderState(D3DRS_ALPHAREF, 0);
         device_->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
-        set_adding(false);
-        device_->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
-        device_->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+        set_blend(Blend::kCover);
+        set_filtering(false);
         // The copy of the frame and the table of the glow.
         for (const DWORD stage : {1, 2}) {
             device_->SetSamplerState(stage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
@@ -193,9 +194,17 @@ public:
 
     void clear_depth() override { device_->Clear(0, nullptr, D3DCLEAR_ZBUFFER, 0, 0.0f, 0); }
 
-    void set_adding(bool on) override {
-        device_->SetRenderState(D3DRS_ALPHABLENDENABLE, on ? TRUE : FALSE);
-        device_->SetRenderState(D3DRS_ZWRITEENABLE, on ? FALSE : TRUE);
+    void set_blend(Blend blend) override {
+        const bool darken = blend == Blend::kDarken;
+        device_->SetRenderState(D3DRS_ALPHABLENDENABLE, blend == Blend::kCover ? FALSE : TRUE);
+        device_->SetRenderState(D3DRS_ZWRITEENABLE, blend == Blend::kCover ? TRUE : FALSE);
+        device_->SetRenderState(D3DRS_SRCBLEND, darken ? D3DBLEND_ZERO : D3DBLEND_ONE);
+        device_->SetRenderState(D3DRS_DESTBLEND, darken ? D3DBLEND_INVSRCCOLOR : D3DBLEND_ONE);
+    }
+
+    void set_filtering(bool on) override {
+        filtering_ = on;
+        sample(on ? D3DTEXF_LINEAR : D3DTEXF_POINT);
     }
 
     void draw(int texture, const Vertex* vertices, int count) override {
@@ -222,6 +231,7 @@ public:
             FAILED(below_->GetSurfaceLevel(0, copy.put())))
             return;
         fill(texture, vertices, count);
+        if (filtering_) sample(D3DTEXF_POINT);
         device_->SetTexture(0, textures_[texture].get());
         device_->SetTexture(2, bits_.get());
         device_->SetPixelShader((lit ? glow_lit_ : glow_).get());
@@ -252,6 +262,7 @@ public:
         device_->SetTexture(1, nullptr);
         device_->SetRenderState(D3DRS_ZWRITEENABLE, TRUE);
         device_->SetPixelShader(shader_.get());
+        if (filtering_) sample(D3DTEXF_LINEAR);
     }
 
     bool end_frame(Image* readback) override {
@@ -261,6 +272,27 @@ public:
     }
 
 private:
+    void sample(D3DTEXTUREFILTERTYPE filter) {
+        device_->SetSamplerState(0, D3DSAMP_MINFILTER, filter);
+        device_->SetSamplerState(0, D3DSAMP_MAGFILTER, filter);
+    }
+
+    void upload(int texture) {
+        const Image& image = images_[texture];
+        IDirect3DTexture9* target = textures_[texture].get();
+        D3DLOCKED_RECT lock;
+        if (!target || FAILED(target->LockRect(0, &lock, nullptr, 0))) return;
+        for (int y = 0; y < image.height; ++y) {
+            const uint32_t* from = image.pixels.data() + static_cast<size_t>(y) * image.width;
+            uint32_t* to = reinterpret_cast<uint32_t*>(static_cast<char*>(lock.pBits) + y * lock.Pitch);
+            if (gamma_.changes())
+                std::transform(from, from + image.width, to, gamma_);
+            else
+                std::memcpy(to, from, image.width * size_t{4});
+        }
+        target->UnlockRect(0);
+    }
+
     void fill(int texture, const Vertex* vertices, int count) {
         // Only grows: what was written before is overwritten, not cleared.
         if (batch_.size() < static_cast<size_t>(count)) batch_.resize(count);
@@ -337,6 +369,9 @@ private:
     ComPtr<IDirect3DPixelShader9> shader_, glow_, glow_lit_;
     ComPtr<IDirect3DTexture9> bits_, below_;  // below_: a copy of the frame, for the glow
     std::vector<ComPtr<IDirect3DTexture9>> textures_;
+    std::vector<Image> images_;  // as they came, for another gamma
+    Gamma gamma_;
+    bool filtering_ = false;
     std::vector<std::pair<float, float>> nudges_;  // kTexelNudge in each texture's widths and heights
     std::vector<D3dVertex> batch_;
     D3DPRESENT_PARAMETERS params_ = {};

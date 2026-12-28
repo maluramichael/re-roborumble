@@ -24,8 +24,10 @@ void Mission::key_command(int key, const std::set<int>& held) {
     const bool ctrl = held.count(re::kVkControl) != 0;
     if (key == 'P') paused_ = !paused_;
     if (key == 'D') picture_due_ = true;
-    // F, M and S switch filtering, mip-maps and the shadows of robots in the original; its software renderer, which the
-    // engine draws like, has none of them and reads "inaktiv" for all three.
+    // rr_dx5.exe 0x4050cc, 0x4050dd and 0x4051b4. That program takes M only after a check of its own (0xd1eab8).
+    if (key == 'F') options_.filter = !options_.filter;
+    if (key == 'M') options_.mipmaps = !options_.mipmaps;
+    if (key == 'S') options_.shadows = !options_.shadows;
     if (key == re::kVkF1 && !ctrl) help_ = !help_;
     // Ctrl+F1 to F4: to the base of a player while it stands, with heading and height as they are (0x407130).
     if (ctrl && key >= re::kVkF1 && key <= re::kVkF4) {
