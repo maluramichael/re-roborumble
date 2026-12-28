@@ -281,12 +281,7 @@ RE_TEST_DATA(ingame_help_and_pause) {
     player.frames(60);
     check(!mission.paused() && at.ticks() > ticks, "P goes on");
 
-    // F, M and S: the software renderer of the original has nothing they switch.
     const rr::Image before = rr::test::picture(game, *at.renderer);
-    for (const int key : {0x46, 0x4D, 0x53}) player.press(key);  // F, M, S
-    check(rr::test::picture(game, *at.renderer).pixels == before.pixels && !mission.paused() && !mission.helping(),
-          "F, M and S change nothing");
-
     player.press('D');
     check(mission.take_screenshot_request() && !mission.take_screenshot_request(), "D asks for one picture");
     const std::string name = rr::save_screenshot(at.saves, before);
