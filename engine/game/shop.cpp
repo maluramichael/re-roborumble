@@ -205,7 +205,7 @@ void Mission::load_shop(const PakSet& paks) {
 void Mission::open_shop() {
     if (bases_[kHuman].state == 0) return;
     building_ = true;
-    pressed_ = dragging_ = false;
+    pressed_ = dragging_ = arming_ = false;
     part_ = -1;
     ++openings_;
     // The tip lines of the first two visits.
