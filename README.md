@@ -34,7 +34,7 @@ Do you remember how Robo Rumble played? Play a mission next to the original and 
 ## Status
 
 <!-- status:start -->
-**Features: 140 of 185 (76 %).** Data 7/8, Platform 4/5, Audio and video 8/8, Menus 8/14, Economy 9/9, Build screen 5/5, Battle 21/23, Camera 8/13, Firepower chassis 8/9, Brainpower chassis 6/8, Firepower weapons 11/11, Brainpower weapons 8/8, Boosters 9/9, Alien bonuses 4/4, Terrain 5/8, Firepower campaign 17/17, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 2/5. As of 2026-12-27 18:42, details in [docs/progress.md](docs/progress.md).
+**Features: 158 of 184 (86 %).** Data 8/8, Platform 4/5, Audio and video 8/8, Menus 14/14, Economy 9/9, Build screen 5/5, Battle 23/23, Camera 12/13, Firepower chassis 9/9, Brainpower chassis 8/8, Firepower weapons 11/11, Brainpower weapons 8/8, Boosters 9/9, Alien bonuses 4/4, Terrain 7/7, Firepower campaign 17/17, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 2/5. As of 2026-12-28 01:44, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->

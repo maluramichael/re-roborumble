@@ -108,11 +108,14 @@ RE_TEST_DATA(four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar) 
     const rr::Tile at = open_ground(world, 6, 36);
     const size_t tires = world.place(kOther, kChainGun, kFourTires, at);
     const size_t tracks = world.place(kOther, kChainGun, kCaterpillar, {at.x, at.y + 1});
+    const size_t legs = world.place(kOther, kChainGun, kTwoLegsA, {at.x, at.y - 1});  // the Brainpower chassis
     const float x = world.robots()[tires].x;
+    world.move(legs, {at.x + 5, at.y - 1});
     world.move(tires, {at.x + 5, at.y});
     world.move(tracks, {at.x + 5, at.y + 1});
     ticks(world, 60);
     check(std::fabs(world.robots()[tires].x - x - 300) < 1, "five a tick");
+    check(std::fabs(world.robots()[legs].x - x - 300) < 1, "as two legs do");
     check(world.robots()[tracks].x - x < 200, "a caterpillar walks three");
     check(world.robots()[tires].max_hp > 0 && world.cost(kChainGun, kFourTires, -1) > 100, "with armour and a price");
 }

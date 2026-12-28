@@ -255,6 +255,7 @@ Umgesetzt in `engine/game/light.cpp` und `engine/game/preview.cpp`. Die Adressen
 Offen:
 
 - **Animierte Texturen** (Merkmal `0x4000`, ohne Licht): keine der 45 Karten hat es am Boden oder in der zweiten Lage, die Engine baut das nicht. Unter den Modellen setzt der Lader es für Materialien mit `ANI-`, auf den Karten ist das nur der Rauch von `AIR-SMOK` (`ANI-SMOKE`, `elemtxt/dymek/s*`).
+- **Himmel** (ROB-6657): das Original zeichnet keinen. Bei jeder Neigung und am Kartenrand ist außerhalb der Karte Schwarz (Orakel), die Archive enthalten keine Himmelstextur, die Karten keine solche Einstellung. Bewegt sind am Boden nur die Wellen auf Wasser und Säure.
 - **Rauch:** im Vorschaubild des Originals ist an dieser Stelle (`b-br-2`) keiner zu sehen, als Fläche gezeichnet steigt die Abweichung von 0,736 auf 0,813 %. Die Engine lässt die Rauchflächen weg und wirft ihren Schatten. Wie das Original den Rauch in der laufenden Mission zeichnet, ist nicht gelesen; was `disable_smoke=1` in `adjust.ini` abschaltet, ist nicht geprüft.
 - Das Original verwirft abgewandte Flächen. An den Prüfpunkten ändert das keinen Pixel, die Engine tut es nicht.
 - **Nur gelesen, nicht gemessen:** beim Neubeleuchten rechnet das Original das Standbild mit Faktor 1 (`0x45a4c0`), `lightMult` eines animierten Hindernisses gilt nur seinem beweglichen Teil. Die Engine macht es so (`engine/game/preview.cpp`, `beside`): das Standbild bekommt 1, der bewegliche Teil `lightMult`.
@@ -653,7 +654,28 @@ Umgesetzt in `engine/game/combat.cpp` und `world.cpp` (ROB-5456). Alles **aus de
 
 **Feuerball beim Treffer** (ROB-5991, aus der Exe gelesen und am Orakel verglichen; umgesetzt in `World::hit_base` und `Mission::advance_effects`). Die Schadensfunktion `0x41e23c` lässt selbst bei jedem Treffer im Umkreis denselben Feuerball platzen wie ein Treffer am Robo (`0x41e34d` ruft `0x45fe30`: Explosion Typ 7, Größe 60, 70 über der übergebenen Stelle, siehe „Höhe der Feuerbälle“), noch bevor die Energie sinkt. `Shot::tick` (`0x488f7c`) braucht darum keinen eigenen Aufruf. Die Stelle ist der Ort des Geschosses samt seiner Höhe (Rakete, Laser, zielsuchende Rakete, Puls, Eraser), bei Maschinengewehr, Magnet, Buzzer, Druckwellen, Störringen, Atombombe und ablaufender Mine die Basis oder das Ziel am Boden. Nur das Legen einer Mine platzt nicht. Das Kraftfeld schaltet den Feuerball ab (`0xa7dc8c`, `0x4a315c`) und würfelt stattdessen zehnmal mit 1 zu 30 einen bis 100 neben die Basis. Am Orakel (Mission 2, Basis des Rechners per `poke` vor die eigene geholt, `a7ddc0`/`a7ddc4`) an Laserbolzen und an den Raketen des Raketenwerfers gesehen. Ohne Geschoss steht der Ball 70 über dem Boden der Basis.
 
-**Nicht nachgebaut:** die Alien-Verteidigung, die Ausnahmen der Druckwelle durch Forschung und in Mission 6, der halbe Radius in den Missionen B5 und B7. Der Rechnergegner greift bisher nur in den Missionen 2 und 3 Basen an.
+**Nicht nachgebaut:** die Ausnahmen der Druckwelle durch Forschung und in Mission 6, der halbe Radius in den Missionen B5 und B7. Der Rechnergegner greift bisher nur in den Missionen 2 und 3 Basen an.
+
+## Tasten, Esc-Menü und Optionen (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen, ROB-6657)
+
+Die Tasten liest `0x4046f4` (`WM_KEYDOWN`). Umgesetzt in `engine/game/mission_keys.cpp`, `game.cpp` und `menu_options.cpp`, Szenarien `tools/oracle/scenarios/ingame.txt` und `options.txt`.
+
+| Taste | Adresse | Wirkung |
+|---|---|---|
+| Esc | `0x4047d5` | Einzelspieler: Briefingraum mit `:do_menu_in_game` aus `common.dlg`, die Mission steht; nach Ende der Mission verlässt Esc sie |
+| F1 | `0x404a3b` | Hilfe ein und aus (`lang.ini` ab 810, Paare bis zum Punkt); die Mission läuft weiter |
+| P | `0x40491f` | Pause (`0xb9a484` hält `0x479500` an); Kamera und Befehle gehen weiter |
+| D | `0x4048a2` | Bild als `ref%05d.tga` in den Programmordner |
+| Strg+F1 bis F4 | `0x407130` | Flug der Kamera zur Basis 1 bis 4, wenn sie steht |
+| F4 | `0x406ee0` | Kamera halb herum |
+| F5 bis F8 | `0x409a18` | gemerkte Kamera holen, mit Umschalt merken (`lang.ini` 20 und 21) |
+| F, M, S | `0x4048d1`, `0x4048e2`, `0x4049b9` | Schalter für Filter, Mipmaps und Schatten. Der Software-Renderer setzt sie beim Start auf null (`0x41626e`), sie ändern dort nichts Sichtbares |
+
+Hilfe und Pause schwärzen jeden zweiten Bildpunkt ((x+y) gerade, `0x40b28f`); die TIP-Zeile und PAUSE (`lang.ini` 998) liegen darüber. Die Hilfe zeichnet `0x476480` in zwei Spalten: Taste rechtsbündig bei x 180 in Rot, Text ab x 190 in Gelb, Zeilen ab y 40 alle 20.
+
+**Raum in der Mission.** Nur der Roboter antwortet, Esc führt zurück, die Musik der Mission läuft weiter (`0x4d13f2`). `restart_game` (`0x4ccd53`) und `return_to_game` (`0x4ccd9a`) sind die beiden Ausgänge.
+
+**Optionen.** Regler sind die Einträge `~%d` (`0x4cfc80`). Gehalten ändert jede Runde den Wert um 1, links kleiner, rechts größer, 0 bis 100 (`0x4d1e40` bis `0x4d22a8`). Werte: Musik `0xc6c4d0`, Effekte `0xc6c4d4`, Zoom `0xc6c4d8`, Drehen `0xc6c4dc`, Scrollen `0xc6c4e0`; die drei Kamerawerte sind die Geschwindigkeiten aus `adjust.ini` (`0x409d10`). Die Seite für das Bild zeigt im Software-Renderer "inaktiv"; die Engine zeigt das auch bei Scrollmodus und Gamma.
 
 ## Kämpfen (aus `rr_soft.exe` GOG 1.08 gelesen)
 

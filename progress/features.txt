@@ -12,7 +12,7 @@ Data | Decode TGA and PCX pictures | pictures_decode,pictures_decode_all
 Data | Draw the bitmap fonts | pictures_decode_all,menu_runs_and_renders
 Data | Read models and their animations | mesh_reads_the_text_form,mesh_binary_takes_textures_from_the_txt,mesh_reads_all_models
 Data | Read maps, triggers, lights and routes | map_reads_all_maps
-Data | Read the settings tables (robot parts, levels, texts) | -
+Data | Read the settings tables (robot parts, levels, texts) | red_star_gives_the_funds_and_parts_of_the_original,weapons_of_a1_do_the_damage_of_the_original,the_view_tells_what_happens_to_the_own_side
 
 Platform | Window without switches, clean exit | app_starts_and_quits
 Platform | Direct3D 9 and software renderer give the same picture | gfx_renderers_match,gfx_fill_rule,gfx_depth,app_shot_same_in_both_renderers
@@ -33,16 +33,16 @@ Menus | Start as the original: main menu on every start after the first | app_no
 Menus | Main menu as a talk with Zuom IV | dialog_reads_and_runs_a_script,dialogs_of_the_game_run,menu_runs_and_renders,app_clicks_to_quit
 Menus | President's representative | briefing_leads_to_the_preview
 Menus | Spy | campaign_booster_is_bought_saved_loaded_and_built
-Menus | Advisor | -
+Menus | Advisor | campaign_wins_reports_saves_and_loads,dialogs_of_the_game_run
 Menus | Professor | campaign_booster_is_bought_saved_loaded_and_built
 Menus | Choose the campaign | intro_reads_its_script,briefing_leads_to_the_preview
 Menus | Mission briefing with a preview of the map | preview_sees_the_ground_as_the_original,preview_renders_every_map,briefing_leads_to_the_preview
 Menus | Debriefing | campaign_wins_reports_saves_and_loads
-Menus | Slot machine negotiation | -
-Menus | In-game menu (Esc) | -
-Menus | Help screen (F1) | -
-Menus | Options | -
-Menus | Credits | -
+Menus | Slot machine negotiation | slot_machine_counts_alike_and_runs_twice,shop_slot_machine_changes_the_price
+Menus | In-game menu (Esc) | ingame_esc_opens_the_room_and_the_mission_stands_still
+Menus | Help screen (F1) | ingame_help_and_pause
+Menus | Options | ingame_options_change_sound_and_camera,app_settings_of_the_options_pages
+Menus | Credits | credits_show_every_page_and_end,credits_look_alike_in_both_renderers
 
 Economy | Mission budget, refund for destroyed robots | a1_is_won_and_lost,red_star_gives_the_funds_and_parts_of_the_original
 Economy | Dollar account between missions | campaign_wins_reports_saves_and_loads
@@ -80,8 +80,8 @@ Battle | Fire ball on every hit of a base | a_hit_on_a_base_bursts
 Battle | Fire balls and rockets in flight as high as in the original | fire_balls_and_rockets_are_as_high_as_in_the_original
 Battle | Fire balls of robots in acid or water and of infector orbs that reach the ground | fire_balls_of_a_soaked_robot_and_of_an_infector_orb_on_the_ground
 Battle | Shockwave rings, light and camera shake of a blown base | a_blown_base_draws_its_rings
-Battle | Alien defense near bases | -
-Battle | Mission goals and defeat conditions | -
+Battle | Alien defense near bases | the_defense_bonus_takes_a_fifth_of_the_damage,the_bonuses_of_red_star_3_lie_where_its_code_puts_them
+Battle | Mission goals and defeat conditions | a1_is_won_and_lost,the_own_base_is_lost,red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base,the_convoy_of_red_star_4_reaches_the_tunnel,five_robots_on_the_last_switches_open_the_last_gate_and_the_goal_wins,red_star_15_is_not_lost_with_nobody_on_a_switch
 Battle | Cheats to win or lose a mission | campaign_wins_reports_saves_and_loads,campaign_defeat_restarts_the_mission
 
 Camera | Rotate, zoom and tilt | camera_moves_like_the_original,camera_controls_from_keys_and_pointer,mission_a1_runs_and_renders
@@ -89,16 +89,16 @@ Camera | Mission view of the map with the flight to the own base | mission_a1_ru
 Camera | Waves on water and acid | mission_a1_acid_waves
 Camera | Animated obstacles (turrets, spot lights and others) | mission_a2_obstacles_move,spotlights_light_the_floor
 Camera | Main bases with their vortex and diamond | lgd_holds_four_bases,mission_a1_runs_and_renders
-Camera | Jump to a base (Ctrl+F1 to F4) | -
-Camera | Pause | -
-Camera | Screenshot | -
+Camera | Jump to a base (Ctrl+F1 to F4) | ingame_camera_keys
+Camera | Pause | ingame_help_and_pause
+Camera | Screenshot | app_internal_menu_teleports
 Camera | Texture filter, mipmaps and shadows switches | -
-Camera | Coloured dynamic lights | -
+Camera | Coloured dynamic lights | mission_a1_draws_a_fight,a_robot_takes_the_floor_light_of_a_shot,a_blown_base_draws_its_rings
 Camera | Light and shadows of a map | light_and_shadow_as_the_original,corners_of_obstacles_share_their_light,preview_takes_the_half_texture_when_it_shrinks,preview_renders_every_map
 Camera | Mini map | mission_a1_map_display
 Camera | Energy bars of the main bases | mission_a1_builds_a_robot
 
-Firepower chassis | 2-Legs | -
+Firepower chassis | 2-Legs | world_walks_robots_in_a1
 Firepower chassis | Heavy 4-Legs | legs_wade_as_deep_as_their_max_water_level,autopilot_wins_the_fifth_mission
 Firepower chassis | Kangaroo | kangaroo_and_teleporter_jump_over_what_walkers_cannot,a_kangaroo_hops_through_the_air_for_26_of_129_ticks
 Firepower chassis | Caterpillar | the_caterpillar_walks_slowly_and_takes_more
@@ -108,13 +108,13 @@ Firepower chassis | Amphibian | hovercraft_and_amphibian_cross_deep_water_unharm
 Firepower chassis | Propeller | a_propeller_hovers_over_water,propeller_legs_cross_the_closed_corner,any_hit_brings_down_a_propeller_under_way,propeller_and_antigrav_stay_above_acid_and_water,a_propeller_climbs_high_before_it_moves_off
 Firepower chassis | Snail | a_snail_gets_on_only_in_a_part_of_its_step
 
-Brainpower chassis | 2-Legs | -
+Brainpower chassis | 2-Legs | four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar
 Brainpower chassis | Spider Legs | the_escort_of_red_star_4_walks_on_spider_legs
 Brainpower chassis | Teleporter | kangaroo_and_teleporter_jump_over_what_walkers_cannot,a_teleporter_goes_after_90_ticks_and_is_done_after_180
 Brainpower chassis | Jet-Pack | the_jet_pack_has_no_limit_but_its_mask,a_jet_pack_flies_100_above_ground_and_obstacles,a_jet_pack_walks_on_only_at_its_height,obstacles_above_200_stop_the_jet_pack,mission_a14_draws_the_flame_of_the_jet_pack
 Brainpower chassis | Jet-Car | the_computer_of_mission_2_builds_guards_and_hunters,mission_a2_draws_the_jet_car
 Brainpower chassis | Hovercraft | hovercraft_and_amphibian_cross_deep_water_unharmed,mission_10_draws_a_force_field_and_what_floats
-Brainpower chassis | Antigraviton | -
+Brainpower chassis | Antigraviton | propeller_and_antigrav_stay_above_acid_and_water
 Brainpower chassis | Cube | a_cube_unfolds_where_it_has_room,a_cube_folds_up_to_roll,a_folded_cube_takes_no_damage_and_does_not_fire,mission_a11_draws_the_cube_unfolding,mission_a11_draws_the_dust_of_a_cube
 
 Firepower weapons | Chain Gun | weapons_of_a1_do_the_damage_of_the_original
@@ -157,10 +157,9 @@ Terrain | Water | legs_wade_as_deep_as_their_max_water_level,hovercraft_and_amph
 Terrain | Acid | deep_acid_hurts_and_flat_acid_does_not
 Terrain | Fans | the_fans_blow_while_a_robot_stands_on_the_switch,autopilot_wins_the_fifth_mission,the_fan_switch_glows
 Terrain | Gates on floor switches | a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes,mission_4_draws_its_gates,briefing_keeps_the_doors_of_the_gates,a_pressed_floor_switch_glows,a_pressed_floor_switch_glows_green
-Terrain | Rail vehicles and trains | -
+Terrain | Rail vehicles and trains | the_rail_cars_of_red_star_13_circle_and_run_over_robots,the_rail_cars_look_alike_in_both_renderers
 Terrain | Tunnels | a_tunnel_of_red_star_8_is_walked_through_between_its_walls
-Terrain | Pipes | -
-Terrain | Animated sky and ground | -
+Terrain | Pipes | obstacle_cells_equal_those_of_the_original,kangaroo_and_teleporter_jump_over_what_walkers_cannot
 
 Firepower campaign | Mission 1 with its enemy behaviour | a1_enemies_attack_together,a1_is_won_and_lost,autopilot_wins_the_first_mission
 Firepower campaign | Mission 2 with its enemy behaviour | the_computer_of_mission_2_builds_guards_and_hunters,the_computer_gets_the_funds_of_its_robots_back,mission_a2_runs_as_the_original,autopilot_wins_the_second_mission
