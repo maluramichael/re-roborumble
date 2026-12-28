@@ -22,7 +22,47 @@ constexpr Purchases kAllBought{(1u << kBoosters) - 1, (1u << kUpgrades) - 1, (1u
 // Before the intro of a new campaign the original darkens the shut doors in 22 steps of at least 60 ms.
 constexpr int kFadeFrames = 80;
 
+bool points(Event::Type type) {
+    return type != Event::Type::kKey && type != Event::Type::kKeyUp && type != Event::Type::kChar &&
+           type != Event::Type::kBlur;
+}
+
+// The event with its pointer in pixels of the picture that `fit` places, through the middle of the pixel of the frame
+// as it was drawn. -1, -1, a pointer that left, stays.
+Event in_picture(Event event, const re::Fit& fit) {
+    if (!points(event.type) || (event.type == Event::Type::kMove && event.x < 0)) return event;
+    event.x = static_cast<int>(std::floor(fit.to_virtual_x(static_cast<float>(event.x) + 0.5f)));
+    event.y = static_cast<int>(std::floor(fit.to_virtual_y(static_cast<float>(event.y) + 0.5f)));
+    return event;
+}
+
 }  // namespace
+
+void Game::show_in(int width, int height, bool wide) {
+    layout_ = layout_of(width, height, wide);
+    if (mission_) mission_->set_size(layout_.width, layout_.height);
+}
+
+Event Game::on_page(Event event) const {
+    return in_picture(event, layout_.page);
+}
+
+// A pointer moved beyond the picture of the mission stays at its edge and scrolls there; a click beside it keeps its
+// place, to hit nothing.
+Event Game::on_map(Event event) const {
+    const Event at = in_picture(event, layout_.view);
+    const bool left = event.type == Event::Type::kMove && event.x < 0;
+    if (left || !points(at.type) || at.type == Event::Type::kClick || at.type == Event::Type::kRightClick) return at;
+    Event kept = at;
+    kept.x = std::clamp(at.x, 0, layout_.width - 1);
+    kept.y = std::clamp(at.y, 0, layout_.height - 1);
+    return kept;
+}
+
+void Game::enter_mission() {
+    mission_->set_size(layout_.width, layout_.height);
+    mission_->input(on_map({Event::Type::kMove, pointer_x_, pointer_y_, 0}), held_);
+}
 
 Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std::wstring films_folder, int last_side)
     : paks_(paks),
@@ -69,7 +109,7 @@ void Game::teleport(const Jump& jump) {
         // A map alone: the campaign of the menu stays as it is.
         mission_ = std::make_unique<Mission>(paks_, 0, 0, renderer_, Purchases{}, &since_warning_, to.map);
         start_music(0);
-        mission_->input({Event::Type::kMove, pointer_x_, pointer_y_, 0}, held_);
+        enter_mission();
         return;
     }
     const int money = jump.kit == Kit::kCarried ? menu_.money()
@@ -94,18 +134,18 @@ void Game::end_films() {
     if (films_->done()) films_.reset();
 }
 
-void Game::input(const Event& event) {
+void Game::input(const Event& from) {
     bool repeated = false;  // a key held down: the mission takes it once
-    switch (event.type) {
+    switch (from.type) {
         case Event::Type::kMove:
-            pointer_x_ = event.x;
-            pointer_y_ = event.y;
+            pointer_x_ = from.x;
+            pointer_y_ = from.y;
             break;
         case Event::Type::kKey:
-            repeated = !held_.insert(event.key).second;
+            repeated = !held_.insert(from.key).second;
             break;
         case Event::Type::kKeyUp:
-            held_.erase(event.key);
+            held_.erase(from.key);
             break;
         case Event::Type::kBlur:
             held_.clear();
@@ -113,6 +153,7 @@ void Game::input(const Event& event) {
         default:
             break;
     }
+    const Event event = on_page(from);  // for the menus and the films
     if (internal_) {
         // Not over the films, the credits or the doors. The end of a key held always gets there.
         const bool busy = films_ || credits_ || doors(), was_open = internal_->is_open();
@@ -144,7 +185,10 @@ void Game::input(const Event& event) {
     if (event.type == Event::Type::kKey && event.key == re::kVkEscape && !repeated && world &&
         world->outcome() == Outcome::kRunning && !mission_->building())
         return open_room();
-    if (!repeated) mission_->input(event, held_);
+    const Event at = on_map(from);
+    const bool click = at.type == Event::Type::kClick || at.type == Event::Type::kRightClick;
+    const bool beside = click && (at.x < 0 || at.y < 0 || at.x >= layout_.width || at.y >= layout_.height);
+    if (!repeated && !beside) mission_->input(at, held_);
     if (mission_->ended()) {
         const bool won = mission_->world()->outcome() == Outcome::kWon;
         shut_doors(level_ + won, won ? Behind::kDebriefing : Behind::kRestart);
@@ -155,7 +199,8 @@ void Game::open_room() {
     // A frame being drawn with the mouse ends here.
     mission_->input({Event::Type::kBlur, 0, 0, 0}, held_);
     room_ = true;
-    if (pointer_x_ >= 0) menu_.move(pointer_x_, pointer_y_);
+    if (const Event at = on_page({Event::Type::kMove, pointer_x_, pointer_y_, 0}); pointer_x_ >= 0)
+        menu_.move(at.x, at.y);
     menu_.pause_mission();
 }
 
@@ -199,7 +244,7 @@ void Game::menu_input(const Event& event) {
         case Menu::Leave::kResume:
             room_ = false;
             menu_.mission_over();
-            mission_->input({Event::Type::kMove, pointer_x_, pointer_y_, 0}, held_);
+            mission_->input(on_map({Event::Type::kMove, pointer_x_, pointer_y_, 0}), held_);
             break;
         case Menu::Leave::kRestart:
             start_mission(level_);
@@ -217,7 +262,7 @@ void Game::end_mission() {
 void Game::start_mission(int level) {
     end_mission();
     mission_ = std::make_unique<Mission>(paks_, menu_.side(), level, renderer_, menu_.purchases(), &since_warning_);
-    mission_->input({Event::Type::kMove, pointer_x_, pointer_y_, 0}, held_);
+    enter_mission();
     level_ = level;
     report_.reset();
 }
@@ -289,7 +334,8 @@ void Game::frame() {
     }
     if (mission_ && !room_) {
         mission_->set_speeds(menu_.options().camera);
-        mission_->frame(controls_of(held_, pointer_x_, pointer_y_));
+        const Event at = on_map({Event::Type::kMove, pointer_x_, pointer_y_, 0});
+        mission_->frame(controls_of(held_, at.x, at.y, mission_->picture_width(), mission_->picture_height()));
         const World* world = mission_->world();
         if (!report_ && world && world->outcome() == Outcome::kWon)
             report_ = make_report(*world, parse_records(paks_.read("hiscores.dat"), menu_.side(), level_), level_,
@@ -317,7 +363,8 @@ void Game::roll_credits() {
     credits_due_ = false;
 }
 
-void Game::draw(float x, float y, float scale) {
+void Game::draw(const Layout& layout) {
+    const float x = layout.page.x, y = layout.page.y, scale = layout.page.scale;
     if (films_) {
         if (films_->changed()) renderer_.update_texture(film_texture_, films_->picture());
         renderer_.draw_quad(film_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
@@ -325,14 +372,14 @@ void Game::draw(float x, float y, float scale) {
     }
     if (credits_) return credits_->draw(x, y, scale);
     if (mission_ && !room_) {
-        mission_->draw(x, y, scale);
+        mission_->draw(layout.view.x, layout.view.y, layout.view.scale);
     } else {
         // While the doors shut on a game just loaded or a new one, the room as it was stays behind them.
         if (!(doors() && closing_ && (behind_ == Behind::kOpen || behind_ == Behind::kIntro)) && menu_.changed())
             renderer_.update_texture(menu_texture_, menu_.picture());
         renderer_.draw_quad(menu_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
     }
-    if (doors()) draw_doors(x, y, scale);
+    if (doors()) draw_doors(layout);
     if (internal_open()) {
         if (internal_->changed()) renderer_.update_texture(internal_texture_, internal_->picture());
         renderer_.clear_depth();
@@ -340,21 +387,30 @@ void Game::draw(float x, float y, float scale) {
     }
 }
 
-// Each half of the picture of the door slides in from its side, cut off at the edge of the picture.
-void Game::draw_doors(float x, float y, float scale) {
+// Each half of the picture of the door slides in from its side, cut off at the edge of the picture. Where a mission
+// shows beyond the 640x480 picture the halves come from the edge of the frame, black behind them.
+void Game::draw_doors(const Layout& layout) {
     const int in = covered();
     if (in <= 0) return;
     renderer_.clear_depth();
-    const auto strip = [&](int left, float u0, float u1) {
-        const float a = x + left * scale, b = a + in * scale, down = y + 480 * scale;
-        Vertex quad[] = {{a, y, u0, 0}, {b, y, u1, 0},    {b, down, u1, 1},
-                         {a, y, u0, 0}, {b, down, u1, 1}, {a, down, u0, 1}};
-        const uint32_t grey = static_cast<uint32_t>(255 - 255 * faded_ / kFadeFrames) * 0x010101u;
-        for (Vertex& corner : quad) corner.light = grey;
+    const float x = layout.page.x, y = layout.page.y, scale = layout.page.scale;
+    const float beside = mission_ ? std::max(0.0f, (x - layout.view.x) / scale) : 0;
+    const float above = mission_ ? std::max(0.0f, (y - layout.view.y) / scale) : 0;
+    // From left to right in pixels of the picture.
+    const auto strip = [&](float left, float right, float u0, float u1, float top, float bottom, uint32_t light) {
+        const float a = x + left * scale, b = x + right * scale, c = y + top * scale, d = y + bottom * scale;
+        Vertex quad[] = {{a, c, u0, 0}, {b, c, u1, 0}, {b, d, u1, 1}, {a, c, u0, 0}, {b, d, u1, 1}, {a, d, u0, 1}};
+        for (Vertex& corner : quad) corner.light = light;
         renderer_.draw(door_texture_, quad, 6);
     };
-    strip(0, (320 - in) / 640.0f, 0.5f);
-    strip(640 - in, 0.5f, (320 + in) / 640.0f);
+    const float inner = static_cast<float>(in) * (320 + beside) / 320 - beside;  // the edge of the left half
+    if (beside > 0 || above > 0) {
+        strip(-beside, inner, 0, 0.5f, -above, 480 + above, 0);
+        strip(640 - inner, 640 + beside, 0.5f, 1, -above, 480 + above, 0);
+    }
+    const uint32_t grey = static_cast<uint32_t>(255 - 255 * faded_ / kFadeFrames) * 0x010101u;
+    strip(inner - static_cast<float>(in), inner, static_cast<float>(320 - in) / 640, 0.5f, 0, 480, grey);
+    strip(640 - inner, 640 - inner + static_cast<float>(in), 0.5f, static_cast<float>(320 + in) / 640, 0, 480, grey);
 }
 
 std::vector<Cue> Game::going_sounds() const {

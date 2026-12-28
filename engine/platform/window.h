@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "gfx/image.h"
+#include "re/sdl/window.h"  // re::WindowMode: window or borderless over the screen
 
 struct HWND__;  // NOLINT(bugprone-reserved-identifier): the name windows.h gives it; window_sdl.cpp has its own
 
@@ -23,7 +24,7 @@ struct Event {
 };
 
 // A window with a client area of the given size. The close button ends it. The system pointer is hidden over the
-// client area unless asked for: the menu draws its own.
+// client area unless asked for: the menu draws its own. Alt+Enter switches between window and borderless.
 class Window {
 public:
     Window(const std::wstring& title, int width, int height);
@@ -37,6 +38,19 @@ public:
     // Sleeps until input arrives, at most this long.
     static void wait(int milliseconds);
     void size(int& width, int& height) const;
+    // The largest whole factor with which a window of width x height and its frame fit on the desktop, at least 1.
+    static int fitting_scale(int width, int height);
+    // Borderless: without a frame over the whole screen the window stands on, no mode of the display is switched.
+    // In background mode the mode is only noted.
+    void set_mode(re::WindowMode mode);
+    re::WindowMode mode() const;
+    // True if Alt+Enter switched the mode since the last call, to store the setting.
+    bool take_mode_changed();
+    // The client area of the window; while borderless, that of the window it goes back to.
+    void set_client_size(int width, int height);
+    // Keeps the pointer inside the window while it is in front, for the edges that scroll. Call every frame.
+    void confine_pointer(bool on);
+    void toggle_fullscreen();  // for Alt+Enter
     void show_pointer(bool show) { pointer_ = show; }
     bool pointer_shown() const { return pointer_; }
     // What came in with pump() since the last call.
@@ -47,6 +61,12 @@ private:
     HWND__* handle_ = nullptr;
     bool pointer_ = false;
     std::vector<Event> events_;
+    re::WindowMode mode_ = re::WindowMode::Windowed;
+    bool mode_changed_ = false;
+#ifdef _WIN32  // on macOS anvil's window keeps these itself
+    bool confined_ = false;
+    int restore_x_ = 0, restore_y_ = 0, restore_width_ = 0, restore_height_ = 0;  // of the window, while borderless
+#endif
 };
 
 // The software renderer shows its frame, as large as the client area.

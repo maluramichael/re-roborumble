@@ -112,11 +112,11 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkNext);
     if (!player.is("Game last_side ask")) return;
     picture(game, *renderer);
-    player.click(185, 96);
+    player.click(185, 60);
     if (!player.is("Teleporter level Terraflux 1 (map only)")) return;  // the choice is kept
-    player.click(320, 168);
+    player.click(320, 132);
     player.is("Teleporter kit as carried");  // everything is the last: round to the first
-    player.click(320, 168, rr::Event::Type::kRightClick);
+    player.click(320, 132, rr::Event::Type::kRightClick);
     player.is("Teleporter kit everything");
     player.press(re::kVkEscape);
 

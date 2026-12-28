@@ -104,10 +104,14 @@ Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer
 struct View {
     int width, height;
     float x = 0, y = 0, scale = 1;
-    // The focal length across is the width of the picture, the one downwards this part of it.
+    // The focal length downwards is this part of the one across.
     float tall = 0.9375f;
     // Draw the ground two pixels at a time, see add_rows() of preview.cpp.
     bool pairs = false;
+    // The focal length across in pixels of the picture; 0: the width of the picture.
+    int focal = 0;
+    // The focal length across in pixels of the frame.
+    float lens() const { return static_cast<float>(focal > 0 ? focal : width) * scale; }
 };
 
 // Where a point of the world lies in the picture of draw_batch: x and y in the frame and the distance along the view.

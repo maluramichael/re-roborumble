@@ -55,7 +55,15 @@ void Mission::key_command(int key, const std::set<int>& held) {
 // Every second pixel goes black while help or pause are up; the help does not stop the game.
 void Mission::draw_overlay(float x, float y, float scale) {
     if (!paused_ && !help_) return;
-    renderer_.draw_quad(dim_texture_, x, y, 640 * scale, 480 * scale);
+    // The checkerboard repeats over a larger picture; help and pause stand in its middle.
+    const float right = x + static_cast<float>(picture_width_) * scale;
+    const float bottom = y + static_cast<float>(picture_height_) * scale;
+    const float u = static_cast<float>(picture_width_) / 640, v = static_cast<float>(picture_height_) / 480;
+    const Vertex a{x, y, 0, 0}, b{right, y, u, 0}, c{right, bottom, u, v}, d{x, bottom, 0, v};
+    const Vertex dim[] = {a, b, c, a, c, d};
+    renderer_.draw(dim_texture_, dim, 6);
+    x += static_cast<float>(inset_x()) * scale;
+    y += static_cast<float>(inset_y()) * scale;
     if (help_) {
         for (int i = 0;; i += 2) {
             const std::string key = lang_text(lang_, kKeyboardHelp + i);

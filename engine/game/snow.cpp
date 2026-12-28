@@ -73,7 +73,7 @@ std::array<float, 3> Sky::place(const Camera& camera, const View& view, uint32_t
 bool Sky::gone(const Camera& camera, const View& view, float x, float y, float z) const {
     const std::array<float, 3> at = project(camera, view, x, y, z);
     const float width = view.width * view.scale, tall = view.height * view.scale;
-    const float edge = margin * width / std::max(1.0f, at[2]);
+    const float edge = margin * view.lens() / std::max(1.0f, at[2]);
     return at[2] <= 0 || at[0] < view.x - edge || at[0] > view.x + width + edge || at[1] < view.y - edge ||
            at[1] > view.y + tall + edge;
 }

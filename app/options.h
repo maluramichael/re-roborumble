@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -15,11 +16,13 @@ struct Options {
     std::optional<Backend> backend;  // -renderer; without it the ini file decides
     int quit_after = 0;              // frames, 0: run until closed
     bool background = false;
-    bool skip_intro = false;  // -skipintro
-    std::wstring ini;         // -ini: the settings file, read and written even in the background
-    std::wstring record;      // -showcase-record: play the campaign by itself into this video (showcase.h) and quit
-    double speed = 1;         // -showcase-speed: of that video, 1 or more
-    bool no_music = false;    // -showcase-nomusic: no background music in it
+    bool skip_intro = false;                 // -skipintro
+    std::wstring ini;                        // -ini: the settings file, read and written even in the background
+    std::optional<bool> borderless;          // -mode window|borderless; without it the ini file decides
+    std::optional<std::array<int, 2>> size;  // -res WxH or auto (0, 0)
+    std::wstring record;    // -showcase-record: play the campaign by itself into this video (showcase.h) and quit
+    double speed = 1;       // -showcase-speed: of that video, 1 or more
+    bool no_music = false;  // -showcase-nomusic: no background music in it
 };
 
 // args without the program name. Returns an empty string or what is wrong with them.
@@ -27,6 +30,17 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out);
 
 // auto, d3d9 or gdi.
 std::optional<Backend> backend_named(const std::string& name);
+
+// "WxH" with at least 320x240 and at most 16384 a side, or "auto" (0, 0).
+std::optional<std::array<int, 2>> size_named(const std::string& name);
+
+// How the game is shown.
+struct Display {
+    bool borderless = false;    // window_mode = window|borderless
+    std::array<int, 2> size{};  // resolution = auto|WxH of the window, (0, 0) auto
+    bool wide = true;           // wide_view = 0|1: a mission fills the window instead of 4:3
+};
+Display display_setting(const std::wstring& path);
 
 // An ini file of the program has one "key = value" a line and no sections; the first line of a key counts. The value of
 // that line in the text of such a file, and the text with it replaced or appended, every other line as it is. The

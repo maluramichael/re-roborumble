@@ -32,7 +32,7 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
             continue;
         }
         if (name != L"-data" && name != L"-shot" && name != L"-renderer" && name != L"-quit" && name != L"-ini" &&
-            name != L"-showcase-record" && name != L"-showcase-speed")
+            name != L"-showcase-record" && name != L"-showcase-speed" && name != L"-mode" && name != L"-res")
             return "unknown switch " + narrow(name);
         if (++i == args.size()) return narrow(name) + " needs a value";
         const std::wstring& value = args[i];
@@ -40,6 +40,12 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
             out.data = value;
         } else if (name == L"-ini") {
             out.ini = value;
+        } else if (name == L"-mode") {
+            if (value != L"window" && value != L"borderless") return "-mode is window or borderless";
+            out.borderless = value == L"borderless";
+        } else if (name == L"-res") {
+            out.size = size_named(narrow(value));
+            if (!out.size) return "-res is WxH, at least 320x240, or auto";
         } else if (name == L"-shot") {
             out.shot = value;
             out.background = true;
@@ -84,6 +90,24 @@ std::optional<Backend> backend_named(const std::string& name) {
     if (name == "d3d9") return Backend::kD3d9;
     if (name == "gdi") return Backend::kGdi;
     return std::nullopt;
+}
+
+std::optional<std::array<int, 2>> size_named(const std::string& name) {
+    if (name == "auto") return std::array<int, 2>{};
+    char* end = nullptr;
+    const long width = std::strtol(name.c_str(), &end, 10);
+    if (*end != 'x') return std::nullopt;
+    const long height = std::strtol(end + 1, &end, 10);
+    if (*end != '\0' || width < 320 || height < 240 || width > 16384 || height > 16384) return std::nullopt;
+    return std::array<int, 2>{static_cast<int>(width), static_cast<int>(height)};
+}
+
+Display display_setting(const std::wstring& path) {
+    Display out;
+    out.borderless = ini_value_in(path, "window_mode") == "borderless";
+    out.size = size_named(ini_value_in(path, "resolution").value_or("")).value_or(out.size);
+    out.wide = ini_number(path, "wide_view").value_or(1) != 0;
+    return out;
 }
 
 std::optional<std::string> ini_value_of(const std::string& text, const std::string& key) {

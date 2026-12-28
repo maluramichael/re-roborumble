@@ -1,5 +1,6 @@
 // roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-shot <png>] [-quit <frames>] [-background] [-skipintro]
-//            [-ini <file>] [-showcase-record <mp4> [-showcase-speed <n>] [-showcase-nomusic]]
+//            [-ini <file>] [-mode window|borderless] [-res <WxH>|auto] [-showcase-record <mp4> [-showcase-speed <n>]
+//            [-showcase-nomusic]]
 // F10 (menu_key in roborumble.ini) opens the settings, with cheats = 1 also a teleporter (game/internal_menu.h).
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
 // 3 no game data. Errors also go to roborumble.log next to the program.
@@ -11,8 +12,8 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <chrono>
-#include <cmath>
 #include <cstdlib>
 #include <functional>
 #include <memory>
@@ -33,7 +34,6 @@
 #include "platform/sound.h"
 #include "platform/window.h"
 #include "re/log.h"
-#include "re/scale.h"
 #include "showcase.h"
 
 namespace {
@@ -56,7 +56,7 @@ re::menu::Store settings_of(const std::wstring& ini, std::function<void()> chang
             }};
 }
 
-// The films, the menu and the missions, at the largest whole scale that fits.
+// The films, the menu and the missions; menus at the largest whole scale that fits, a mission over the whole window.
 int run(const rr::Options& options) {
     const std::wstring folder = rr::find_pak_folder(options.data.empty() ? rr::program_folder() : options.data);
     if (folder.empty())
@@ -82,7 +82,19 @@ int run(const rr::Options& options) {
                                 : ini.empty()   ? rr::Backend::kAuto
                                                 : rr::renderer_setting(ini);
 
-    rr::Window window(L"Robo Rumble (re-roborumble)", rr::Menu::kWidth, rr::Menu::kHeight);
+    // As the ini file has it, the switches before it. `stored` follows the file, so that a change of the menu behind
+    // F10 counts and the switches keep theirs until then.
+    rr::Display stored = ini.empty() ? rr::Display{} : rr::display_setting(ini);
+    rr::Display display = stored;
+    if (options.borderless) display.borderless = *options.borderless;
+    if (options.size) display.size = *options.size;
+    const auto client = [](const rr::Display& to) {
+        if (to.size[0]) return to.size;
+        const int times = rr::background_mode() ? 1 : rr::Window::fitting_scale(rr::Menu::kWidth, rr::Menu::kHeight);
+        return std::array<int, 2>{rr::Menu::kWidth * times, rr::Menu::kHeight * times};
+    };
+    rr::Window window(L"Robo Rumble (re-roborumble)", client(display)[0], client(display)[1]);
+    if (display.borderless) window.set_mode(re::WindowMode::Borderless);
     std::unique_ptr<rr::Renderer> renderer;
     if (backend != rr::Backend::kGdi) renderer = rr::make_d3d9_renderer(window.handle());
     if (!renderer) {
@@ -101,6 +113,14 @@ int run(const rr::Options& options) {
     rr::Soundscape soundscape(paks, mixer, folder);
     const auto apply_settings = [&] {
         if (ini.empty()) return;
+        const rr::Display now = rr::display_setting(ini);
+        if (now.size != stored.size) display.size = now.size, window.set_client_size(client(now)[0], client(now)[1]);
+        if (now.borderless != stored.borderless) {
+            display.borderless = now.borderless;
+            window.set_mode(now.borderless ? re::WindowMode::Borderless : re::WindowMode::Windowed);
+        }
+        if (now.wide != stored.wide) display.wide = now.wide;
+        stored = now;
         game.menu().set_options(rr::option_values(ini, game.menu().options()));
         soundscape.set(game.menu().options().sound);
     };
@@ -125,12 +145,8 @@ int run(const rr::Options& options) {
     for (int frame = 1; window.pump() && !game.quit(); ++frame) {
         int width = 0, height = 0;
         window.size(width, height);
-        const re::Fit view = re::fit(width, height, rr::Menu::kWidth, rr::Menu::kHeight, true, 0, false);
-        for (rr::Event event : window.take_events()) {
-            // Into the 640x480 of the game; a pointer that left the window stays at -1, -1.
-            const bool outside = event.type == rr::Event::Type::kMove && event.x < 0;
-            event.x = outside ? -1 : static_cast<int>(std::floor(view.to_virtual_x(static_cast<float>(event.x))));
-            event.y = outside ? -1 : static_cast<int>(std::floor(view.to_virtual_y(static_cast<float>(event.y))));
+        game.show_in(width, height, display.wide);
+        for (const rr::Event& event : window.take_events()) {
             game.input(event);
             if (const rr::InternalMenu* internal = game.internal_menu(); internal) {
                 const std::string row = internal->selected();
@@ -152,7 +168,15 @@ int run(const rr::Options& options) {
             last_side = game.menu().last_side();
             rr::set_ini_number(ini, "last_side", last_side);
         }
+        if (window.take_mode_changed()) {
+            display.borderless = window.mode() != re::WindowMode::Windowed;
+            stored.borderless = display.borderless;
+            if (!ini.empty()) rr::set_ini_value(ini, "window_mode", rr::kWindowModes[display.borderless ? 1 : 0]);
+        }
         window.show_pointer(game.system_pointer());
+        // Over the whole screen the pointer stays on it, or the edges would not scroll with a second screen.
+        window.confine_pointer(window.mode() != re::WindowMode::Windowed && game.mission() && !game.in_room() &&
+                               !game.paused());
         if (game.menu().take_options_changed()) {
             soundscape.set(game.menu().options().sound);
             if (!ini.empty()) rr::set_option_values(ini, game.menu().options());
@@ -161,7 +185,7 @@ int run(const rr::Options& options) {
         for (const std::string& what : game.take_unbuilt()) re::log_line("not built yet: %s", what.c_str());
 
         if (renderer->begin_frame(width, height, 0)) {
-            game.draw(view.x, view.y, view.scale);
+            game.draw();
             rr::Image readback;
             const bool picture = game.mission() && game.mission()->take_screenshot_request();
             const bool shown = renderer->end_frame(shot || picture ? &readback : nullptr);

@@ -72,7 +72,7 @@ float Mission::height_at(float x, float y) const {
 }
 
 std::optional<Tile> Mission::ground_cell(int x, int y) const {
-    const Ray ray = ray_through(camera_, game_view(0, 0, 1), static_cast<float>(x), static_cast<float>(y));
+    const Ray ray = ray_through(camera_, map_view(0, 0, 1), static_cast<float>(x), static_cast<float>(y));
     if (ray.step[2] >= 0) return std::nullopt;
     // From just above the highest ground, in steps of 5 units down, to where the line meets the ground.
     for (float t = (1 - ray.from[2]) / ray.step[2];; t += -5 / ray.step[2]) {
@@ -86,14 +86,14 @@ std::optional<Tile> Mission::ground_cell(int x, int y) const {
 
 // A square about the middle of the robot, as large as 100 units are at its distance.
 std::optional<Box> Mission::box_of(const Robot& robot) const {
-    const View view = game_view(0, 0, 1);
+    const View view = map_view(0, 0, 1);
     const std::array<float, 3> at = project(camera_, view, robot.x, robot.y, pose(robot).second);
     if (at[2] < kNearDepth) return std::nullopt;
     // The box of the original lies a pixel left and half a pixel above the middle of the drawn robot, measured on its
     // pictures.
     const int x = static_cast<int>(std::lround(at[0] - 1)), y = static_cast<int>(std::lround(at[1] - 0.5f));
-    const int r = static_cast<int>(std::lround(view.width * kRobotRadius / at[2]));
-    if (x + r < 0 || y + r < 0 || x - r >= 640 || y - r >= 480) return std::nullopt;
+    const int r = static_cast<int>(std::lround(view.lens() * kRobotRadius / at[2]));
+    if (x + r < 0 || y + r < 0 || x - r >= picture_width_ || y - r >= picture_height_) return std::nullopt;
     return Box{x - r, y - r, x + r, y + r};
 }
 
@@ -379,7 +379,7 @@ void Mission::draw_tooltip(float x, float y, float scale) {
     const Robot& robot = world_->robots()[*hover_];
     std::string text = lang_text(lang_, 100 + robot.weapon) + " + " + lang_text(lang_, 200 + robot.legs);
     if (robot.booster >= 0) text += " + " + lang_text(lang_, 732 + robot.booster);  // 0x4747f0
-    write(yellow_, x, y, scale, std::min(pointer_x_, 640 - yellow_.font->width(text)), pointer_y_, text);
+    write(yellow_, x, y, scale, std::min(pointer_x_, picture_width_ - yellow_.font->width(text)), pointer_y_, text);
 }
 
 // The pointers of the original: mouse1 plain, mouse2 with a selection, mouse4 and mouse3 the same over an enemy.

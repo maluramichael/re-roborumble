@@ -42,6 +42,8 @@ public:
     // adjust_ini holds the snow_* and wind_* lines. view is the picture of the game in its own pixels, which decides
     // where flakes come in and when they are gone.
     Snow(const std::vector<uint8_t>& adjust_ini, const View& view);
+    // The picture has another size.
+    void set_view(const View& view) { view_ = view; }
     // Once after every tick of the world. The first call fills the air.
     void tick(const Camera& camera);
     const std::vector<Flake>& flakes() const { return flakes_; }

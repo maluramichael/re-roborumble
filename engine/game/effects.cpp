@@ -1308,7 +1308,7 @@ void Mission::draw_effects(const View& view) {
             // As wide across the picture for a steep drop, up and down it for a flat one.
             const std::array<float, 3>& side =
                 std::abs(front[1] - back[1]) <= std::abs(front[0] - back[0]) ? up : right;
-            const float half = look.width * front[2] / static_cast<float>(pixels.width);
+            const float half = look.width * front[2] / pixels.lens();
             const auto corner = [&](float x, float y, float z, uint32_t light) {
                 drop_.batch.points.push_back({x, y, z, kU[next % 4], kV[next % 4], light});
                 ++next;

@@ -224,28 +224,30 @@ void Mission::shop_input(World& world, const Event& event) {
             pointer_x_ = event.x;
             pointer_y_ = event.y;
             break;
-        case Event::Type::kClick:
+        case Event::Type::kClick: {
             pointer_x_ = event.x;
             pointer_y_ = event.y;
+            const int bx = event.x - inset_x(), by = event.y - inset_y();  // on the build screen
             // ponytail: slot n holds part n, which is Red Star's side; Terraflux's parts are 8 to 15.
             // Mission 3: after the first order the choice stays (world.h).
             for (int i = 0; i < 8 && world.fixed_choice().first < 0; ++i) {
-                if (inside(kWeapons[i], event.x, event.y) && world.offers_weapon(i)) {
+                if (inside(kWeapons[i], bx, by) && world.offers_weapon(i)) {
                     chosen_weapon_ = i;
                     sound("shop-on");
                 }
-                if (inside(kLegs[i], event.x, event.y) && world.offers_legs(i)) {
+                if (inside(kLegs[i], bx, by) && world.offers_legs(i)) {
                     chosen_legs_ = i;
                     sound("shop-on");
                 }
             }
             // A second click puts the booster back.
-            if (const int i = part_under(event.x, event.y) - 2 * kParts; i >= 0) {
+            if (const int i = part_under(bx, by) - 2 * kParts; i >= 0) {
                 chosen_booster_ = chosen_booster_ == i ? -1 : i;
                 sound("shop-on");
             }
-            if (inside(kMiddle, event.x, event.y)) order(world);
+            if (inside(kMiddle, bx, by)) order(world);
             break;
+        }
         case Event::Type::kRightClick:
             close();
             break;
@@ -454,8 +456,8 @@ void Mission::draw_shop(float x, float y, float scale) {
     if (hint_ != 0) draw_tip(x, y, scale, hint_);
     draw_description(x, y, scale);
     if (pointer_x_ >= 0 && pointer_y_ >= 0)
-        renderer_.draw_quad(shop_pointer_, x + ((pointer_x_ & ~1) - 2) * scale, y + (pointer_y_ - 2) * scale,
-                            32 * scale, 32 * scale);
+        renderer_.draw_quad(shop_pointer_, x + (((pointer_x_ - inset_x()) & ~1) - 2) * scale,
+                            y + (pointer_y_ - inset_y() - 2) * scale, 32 * scale, 32 * scale);
 }
 
 int Mission::part_under(int x, int y) const {
@@ -487,10 +489,11 @@ void Mission::draw_description(float x, float y, float scale) {
         values = std::max(values, small_.font->width(value));
     }
     const int step = glyph(small_, 'W')[2] + 4;
-    int left = pointer_x_, top = pointer_y_ - 15;
-    int column = (pointer_x_ + 20) & ~1, row = pointer_y_ + 10;
+    const int px = pointer_x_ - inset_x(), py = pointer_y_ - inset_y();
+    int left = px, top = py - 15;
+    int column = (px + 20) & ~1, row = py + 10;
     int right = (column + 10 + labels + values) & ~1;
-    int end = pointer_x_ + yellow_.font->width(part.name) + 2;
+    int end = px + yellow_.font->width(part.name) + 2;
     const int below = row + step * static_cast<int>(part.rows.size()) - 440;
     if (below > 0) row -= below, top -= below;
     if (const int beyond = right - 620; beyond > 0) right -= beyond, column -= beyond, left -= beyond, end -= beyond;
@@ -554,20 +557,24 @@ void Mission::draw_tip(float x, float y, float scale, int number) {
 void Mission::draw_end(float x, float y, float scale) {
     if (!world_ || world_->outcome() == Outcome::kRunning) return;
     const std::string text = lang_text(lang_, world_->outcome() == Outcome::kWon ? 501 : 500);
-    write(big_, x, y, scale, 320 - big_.font->width(text) / 2, 201, text);
-    draw_tip(x, y, scale, 606);
+    write(big_, x, y, scale, picture_width_ / 2 - big_.font->width(text) / 2, 201 + inset_y(), text);
+    draw_tip(x, y + static_cast<float>(picture_height_ - 480) * scale, scale, 606);
 }
 
 void Mission::draw_hud(float x, float y, float scale) {
     if (!world_) return;
-    draw_energy(x, y, scale);
+    // The money stands at the right edge, the bars in the lower right corner, the robot being built in the lower left.
+    const float right = x + static_cast<float>(picture_width_ - 640) * scale;
+    const float low = y + static_cast<float>(picture_height_ - 480) * scale;
+    draw_energy(right, low, scale);
     if (bases_[kHuman].state != 0)
-        write(yellow_, x, y, scale, 530, 20, lang_text(lang_, 504) + ": " + std::to_string(world_->funds(kHuman)));
+        write(yellow_, right, y, scale, 530, 20, lang_text(lang_, 504) + ": " + std::to_string(world_->funds(kHuman)));
     for (size_t i = 0; i < messages_.size(); ++i)
         write(red_, x, y, scale, 10, 20 + 20 * static_cast<int>(i), messages_[i]);
 
     const std::deque<Order>& queue = world_->orders(kHuman);
     if (queue.empty()) return;
+    y = low;
     fill(box_red_, x, y, scale, 6, 386, 73, 454);
     for (const int column : {10, 70}) fill(box_line_, x, y, scale, column, 390, column, 450);
     for (const int row : {390, 450, 395 + progress_}) fill(box_line_, x, y, scale, 10, row, 70, row);

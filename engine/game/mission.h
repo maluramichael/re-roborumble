@@ -35,9 +35,10 @@ struct Controls {
     bool turn_left = false, turn_right = false, zoom_in = false, zoom_out = false, tilt_up = false, tilt_down = false;
 };
 
-// The keys held (virtual key codes) and the pointer in the 640x480 picture: arrows and the edges of the picture scroll,
-// Del and Page Down turn, Insert and Page Up zoom, Home and End tilt. A pointer outside the picture does nothing.
-Controls controls_of(const std::set<int>& keys, int x, int y);
+// The keys held (virtual key codes) and the pointer in the picture of width x height: arrows and the edges of the
+// picture scroll, Del and Page Down turn, Insert and Page Up zoom, Home and End tilt. A pointer outside the picture
+// does nothing.
+Controls controls_of(const std::set<int>& keys, int x, int y, int width = 640, int height = 480);
 
 // The camera values of adjust.ini. Throws std::runtime_error if one is missing.
 struct CameraRules {
@@ -54,9 +55,10 @@ void steer(Camera& camera, const Controls& controls, const CameraRules& rules, i
 constexpr int kFramesPerSecond = 60;
 
 // The picture of the mission in a frame, as rr_soft.exe 1.08 has it: cut to 0.5 to 637.5 across and 0.5 to 477.5 down,
-// the eye at column 319 and row 239, the focal length 637 across and 596.25 (477 / 0.8) downwards.
-inline View game_view(float x, float y, float scale) {
-    return {637, 477, x + 0.5f * scale, y + 0.5f * scale, scale, 596.25f / 637, true};
+// the eye at column 319 and row 239, the focal length 637 across and 596.25 (477 / 0.8) downwards. A picture of
+// width x height larger than 640x480 has the same eye in its middle and shows more.
+inline View game_view(float x, float y, float scale, int width = 640, int height = 480) {
+    return {width - 3, height - 3, x + 0.5f * scale, y + 0.5f * scale, scale, 596.25f / 637, true, 637};
 }
 
 // The light from the sides +x, -x, +y, -y, above and below, each a colour.
@@ -85,7 +87,12 @@ public:
     // One frame of the game, with 5 ticks of the world in 8 frames. The controls have no effect while the camera still
     // flies to the base.
     void frame(const Controls& controls);
-    // One event of the mouse or keyboard, x and y in the 640x480 picture, with the keys held. The left button selects
+    // The size of the picture in pixels of the original, at least 640x480. A larger one shows more of the map, the
+    // interface keeps to its corners and the build screen stands in the middle.
+    void set_size(int width, int height);
+    int picture_width() const { return picture_width_; }
+    int picture_height() const { return picture_height_; }
+    // One event of the mouse or keyboard, x and y in that picture, with the keys held. The left button selects
     // by click and by frame and sends the selected robots, the right one deselects, 1 to 6 bring a group back, with
     // Shift they keep one. Space opens the build screen: a click takes a weapon or legs, a click on the robot in the
     // middle or Enter orders it; space, Esc or the right button close it. Shift+W+N wins and Shift+L+S loses, the
@@ -96,7 +103,7 @@ public:
     const std::set<size_t>& selected() const { return selected_; }
     // Empty if the robot is not in the picture.
     std::optional<Box> box_of(const Robot& robot) const;
-    // The 640x480 picture at (x, y) of the open frame, scale times as large, black around it.
+    // The picture at (x, y) of the open frame, scale times as large, black around it.
     void draw(float x = 0, float y = 0, float scale = 1);
 
     // The robots and their rules; null in a mission without rules yet, which shows none.
@@ -312,6 +319,12 @@ private:
 
     void load_shop(const PakSet& paks);
     void open_shop();
+    // How far the 640x480 of the build screen lies inside a larger picture, and the view of the map in the picture.
+    int inset_x() const { return (picture_width_ - 640) / 2; }
+    int inset_y() const { return (picture_height_ - 480) / 2; }
+    View map_view(float x, float y, float scale) const {
+        return game_view(x, y, scale, picture_width_, picture_height_);
+    }
     // What a key does beside the commands of the robots (mission_keys.cpp).
     void key_command(int key, const std::set<int>& held);
     void fly_to(const Camera& camera);
@@ -452,6 +465,7 @@ private:
     int black_ = 0;
     Camera camera_{}, from_{}, to_{};
     float flight_ = 0;  // 0 to 1
+    int picture_width_ = 640, picture_height_ = 480;
     int frames_ = 0;
     // The cut map of the last mission: the pictures since the last rows came up, -1 while they are cut away.
     static constexpr int kCutRow = 63;

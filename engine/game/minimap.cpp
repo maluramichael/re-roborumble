@@ -68,6 +68,7 @@ Image Mission::minimap_image() const {
 }
 
 std::optional<std::array<float, 2>> Mission::on_minimap(int x, int y) const {
+    x -= picture_width_ - 640;  // the map stands at the right edge
     const std::array<int, 2> middle = centre(width_, height_);
     const float c = std::cos(camera_.heading * kTurn), s = std::sin(camera_.heading * kTurn);
     const float dx = (x - middle[0]) / kPerUnit, dy = (y - middle[1]) / kPerUnit;
@@ -78,6 +79,7 @@ std::optional<std::array<float, 2>> Mission::on_minimap(int x, int y) const {
 
 void Mission::draw_minimap(float x, float y, float scale) {
     if (!world_) return;
+    x += static_cast<float>(picture_width_ - 640) * scale;
     const std::array<int, 2> middle = centre(width_, height_);
     const float c = std::cos(camera_.heading * kTurn), s = std::sin(camera_.heading * kTurn);
 

@@ -22,32 +22,40 @@ constexpr uint32_t kPanel = 0xFF101820, kBorder = 0xFF8C8C8C;
 
 constexpr const char* kSides[] = {"0", "1", "2"};  // last_side of roborumble.ini
 constexpr const char* kRenderers[] = {"auto", "d3d9", "gdi"};
+constexpr int kLastMode = static_cast<int>(std::size(kWindowModes)) - 1;
+constexpr int kLastSize = static_cast<int>(std::size(kWindowSizes)) - 1;
 constexpr const char* kKits[] = {"as carried", "as in a new game", "everything"};
 
 constexpr SoundSettings kSound;
 constexpr CameraSpeeds kCamera;
 
 std::string label_of(std::string_view id) {
-    static const std::map<std::string, std::string, std::less<>> kLabels = {{"0", "ask"},
-                                                                            {"1", "Red Star"},
-                                                                            {"2", "Terraflux"},
-                                                                            {"d3d9", "Direct3D 9"},
-                                                                            {"gdi", "software"},
-                                                                            {"auto", "automatic"},
-                                                                            {"last_side", "Side at the start"},
-                                                                            {"skip_intro", "Skip logos and intro"},
-                                                                            {"renderer", "Renderer"},
-                                                                            {"menu_key", "Key of this menu, F"},
-                                                                            {"music_volume", "Music volume"},
-                                                                            {"sound_volume", "Sound volume"},
-                                                                            {"reverse_stereo", "Swap left and right"},
-                                                                            {"scroll_speed", "Scroll speed"},
-                                                                            {"rotate_speed", "Turning speed"},
-                                                                            {"zoom_speed", "Zoom speed"},
-                                                                            {"level", "Mission or map"},
-                                                                            {"kit", "What you have"},
-                                                                            {"go", "Go there"},
-                                                                            {"home", "Back to the main menu"}};
+    static const std::map<std::string, std::string, std::less<>> kLabels = {
+        {"0", "ask"},
+        {"1", "Red Star"},
+        {"2", "Terraflux"},
+        {"d3d9", "Direct3D 9"},
+        {"gdi", "software"},
+        {"auto", "automatic"},
+        {"last_side", "Side at the start"},
+        {"skip_intro", "Skip logos and intro"},
+        {"renderer", "Renderer"},
+        {"window", "window"},
+        {"borderless", "full screen"},
+        {"window_mode", "Show as"},
+        {"resolution", "Window size"},
+        {"wide_view", "Fill the screen in missions"},
+        {"menu_key", "Key of this menu, F"},
+        {"music_volume", "Music volume"},
+        {"sound_volume", "Sound volume"},
+        {"reverse_stereo", "Swap left and right"},
+        {"scroll_speed", "Scroll speed"},
+        {"rotate_speed", "Turning speed"},
+        {"zoom_speed", "Zoom speed"},
+        {"level", "Mission or map"},
+        {"kit", "What you have"},
+        {"go", "Go there"},
+        {"home", "Back to the main menu"}};
     const auto found = kLabels.find(id);
     return found != kLabels.end() ? found->second : std::string(id);
 }
@@ -105,6 +113,8 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
     };
     hooks.hint = [](std::string_view id) -> std::string {
         if (id == "last_side" || id == "skip_intro" || id == "renderer") return "Counts from the next start.";
+        if (id == "window_mode") return "Alt+Enter switches too.";
+        if (id == "wide_view") return "Off: the 4:3 picture of the original.";
         if (id == "reverse_stereo") return "The original has left and right swapped.";
         return {};
     };
@@ -125,6 +135,9 @@ std::vector<Entry> InternalMenu::entries() const {
         {"scroll_speed", "Game", Kind::Number, "", "scroll_speed", kCamera.scroll, 0, 100, 5},
         {"rotate_speed", "Game", Kind::Number, "", "rotate_speed", kCamera.rotate, 0, 100, 5},
         {"zoom_speed", "Game", Kind::Number, "", "zoom_speed", kCamera.zoom, 0, 100, 5},
+        {"window_mode", "Game", Kind::Choice, "", "window_mode", 0, 0, kLastMode, 1, kWindowModes},
+        {"resolution", "Game", Kind::Choice, "", "resolution", 0, 0, kLastSize, 1, kWindowSizes},
+        {"wide_view", "Game", Kind::Toggle, "", "wide_view", 1},
     };
     if (names_.empty()) return out;
     const auto cheat = [&](const char* id, Kind kind, int max, const char* const* names) {

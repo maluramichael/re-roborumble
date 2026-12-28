@@ -10,7 +10,7 @@ Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble fold
 
 ![The launcher: the picture built from the art of the game on the left, the settings and the game folder on the right](images/launcher.png)
 
-The launcher finds the game, keeps the settings in `roborumble.ini` (films, side, renderer, volumes, the key of the settings menu) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
+The launcher finds the game, keeps the settings in `roborumble.ini` (films, side, renderer, window, volumes, the key of the settings menu) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
 
 `roborumble.exe` works without the launcher too: put it into your Robo Rumble folder and start it.
 
@@ -21,6 +21,20 @@ The first start begins with the president's talk and the choice of the side (Red
 Only the Red Star campaign can be played so far.
 
 The logos and intro films are skipped by default. Set `skip_intro = 0` in `roborumble.ini` to see them as the original shows them: the logos at every start, the intro on the first start and after "New campaign". A click, `Esc` or `Space` ends them. The GOG version comes without films.
+
+## Window and full screen
+
+The game starts in a window, at the largest whole multiple of 640x480 that fits your desktop. `Alt+Enter` switches to full screen and back and remembers it. Full screen is a window without a frame at the resolution of the screen: the mode of the display stays as it is.
+
+The original draws 640x480. The menus, talks, films and the build screen keep that picture: enlarged by whole factors where that leaves less than a tenth unused, in the middle, with black around it. A mission uses the same factor and fills the rest of the screen: you see more of the map, and the money, the small map, the energy bar and the tips stand in the corners of the screen. In a window of 640x480 everything is drawn as before.
+
+| `roborumble.ini` | |
+|---|---|
+| `window_mode` | `window` (default) or `borderless`, the full screen |
+| `resolution` | size of the window, `auto` (default) or width x height, for example `1600x900`; the full screen takes that of the screen |
+| `wide_view` | `1` (default) or `0`: a mission keeps the 4:3 picture of the original |
+
+All three are in the launcher and behind `F10` too, where they count at once. In full screen the pointer stays on that screen while a mission is played, so its edges scroll on a desk with two screens.
 
 ## Controls
 
@@ -46,7 +60,7 @@ Resting the pointer on a robot names its weapon and legs. Tip lines at the botto
 
 ## Settings menu and teleporter
 
-`F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`). Side, films and renderer count from the next start, the volumes at once.
+`F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`). Side, films and renderer count from the next start, the window and the volumes at once.
 
 ### Music and sound
 
@@ -80,6 +94,8 @@ A victory brings the report of your advisor, pays the bonuses into your account 
 | `-shot <file.png>` | write one frame to a PNG and quit, window hidden |
 | `-quit <frames>` | quit after that many frames, window hidden |
 | `-background` | window off screen, no dialogs; films run as in the original, every start is a first one and `roborumble.ini` is not read |
+| `-mode window\|borderless` | instead of `window_mode` of `roborumble.ini` |
+| `-res <width>x<height>\|auto` | instead of `resolution` of `roborumble.ini` |
 | `-ini <file>` | read and write the settings in this file, in the background too |
 | `-skipintro` | no logos and intro films |
 | `-showcase-record <file.mp4>` | the autopilot plays the Red Star campaign and the program writes it as a video, unseen |

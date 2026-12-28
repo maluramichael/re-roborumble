@@ -94,14 +94,14 @@ void cull(std::vector<Scene::Point>& points, const std::array<float, 3>& sight) 
 
 }  // namespace
 
-Controls controls_of(const std::set<int>& keys, int x, int y) {
+Controls controls_of(const std::set<int>& keys, int x, int y, int width, int height) {
     const auto held = [&](int vk) { return keys.count(vk) != 0; };
-    const bool inside = x >= 0 && y >= 0 && x < 640 && y < 480;
+    const bool inside = x >= 0 && y >= 0 && x < width && y < height;
     Controls c;
     c.left = held(0x25) || (inside && x < 5);
     c.up = held(0x26) || (inside && y < 5);
-    c.right = held(0x27) || (inside && x >= 635);
-    c.down = held(0x28) || (inside && y >= 475);
+    c.right = held(0x27) || (inside && x >= width - 5);
+    c.down = held(0x28) || (inside && y >= height - 5);
     c.turn_left = held(0x2E);   // Del
     c.turn_right = held(0x22);  // Page Down
     c.zoom_in = held(0x2D);     // Insert
@@ -395,6 +395,13 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
     camera_ = from_;
 }
 
+void Mission::set_size(int width, int height) {
+    picture_width_ = width;
+    picture_height_ = height;
+    if (snow_) snow_->set_view(map_view(0, 0, 1));
+    if (rain_) rain_->set_view(map_view(0, 0, 1));
+}
+
 void Mission::look(const Camera& camera) {
     camera_ = camera;
     flight_ = 1;
@@ -407,7 +414,7 @@ void Mission::frame(const Controls& controls) {
     if (dragging_ && world_) drag(*world_, pointer_x_, pointer_y_);
     if (building_ && !paused_) {
         ++spin_;
-        const int under = part_under(pointer_x_, pointer_y_);
+        const int under = part_under(pointer_x_ - inset_x(), pointer_y_ - inset_y());
         if (under != part_) part_ = under, part_since_ = frames_;
     }
     // 5 ticks in 8 frames.
@@ -688,8 +695,12 @@ void Mission::draw_robots(const World& world, const View& view) {
 }
 
 void Mission::draw(float x, float y, float scale) {
-    if (building_) return draw_shop(x, y, scale);
-    const View view = game_view(x, y, scale);
+    if (building_) {
+        renderer_.draw_quad(black_, x, y, static_cast<float>(picture_width_) * scale,
+                            static_cast<float>(picture_height_) * scale);
+        return draw_shop(x + static_cast<float>(inset_x()) * scale, y + static_cast<float>(inset_y()) * scale, scale);
+    }
+    const View view = map_view(x, y, scale);
     // The waves go by the picture, the obstacles by the tick of the game (5 in 8 pictures), as in the original.
     std::vector<Posed> doors;
     if (world_)
@@ -752,7 +763,9 @@ void Mission::draw(float x, float y, float scale) {
         if (world_ && hint_ != 0 && !over()) draw_tip(x, y, scale, hint_);
         draw_end(x, y, scale);
     }
-    const float left = x + 2 * scale, top = y + 2 * scale, right = x + 637 * scale, bottom = y + 477 * scale;
+    const float left = x + 2 * scale, top = y + 2 * scale;
+    const float right = x + static_cast<float>(picture_width_ - 3) * scale;
+    const float bottom = y + static_cast<float>(picture_height_ - 3) * scale;
     constexpr float kFar = 4096;
     renderer_.draw_quad(black_, left - kFar, top - kFar, kFar, 2 * kFar);
     renderer_.draw_quad(black_, right, top - kFar, kFar, 2 * kFar);

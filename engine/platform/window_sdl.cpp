@@ -15,6 +15,8 @@
 #include <memory>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 #include "platform/files.h"
 #include "re/background.h"
@@ -126,6 +128,7 @@ Window::Window(const std::wstring& title, int width, int height) {
         window->shown->set_presentation(false, false);
         SDL_StartTextInput();
         SDL_AddEventWatch(watch, window.get());
+        window->shown->set_client_size(width, height);  // the constructor of anvil takes points
     }
     handle_ = window.release();
 }
@@ -159,6 +162,40 @@ void Window::wait(int milliseconds) {
 void Window::size(int& width, int& height) const {
     width = handle_->shown ? handle_->shown->width() : handle_->width;
     height = handle_->shown ? handle_->shown->height() : handle_->height;
+}
+
+int Window::fitting_scale(int width, int height) {
+    return re::sdl::Window::fitting_scale(width, height, "ROBORUMBLE_BACKGROUND");
+}
+
+re::WindowMode Window::mode() const {
+    return handle_->shown ? handle_->shown->mode() : mode_;
+}
+
+void Window::set_mode(re::WindowMode mode) {
+    mode_ = mode;
+    if (handle_->shown) handle_->shown->set_mode(mode);
+}
+
+// anvil switches on Alt+Enter itself.
+void Window::toggle_fullscreen() {
+    set_mode(mode() == re::WindowMode::Windowed ? re::WindowMode::Borderless : re::WindowMode::Windowed);
+    mode_changed_ = true;
+}
+
+bool Window::take_mode_changed() {
+    const bool alt_enter = handle_->shown && handle_->shown->take_mode_changed();
+    return std::exchange(mode_changed_, false) || alt_enter;
+}
+
+void Window::set_client_size(int width, int height) {
+    handle_->width = width;
+    handle_->height = height;
+    if (handle_->shown) handle_->shown->set_client_size(width, height);
+}
+
+void Window::confine_pointer(bool on) {
+    if (handle_->shown) handle_->shown->set_mouse_confined(on);
 }
 
 void show_pixels(HWND__* window, const Image& frame) {

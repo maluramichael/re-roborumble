@@ -58,6 +58,9 @@ std::string as_the_engine_reads(const std::string& key, const std::string& value
         key == "zoom_speed")
         return std::to_string(std::clamp(number, 0, 100));
     if (key == "reverse_stereo") return number ? "1" : "0";
+    if (key == "window_mode") return value == "borderless" ? value : "window";
+    if (key == "resolution") return size_named(value) ? value : "auto";
+    if (key == "wide_view") return number ? "1" : "0";
     return backend_named(value) ? value : "auto";
 }
 
@@ -126,6 +129,28 @@ void Launcher::declare() {
                             .with_help("Opens the settings while you play.")
                             .stored("game", "", "menu_key");
     for (int f = 1; f <= 12; ++f) menu_key.choices.push_back({std::to_string(f), "F" + std::to_string(f)});
+    model.add("settings", Kind::Choice, "window_mode", "Show as")
+        .in_group("Picture")
+        .with_choices({{"window", "Window"}, {"borderless", "Full screen"}})
+        .with_default("window")
+        .with_help("Full screen is a window without a frame at the size of the screen. Alt+Enter switches too.")
+        .stored("game", "", "window_mode")
+        .as_switch("-mode")
+        .arg.none = "window";
+    Control& size = model.add("settings", Kind::Choice, "resolution", "Window size")
+                        .in_group("Picture")
+                        .with_default("auto")
+                        .with_help("Automatic is the largest whole multiple of 640x480 that fits the desktop.")
+                        .stored("game", "", "resolution")
+                        .as_switch("-res");
+    size.arg.none = "auto";
+    for (const char* name : kWindowSizes)
+        size.choices.push_back({name, std::string(name) == "auto" ? "Automatic" : name});
+    model.add("settings", Kind::Check, "wide_view", "Fill the screen in missions")
+        .in_group("Picture")
+        .with_default("1")
+        .with_help("Shows more of the map. Off: the 4:3 picture of the original with black borders.")
+        .stored("game", "", "wide_view");
     const SoundSettings sound;
     model.add("settings", Kind::Slider, "music_volume", "Music volume")
         .in_group("Sound")

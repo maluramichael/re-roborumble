@@ -33,6 +33,8 @@ class Rain {
 public:
     // fans are those of the map, which blow the rain about them whether they run or not.
     Rain(const std::vector<uint8_t>& adjust_ini, const View& view, const std::vector<Tile>& fans);
+    // The picture has another size.
+    void set_view(const View& view) { view_ = view; }
     // Once after every tick of the world. The first call fills the air.
     void tick(const Camera& camera, const Grid& grid);
     const std::vector<Drop>& drops() const { return drops_; }

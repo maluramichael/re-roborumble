@@ -794,7 +794,7 @@ std::array<float, 3> project(const Camera& camera, const View& view, float x, fl
     const float ct = std::cos(tilt), st = std::sin(tilt), ch = std::cos(heading), sh = std::sin(heading);
     const float dx = x - camera.x, dy = y - camera.y;
     const float along = dx * sh + dy * ch - distance * st, up = z - distance * ct;
-    const float depth = -st * along - ct * up, focal = view.width * view.scale;
+    const float depth = -st * along - ct * up, focal = view.lens();
     return {view.x + view.width * view.scale / 2 + focal * (dx * ch - dy * sh) / depth,
             view.y + view.height * view.scale / 2 + focal * view.tall * (ct * along - st * up) / depth, depth};
 }
@@ -802,7 +802,7 @@ std::array<float, 3> project(const Camera& camera, const View& view, float x, fl
 Ray ray_through(const Camera& camera, const View& view, float sx, float sy) {
     const float tilt = -camera.pitch * kTurn, heading = camera.heading * kTurn, distance = -camera.z;
     const float ct = std::cos(tilt), st = std::sin(tilt), ch = std::cos(heading), sh = std::sin(heading);
-    const float focal = view.width * view.scale;
+    const float focal = view.lens();
     const float right = (sx - view.x - view.width * view.scale / 2) / focal;
     const float down = (sy - view.y - view.height * view.scale / 2) / (focal * view.tall);
     // Per unit of depth.
@@ -913,7 +913,7 @@ Built build_batch(const Scene::Batch& batch, const Camera& camera, const View& v
                   size_t first_point, size_t end_point) {
     const float tilt = -camera.pitch * kTurn, heading = camera.heading * kTurn, distance = -camera.z;
     const float ct = std::cos(tilt), st = std::sin(tilt), ch = std::cos(heading), sh = std::sin(heading);
-    const float focal = view.width * view.scale;
+    const float focal = view.lens();
     const float middle_x = view.x + view.width * view.scale / 2, middle_y = view.y + view.height * view.scale / 2;
 
     struct Seen {

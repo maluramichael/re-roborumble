@@ -10,6 +10,7 @@
 #include "game/credits.h"
 #include "game/films.h"
 #include "game/internal_menu.h"
+#include "game/layout.h"
 #include "game/menu.h"
 #include "game/mission.h"
 
@@ -23,13 +24,18 @@ public:
     Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std::wstring films_folder = {},
          int last_side = 0);
 
-    // One event of the mouse or keyboard, x and y in the 640x480 picture; a pointer that left is at -1, -1. While the
+    // The size of the frame the game is shown in, and whether a mission fills it (wide) or keeps the 640x480 picture of
+    // the original. Without a call the frame is 640x480.
+    void show_in(int width, int height, bool wide);
+    // One event of the mouse or keyboard, x and y in pixels of the frame; a pointer that left is at -1, -1. While the
     // doors move only the keys held are noted.
     void input(const Event& event);
     // 1/kFramesPerSecond of a second passes.
     void frame();
-    // The 640x480 picture at (x, y) of the open frame, scale times as large.
-    void draw(float x = 0, float y = 0, float scale = 1);
+    // The picture into the open frame of show_in().
+    void draw() { draw(layout_); }
+    // The 640x480 picture at (x, y) of the open frame, scale times as large, for pictures no window shows.
+    void draw(float x, float y, float scale) { draw(Layout{{scale, x, y}, {scale, x, y}}); }
 
     // The menu behind F10 (internal_menu.h): the settings, read and written through `store`, and with cheats the
     // teleporter. Without this call there is none. While it is open the game stands still.
@@ -81,7 +87,13 @@ private:
     void end_films();  // once they are done
     void shut_doors(int level, Behind behind);
     int covered() const;  // how far each half of the door is in, 0 to 320
-    void draw_doors(float x, float y, float scale);
+    void draw(const Layout& layout);
+    void draw_doors(const Layout& layout);
+    // A pointer event with its place in the 640x480 picture, or in that of the mission (kept inside it).
+    Event on_page(Event event) const;
+    Event on_map(Event event) const;
+    // Gives a new mission the size of its picture and the place of the pointer.
+    void enter_mission();
     void roll_credits();  // once the outro is over
 
     const PakSet& paks_;
@@ -105,7 +117,8 @@ private:
     std::string jumped_;
     std::optional<Report> report_;  // of mission_, once won
     std::set<int> held_;
-    int pointer_x_ = -1, pointer_y_ = -1;
+    int pointer_x_ = -1, pointer_y_ = -1;  // in pixels of the frame
+    Layout layout_;
     int menu_texture_ = 0, door_texture_ = 0, film_texture_ = 0;
     size_t own_textures_ = 0;  // of the renderer: what lies beyond belongs to the mission
     int clock_ = 0;            // sixtieths of a millisecond
