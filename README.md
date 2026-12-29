@@ -14,7 +14,7 @@
 Two arms makers fight on Mars for one contract. You build the robots.<br>
 Bring your own copy of the game, the engine does the rest.
 
-**[Build it](docs/building.md)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Progress](docs/progress.md)
+**[Build it](docs/building.md)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Progress](docs/progress.md) · [All our games](https://games.devnetik.de)
 
 </div>
 
@@ -23,11 +23,7 @@ Bring your own copy of the game, the engine does the rest.
 >
 > **How far can you play?** Probably the whole Red Star campaign, all 16 missions. The Terraflux campaign and multiplayer are missing. There is no release yet, so you have to build it.
 >
-> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-roborumble).
-
-## Testers wanted
-
-Do you remember how Robo Rumble played? Play a mission next to the original and tell us what is off: speeds, health and damage, the enemies, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
+> **Testers and helpers wanted.** Do you remember how Robo Rumble played? Play a mission next to the original and tell us what is off: speeds, health and damage, the enemies, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-roborumble).
 
 ## What you get
 
@@ -43,12 +39,30 @@ Do you remember how Robo Rumble played? Play a mission next to the original and 
 ## Status
 
 <!-- status:start -->
-**Features: 162 of 184 (88 %).** Data 8/8, Platform 5/5, Audio and video 8/8, Menus 14/14, Economy 9/9, Build screen 5/5, Battle 23/23, Camera 13/13, Firepower chassis 9/9, Brainpower chassis 8/8, Firepower weapons 11/11, Brainpower weapons 8/8, Boosters 9/9, Alien bonuses 4/4, Terrain 7/7, Firepower campaign 17/17, Brainpower campaign 0/16, Multiplayer 0/4, Editor 0/1, Comfort 4/5. As of 2026-12-28 09:52, details in [docs/progress.md](docs/progress.md).
+**162 of 184 known features tested.** As of 28 Dec 2026, details in [docs/progress.md](docs/progress.md).
 
-![Progress](docs/progress.svg)
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/progress-dark.svg">
+<img src="docs/progress.svg" alt="162 of 184 known features tested" width="100%">
+</picture>
+</p>
 <!-- status:end -->
 
-The numbers count features with a passing test, not how close the game feels to the original.
+Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
+
+Still missing: the Terraflux campaign with its computer opponents, multiplayer, the map editor and an installer.
+
+## Your ideas wanted
+
+This is our own engine, so we can build whatever we want. Tell us what you would love to see, on [Discord](https://malura.de/go/discord?ref=re-roborumble) or as an [issue](https://github.com/maluramichael/re-roborumble/issues/new/choose). No idea is too weird.
+
+The goal: as close to the original as we can get, with cool extras you can switch on if you like, and everything open to extend. What we are aiming for:
+
+- **Mods**: change and extend the game without touching the engine.
+- **Modern systems**: today's screens, controls and hardware.
+- **Quality of life**: the small things you always missed back then.
+- **Runs everywhere**: from Windows XP up to current Windows, plus Linux and macOS.
 
 ## Screenshots
 
@@ -104,6 +118,10 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 <td align="center"><a href="docs/testing.md"><b>You?</b></a><br><sub>testing, code,<br>translation</sub></td>
 </tr>
 </table>
+
+## More games
+
+Robo Rumble is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
 
 ## Legal
 

@@ -76,5 +76,5 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 - After a visible change take the gallery again and look at the pictures.
 - Both renderers show the same picture.
 - Linux and macOS build with clang and warnings as errors.
-- Code, comments, commit messages and new documentation in English. The older pages in `docs/` are German: keep real umlauts there. No em-dashes anywhere. `docs/progress.*` and the status block in the README are generated, do not edit them.
+- Code, comments, commit messages and new documentation in English. The older pages in `docs/` are German: keep real umlauts there. No em-dashes anywhere. `docs/progress*` and the status block in the README are generated, do not edit them.
 - One topic per pull request. Clean-up of the code you touch belongs to it as its own commit, other clean-up does not ([Code quality](#code-quality)). Fill in the template, with screenshots when something can be seen.
