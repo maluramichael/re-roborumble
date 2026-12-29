@@ -17,7 +17,6 @@
 namespace rr {
 namespace {
 
-constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
 constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kMines = 3, kOiler = 4, kMagnet = 5, kLaser = 8, kPulse = 9,
               kEraser = 10, kBuzzer = 11;
@@ -91,10 +90,6 @@ float square(float x0, float y0, float x1, float y1) {
 
 float square(const Robot& a, const Robot& b) {
     return square(a.x, a.y, b.x, b.y);
-}
-
-Tile cell(float x, float y) {
-    return {static_cast<int>(x) / 200, static_cast<int>(y) / 200};
 }
 
 // The head turns one step of 256 at a time, the shorter way round.
@@ -240,7 +235,7 @@ bool World::base_cell(Tile t) const {
 // How the homing missile sees (rr_soft.exe 0x419910): from cell to cell, all eight ways, round whatever stands on
 // one, at most range / 200 - 2 steps.
 bool World::reaches(const Robot& from, Tile to) const {
-    const Tile start = cell(from.x, from.y);
+    const Tile start = tile_of(from.x, from.y);
     // With the range booster the missile looks three steps further (0x445470).
     const int limit = heads_[from.weapon].range / 200 - 2 + (from.boosted(kRangeBooster) ? 3 : 0);
     std::vector<int> steps(grid_.flags.size(), -1);
@@ -267,7 +262,7 @@ bool World::reaches(const Robot& from, Tile to) const {
 // the slot of the mine spreader is always true (0x4443d0).
 bool World::sees_robot(const Robot& from, float to_x, float to_y) const {
     if (from.weapon == kEraser || from.weapon == kMines) return true;
-    if (from.weapon == kHoming) return reaches(from, cell(to_x, to_y));
+    if (from.weapon == kHoming) return reaches(from, tile_of(to_x, to_y));
     return line_free(from, to_x, to_y, 0);
 }
 
@@ -322,7 +317,7 @@ bool World::targets(const Robot& from, const Robot& enemy) const {
     if (from.weapon == kInfector) return enemy.infected == 0;  // 0x447380
     if (from.weapon == kOiler) return !oiled(enemy, false);    // 0x4467a0
     if (from.weapon != kEraser || from.has(kWeaponBonus) || enemy.next >= 0) return true;
-    const Tile at = cell(from.x, from.y), to = cell(enemy.x, enemy.y);
+    const Tile at = tile_of(from.x, from.y), to = tile_of(enemy.x, enemy.y);
     return std::abs(at.x - to.x) <= 1 && std::abs(at.y - to.y) <= 1;
 }
 
@@ -421,7 +416,7 @@ void World::fight(int robot) {
         }
         // The robot of the computer walks up to its enemy, one of the player only until it aims at it.
         const Robot& v = robots_[r.order];
-        const Tile at = cell(r.x, r.y), goal = cell(v.x, v.y);
+        const Tile at = tile_of(r.x, r.y), goal = tile_of(v.x, v.y);
         const bool beside = std::abs(at.x - goal.x) <= 1 && std::abs(at.y - goal.y) <= 1;
         const bool aside = r.next >= 0 && r.back >= 0;  // it is making room
         if (!aside && (r.player != kHuman || r.aim != r.order) && (r.next < 0 ? !beside : r.target != goal))
@@ -466,7 +461,7 @@ bool World::launch_homing(int robot, float to_x, float to_y, int victim) {
               static_cast<size_t>(robot),
               kHoming};
     // The way over the map as it is now (0x47ce44): only what stands on a cell is in it. Without one no shot.
-    const Tile from = cell(r.x, r.y), to = cell(to_x, to_y);
+    const Tile from = tile_of(r.x, r.y), to = tile_of(to_x, to_y);
     Grid air = grid_;
     for (int y = 0; y < air.height; ++y)
         for (int x = 0; x < air.width; ++x) air.at({x, y}) = wall({x, y}) ? kTaken : 0;
@@ -772,7 +767,7 @@ bool World::home_in(Shot& shot) {
         shot.dy = homing_.speed * static_cast<float>(std::sin(angle));
         shot.x += shot.dx;
         shot.y += shot.dy;
-        if (shot.x < 0 || shot.y < 0 || !grid_.inside(cell(shot.x, shot.y)) ||
+        if (shot.x < 0 || shot.y < 0 || !grid_.inside(tile_of(shot.x, shot.y)) ||
             hit_base(shot.x, shot.y, shot.player, shot.power * 8 / 10, shot.from)) {
             shot.left = -1;
             return false;
@@ -842,7 +837,7 @@ void World::fly() {
             shot.y += shot.dy;
             shot.z += shot.vz;
             ++shot.age;
-            const bool out = shot.x < 0 || shot.y < 0 || !grid_.inside(cell(shot.x, shot.y));
+            const bool out = shot.x < 0 || shot.y < 0 || !grid_.inside(tile_of(shot.x, shot.y));
             // Under the ground or off the map it bursts, and still hurts in this tick.
             if (out || shot.z > depth(shot.x, shot.y)) {
                 Blast blast{shot.x, shot.y, shot.from, false};
@@ -956,7 +951,7 @@ void World::fly() {
                     if (shot.split == 0) split(shot, x, y, parts);
                 }
             }
-            const Tile at = cell(shot.x, shot.y);
+            const Tile at = tile_of(shot.x, shot.y);
             if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) {
                 shot.left = -1;
             } else if (shot.left < 0 && !shot.walls) {
@@ -1022,7 +1017,7 @@ void World::whirl(Shot& shot) {
         let_go();
         if (robot >= 0) hurt(robot, kDropPower, static_cast<size_t>(-1));
     };
-    const Tile at = cell(shot.x, shot.y);
+    const Tile at = tile_of(shot.x, shot.y);
     if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) {
         let_go();
         shot.left = -1;
@@ -1044,7 +1039,7 @@ void World::whirl(Shot& shot) {
         Robot& r = robots_[shot.carried];
         stop(shot.carried);
         unmark(shot.carried);
-        const bool stands = at == cell(r.x, r.y) || grid_.free(at, legs_mask(r.legs));
+        const bool stands = at == tile_of(r.x, r.y) || grid_.free(at, legs_mask(r.legs));
         if (stands) r.x = shot.x, r.y = shot.y, r.heading = (r.heading + kCarrySpin) & 255;
         mark(shot.carried);
         if (!stands) {
@@ -1092,7 +1087,7 @@ void World::whirl(Shot& shot) {
 // infector_timeout which nothing reads.
 void World::infect(int robot) {
     const Robot& r = robots_[robot];
-    const Tile at = cell(r.x, r.y);
+    const Tile at = tile_of(r.x, r.y);
     for (int y = at.y - kInfectRange; r.infected > 1 && y <= at.y + kInfectRange; ++y)
         for (int x = at.x - kInfectRange; x <= at.x + kInfectRange; ++x) {
             if (!grid_.inside({x, y})) continue;
@@ -1278,9 +1273,9 @@ void World::jam(const Wave& ring) {
         if (bases_[i].standing && within(x, y)) base |= hit_base(x, y, ring.owner, kRingBaseDamage);
     }
     if (base) return;
-    const Tile middle = cell(ring.x, ring.y);
+    const Tile middle = tile_of(ring.x, ring.y);
     for (Robot& r : robots_) {
-        const Tile at = cell(r.x, r.y);
+        const Tile at = tile_of(r.x, r.y);
         if (!r.dead && r.player != ring.owner && std::abs(at.x - middle.x) <= 2 && std::abs(at.y - middle.y) <= 2 &&
             within(r.x, r.y))
             r.dazed = kDazed;

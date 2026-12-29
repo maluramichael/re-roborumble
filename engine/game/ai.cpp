@@ -107,10 +107,6 @@ constexpr Stop kStops[] = {
     {120, {10, 34}, false}, {130, {10, 38}, false}, {200, {46, 37}, false}, {210, {45, 33}, false},
     {220, {42, 36}, false}, {410, {16, 29}, false}, {420, {19, 34}, false}, {430, {23, 21}, false}};
 
-Tile cell_of(const Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
-
 int nearest_seen(const std::vector<Robot>& robots, const Robot& from) {
     int nearest = -1;
     float best = 0;
@@ -185,7 +181,7 @@ void World::flee(int robot) {
     };
     const uint32_t mask = legs_mask(r.legs);
     const auto open = [&](Tile t) { return grid_.inside(t) && grid_.free(t, mask); };
-    const Tile here = cell_of(r);
+    const Tile here = tile_of(r.x, r.y);
     float best = 0;
     Tile to{};
     for (int y = here.y - 3; y <= here.y + 3; ++y)
@@ -289,7 +285,7 @@ void World::red_star_10() {
             std::find_if(std::begin(kLegs10), std::end(kLegs10), [&](const Leg& l) { return l.state == r.patrol; });
         if (leg != std::end(kLegs10)) {
             if (r.next < 0) move(i, leg->to);
-            if (cell_of(r) == leg->to) ++r.patrol;
+            if (tile_of(r.x, r.y) == leg->to) ++r.patrol;
         } else if (r.patrol < 0) {
             const int first = r.legs == kSpider ? 0 : 5, end = r.legs == kSpider ? 5 : 8;
             for (int k = first; k < end; ++k)
@@ -371,7 +367,7 @@ void World::red_star_11() {
             } else {
                 const Tile to = way[r.patrol < 2 ? r.patrol : r.patrol == 3 ? 2 : 3];
                 if (r.next < 0) move(i, to);
-                if (cell_of(r) == to) ++r.patrol;
+                if (tile_of(r.x, r.y) == to) ++r.patrol;
             }
         }
     }
@@ -397,7 +393,7 @@ bool World::march(int robot, Tile to) {
     }
     if (r.order >= 0) r.order = -1, stop(robot);
     if (r.next < 0) move(robot, to);
-    return cell_of(r) == to;
+    return tile_of(r.x, r.y) == to;
 }
 
 // Mission A7 (0x4f9dc0). The computer starts with eight strong robots before its base; the gate in front of them opens
@@ -418,7 +414,7 @@ void World::red_star_7() {
         guards += r.patrol >= 40 && r.patrol <= 49;
         grabbers += r.patrol >= 10 && r.patrol <= 19;
         if (r.patrol >= 41 && r.patrol <= 48) manned[(r.patrol - 41) / 2] = true;
-        const Tile at = cell_of(r);
+        const Tile at = tile_of(r.x, r.y);
         held |= at.x >= 29 && at.x <= 42 && at.y >= 38 && at.y <= 40;
     }
     all_out_ |= !held;
@@ -426,7 +422,7 @@ void World::red_star_7() {
         Robot& r = robots_[i];
         if (r.dead || r.player != kComputer) continue;
         if (r.patrol < 200 && all_out_) r.patrol = 200;
-        const Tile at = cell_of(r);
+        const Tile at = tile_of(r.x, r.y);
         if (r.patrol < 0) {
             if (at.y >= 21)
                 r.patrol = 100;
@@ -457,7 +453,7 @@ void World::red_star_7() {
             const Tile off = kPostsOfThird[(r.patrol - 41) / 2];
             const Tile to{bases_[kNobody].at.x + off.x, bases_[kNobody].at.y + off.y};
             if (r.next < 0) move(i, to);
-            if (cell_of(r) == to) ++r.patrol;
+            if (tile_of(r.x, r.y) == to) ++r.patrol;
         } else if (r.patrol == 100) {
             if (r.next < 0 && (grid_.at(kDoor) & kTaken) == 0) {
                 const int x = 12 + draw(16), y = 39 + draw(3);
@@ -516,7 +512,7 @@ void World::red_star_4() {
     }
     if (carrier < 0) return decide(Outcome::kLost);
     if (left == 1) return decide(Outcome::kWon);
-    if (cell_of(robots_[carrier]).y == 1) return decide(Outcome::kLost);
+    if (tile_of(robots_[carrier].x, robots_[carrier].y).y == 1) return decide(Outcome::kLost);
     if (guards <= 2) robots_[carrier].player = kNobody;
     robots_[carrier].passive = true;
 
@@ -544,7 +540,8 @@ void World::red_star_4() {
         Robot& r = robots_[i];
         if (r.dead || r.player != kComputer) continue;
         if (r.patrol < 0) {
-            r.offset = {cell_of(r).x - cell_of(robots_[carrier]).x, cell_of(r).y - cell_of(robots_[carrier]).y};
+            r.offset = {tile_of(r.x, r.y).x - tile_of(robots_[carrier].x, robots_[carrier].y).x,
+                        tile_of(r.x, r.y).y - tile_of(robots_[carrier].x, robots_[carrier].y).y};
             r.patrol = 0;
             continue;
         }
@@ -554,7 +551,7 @@ void World::red_star_4() {
         if (stop != std::end(kStops)) {
             const Tile to = stop->formation ? Tile{stop->to.x + r.offset.x, stop->to.y + r.offset.y} : stop->to;
             if (r.next < 0) move(i, to);
-            if (cell_of(r) == to) ++phase;
+            if (tile_of(r.x, r.y) == to) ++phase;
             continue;
         }
         switch (phase) {
@@ -759,7 +756,7 @@ void World::red_star_3() {
 bool World::post(int robot, Tile from, Tile to, bool send) {
     Robot& r = robots_[robot];
     if (send || r.next < 0) move(robot, {from.x + draw(to.x - from.x + 1), from.y});
-    const Tile next = r.next >= 0 ? r.route[r.next] : cell_of(r);
+    const Tile next = r.next >= 0 ? r.route[r.next] : tile_of(r.x, r.y);
     const int taken = occupant_[next.y * grid_.width + next.x];
     if (next.x < from.x || next.x > to.x || next.y < from.y || next.y > to.y || (taken >= 0 && taken != robot))
         return false;
@@ -793,7 +790,7 @@ void World::patrol(int robot) {
     }
     const Tile to = way.cells[reached];
     if (r.next < 0) move(robot, to);
-    if (cell_of(r) == to) ++r.patrol;
+    if (tile_of(r.x, r.y) == to) ++r.patrol;
 }
 
 // Mission 13 (0x4fd610). The cars run the faster the more of its switches are held, by whomever (0x4fedd0). While the
@@ -845,7 +842,7 @@ void World::red_star_13() {
             const int reached = r.patrol % 10;
             if (reached < walk.length) {
                 if (r.next < 0) move(i, walk.cells[reached]);
-                if (cell_of(r) == walk.cells[reached]) ++r.patrol;
+                if (tile_of(r.x, r.y) == walk.cells[reached]) ++r.patrol;
             } else if (r.next < 0) {
                 r.patrol = 2000;
             }
@@ -871,14 +868,14 @@ void World::red_star_13() {
             r.patrol = 0;
             r.bonuses |= 1 << kWeaponBonus | 1 << kDefenseBonus;
             for (int k = 0; k < 4; ++k)
-                if (cell_of(r) == kSwitches13[k]) r.patrol = 10 * (k + 1);
+                if (tile_of(r.x, r.y) == kSwitches13[k]) r.patrol = 10 * (k + 1);
         } else if (r.patrol == 0) {
             for (int k = 0; r.patrol == 0 && k < 4; ++k)
                 if (!manned[k]) r.patrol = 10 * (k + 1), manned[k] = true;
         } else if (r.patrol < 50 && r.patrol % 10 == 0) {
             const Tile to = kSwitches13[r.patrol / 10 - 1];
             if (r.next < 0) move(i, to);
-            if (cell_of(r) == to) ++r.patrol;
+            if (tile_of(r.x, r.y) == to) ++r.patrol;
         }
     }
 
@@ -897,7 +894,7 @@ void World::red_star_13() {
         } else if (r.patrol < 50) {
             const Tile to = kRounds13[r.patrol / 10 - 1][r.patrol % 10];
             if (r.next < 0) move(i, to);
-            if (cell_of(r) == to) r.patrol = r.patrol / 10 * 10 + (r.patrol % 10 + 1) % 4;
+            if (tile_of(r.x, r.y) == to) r.patrol = r.patrol / 10 * 10 + (r.patrol % 10 + 1) % 4;
         }
     }
 }
@@ -933,7 +930,7 @@ void World::red_star_14() {
     }
 
     const auto inside = [](const Robot& r, int left) {
-        const Tile at = cell_of(r);
+        const Tile at = tile_of(r.x, r.y);
         return at.x >= left && at.x <= left + 4 && at.y >= 42 && at.y <= 46;
     };
     int gathered[2] = {};  // at 42 and at 2
@@ -957,13 +954,13 @@ void World::red_star_14() {
         if (r.dead || r.player != kComputer) continue;
         const bool guard = r.weapon == kPulse || r.weapon == kEraser;
         const int enemy = r.weapon == kPulse ? foe : r.weapon == kEraser ? prey : -1;
-        if (guard && enemy >= 0 && cell_of(r).y >= kAttackRow) {
+        if (guard && enemy >= 0 && tile_of(r.x, r.y).y >= kAttackRow) {
             if (r.order != enemy) attack(i, enemy);
             continue;
         }
         const auto walk = [&](Tile to) {
             if (r.next < 0) move(i, to);
-            if (cell_of(r) == to) ++r.patrol;
+            if (tile_of(r.x, r.y) == to) ++r.patrol;
         };
         if (r.weapon == kPulse) {
             if (r.patrol < 0) {
@@ -1065,7 +1062,7 @@ void World::red_star_15() {
         // To a cell of the rectangle; the next state once it is in it.
         const auto walk = [&](Tile from, Tile to) {
             if (r.next < 0) move(i, {from.x + draw(to.x - from.x + 1), from.y + draw(to.y - from.y + 1)});
-            const Tile at = cell_of(r);
+            const Tile at = tile_of(r.x, r.y);
             if (at.x >= from.x && at.x <= to.x && at.y >= from.y && at.y <= to.y) ++r.patrol;
         };
         const auto fight_on_the_way = [&](Tile to) {
@@ -1219,7 +1216,7 @@ void World::red_star_16() {
     bool human_there = false, alien_there = false;
     for (size_t i = 0; i < robots_.size(); ++i) {
         Robot& r = robots_[i];
-        const Tile at = cell_of(r);
+        const Tile at = tile_of(r.x, r.y);
         const bool there = !r.dead && at.x >= 39 && at.x <= 41 && at.y >= 87 && at.y <= 88;
         human_there |= there && r.player == kHuman;
         if (r.player != 3) continue;

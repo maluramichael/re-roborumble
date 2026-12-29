@@ -17,7 +17,6 @@ namespace {
 constexpr float kInfectorLevel = 60;  // adjust.ini: infector_level
 
 constexpr float kTurn = 6.2831853f / 256;
-constexpr float kCell = 200;
 // The pitch the camera keeps without free_camera, and where the flight to the base starts.
 constexpr float kLowestPitch = -35, kHighestPitch = -10, kFlightPitch = -45, kFlightHeading = 128;
 constexpr int kRingFrames = 200;

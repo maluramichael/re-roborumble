@@ -11,7 +11,6 @@
 namespace rr {
 namespace {
 
-constexpr float kCell = 200;
 constexpr uint32_t kBorder = 0x2800011;
 // Of an obstacle on the map, in world units: raise_tops counts in 16.16, and the largest map ends at 102400.
 constexpr float kFarthest = 400000, kHighest = 8000;

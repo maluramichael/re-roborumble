@@ -25,7 +25,6 @@
 namespace rr {
 namespace {
 
-constexpr float kCell = 200;
 // One step down of the ground and of an object's flags.
 constexpr float kLevel = 75;
 constexpr float kTurn = 6.2831853f / 256;

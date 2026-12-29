@@ -6,11 +6,12 @@
 #include <utility>
 
 #include "assets/text.h"
+#include "game/grid.h"
 
 namespace rr {
 namespace {
 
-constexpr float kCell = 200, kLevel = 75;
+constexpr float kLevel = 75;
 constexpr float kTogether = 2000;  // adjust.ini: static_sound_identity_dist
 
 // The numbers obstcls.ini uses, as the original loads them (0x51c6f0).

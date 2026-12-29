@@ -70,9 +70,8 @@ void World::move_gates() {
     // rr_soft.exe 0x4ea9a0: each press lights a new glow and lets the old ones of the switch come back to the top,
     // each release sends them all on to their end.
     for (Plate& plate : plates_) {
-        const bool held = std::any_of(robots_.begin(), robots_.end(), [&](const Robot& r) {
-            return !r.dead && Tile{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200} == plate.at;
-        });
+        const bool held = std::any_of(robots_.begin(), robots_.end(),
+                                      [&](const Robot& r) { return !r.dead && tile_of(r.x, r.y) == plate.at; });
         if (held != plate.held) plate.cap = held ? 0x40 : 0x80;
         if (held && !plate.held) plate.glows.push_back(0);
         if (held != plate.held)  // 0x4eab60, 0x4eabbd
@@ -96,9 +95,7 @@ void World::move_gates() {
         }
         int on = 0;
         for (const Robot& r : robots_)
-            if (!r.dead)
-                on += std::count(gate.switches.begin(), gate.switches.end(),
-                                 Tile{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200}) != 0;
+            if (!r.dead) on += std::count(gate.switches.begin(), gate.switches.end(), tile_of(r.x, r.y)) != 0;
         if (on == 0 && gate.on > 0 && gate.hold == 0) gate.hold = kHold;
         if (gate.hold > 0) --gate.hold;
         gate.on = on;
@@ -158,7 +155,7 @@ void World::work_alien_switches() {
     for (size_t i = 0; i < robots_.size(); ++i) {
         const Robot& r = robots_[i];
         if (r.dead) continue;
-        const Tile at{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
+        const Tile at = tile_of(r.x, r.y);
         for (int k = 0; k < 10; ++k)
             if (at == Tile{kGroups[k / 5].x + kPlus[k % 5].x, kGroups[k / 5].y + kPlus[k % 5].y}) on[k] = &r;
         if (shield_ && at.x >= 47 && at.x <= 51 && at.y >= 54 && at.y <= 58)

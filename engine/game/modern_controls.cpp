@@ -9,7 +9,6 @@ namespace rr {
 namespace {
 
 constexpr int kHuman = 0;
-constexpr float kCell = 200;
 constexpr float kTurnPerPixel = 0.25f;   // of the middle button, in 256ths of a turn
 constexpr float kTiltPerPixel = 0.125f;  // the pitch has only 25 steps
 constexpr int kTipOfMap = 604;           // of lang.ini, gone with the next button

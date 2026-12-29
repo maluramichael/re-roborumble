@@ -18,7 +18,6 @@ namespace {
 
 constexpr int kHuman = 0;
 constexpr float kTurn = 6.2831853f / 256;
-constexpr float kCell = 200;
 // Heights over the seat of the weapon (chain_gun_level, laser_level).
 constexpr float kGunLevel = 55, kLaserLevel = 37;
 // A rocket, a heat guided one, a pulse and a projectile of the eraser leave this far under the top of the weapon

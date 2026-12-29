@@ -11,7 +11,7 @@
 namespace rr {
 namespace {
 
-constexpr float kCell = 200, kPi = 3.14159265f;
+constexpr float kPi = 3.14159265f;
 constexpr float kRadius = 500;   // taran_radius
 constexpr float kRunOver = 150;  // a robot this close to a moving car is destroyed
 constexpr float kJoined = 100;   // two ends this close are one joint

@@ -15,6 +15,13 @@ struct Tile {
     bool operator!=(const Tile& o) const { return !(*this == o); }
 };
 
+constexpr float kCell = 200;  // 200 to a cell
+
+// Cast first, then divide: dividing the float first rounds differently below zero.
+inline Tile tile_of(float x, float y) {
+    return {static_cast<int>(x) / static_cast<int>(kCell), static_cast<int>(y) / static_cast<int>(kCell)};
+}
+
 // Flags of a cell, the values of the original. Legs walk on a cell if their mask and its flags share no bit.
 constexpr uint32_t kTaken = 0x1;         // something stands on it
 constexpr uint32_t kTall = 0x20;         // a wall or tunnel too tall to jump over (kangaroo)

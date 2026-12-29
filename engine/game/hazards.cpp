@@ -12,7 +12,7 @@
 namespace rr {
 namespace {
 
-constexpr float kCell = 200, kLevel = 75;
+constexpr float kLevel = 75;
 constexpr float kRobotZ = 10;    // how high over the ground a robot stands (0x4498f0)
 constexpr float kAcidDepth = 5;  // further below the level ground than this the acid bites (0x439f80)
 constexpr Tile kFans[4] = {{5, 29}, {13, 29}, {22, 27}, {36, 27}};  // its "19ani" (0x4f8910)
@@ -32,10 +32,6 @@ constexpr uint32_t kMelts = 0x1a38001;
 // A beam of a force field has its full power below kFieldFull and then less, by the distance (0x4a39a0).
 constexpr float kFieldFull = 400;
 constexpr double kFieldFade = 320;
-
-Tile cell(float x, float y) {
-    return {static_cast<int>(x) / 200, static_cast<int>(y) / 200};
-}
 
 // The quarters of the cells on the line from a to b, both ends with them.
 template <class F>
@@ -115,7 +111,7 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
 
 // The same ground the picture is drawn with: the height steps of the corners, 75 each (0x4494f0).
 bool World::iced(float x, float y) const {
-    const Tile at = cell(x, y);
+    const Tile at = tile_of(x, y);
     return grid_.inside(at) && (grid_.at(at) & kIced) != 0;
 }
 
@@ -135,14 +131,14 @@ float World::depth(float x, float y) const {
 float World::sunk(const Robot& robot) const {
     if (flies(robot.legs)) return -robot.hover;
     const float below = depth(robot.x, robot.y);
-    if (robot.legs == kHovercraft && below > 0 && (grid_.at(cell(robot.x, robot.y)) & kWater) != 0) return -30;
+    if (robot.legs == kHovercraft && below > 0 && (grid_.at(tile_of(robot.x, robot.y)) & kWater) != 0) return -30;
     return below - kRobotZ - robot.lift;
 }
 
 // rr_soft.exe 0x439f80: acid bites a robot that is down in it, water one whose legs do not wade that deep. Such a robot
 // does nothing else in the tick.
 bool World::soaks(const Robot& robot) const {
-    const uint32_t flags = grid_.at(cell(robot.x, robot.y));
+    const uint32_t flags = grid_.at(tile_of(robot.x, robot.y));
     const float below = depth(robot.x, robot.y) - kRobotZ;
     const bool hovers = robot.legs == kPropellerLegs || robot.legs == kAntigravLegs;
     if ((flags & kAcid) != 0 && below > kAcidDepth && !hovers) return true;
@@ -160,7 +156,7 @@ bool World::soaks(const Robot& robot) const {
 void World::blow_fans() {
     if (fans_.empty()) return;
     const bool pressed = std::any_of(robots_.begin(), robots_.end(),
-                                     [](const Robot& r) { return !r.dead && cell(r.x, r.y) == kFanSwitch; });
+                                     [](const Robot& r) { return !r.dead && tile_of(r.x, r.y) == kFanSwitch; });
     // 0x4eb3f0: only the release is heard, unlike on the switch of a gate.
     if (fan_pressed_ && !pressed) hear(kFanSwitch.x * kCell + 100, kFanSwitch.y * kCell + 100, "but-stop", 100);
     fan_pressed_ = pressed;
@@ -172,7 +168,7 @@ void World::blow_fans() {
     for (size_t i = 0; i < robots_.size(); ++i) {
         for (const Tile fan : fans_) {
             Robot& r = robots_[i];
-            const Tile at = cell(r.x, r.y);
+            const Tile at = tile_of(r.x, r.y);
             if (r.dead || at.x < fan.x || at.x > fan.x + 1) continue;
             const bool north = at.y >= fan.y - 20 && at.y < fan.y, south = at.y >= fan.y + 3 && at.y <= fan.y + 11;
             if (!north && !south) continue;
@@ -190,7 +186,7 @@ void World::blow_fans() {
 
 // Whether robots()[robot], taken off the grid, can be at (x, y): a free cell and no other robot within the radius.
 bool World::room(float x, float y, size_t robot, float radius) const {
-    const Tile at = cell(x, y);
+    const Tile at = tile_of(x, y);
     if (x < 0 || y < 0 || !grid_.inside(at) || (grid_.at(at) & kTaken) != 0) return false;
     return std::none_of(robots_.begin(), robots_.end(), [&](const Robot& o) {
         return !o.dead && &o != &robots_[robot] && (o.x - x) * (o.x - x) + (o.y - y) * (o.y - y) < radius * radius;
@@ -216,7 +212,7 @@ void World::fling() {
             // The first column and row of cells count as a wall, the last ones do not exist.
             bool clear = x >= kCell && y >= kCell && x <= (grid_.width - 1) * kCell && y < (grid_.height - 1) * kCell;
             for (const Tile o : {Tile{0, 0}, Tile{-1, 0}, Tile{1, 0}, Tile{0, -1}, Tile{0, 1}}) {
-                const Tile at = cell(x + o.x * throw_radius_, y + o.y * throw_radius_);
+                const Tile at = tile_of(x + o.x * throw_radius_, y + o.y * throw_radius_);
                 clear = clear && grid_.inside(at) && (grid_.at(at) & kTaken) == 0;
             }
             if (clear) r.x = x, r.y = y, r.heading = (r.heading + t.spin) & 255;
@@ -226,7 +222,7 @@ void World::fling() {
                 hurt(static_cast<int>(t.victim), t.kill ? kKill : crash_damage_, t.from);
                 blasts_.push_back({r.x, r.y, t.victim, false});
                 blasts_.back().thrown = true;
-                if (grid_.inside(cell(x, y)) && x >= 0 && y >= 0) hear(x, y, "colision");  // 0x497221
+                if (grid_.inside(tile_of(x, y)) && x >= 0 && y >= 0) hear(x, y, "colision");  // 0x497221
             }
             const float ground = depth(r.x, r.y);
             if (z > 0 && ground < z) {
@@ -259,7 +255,7 @@ void World::zap(const Shot& shot) {
         const int there = occupant_[(y / 4) * grid_.width + x / 4];
         if (there >= 0 && there != last && robots_[there].player != shot.player) {
             hurt(there, zap_damage_, shot.from);
-            discharge(cell(robots_[there].x, robots_[there].y), shot.from);
+            discharge(tile_of(robots_[there].x, robots_[there].y), shot.from);
         }
         last = there;
     });
@@ -275,7 +271,7 @@ void World::discharge(Tile start, size_t by) {
     for (size_t i = 0; i < queue.size(); ++i) {
         const Tile t = queue[i];
         const int there = occupant_[t.y * grid_.width + t.x];
-        if (there >= 0 && cell(robots_[there].x, robots_[there].y) == t) hurt(there, zap_water_, by);
+        if (there >= 0 && tile_of(robots_[there].x, robots_[there].y) == t) hurt(there, zap_water_, by);
         for (const int dy : {-1, 0, 1})
             for (const int dx : {-1, 0, 1}) {
                 const Tile n{t.x + dx, t.y + dy};
@@ -341,7 +337,7 @@ void World::burn_fields() {
         quarters(a.x, a.y, b.x, b.y, [&](int x, int y) {
             int there = occupant_[(y / 4) * grid_.width + x / 4];
             if (there >= 0 && there != last && robots_[there].player != a.player) {
-                if (cell(robots_[there].x, robots_[there].y) == Tile{x / 4, y / 4})
+                if (tile_of(robots_[there].x, robots_[there].y) == Tile{x / 4, y / 4})
                     hurt(there, power, static_cast<size_t>(-1));
                 else
                     there = -1;  // only its step reaches here
@@ -406,7 +402,7 @@ void World::burst_nitro(const Shot& shot) {
         cloud.sound = "nitrobum";
         blasts_.push_back(cloud);
     }
-    const Tile at = cell(shot.x, shot.y);
+    const Tile at = tile_of(shot.x, shot.y);
     if ((grid_.at(at) & kIced) != 0) {
         // assumption: a sheet that thaws goes on thawing; the original puts a broken one in its place.
         for (Ice& ice : ice_)
@@ -431,7 +427,7 @@ void World::tick_ice() {
             const std::vector<Tile> ring = ice.rings.back();
             for (const Tile t : ring) {
                 const int there = occupant_[t.y * grid_.width + t.x];
-                if (there >= 0 && cell(robots_[there].x, robots_[there].y) == t) robots_[there].frozen = ice_ticks_;
+                if (there >= 0 && tile_of(robots_[there].x, robots_[there].y) == t) robots_[there].frozen = ice_ticks_;
                 uint32_t& flags = grid_.at(t);
                 if ((flags & kIced) != 0) continue;
                 under_[t.y * grid_.width + t.x] = flags;
@@ -487,7 +483,7 @@ void World::roll(Shot& shot) {
     shot.y += shot.dy;
     shot.z += shot.vz;
     shot.vz += kFall;
-    const Tile at = cell(shot.x, shot.y);
+    const Tile at = tile_of(shot.x, shot.y);
     if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) {
         shot.left = -1;
         return;
@@ -532,10 +528,10 @@ void World::roll(Shot& shot) {
 // rr_soft.exe 0x43f8d0: whether a robot stands in oil of others, of the one kind or the other. Its own oil on the same
 // cell takes the effect away.
 bool World::oiled(const Robot& robot, bool strong) const {
-    const Tile at = cell(robot.x, robot.y);
+    const Tile at = tile_of(robot.x, robot.y);
     bool in = false;
     for (const Puddle& p : puddles_) {
-        const Tile middle = cell(p.x, p.y);
+        const Tile middle = tile_of(p.x, p.y);
         if (std::abs(at.x - middle.x) > oil_range_ || std::abs(at.y - middle.y) > oil_range_) continue;
         if (p.player == robot.player) return false;
         in |= p.strong == strong;
@@ -561,7 +557,7 @@ void World::set_the_stage() {
         for (const Tile at : {Tile{25, 5}, Tile{24, 9}, Tile{33, 5}, Tile{32, 9}}) drop_bonus(kSpeedBonus, at);
         // The robots of the computer before the gate have the weapon and the defense bonus.
         for (Robot& r : robots_) {
-            const Tile at = cell(r.x, r.y);
+            const Tile at = tile_of(r.x, r.y);
             if (at.x >= 30 && at.x < 70 && at.y >= 37 && at.y <= 80)
                 r.bonuses |= 1 << kWeaponBonus | 1 << kDefenseBonus;
         }

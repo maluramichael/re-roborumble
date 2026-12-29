@@ -10,7 +10,6 @@ namespace rr {
 namespace {
 
 constexpr float kTurn = 6.2831853f / 256;
-constexpr float kCell = 200;
 constexpr int kMapX = 613, kMapY = 40;  // map_disp_x, map_disp_y
 constexpr float kPerUnit = 1.0f / 150;  // pixels of a world unit for the marks on the map
 constexpr float kQuad = 0.55f;          // map_scale: the picture of the map under them

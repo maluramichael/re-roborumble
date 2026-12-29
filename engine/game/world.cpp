@@ -14,7 +14,6 @@
 namespace rr {
 namespace {
 
-constexpr float kCell = 200;
 constexpr double kHalfTurn = 3.14159265358979323846;
 // The cube (rr_soft.exe 0x44c5e0) takes 30 ticks to roll into the next cell.
 constexpr int kRollTicks = 30;
@@ -72,14 +71,10 @@ uint32_t offered(const char* marks) {
     return bits;
 }
 
-Tile tile_of(const Robot& robot) {
-    return {static_cast<int>(robot.x) / 200, static_cast<int>(robot.y) / 200};
-}
-
 // The cells a robot takes: the one it stands on, or the three of its step.
 std::array<Tile, 3> cells_of(const Robot& robot) {
     if (robot.stepping) return robot.step;
-    const Tile at = tile_of(robot);
+    const Tile at = tile_of(robot.x, robot.y);
     return {at, at, at};
 }
 
@@ -386,7 +381,7 @@ void World::transform(int robot) {
     const int to = r.next < 0 ? 0 : kFolded;
     if (r.legs != kCubeLegs || r.morph == to) return;
     if (r.morph == kFolded && !r.stepping) {
-        const Tile at = tile_of(r);
+        const Tile at = tile_of(r.x, r.y);
         for (const Tile d : kSides) {
             const Tile n{at.x + d.x, at.y + d.y};
             if (!grid_.inside(n) || !grid_.free(n, legs_mask(r.legs))) return;
@@ -401,7 +396,7 @@ void World::transform(int robot) {
 // ask that of the intelligence bonus.
 void World::pick_up(int robot) {
     Robot& r = robots_[robot];
-    uint32_t& flags = grid_.at(tile_of(r));
+    uint32_t& flags = grid_.at(tile_of(r.x, r.y));
     const int bonus = static_cast<int>((flags & kBonusMask) >> kBonusShift);
     if (bonus == 0 || (bonus != kIntelligenceBonus && r.has(bonus))) return;
     pickups_.push_back({static_cast<size_t>(robot), bonus});
@@ -469,7 +464,7 @@ void World::mark(int robot) {
     }
     if (robots_[robot].morph == kFolded) return;
     for (const Tile d : kSides) {
-        const Tile at = tile_of(robots_[robot]), n{at.x + d.x, at.y + d.y};
+        const Tile at = tile_of(robots_[robot].x, robots_[robot].y), n{at.x + d.x, at.y + d.y};
         if (!grid_.inside(n)) continue;
         grid_.at(n) |= kTaken | kRobot;
         int& there = occupant_[n.y * grid_.width + n.x];
@@ -487,7 +482,7 @@ void World::unmark(int robot) {
     for (const Tile t : cells_of(robots_[robot])) leave(t);
     if (robots_[robot].morph == kFolded) return;
     for (const Tile d : kSides) {
-        const Tile at = tile_of(robots_[robot]), n{at.x + d.x, at.y + d.y};
+        const Tile at = tile_of(robots_[robot].x, robots_[robot].y), n{at.x + d.x, at.y + d.y};
         if (grid_.inside(n)) leave(n);
     }
 }
@@ -539,7 +534,7 @@ bool World::plan(int robot, Tile to, bool avoid_robots) {
     r.back = -1;
     if (r.stepping) stop(robot);
     unmark(robot);
-    const Tile here = tile_of(r);
+    const Tile here = tile_of(r.x, r.y);
     std::vector<Tile> route;
     // Without a way to the free cell found, the original looks again on wider rings only.
     for (int first = 1; first < 10 && route.empty(); ++first) {
@@ -586,7 +581,7 @@ bool World::ask_aside(int asker, Tile cell) {
     const int there = occupant_[cell.y * grid_.width + cell.x];
     const Robot& r = robots_[asker];
     if (there < 0 || there == asker || robots_[there].next >= 0 || robots_[there].player != r.player) return false;
-    const Tile at = tile_of(r);
+    const Tile at = tile_of(r.x, r.y);
     std::vector<Tile> asked{at};
     if (std::abs(cell.x - at.x) == 1 && std::abs(cell.y - at.y) == 1)
         asked.insert(asked.end(), {{at.x, cell.y}, {cell.x, at.y}});
@@ -597,7 +592,7 @@ bool World::ask_aside(int asker, Tile cell) {
 // ponytail: tries every chain of neighbours, as the original does; dozens of walled-in robots would make it slow.
 bool World::step_aside(int robot, std::vector<Tile>& asked) {
     Robot& r = robots_[robot];
-    const Tile at = tile_of(r);
+    const Tile at = tile_of(r.x, r.y);
     const uint32_t mask = legs_mask(r.legs);
     asked.push_back(at);
     const auto open = [&](Tile n) {
@@ -635,7 +630,7 @@ bool World::step_aside(int robot, std::vector<Tile>& asked) {
 // A robot that stepped aside goes back once its old cell is free and still next to it.
 void World::go_back(int robot) {
     Robot& r = robots_[robot];
-    const Tile at = tile_of(r), home = r.home;
+    const Tile at = tile_of(r.x, r.y), home = r.home;
     const uint32_t mask = legs_mask(r.legs);
     if (std::abs(at.x - home.x) > 1 || std::abs(at.y - home.y) > 1 || !free_but_for_robots(home, mask)) return;
     if (at.x != home.x && at.y != home.y && !(grid_.passes({at.x, home.y}, mask) && grid_.passes({home.x, at.y}, mask)))
@@ -669,7 +664,7 @@ int World::step(int robot, Tile to) {
     if (rolls && r.morph < kFolded) return 0;
     if (!r.stepping) {
         if (!rolls) turn(r, x, y, near() ? 0 : turns);
-        const Tile from = tile_of(r);
+        const Tile from = tile_of(r.x, r.y);
         const bool jump = std::abs(to.x - from.x) > 1 || std::abs(to.y - from.y) > 1;
         bool clear = grid_.free(to, mask);
         // The kangaroo is stopped by a tall wall on the way (0x44d4b0), not by what else lies there.
@@ -764,7 +759,7 @@ int World::step(int robot, Tile to) {
             r.stride += 2;
             return 0;
         }
-        const bool wet = (grid_.at(tile_of(r)) & kWater) != 0;
+        const bool wet = (grid_.at(tile_of(r.x, r.y)) & kWater) != 0;
         // In oil of others it creeps (0x449820).
         const float speed = walk_speed_[r.legs] * (oiled(r, false) ? 0.01f : wet ? 0.5f : 1);
         const float along = static_cast<float>(std::cos(r.heading * kHalfTurn / 128));

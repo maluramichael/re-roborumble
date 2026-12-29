@@ -14,7 +14,6 @@
 namespace rr {
 namespace {
 
-constexpr float kCell = 200;
 constexpr int kHuman = 0;
 constexpr int kTolerance = 60;       // adjust.ini: click_tollerancy, pixels the mouse moves before it draws a frame
 constexpr int kMarkFrames = 5;       // click_mark_timeout
