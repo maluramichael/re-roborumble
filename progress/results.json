@@ -120,6 +120,8 @@
   "dialog_reads_and_runs_a_script",
   "dialogs_of_the_game_run",
   "display_alt_enter_switches_and_stays_out_of_the_game",
+  "display_borders_are_blurred_or_black",
+  "display_doors_move_alike_with_both_borders",
   "display_layout_keeps_the_pages_and_widens_the_mission",
   "display_mission_in_other_sizes",
   "display_settings_and_switches",
