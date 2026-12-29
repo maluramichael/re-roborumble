@@ -105,6 +105,7 @@ It is made for Windows XP and later and developed against the German releases. T
 | [Architecture](docs/architecture.md) | how the engine is built |
 | [macOS](docs/macos.md), [Exploration](docs/exploration.md), [Missions](docs/spielwissen.md), [Plan](docs/plan.md) | native build, file formats, missions and parts (German) |
 | [Sources](docs/quellen.md) | other projects and their licenses (German) |
+| [All documents](docs/README.md) | index of the docs |
 
 ## Contributors
 
