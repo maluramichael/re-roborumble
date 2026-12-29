@@ -2,6 +2,7 @@
 #include <windows.h>
 #endif
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
@@ -34,7 +35,7 @@ RE_TEST(wav_chunks) {
     check(rr::parse_wav(file("no wave")).data == nullptr, "no wave");
     // Two samples of silence.
     std::vector<uint8_t> silence = wav;
-    silence[silence.size() - 2] = silence.back() = 0;
+    std::fill(silence.end() - 2, silence.end(), uint8_t{0});  // by index gcc 16 warns about a subscript -1
     rr::Mixer mixer(44100);
     check(mixer.play(std::make_shared<const std::vector<uint8_t>>(silence)) != 0, "a wave is played");
     check(mixer.play(std::make_shared<const std::vector<uint8_t>>(file("no wave"))) == 0, "what is no wave is not");
