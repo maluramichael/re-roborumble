@@ -452,8 +452,8 @@ int Menu::regular_price() const {
 
 void Menu::offer(Ware ware, int item) {
     const int count = ware == Ware::kBooster   ? static_cast<int>(std::size(kBoosterPrices))
-                      : ware == Ware::kUpgrade ? kUpgrades
-                                               : kInventions;
+                      : ware == Ware::kUpgrade ? static_cast<int>(kUpgrades)
+                                               : static_cast<int>(kInventions);
     ware_ = ware;
     item_ = std::clamp(item, 0, count - 1);
     price_ = regular_price();

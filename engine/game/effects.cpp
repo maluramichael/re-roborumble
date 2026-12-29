@@ -917,7 +917,7 @@ void Mission::draw_effects(const View& view) {
     const auto rings = [&](float x, float y, float high) {
         const float low = stand(x, y);
         for (int k = 0; k < 3; ++k) {
-            const float swing = std::sin((frames_ * 2 + k * 0x30 & 255) * kTurn);
+            const float swing = std::sin(((frames_ * 2 + k * 0x30) & 255) * kTurn);
             const float half = (1 - std::fabs(swing)) * 40 + 80;
             quad(shield_, 0, {x, y, (high + low) / 2 + (high - low) / 2 * swing}, {half, 0, 0}, {0, half, 0}, 0xFFFFFF);
         }

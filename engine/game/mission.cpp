@@ -688,7 +688,7 @@ void Mission::draw_robots(const World& world, const View& view) {
         // picture at alpha 128 and 64 (adjust.ini: robot_blur_len 2, _delay 2, _alpha 128), palette levels 12 and 2.
         // One that has not moved by more than 5 since shows nothing.
         if (!robot.has(kSpeedBonus) || i >= past_.size()) continue;
-        for (const auto [ticks, level] : {std::pair<size_t, int>{3, 12}, {5, 2}}) {
+        for (const auto& [ticks, level] : {std::pair<size_t, int>{3, 12}, {5, 2}}) {
             if (ticks >= past_[i].size()) break;
             const Stance& was = past_[i][ticks];
             if (std::fabs(was.x - x) <= 5 && std::fabs(was.y - y) <= 5 && std::fabs(was.z - z) <= 5) continue;

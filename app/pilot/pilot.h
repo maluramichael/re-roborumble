@@ -214,7 +214,7 @@ struct Autopilot {
     // A click on the ground of a cell, at a point of it where no robot is in the way: the selection walks there.
     bool click_cell(rr::Tile cell) {
         scroll_to(cell.x * 200.0f + 100, cell.y * 200.0f + 100);
-        for (const auto [dx, dy] : {std::pair{100, 100}, {50, 50}, {150, 50}, {50, 150}, {150, 150}}) {
+        for (const auto& [dx, dy] : {std::pair{100, 100}, {50, 50}, {150, 50}, {50, 150}, {150, 150}}) {
             const std::array<float, 3> at =
                 rr::project(mission().camera(), rr::game_view(0, 0, 1), cell.x * 200.0f + dx, cell.y * 200.0f + dy, 0);
             const int x = static_cast<int>(at[0]), y = static_cast<int>(at[1]);

@@ -13,6 +13,16 @@ uv run --no-project python -I tools/check.py     # format, lint, tests with Addr
 
 On Apple Silicon the engine builds natively with clang and SDL2 and draws in software: `sh tools/build-mac.sh -t`, see [macos.md](macos.md).
 
+## Linux
+
+gcc and clang both work. On Ubuntu 24.04:
+
+```
+sudo apt-get install -y build-essential cmake git python3 libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
+cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release
+cmake --build .local/build-linux --parallel
+```
+
 ## Tests
 
 Tests that need game data look for it in `.local/game` and are skipped without it. One of them plays the first mission with mouse and keyboard events only, from the start of the program to the debriefing, and wins it. How the code is laid out: [architecture.md](architecture.md).

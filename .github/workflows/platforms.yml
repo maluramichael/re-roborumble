@@ -27,6 +27,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
       - run: cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
       - run: cmake --build .local/build-linux --parallel "$(nproc)" -- -k
+      # gcc, the default compiler of most distributions, warns about other things than clang.
+      - run: cmake -S . -B .local/build-gcc -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+      - run: cmake --build .local/build-gcc --parallel "$(nproc)" -- -k
 
   # The address, leak and undefined behaviour checks of clang over the tests that need no game data. Windows has no check
   # for undefined behaviour (MSVC), and none for leaks together with the address check.
