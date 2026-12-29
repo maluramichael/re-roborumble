@@ -5,8 +5,8 @@
 You need Visual Studio 2022 with the components "MSVC v141 x86/x64 (14.16)" and "C++ Windows XP Support for VS 2017 (v141)", CMake 3.20 or later, and [uv](https://docs.astral.sh/uv/) for the Python tools.
 
 ```
-pwsh -File tools/build.ps1          # build into .local/bin and run the tests
-pwsh -File tools/check.ps1          # format, lint, tests with AddressSanitizer
+uv run --no-project python -I tools/build.py     # build into .local/bin and run the tests
+uv run --no-project python -I tools/check.py     # format, lint, tests with AddressSanitizer
 ```
 
 ## macOS
@@ -35,7 +35,7 @@ ROBORUMBLE_BACKGROUND=1 SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy .local/b
 ## Screenshots of the README
 
 ```
-uv run --no-project --with pillow python -I tools/shots.py     # needs game data and tools/build.ps1 before
+uv run --no-project --with pillow python -I tools/shots.py     # needs game data and tools/build.py before
 ```
 
 The pictures are listed in `docs/images/shots.txt`, their scenes are in `tests/test_gallery.cpp`.

@@ -5,8 +5,8 @@
 ## Aufruf
 
 ```sh
-pwsh -File tools/build.ps1
-pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/start.txt
+uv run --no-project python -I tools/build.py
+uv run --no-project python -I tools/oracle.py --scenario tools/oracle/scenarios/start.txt
 uv run --no-project python -I tools/oracle_compare.py <Lauf A> <Lauf B>
 uv run --no-project python -I tools/test_oracle_guard.py
 ```
@@ -15,10 +15,10 @@ Spieldaten: `.local/game-gog/DATA/` (`rr_soft.exe`, `rrpak.lst`, `PAK/`), aus de
 
 | Schalter | Wirkung |
 |---|---|
-| `-Seconds` | Zeitlimit, danach wird das Spiel beendet (Vorgabe 120) |
-| `-Fps` | höchstens so viele Bilder je Sekunde Echtzeit (Vorgabe 60), 200 beschleunigt |
-| `-Rate` | Bilder je Sekunde Spielzeit (Vorgabe 60) |
-| `-RealClock` | echte Uhr statt virtueller |
+| `--seconds` | Zeitlimit, danach wird das Spiel beendet (Vorgabe 120) |
+| `--fps` | höchstens so viele Bilder je Sekunde Echtzeit (Vorgabe 60), 200 beschleunigt |
+| `--rate` | Bilder je Sekunde Spielzeit (Vorgabe 60) |
+| `--real-clock` | echte Uhr statt virtueller |
 
 ## Aufbau
 

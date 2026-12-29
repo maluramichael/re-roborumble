@@ -1,4 +1,4 @@
-# Checks and builds the engine at every push on Windows (check.ps1, build.ps1), without
+# Checks and builds the engine at every push on Windows (check.py, build.py), without
 # game data. Template: re-playbook/templates/.github/workflows/build.yml.
 name: build
 
@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0  # check.ps1 compares with the state before the push
+          fetch-depth: 0  # check.py compares with the state before the push
 
       - name: Progress is up to date
         shell: pwsh
@@ -43,7 +43,7 @@ jobs:
         if: matrix.part == 'check'
         shell: pwsh
         run: |
-          foreach ($test in "guard", "test_pak", "test_formats") {
+          foreach ($test in "guard", "test_pak", "test_formats", "test_tools") {
             python -I "tools/$test.py"
             if ($LASTEXITCODE -ne 0) { throw "tools/$test.py failed" }
           }
@@ -73,15 +73,15 @@ jobs:
           $base = $env:BEFORE
           git cat-file -e "$base^{commit}" 2>$null
           if (-not $base -or $LASTEXITCODE -ne 0) { $base = "origin/master" }  # a new branch, started by hand
-          pwsh -File tools/check.ps1 -Full -Base $base
-          if ($LASTEXITCODE -ne 0) { throw "tools/check.ps1 failed" }
+          python -I tools/check.py --full --base $base
+          if ($LASTEXITCODE -ne 0) { throw "tools/check.py failed" }
 
       - name: Build and test
         if: matrix.part == 'build'
         shell: pwsh
         run: |
-          pwsh -File tools/build.ps1
-          if ($LASTEXITCODE -ne 0) { throw "tools/build.ps1 failed" }
+          python -I tools/build.py
+          if ($LASTEXITCODE -ne 0) { throw "tools/build.py failed" }
 
       - name: Runs on Windows XP
         if: matrix.part == 'build'

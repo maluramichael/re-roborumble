@@ -1,4 +1,4 @@
-"""uv run --no-project python -I tools/test_oracle_guard.py   (after tools/build.ps1)
+"""uv run --no-project python -I tools/test_oracle_guard.py   (after tools/build.py)
 
 Proves that the guard of the oracle stops a program that opens a window or an audio driver.
 """

@@ -16,9 +16,9 @@ re-roborumble is a new engine in C++ for Robo Rumble (1998). It reads the data f
 
 | System | Command |
 |---|---|
-| Windows | `pwsh -File tools/build.ps1` builds into `.local/bin` and tests (`-NoTest` only builds) |
+| Windows | `uv run --no-project python -I tools/build.py` builds into `.local/bin` and tests (`--no-test` only builds) |
 | macOS | `sh tools/build-mac.sh -t` |
-| Before a pull request | Windows `pwsh -File tools/check.ps1`, macOS `sh tools/check.sh`; everywhere `uv run --no-project python -I tools/check_files.py` |
+| Before a pull request | Windows `uv run --no-project python -I tools/check.py`, macOS `sh tools/check.sh`; everywhere `uv run --no-project python -I tools/check_files.py` |
 
 Build and test only through these scripts. Requirements: [docs/building.md](docs/building.md). What only Windows checks: [docs/macos.md](docs/macos.md).
 
@@ -45,13 +45,13 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/pak.py` | list and unpack the PAK archives |
 | `tools/formats.py` | check models and maps |
 | `tools/render_map.py` | draw a map from above, a reading check |
-| `tools/oracle.ps1`, `tools/oracle/` | start the original unseen and take its pictures, Windows ([docs/oracle.md](docs/oracle.md)) |
+| `tools/oracle.py`, `tools/oracle/` | start the original unseen and take its pictures, Windows ([docs/oracle.md](docs/oracle.md)) |
 | `tools/oracle_compare.py` | compare pictures of the original and the engine |
 | `tools/shots.py` | take the gallery of the README again, list in `docs/images/shots.txt`, scenes in `tests/test_gallery.cpp`; needs `uv run --no-project --with pillow` |
 | `tools/progress.py --record` | after a full test run: features done, from `progress/features.txt` |
 | `tools/guard.py` | hard memory limit for Python scripts (`guard.limit()`) |
 
-Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/guard.py`.
+Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/guard.py`.
 
 ## Code quality
 
@@ -72,7 +72,7 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 
 - The original behaviour is the default or stays selectable. An improvement is an option.
 - Every new switch or setting gets its control in `launcher/roborumble_launcher.cpp`, otherwise `tests/test_launcher.cpp` fails. The launcher itself is [anvil](https://github.com/maluramichael/anvil).
-- The launcher's title picture, lettering and spine in `launcher/art/` are composed from the game's own art, nothing drawn or generated; the raw art stays below `.local/`. `launcher/art/render.ps1` makes the icon.
+- The launcher's title picture, lettering and spine in `launcher/art/` are composed from the game's own art, nothing drawn or generated; the raw art stays below `.local/`. `launcher/art/render.py` makes the icon.
 - After a visible change take the gallery again and look at the pictures.
 - Both renderers show the same picture.
 - Linux and macOS build with clang and warnings as errors.

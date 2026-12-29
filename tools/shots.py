@@ -1,7 +1,7 @@
 """Takes the gallery pictures of the README again and writes the gallery.
 
     uv run --no-project --with pillow python -I tools/shots.py [--only a,b] [--copy <folder>]
-                                 needs the game data (--game <folder>) and the build (tools/build.ps1) before
+                                 needs the game data (--game <folder>) and the build (tools/build.py) before
     uv run --no-project python -I tools/shots.py --check        gallery fits docs/images/shots.txt, all pictures there
     uv run --no-project python -I tools/shots.py --readme       writes only the gallery, takes no pictures
 

@@ -1,4 +1,4 @@
-# Own engine for Robo Rumble. Windows XP and later: pwsh -File tools/build.ps1. macOS: sh tools/build-mac.sh
+# Own engine for Robo Rumble. Windows XP and later: uv run --no-project python -I tools/build.py. macOS: sh tools/build-mac.sh
 # (docs/macos.md).
 cmake_minimum_required(VERSION 3.20)
 project(roborumble VERSION 0.1.0 LANGUAGES C CXX)
@@ -6,9 +6,9 @@ if(WIN32)
   enable_language(RC)
 endif()
 
-# RE_CHECK: check builds of tools/check.ps1 (Ninja, v143), see cmake/ReCheck.cmake.
+# RE_CHECK: check builds of tools/check.py (Ninja, v143), see cmake/ReCheck.cmake.
 if(WIN32 AND NOT RE_CHECK AND (NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4))
-  message(FATAL_ERROR "Configure with -A Win32 -T v141_xp only (tools/build.ps1)")
+  message(FATAL_ERROR "Configure with -A Win32 -T v141_xp only (tools/build.py)")
 endif()
 
 set(CMAKE_CXX_STANDARD 17)

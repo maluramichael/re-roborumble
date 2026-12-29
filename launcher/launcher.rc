@@ -1,2 +1,2 @@
-// The icon of the program, the same as the game's (tools/make-icon.ps1).
+// The icon of the program, the same as the game's (tools/make_icon.py).
 1 ICON "../app/roborumble.ico"
