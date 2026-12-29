@@ -26,15 +26,16 @@ The logos and intro films are skipped by default. Set `skip_intro = 0` in `robor
 
 The game starts in a window, at the largest whole multiple of 640x480 that fits your desktop. `Alt+Enter` switches to full screen and back and remembers it. Full screen is a window without a frame at the resolution of the screen: the mode of the display stays as it is.
 
-The original draws 640x480. The menus, talks, films and the build screen keep that picture: enlarged by whole factors where that leaves less than a tenth unused, in the middle, with black around it. A mission uses the same factor and fills the rest of the screen: you see more of the map, and the money, the small map, the energy bar and the tips stand in the corners of the screen. In a window of 640x480 everything is drawn as before.
+The original draws 640x480. The menus, talks, films and the build screen keep that picture: enlarged by whole factors where that leaves less than a tenth unused, in the middle. Beside it stands the same picture, blurred and dark, or black. A mission uses the same factor and fills the rest of the screen: you see more of the map, and the money, the small map, the energy bar and the tips stand in the corners of the screen. In a window of 640x480 everything is drawn as before.
 
 | `roborumble.ini` | |
 |---|---|
 | `window_mode` | `window` (default) or `borderless`, the full screen |
 | `resolution` | size of the window, `auto` (default) or width x height, for example `1600x900`; the full screen takes that of the screen |
-| `wide_view` | `1` (default) or `0`: a mission keeps the 4:3 picture of the original |
+| `wide_view` | `1` (default) or `0`: a mission keeps the 4:3 picture of the original, with black around it |
+| `borders` | what stands beside the menus, talks, films and the build screen: `blur` (default), the picture itself blurred, or `black` |
 
-All three are in the launcher and behind `F10` too, where they count at once. In full screen the pointer stays on that screen while a mission is played, so its edges scroll on a desk with two screens.
+All four are in the launcher and behind `F10` too, where they count at once. In full screen the pointer stays on that screen while a mission is played, so its edges scroll on a desk with two screens.
 
 The original came as a software version and as one for 3D cards. The game looks like the software version; what the other one added can be switched on, on the page Display of the options, with a key in a mission, behind `F10`, in the launcher or here:
 
@@ -133,6 +134,7 @@ A victory brings the report of your advisor, pays the bonuses into your account 
 | `-background` | window off screen, no dialogs; films run as in the original, every start is a first one and `roborumble.ini` is not read |
 | `-mode window\|borderless` | instead of `window_mode` of `roborumble.ini` |
 | `-res <width>x<height>\|auto` | instead of `resolution` of `roborumble.ini` |
+| `-borders blur\|black` | instead of `borders` of `roborumble.ini` |
 | `-ini <file>` | read and write the settings in this file, in the background too |
 | `-skipintro` | no logos and intro films |
 | `-showcase-record <file.mp4>` | the autopilot plays the Red Star campaign and the program writes it as a video, unseen |

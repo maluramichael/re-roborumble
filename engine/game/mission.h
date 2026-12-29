@@ -26,6 +26,7 @@
 #include "game/speakers.h"
 #include "game/world.h"
 #include "platform/window.h"
+#include "re/scale.h"
 
 namespace rr {
 
@@ -154,6 +155,11 @@ public:
     void hide_hud() { hud_ = false; }
     // The build screen is open instead of the map; the game goes on behind it.
     bool building() const { return building_; }
+    // Where the 640x480 of that screen lies in the frame, if draw() puts the picture at `picture`.
+    re::Fit shop_place(const re::Fit& picture) const {
+        return {picture.scale, picture.x + static_cast<float>(inset_x()) * picture.scale,
+                picture.y + static_cast<float>(inset_y()) * picture.scale};
+    }
     // P: the game stands still, the camera and the commands do not.
     bool paused() const { return paused_; }
     // F1: the list of keys is over the picture.

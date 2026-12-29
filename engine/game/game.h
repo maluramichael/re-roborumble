@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "game/backdrop.h"
 #include "game/credits.h"
 #include "game/films.h"
 #include "game/internal_menu.h"
@@ -25,8 +26,9 @@ public:
          int last_side = 0);
 
     // The size of the frame the game is shown in, and whether a mission fills it (wide) or keeps the 640x480 picture of
-    // the original. Without a call the frame is 640x480.
-    void show_in(int width, int height, bool wide);
+    // the original. blur: beside the 640x480 pictures they show themselves, blurred, instead of black; a mission has
+    // black there and so have the credits, whose ground is black. Without a call the frame is 640x480.
+    void show_in(int width, int height, bool wide, bool blur);
     // One event of the mouse or keyboard, x and y in pixels of the frame; a pointer that left is at -1, -1. While the
     // doors move only the keys held are noted.
     void input(const Event& event);
@@ -35,7 +37,11 @@ public:
     // The picture into the open frame of show_in().
     void draw() { draw(layout_); }
     // The 640x480 picture at (x, y) of the open frame, scale times as large, for pictures no window shows.
-    void draw(float x, float y, float scale) { draw(Layout{{scale, x, y}, {scale, x, y}}); }
+    void draw(float x, float y, float scale) {
+        Layout layout;
+        layout.page = layout.view = {scale, x, y};
+        draw(layout);
+    }
 
     // The menu behind F10 (internal_menu.h): the settings, read and written through `store`, and with cheats the
     // teleporter. Without this call there is none. While it is open the game stands still.
@@ -120,6 +126,7 @@ private:
     int pointer_x_ = -1, pointer_y_ = -1;  // in pixels of the frame
     Layout layout_;
     int menu_texture_ = 0, door_texture_ = 0, film_texture_ = 0;
+    Backdrop menu_backdrop_, door_backdrop_, film_backdrop_, shop_backdrop_;
     size_t own_textures_ = 0;  // of the renderer: what lies beyond belongs to the mission
     int clock_ = 0;            // sixtieths of a millisecond
     int step_ = -1;            // frames the doors have moved, -1 without doors

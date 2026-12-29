@@ -19,6 +19,7 @@ struct Options {
     bool skip_intro = false;                 // -skipintro
     std::wstring ini;                        // -ini: the settings file, read and written even in the background
     std::optional<bool> borderless;          // -mode window|borderless; without it the ini file decides
+    std::optional<bool> blur;                // -borders blur|black
     std::optional<std::array<int, 2>> size;  // -res WxH or auto (0, 0)
     std::wstring record;    // -showcase-record: play the campaign by itself into this video (showcase.h) and quit
     double speed = 1;       // -showcase-speed: of that video, 1 or more
@@ -39,6 +40,7 @@ struct Display {
     bool borderless = false;    // window_mode = window|borderless
     std::array<int, 2> size{};  // resolution = auto|WxH of the window, (0, 0) auto
     bool wide = true;           // wide_view = 0|1: a mission fills the window instead of 4:3
+    bool blur = true;           // borders = blur|black: beside menus, talks, films and the build screen
 };
 Display display_setting(const std::wstring& path);
 

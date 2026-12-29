@@ -24,6 +24,7 @@ constexpr const char* kSides[] = {"0", "1", "2"};  // last_side of roborumble.in
 constexpr const char* kRenderers[] = {"auto", "d3d9", "gdi"};
 constexpr int kLastMode = static_cast<int>(std::size(kWindowModes)) - 1;
 constexpr int kLastSize = static_cast<int>(std::size(kWindowSizes)) - 1;
+constexpr int kLastBorder = static_cast<int>(std::size(kBorders)) - 1;
 constexpr const char* kKits[] = {"as carried", "as in a new game", "everything"};
 
 constexpr SoundSettings kSound;
@@ -45,6 +46,9 @@ std::string label_of(std::string_view id) {
         {"window_mode", "Show as"},
         {"resolution", "Window size"},
         {"wide_view", "Fill the screen in missions"},
+        {"blur", "blurred picture"},
+        {"black", "black"},
+        {"borders", "Borders of the menus"},
         {"menu_key", "Key of this menu, F"},
         {"music_volume", "Music volume"},
         {"sound_volume", "Sound volume"},
@@ -128,6 +132,7 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
         if (id == "last_side" || id == "skip_intro" || id == "renderer") return "Counts from the next start.";
         if (id == "window_mode") return "Alt+Enter switches too.";
         if (id == "wide_view") return "Off: the 4:3 picture of the original.";
+        if (id == "borders") return "What stands beside menus, talks, films and the build screen.";
         if (id == "texture_filter") return "F in a mission. The 3D version of the original had it on.";
         if (id == "mipmaps") return "M in a mission. The 3D version of the original had them on.";
         if (id == "robot_shadows") return "S in a mission. The 3D version of the original had them on.";
@@ -162,6 +167,7 @@ std::vector<Entry> InternalMenu::entries() const {
     out.push_back({"texture_filter", "Picture", Kind::Toggle, "", "texture_filter", picture.filter});
     out.push_back({"mipmaps", "Picture", Kind::Toggle, "", "mipmaps", picture.mipmaps});
     out.push_back({"robot_shadows", "Picture", Kind::Toggle, "", "robot_shadows", picture.shadows});
+    out.push_back({"borders", "Picture", Kind::Choice, "", "borders", 0, 0, kLastBorder, 1, kBorders});
     out.push_back({"gamma", "Picture", Kind::Number, "", "gamma", picture.gamma, 0, 100, 5});
     const ModernControls modern;
     out.push_back({"modern_controls", "Controls", Kind::Toggle, "", "modern_controls", 0});
