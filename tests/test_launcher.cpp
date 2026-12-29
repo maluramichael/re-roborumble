@@ -69,14 +69,14 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
     // And what the menu behind F10 reads and writes.
     const std::set<std::string> of_menu = in_source("engine/game/internal_menu.cpp", "\"\", \"([a-z_]+)\"");
     keys.insert(of_menu.begin(), of_menu.end());
-    check(
-        keys ==
-            std::set<std::string>{"cheats",         "gamma",           "key_attack_move", "key_down",     "key_left",
-                                  "key_right",      "key_screenshot",  "key_up",          "last_side",    "menu_key",
-                                  "mipmaps",        "modern_controls", "music_volume",    "renderer",     "resolution",
-                                  "reverse_stereo", "robot_shadows",   "rotate_speed",    "scroll_speed", "skip_intro",
-                                  "sound_volume",   "texture_filter",  "wide_view",       "window_mode",  "zoom_speed"},
-        "the settings of the engine were read");
+    check(keys == std::set<std::string>{"borders",         "cheats",        "gamma",          "key_attack_move",
+                                        "key_down",        "key_left",      "key_right",      "key_screenshot",
+                                        "key_up",          "last_side",     "menu_key",       "mipmaps",
+                                        "modern_controls", "music_volume",  "renderer",       "resolution",
+                                        "reverse_stereo",  "robot_shadows", "rotate_speed",   "scroll_speed",
+                                        "skip_intro",      "sound_volume",  "texture_filter", "wide_view",
+                                        "window_mode",     "zoom_speed"},
+          "the settings of the engine were read");
 
     Rig rig;
     const std::vector<std::string> missing = rig.launcher.model.uncovered_switches({switches.begin(), switches.end()});

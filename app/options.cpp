@@ -32,7 +32,8 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
             continue;
         }
         if (name != L"-data" && name != L"-shot" && name != L"-renderer" && name != L"-quit" && name != L"-ini" &&
-            name != L"-showcase-record" && name != L"-showcase-speed" && name != L"-mode" && name != L"-res")
+            name != L"-showcase-record" && name != L"-showcase-speed" && name != L"-mode" && name != L"-res" &&
+            name != L"-borders")
             return "unknown switch " + narrow(name);
         if (++i == args.size()) return narrow(name) + " needs a value";
         const std::wstring& value = args[i];
@@ -43,6 +44,9 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
         } else if (name == L"-mode") {
             if (value != L"window" && value != L"borderless") return "-mode is window or borderless";
             out.borderless = value == L"borderless";
+        } else if (name == L"-borders") {
+            if (value != L"blur" && value != L"black") return "-borders is blur or black";
+            out.blur = value == L"blur";
         } else if (name == L"-res") {
             out.size = size_named(narrow(value));
             if (!out.size) return "-res is WxH, at least 320x240, or auto";
@@ -107,6 +111,7 @@ Display display_setting(const std::wstring& path) {
     out.borderless = ini_value_in(path, "window_mode") == "borderless";
     out.size = size_named(ini_value_in(path, "resolution").value_or("")).value_or(out.size);
     out.wide = ini_number(path, "wide_view").value_or(1) != 0;
+    out.blur = ini_value_in(path, "borders") != "black";
     return out;
 }
 

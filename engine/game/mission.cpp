@@ -712,9 +712,8 @@ void Mission::draw_robots(const World& world, const View& view) {
 
 void Mission::draw(float x, float y, float scale) {
     if (building_) {
-        renderer_.draw_quad(black_, x, y, static_cast<float>(picture_width_) * scale,
-                            static_cast<float>(picture_height_) * scale);
-        return draw_shop(x + static_cast<float>(inset_x()) * scale, y + static_cast<float>(inset_y()) * scale, scale);
+        const re::Fit shop = shop_place({scale, x, y});
+        return draw_shop(shop.x, shop.y, scale);
     }
     const View view = map_view(x, y, scale);
     // The waves go by the picture, the obstacles by the tick of the game (5 in 8 pictures), as in the original.

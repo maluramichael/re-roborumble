@@ -1,6 +1,6 @@
 // roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-shot <png>] [-quit <frames>] [-background] [-skipintro]
-//            [-ini <file>] [-mode window|borderless] [-res <WxH>|auto] [-showcase-record <mp4> [-showcase-speed <n>]
-//            [-showcase-nomusic]]
+//            [-ini <file>] [-mode window|borderless] [-res <WxH>|auto] [-borders blur|black]
+//            [-showcase-record <mp4> [-showcase-speed <n>] [-showcase-nomusic]]
 // F10 (menu_key in roborumble.ini) opens the settings, with cheats = 1 also a teleporter (game/internal_menu.h).
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
 // 3 no game data. Errors also go to roborumble.log next to the program.
@@ -88,6 +88,7 @@ int run(const rr::Options& options) {
     rr::Display display = stored;
     if (options.borderless) display.borderless = *options.borderless;
     if (options.size) display.size = *options.size;
+    if (options.blur) display.blur = *options.blur;
     const auto client = [](const rr::Display& to) {
         if (to.size[0]) return to.size;
         const int times = rr::background_mode() ? 1 : rr::Window::fitting_scale(rr::Menu::kWidth, rr::Menu::kHeight);
@@ -120,6 +121,7 @@ int run(const rr::Options& options) {
             window.set_mode(now.borderless ? re::WindowMode::Borderless : re::WindowMode::Windowed);
         }
         if (now.wide != stored.wide) display.wide = now.wide;
+        if (now.blur != stored.blur) display.blur = now.blur;
         stored = now;
         game.menu().set_options(rr::option_values(ini, game.menu().options()));
         soundscape.set(game.menu().options().sound);
@@ -145,7 +147,7 @@ int run(const rr::Options& options) {
     for (int frame = 1; window.pump() && !game.quit(); ++frame) {
         int width = 0, height = 0;
         window.size(width, height);
-        game.show_in(width, height, display.wide);
+        game.show_in(width, height, display.wide, display.blur);
         for (const rr::Event& event : window.take_events()) {
             game.input(event);
             if (const rr::InternalMenu* internal = game.internal_menu(); internal) {

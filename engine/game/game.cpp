@@ -38,8 +38,8 @@ Event in_picture(Event event, const re::Fit& fit) {
 
 }  // namespace
 
-void Game::show_in(int width, int height, bool wide) {
-    layout_ = layout_of(width, height, wide);
+void Game::show_in(int width, int height, bool wide, bool blur) {
+    layout_ = layout_of(width, height, wide, blur);
     if (mission_) mission_->set_size(layout_.width, layout_.height);
 }
 
@@ -70,7 +70,16 @@ Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std
       renderer_(renderer),
       menu_(paks, std::move(save_folder), last_side),
       big_(paks.read("bigfont.pcx"), paks.read("bigfont.fnt")),
-      films_folder_(std::move(films_folder)) {
+      films_folder_(std::move(films_folder)),
+      menu_backdrop_(renderer),
+      door_backdrop_(renderer),
+      film_backdrop_(renderer),
+      shop_backdrop_(renderer) {
+    menu_backdrop_.set(menu_.picture());
+    Image shop = decode_tga(paks_.read("effect/shop.tga"));
+    for (uint32_t& pixel : shop.pixels)
+        if ((pixel & 0xFFFFFF) == 0x00FF00) pixel = 0xFF000000u;  // the holes for the models, black behind them
+    shop_backdrop_.set(shop);
     const CameraRules rules = parse_camera_rules(paks_.read("adjust.ini"));
     OptionValues options;
     options.camera = {static_cast<int>(rules.scroll_speed), static_cast<int>(rules.rotate_speed),
@@ -288,6 +297,7 @@ void Game::shut_doors(int level, Behind behind) {
     std::snprintf(text, sizeof(text), lang_text("\n" + std::string(lang.begin(), lang.end()), words).c_str(), level);
     big_.draw(door, 320 - big_.width(text) / 2, kLevelBaseline, text);
     renderer_.update_texture(door_texture_, door);
+    door_backdrop_.set(door);
     step_ = 0;
     faded_ = 0;
     closing_ = true;
@@ -376,18 +386,26 @@ void Game::draw(const Layout& layout) {
     const float x = layout.page.x, y = layout.page.y, scale = layout.page.scale;
     renderer_.set_gamma(menu_.options().picture.gamma_value());
     if (films_) {
-        if (films_->changed()) renderer_.update_texture(film_texture_, films_->picture());
+        if (films_->changed()) {
+            renderer_.update_texture(film_texture_, films_->picture());
+            film_backdrop_.set(films_->picture());
+        }
+        film_backdrop_.draw(layout, layout.page);
         renderer_.draw_quad(film_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
         return;
     }
     if (credits_) return credits_->draw(x, y, scale);
     if (mission_ && !room_) {
         mission_->set_picture(menu_.options().picture);
+        if (mission_->building()) shop_backdrop_.draw(layout, mission_->shop_place(layout.view));
         mission_->draw(layout.view.x, layout.view.y, layout.view.scale);
     } else {
         // While the doors shut on a game just loaded or a new one, the room as it was stays behind them.
-        if (!(doors() && closing_ && (behind_ == Behind::kOpen || behind_ == Behind::kIntro)) && menu_.changed())
+        if (!(doors() && closing_ && (behind_ == Behind::kOpen || behind_ == Behind::kIntro)) && menu_.changed()) {
             renderer_.update_texture(menu_texture_, menu_.picture());
+            menu_backdrop_.set(menu_.picture());
+        }
+        menu_backdrop_.draw(layout, layout.page);
         renderer_.draw_quad(menu_texture_, x, y, Menu::kWidth * scale, Menu::kHeight * scale);
     }
     if (doors()) draw_doors(layout);
@@ -399,7 +417,7 @@ void Game::draw(const Layout& layout) {
 }
 
 // Each half of the picture of the door slides in from its side, cut off at the edge of the picture. Where a mission
-// shows beyond the 640x480 picture the halves come from the edge of the frame, black behind them.
+// shows beyond the 640x480 picture the halves come from the edge of the frame, their borders behind them.
 void Game::draw_doors(const Layout& layout) {
     const int in = covered();
     if (in <= 0) return;
@@ -420,6 +438,10 @@ void Game::draw_doors(const Layout& layout) {
         strip(640 - inner, 640 + beside, 0.5f, 1, -above, 480 + above, 0);
     }
     const uint32_t grey = static_cast<uint32_t>(255 - 255 * faded_ / kFadeFrames) * 0x010101u;
+    // The borders of the door go with its halves, over those of the menu too.
+    const float reach = static_cast<float>(in) * (x / 320 + scale), end = static_cast<float>(layout.frame_width);
+    door_backdrop_.draw(layout, layout.page, 0, reach, grey);
+    door_backdrop_.draw(layout, layout.page, end - reach, end, grey);
     strip(inner - static_cast<float>(in), inner, static_cast<float>(320 - in) / 640, 0.5f, 0, 480, grey);
     strip(640 - inner, 640 - inner + static_cast<float>(in), 0.5f, static_cast<float>(320 + in) / 640, 0, 480, grey);
 }

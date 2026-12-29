@@ -61,6 +61,7 @@ std::string as_the_engine_reads(const std::string& key, const std::string& value
     if (key == "window_mode") return value == "borderless" ? value : "window";
     if (key == "resolution") return size_named(value) ? value : "auto";
     if (key == "wide_view") return number ? "1" : "0";
+    if (key == "borders") return value == "black" ? value : "blur";
     if (key == "modern_controls") return number ? "1" : "0";
     if (key == "texture_filter" || key == "mipmaps" || key == "robot_shadows") return number ? "1" : "0";
     if (key.rfind("key_", 0) == 0) return key_name(key_code(value));
@@ -154,6 +155,14 @@ void Launcher::declare() {
         .with_default("1")
         .with_help("Shows more of the map. Off: the 4:3 picture of the original with black borders.")
         .stored("game", "", "wide_view");
+    model.add("settings", Kind::Choice, "borders", "Borders")
+        .in_group("Picture")
+        .with_choices({{"blur", "Blurred picture"}, {"black", "Black"}})
+        .with_default("blur")
+        .with_help("What stands beside the menus, talks, films and the build screen on a wide screen.")
+        .stored("game", "", "borders")
+        .as_switch("-borders")
+        .arg.none = "blur";
     const PictureOptions picture;
     for (const auto& [key, label, on, help] :
          {std::tuple<const char*, const char*, bool, const char*>{

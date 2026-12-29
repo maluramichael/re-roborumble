@@ -8,6 +8,7 @@ add_library(rr_engine STATIC
   assets/picture.cpp
   assets/texture.cpp
   game/ai.cpp
+  game/backdrop.cpp
   game/combat.cpp
   game/command.cpp
   game/credits.cpp
