@@ -18,6 +18,13 @@ Bring your own copy of the game, the engine does the rest.
 
 </div>
 
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** Probably the whole Red Star campaign, all 16 missions. The Terraflux campaign and multiplayer are missing. There is no release yet, so you have to build it.
+>
+> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-roborumble).
+
 ## Testers wanted
 
 Do you remember how Robo Rumble played? Play a mission next to the original and tell us what is off: speeds, health and damage, the enemies, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
@@ -41,7 +48,7 @@ Do you remember how Robo Rumble played? Play a mission next to the original and 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-Still missing: the Terraflux campaign and multiplayer.
+The numbers count features with a passing test, not how close the game feels to the original.
 
 ## Screenshots
 
@@ -66,7 +73,7 @@ Drawn by the engine from the data of the German release, with its software rende
 
 ## Get started
 
-1. There is no release to download yet: [build the engine](docs/building.md).
+1. [Build the engine](docs/building.md).
 2. Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble folder: CD layout, installed or GOG.
 3. Start the launcher and press Play.
 
