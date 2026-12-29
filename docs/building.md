@@ -15,13 +15,24 @@ On Apple Silicon the engine builds natively with clang and SDL2 and draws in sof
 
 ## Linux
 
-gcc and clang both work. On Ubuntu 24.04:
+The game and its launcher build natively with gcc or clang and SDL2, draw in software and use the same POSIX and SDL2 parts as on macOS ([macos.md](macos.md)). There is no download yet. On Ubuntu 24.04:
 
 ```
 sudo apt-get install -y build-essential cmake git python3 libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev
-cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B .local/build-linux -DCMAKE_BUILD_TYPE=Release "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$PWD/.local/bin-linux"
 cmake --build .local/build-linux --parallel
 ```
+
+Keep the output directory: the launcher starts the game beside itself, and the tests start the launcher beside them. To play, copy both into your Robo Rumble folder and start the launcher:
+
+```
+cp .local/bin-linux/roborumble .local/bin-linux/re-roborumble-launcher <game folder>/
+<game folder>/re-roborumble-launcher
+```
+
+The launcher takes the game data beside itself, keeps the settings in `roborumble.ini` there and starts `roborumble`. Browse opens the folder dialog of `zenity` or `kdialog`; without either, type the folder.
+
+Tried on Arch Linux (x86_64, gcc 16, clang 23, SDL 2 through sdl2-compat): build, the launcher tests with game data, the launcher finding the data beside it and starting the game with the chosen settings, all unattended without a visible window. Not tried: playing on a real desktop, Wayland or X11, sound output, the folder dialog. The CI builds with gcc and clang on Ubuntu 24.04.
 
 ## Tests
 

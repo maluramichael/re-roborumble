@@ -174,6 +174,19 @@ RE_TEST(launcher_box_is_readable_for_both_sides) {
     }
 }
 
+// The finished program beside the test, without game data: it draws its window, and Play is refused.
+RE_TEST(launcher_program_starts_without_a_game) {
+    const std::wstring folder = rr::test::temp_folder(L"launcher-window");
+    const std::wstring png = folder + L"/window.png", empty = folder + L"/empty";
+    rr::test::remove_file(png);
+    rr::test::make_folder(empty);
+    check(rr::test::run_program(L"re-roborumble-launcher", {L"-background", L"-shot", png}) == 0, "opens and closes");
+    check(rr::test::read_file(png).size() > 10000, "a picture of the window");
+    // 3: the exit code of anvil's launcher for no usable game data.
+    check(rr::test::run_program(L"re-roborumble-launcher", {L"-background", L"-data", empty, L"-play"}) == 3,
+          "Play without game data is refused");
+}
+
 // Launcher, roborumble.ini and game together, unattended: a picture of the game drawn by the chosen renderer.
 RE_TEST_DATA(launcher_plays_the_game_with_the_settings) {
     const std::wstring folder = rr::test::temp_folder(L"launcher-play");

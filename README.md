@@ -91,7 +91,7 @@ Drawn by the engine from the data of the German release, with its software rende
 2. Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble folder: CD layout, installed or GOG.
 3. Start the launcher and press Play.
 
-It is made for Windows XP and later and developed against the German releases. It also builds on a Mac ([notes](docs/macos.md)). Everything else is in the [manual](docs/manual.md).
+It is made for Windows XP and later and developed against the German releases. The game and the launcher also build on Linux ([notes](docs/building.md#linux), not yet played on a desktop there) and on a Mac ([notes](docs/macos.md)). Everything else is in the [manual](docs/manual.md).
 
 ## Documentation
 

@@ -4,7 +4,7 @@
 
 You need your own copy of Robo Rumble: the CD layout, an installed copy or the GOG version. There is no release of the engine to download yet, so [build it](building.md) first.
 
-Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble folder and start the launcher.
+Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble folder and start the launcher. On Linux the programs have no `.exe`, see [building.md](building.md#linux).
 
 ## Launcher
 
