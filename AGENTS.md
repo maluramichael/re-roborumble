@@ -50,8 +50,9 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/shots.py` | take the gallery of the README again, list in `docs/images/shots.txt`, scenes in `tests/test_gallery.cpp`; needs `uv run --no-project --with pillow` |
 | `tools/progress.py --record` | after a full test run: features done, from `progress/features.txt` |
 | `tools/guard.py` | hard memory limit for Python scripts (`guard.limit()`) |
+| `tools/anvil_bump.py` | raise the anvil pin in `CMakeLists.txt`, build and test, put the old tag back if that fails |
 
-Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/guard.py`.
+Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/test_anvil_bump.py`, `tools/guard.py`.
 
 ## Code quality
 
