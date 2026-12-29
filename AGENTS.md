@@ -51,7 +51,7 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/progress.py --record` | after a full test run: features done, from `progress/features.txt` |
 | `tools/guard.py` | hard memory limit for Python scripts (`guard.limit()`) |
 
-Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/guard.py`.
+Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/guard.py`.
 
 ## Code quality
 
