@@ -335,6 +335,8 @@
   "weapon_sounds_parse",
   "weapons_of_a1_do_the_damage_of_the_original",
   "window_background_offscreen",
+  "window_reports_mouse_keys_and_focus_in_order",
+  "window_reports_nothing_for_a_new_mode_or_size",
   "world_builds_robots_in_a1",
   "world_walks_as_the_original",
   "world_walks_robots_in_a1"
