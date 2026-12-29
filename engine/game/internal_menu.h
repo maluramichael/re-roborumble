@@ -42,6 +42,8 @@ public:
     // True: the event was for this menu, the game does not get it.
     bool input(const Event& event);
     bool is_open() const { return menu_.is_open(); }
+    // Reads the values anew, so that the next change does not write an old one back.
+    void reload();
     // The 640x480 picture, see-through around the window.
     const Image& picture();
     bool changed() const { return dirty_; }

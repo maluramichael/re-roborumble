@@ -33,18 +33,19 @@ Bring your own copy of the game, the engine does the rest.
 - **Two renderers**: Direct3D 9 and a software renderer that give the same picture but for a handful of pixels.
 - **Full screen at your resolution** (`Alt+Enter`): a mission fills the screen and shows more of the map; the original's 4:3 picture is one setting away.
 - **Modern controls** as an option: right click orders, wheel zoom, WASD and attack-move, with keys you choose.
+- **Frame rate display** with `Ctrl+F11`, off by default.
 - **Saves** between missions.
 - **A launcher** with a control for every setting. No admin rights needed.
 
 ## Status
 
 <!-- status:start -->
-**162 of 184 known features tested.** As of 28 Dec 2026, details in [docs/progress.md](docs/progress.md).
+**163 of 185 known features tested.** As of 29 Dec 2026, details in [docs/progress.md](docs/progress.md).
 
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/progress-dark.svg">
-<img src="docs/progress.svg" alt="162 of 184 known features tested" width="100%">
+<img src="docs/progress.svg" alt="163 of 185 known features tested" width="100%">
 </picture>
 </p>
 <!-- status:end -->

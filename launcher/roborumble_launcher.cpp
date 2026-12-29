@@ -10,6 +10,7 @@
 #include "assets/pak.h"
 #include "options.h"
 #include "platform/files.h"
+#include "re/launcher/performance.h"
 
 extern const unsigned char roborumble_title[], roborumble_lettering[], roborumble_icon[], roborumble_spine[];
 extern const unsigned int roborumble_title_size, roborumble_lettering_size, roborumble_icon_size, roborumble_spine_size;
@@ -65,6 +66,8 @@ std::string as_the_engine_reads(const std::string& key, const std::string& value
     if (key == "modern_controls") return number ? "1" : "0";
     if (key == "texture_filter" || key == "mipmaps" || key == "robot_shadows") return number ? "1" : "0";
     if (key.rfind("key_", 0) == 0) return key_name(key_code(value));
+    if (key == re::perf::kLevelKey) return re::perf::kLevelNames[static_cast<int>(re::perf::level_from(value))];
+    if (key == re::perf::kCornerKey) return re::perf::kCornerNames[static_cast<int>(re::perf::corner_from(value))];
     return backend_named(value) ? value : "auto";
 }
 
@@ -183,6 +186,8 @@ void Launcher::declare() {
         .with_default(std::to_string(picture.gamma))
         .with_help("25 changes nothing, more is brighter.")
         .stored("game", "", "gamma");
+    add_performance_display(model, "settings", "game", "");
+    for (const char* key : {re::perf::kLevelKey, re::perf::kCornerKey}) model.find(key)->group = "Picture";
     const SoundSettings sound;
     model.add("settings", Kind::Slider, "music_volume", "Music volume")
         .in_group("Sound")

@@ -149,8 +149,10 @@ int press_to_quit(const std::vector<std::wstring>& args, const std::vector<Strok
     for (const Stroke& stroke : strokes) {
         if (!window) break;
         const bool system = stroke.key == VK_F10;
+        if (stroke.ctrl) PostMessageW(window, WM_KEYDOWN, VK_CONTROL, 0);
         PostMessageW(window, system ? WM_SYSKEYDOWN : WM_KEYDOWN, static_cast<WPARAM>(stroke.key), 0);
         PostMessageW(window, system ? WM_SYSKEYUP : WM_KEYUP, static_cast<WPARAM>(stroke.key), 0);
+        if (stroke.ctrl) PostMessageW(window, WM_KEYUP, VK_CONTROL, 0);
         if (stroke.logged.empty() || logged(child, stroke.logged, stroke.times)) continue;
         re::test::check(false, "the log says: " + stroke.logged);
         break;

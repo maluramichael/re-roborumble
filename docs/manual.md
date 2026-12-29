@@ -100,6 +100,15 @@ A key is `A` to `Z`, `0` to `9` or `F1` to `F12`; anything else counts as the de
 
 `F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`). Side, films and renderer count from the next start, the window and the volumes at once.
 
+### Performance display
+
+`Ctrl+F11` shows frames per second in a corner of the window, again for more (median frame time, worst 1 %, a curve of the frame times), a third time to switch it off. It is off by default and also in the launcher and behind `F10` (tab Picture). It is drawn over the window only: the pictures of the screenshot key and of `-shot` do not contain it.
+
+| `roborumble.ini` | |
+|---|---|
+| `performance_display` | `off` (default), `small` or `detailed` |
+| `performance_corner` | `top_right` (default), `top_left`, `bottom_right` or `bottom_left` |
+
 ### Music and sound
 
 The music is that of the CD, as Ogg Vorbis files: `MUSIC/Track02.ogg` to `Track09.ogg` in the game folder or in its `DATA`. GOG's version brings them. From a CD you can copy the audio tracks into files of these names. Without them the game runs without music and says so in `roborumble.log`.

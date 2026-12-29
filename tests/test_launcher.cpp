@@ -11,6 +11,7 @@
 #include "options.h"
 #include "platform/files.h"
 #include "re/launcher/system.h"
+#include "re/perf.h"
 #include "re/test.h"
 #include "roborumble_launcher.h"
 #include "support.h"
@@ -69,6 +70,7 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
     // And what the menu behind F10 reads and writes.
     const std::set<std::string> of_menu = in_source("engine/game/internal_menu.cpp", "\"\", \"([a-z_]+)\"");
     keys.insert(of_menu.begin(), of_menu.end());
+    // app/performance.cpp reads two more under the names anvil gives them.
     check(keys == std::set<std::string>{"borders",         "cheats",        "gamma",          "key_attack_move",
                                         "key_down",        "key_left",      "key_right",      "key_screenshot",
                                         "key_up",          "last_side",     "menu_key",       "mipmaps",
@@ -77,6 +79,7 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
                                         "skip_intro",      "sound_volume",  "texture_filter", "wide_view",
                                         "window_mode",     "zoom_speed"},
           "the settings of the engine were read");
+    keys.insert({re::perf::kLevelKey, re::perf::kCornerKey});
 
     Rig rig;
     const std::vector<std::string> missing = rig.launcher.model.uncovered_switches({switches.begin(), switches.end()});
@@ -119,6 +122,12 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
           "a key as the engine takes it: " + keys.value("key_up") + " " + keys.value("key_left"));
     check(odd.value("last_side") == "0" && odd.value("renderer") == "auto" && odd.value("skip_intro") == "1",
           "shown as the engine takes it");
+    Rig display("performance_display = huge\nperformance_corner = bottom_left\n");
+    check(display.value("performance_display") == "off" && display.value("performance_corner") == "bottom_left",
+          "the performance display as the engine takes it");
+    display.launcher.set("performance_display", "detailed");
+    check(display.launcher.save() && rr::ini_value_in(rr::widen(display.ini), "performance_display") == "detailed",
+          "and the engine reads what the launcher wrote");
 }
 
 RE_TEST(launcher_checks_the_game_folder) {

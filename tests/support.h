@@ -45,6 +45,7 @@ struct Stroke {
     int key;
     std::string logged;
     int times = 1;
+    bool ctrl = false;  // pressed while Ctrl is held
 };
 // Starts the game hidden, presses one stroke after the other, waits for the line of each, closes the window and returns
 // the exit code. Windows only.

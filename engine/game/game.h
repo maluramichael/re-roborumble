@@ -47,6 +47,10 @@ public:
     // teleporter. Without this call there is none. While it is open the game stands still.
     void add_internal_menu(re::menu::Store store, bool cheats);
     const InternalMenu* internal_menu() const { return internal_.get(); }  // null without
+    // The settings were changed from outside the menu behind F10: it reads them again.
+    void reload_settings_menu() {
+        if (internal_) internal_->reload();
+    }
     // The map the teleporter has just led to, "menu" for the main menu; empty without a jump.
     std::string take_jumped() { return std::exchange(jumped_, {}); }
 

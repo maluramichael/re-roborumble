@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "gfx/com_ptr.h"
+#include "gfx/d3d9_overlay.h"
 #include "gfx/gamma.h"
 #include "gfx/glow_lit_ps.h"
 #include "gfx/glow_ps.h"
@@ -247,6 +248,7 @@ public:
     bool end_frame(Image* readback) override {
         device_->EndScene();
         if (readback && !read(*readback)) return false;
+        if (overlay_) over_.draw(device_.get(), *overlay_);
         return SUCCEEDED(device_->Present(nullptr, nullptr, nullptr, nullptr));
     }
 
@@ -348,6 +350,7 @@ private:
     ComPtr<IDirect3DPixelShader9> shader_, glow_, glow_lit_;
     ComPtr<IDirect3DTexture9> bits_, below_;  // below_: a copy of the frame, for the glow
     std::vector<ComPtr<IDirect3DTexture9>> textures_;
+    D3d9Overlay over_;
     std::vector<Image> images_;  // as they came, for another gamma
     Gamma gamma_;
     bool filtering_ = false;

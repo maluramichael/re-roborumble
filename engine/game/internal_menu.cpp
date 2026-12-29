@@ -6,6 +6,7 @@
 
 #include "assets/picture.h"
 #include "game/option_values.h"
+#include "re/perf.h"
 #include "re/vk.h"
 
 namespace rr {
@@ -70,7 +71,13 @@ std::string label_of(std::string_view id) {
         {"key_down", "Move the view down"},
         {"key_right", "Move the view right"},
         {"key_attack_move", "Attack-move"},
-        {"key_screenshot", "Screenshot"}};
+        {"key_screenshot", "Screenshot"},
+        {"performance_display", "Performance display"},
+        {"performance_corner", "Corner of the display"},
+        {"top_left", "top left"},
+        {"top_right", "top right"},
+        {"bottom_left", "bottom left"},
+        {"bottom_right", "bottom right"}};
     const auto found = kLabels.find(id);
     return found != kLabels.end() ? found->second : std::string(id);
 }
@@ -137,6 +144,7 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
         if (id == "mipmaps") return "M in a mission. The 3D version of the original had them on.";
         if (id == "robot_shadows") return "S in a mission. The 3D version of the original had them on.";
         if (id == "gamma") return "25 changes nothing, more is brighter.";
+        if (id == "performance_display") return "Frames per second and frame time. Ctrl+F11 switches it too.";
         if (id == "reverse_stereo") return "The original has left and right swapped.";
         if (id == "modern_controls") return "Right button orders, wheel zooms, middle button turns.";
         if (id.rfind("key_", 0) == 0) return "Enter or a click, then the new key: A to Z, 0 to 9, F1 to F12.";
@@ -169,6 +177,8 @@ std::vector<Entry> InternalMenu::entries() const {
     out.push_back({"robot_shadows", "Picture", Kind::Toggle, "", "robot_shadows", picture.shadows});
     out.push_back({"borders", "Picture", Kind::Choice, "", "borders", 0, 0, kLastBorder, 1, kBorders});
     out.push_back({"gamma", "Picture", Kind::Number, "", "gamma", picture.gamma, 0, 100, 5});
+    const std::vector<Entry> performance = re::perf::menu_entries("Picture", "");
+    out.insert(out.end(), performance.begin(), performance.end());
     const ModernControls modern;
     out.push_back({"modern_controls", "Controls", Kind::Toggle, "", "modern_controls", 0});
     out.push_back({"key_up", "Controls", Kind::Key, "", "key_up", modern.up});
@@ -191,8 +201,13 @@ std::vector<Entry> InternalMenu::entries() const {
 }
 
 void InternalMenu::open() {
-    menu_.load(store_);
+    reload();
     menu_.open();
+}
+
+void InternalMenu::reload() {
+    menu_.load(store_);
+    dirty_ = true;
 }
 
 bool InternalMenu::input(const Event& event) {

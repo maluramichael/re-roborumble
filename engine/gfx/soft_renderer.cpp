@@ -7,6 +7,7 @@
 #include "gfx/gamma.h"
 #include "gfx/renderer.h"
 #include "platform/window.h"
+#include "re/perf.h"
 
 namespace rr {
 namespace {
@@ -139,8 +140,10 @@ public:
     }
 
     bool end_frame(Image* readback) override {
-        if (window_) show_pixels(window_, frame_);
         if (readback) *readback = frame_;
+        // Into the frame itself: it is read back above and begun anew by the next begin_frame().
+        if (overlay_) re::perf::blend(*overlay_, frame_.pixels.data(), frame_.width, frame_.height, frame_.width);
+        if (window_) show_pixels(window_, frame_);
         return true;
     }
 

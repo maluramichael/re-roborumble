@@ -1,5 +1,5 @@
-# The command line and roborumble.ini, for the launcher and the tests too.
-add_library(rr_app_options STATIC options.cpp)
+# The command line, roborumble.ini and what the program does with them alone, for the launcher and the tests too.
+add_library(rr_app_options STATIC options.cpp performance.cpp)
 target_include_directories(rr_app_options PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(rr_app_options PUBLIC rr_engine)
 

@@ -10,6 +10,9 @@
 #include "gfx/image.h"
 
 struct HWND__;  // NOLINT(bugprone-reserved-identifier): the name windows.h gives it
+namespace re::perf {
+struct Image;
+}
 
 namespace rr {
 
@@ -86,6 +89,9 @@ public:
     virtual void draw_glow(int texture, const Vertex* vertices, int count, bool lit) = 0;
     // Shows the frame in the window and copies it to readback if given.
     virtual bool end_frame(Image* readback) = 0;
+    // A picture end_frame() draws over what the window shows, never into what it reads back: the performance display
+    // (re/perf.h). Null for none; it has to stay valid until that end_frame().
+    void set_overlay(const re::perf::Image* overlay) { overlay_ = overlay; }
 
     // A texture stretched over the rectangle.
     void draw_quad(int texture, float x, float y, float width, float height) {
@@ -93,6 +99,9 @@ public:
         const Vertex triangles[] = {a, b, c, a, c, d};
         draw(texture, triangles, 6);
     }
+
+protected:
+    const re::perf::Image* overlay_ = nullptr;
 };
 
 // window may be null: frames are then only read back.

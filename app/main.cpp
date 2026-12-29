@@ -2,6 +2,7 @@
 //            [-ini <file>] [-mode window|borderless] [-res <WxH>|auto] [-borders blur|black]
 //            [-showcase-record <mp4> [-showcase-speed <n>] [-showcase-nomusic]]
 // F10 (menu_key in roborumble.ini) opens the settings, with cheats = 1 also a teleporter (game/internal_menu.h).
+// Ctrl+F11 goes through the performance display (performance.h).
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
 // 3 no game data. Errors also go to roborumble.log next to the program.
 #ifdef _WIN32
@@ -29,6 +30,7 @@
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "options.h"
+#include "performance.h"
 #include "platform/files.h"
 #include "platform/mixer.h"
 #include "platform/sound.h"
@@ -112,6 +114,8 @@ int run(const rr::Options& options) {
     constexpr int kSoundRate = 44100;
     rr::Mixer mixer(kSoundRate);
     rr::Soundscape soundscape(paks, mixer, folder);
+    rr::PerformanceDisplay performance(
+        rr::performance_allowed(options, rr::background_mode(), std::getenv("ROBORUMBLE_PERF_TEST") != nullptr));
     const auto apply_settings = [&] {
         if (ini.empty()) return;
         const rr::Display now = rr::display_setting(ini);
@@ -125,6 +129,7 @@ int run(const rr::Options& options) {
         stored = now;
         game.menu().set_options(rr::option_values(ini, game.menu().options()));
         soundscape.set(game.menu().options().sound);
+        performance.load(ini);
     };
     apply_settings();
     const rr::SoundOutput output(kSoundRate, [&mixer](int16_t* out, size_t pairs) { mixer.render(out, pairs); });
@@ -149,6 +154,10 @@ int run(const rr::Options& options) {
         window.size(width, height);
         game.show_in(width, height, display.wide, display.blur);
         for (const rr::Event& event : window.take_events()) {
+            if (performance.takes(event, ini)) {
+                game.reload_settings_menu();
+                continue;
+            }
             game.input(event);
             if (const rr::InternalMenu* internal = game.internal_menu(); internal) {
                 const std::string row = internal->selected();
@@ -190,6 +199,7 @@ int run(const rr::Options& options) {
             game.draw();
             rr::Image readback;
             const bool picture = game.mission() && game.mission()->take_screenshot_request();
+            renderer->set_overlay(performance.next_picture(width, height));
             const bool shown = renderer->end_frame(shot || picture ? &readback : nullptr);
             if (picture) {
                 const std::string name = shown ? rr::save_screenshot(rr::program_folder(), readback) : std::string();
