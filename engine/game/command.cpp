@@ -14,7 +14,6 @@
 namespace rr {
 namespace {
 
-constexpr int kHuman = 0;
 constexpr int kTolerance = 60;       // adjust.ini: click_tollerancy, pixels the mouse moves before it draws a frame
 constexpr int kMarkFrames = 5;       // click_mark_timeout
 constexpr float kMarkLift = 4;       // click_mark_level, above the ground
@@ -109,7 +108,7 @@ std::optional<size_t> Mission::robot_at(const World& world, int x, int y) const 
 
 bool Mission::own_selected(const World& world) const {
     return std::any_of(selected_.begin(), selected_.end(),
-                       [&](size_t i) { return world.robots()[i].player == kHuman && !world.robots()[i].dead; });
+                       [&](size_t i) { return world.robots()[i].player == world.human() && !world.robots()[i].dead; });
 }
 
 // An enemy can be selected too, to look at it; own and enemy robots do not mix unless own ones were there first. A
@@ -119,16 +118,17 @@ void Mission::click(World& world, int x, int y, bool ctrl) {
     const std::vector<Robot>& robots = world.robots();
     const auto drop_others = [&] {
         for (auto it = selected_.begin(); it != selected_.end();)
-            it = robots[*it].player == kHuman ? std::next(it) : selected_.erase(it);
+            it = robots[*it].player == world.human() ? std::next(it) : selected_.erase(it);
     };
     if (const std::optional<size_t> hit = robot_at(world, x, y)) {
-        if (robots[*hit].player == kHuman && ctrl) {
+        if (robots[*hit].player == world.human() && ctrl) {
             drop_others();
             if (!selected_.erase(*hit)) selected_.insert(*hit);
             sound("click");
             return;
         }
-        if (!modern_.on && robots[*hit].player != kHuman && own_selected(world)) return attack_selected(world, *hit);
+        if (!modern_.on && robots[*hit].player != world.human() && own_selected(world))
+            return attack_selected(world, *hit);
         sound("click");
         selected_ = {*hit};
         return;
@@ -146,7 +146,7 @@ void Mission::attack_selected(World& world, size_t enemy) {
     const std::vector<Robot>& robots = world.robots();
     sound("set-enmy");
     for (auto it = selected_.begin(); it != selected_.end();)
-        it = robots[*it].player == kHuman ? std::next(it) : selected_.erase(it);
+        it = robots[*it].player == world.human() ? std::next(it) : selected_.erase(it);
     for (size_t i = robots.size(); i-- > 0;)
         if (selected_.count(i)) {
             marches_.erase(i);
@@ -163,12 +163,13 @@ bool Mission::send(World& world, Tile cell) {
     // Red on and beside the base of another player.
     mark_red_ = false;
     for (int i = 0; i < static_cast<int>(bases_.size()); ++i)
-        if (i != kHuman && bases_[i].state != 0 && std::abs(cell.x - static_cast<int>(bases_[i].x / kCell)) <= 1 &&
+        if (i != world.human() && bases_[i].state != 0 &&
+            std::abs(cell.x - static_cast<int>(bases_[i].x / kCell)) <= 1 &&
             std::abs(cell.y - static_cast<int>(bases_[i].y / kCell)) <= 1)
             mark_red_ = true;
     const std::vector<Robot>& robots = world.robots();
     for (size_t i = robots.size(); i-- > 0;)
-        if (robots[i].player == kHuman && selected_.count(i)) {
+        if (robots[i].player == world.human() && selected_.count(i)) {
             marches_.erase(i);
             world.move(i, cell);
         }
@@ -184,7 +185,7 @@ void Mission::drag(const World& world, int x, int y) {
     for (size_t i = 0; i < robots.size(); ++i) {
         const std::optional<Box> box = box_of(robots[i]);
         const bool hit = box && left < box->x2 && box->x1 < right && top < box->y2 && box->y1 < bottom;
-        if (robots[i].player == kHuman && !robots[i].dead && (hit || (add_ && before_drag_.count(i))))
+        if (robots[i].player == world.human() && !robots[i].dead && (hit || (add_ && before_drag_.count(i))))
             selected_.insert(i);
     }
 }
@@ -196,7 +197,7 @@ void Mission::group(const World& world, size_t number, bool keep) {
     if (keep) {
         group.clear();
         for (const size_t i : selected_)
-            if (robots[i].player == kHuman) group.push_back(i);
+            if (robots[i].player == world.human()) group.push_back(i);
         if (group.empty()) return;
         // "Gruppe %d gespeichert. Drücken Sie %d, um sie aufzurufen."
         std::string text = lang_text(lang_, 19);
@@ -368,7 +369,7 @@ void Mission::draw_selection(float x, float y, float scale) {
     const std::vector<Robot>& robots = world_->robots();
     for (size_t i = 0; i < robots.size(); ++i) {
         const bool chosen = selected_.count(i) != 0;
-        if (robots[i].dead || (!chosen && robots[i].player != kHuman)) continue;
+        if (robots[i].dead || (!chosen && robots[i].player != world_->human())) continue;
         const std::optional<Box> b = box_of(robots[i]);
         if (!b) continue;
         const std::array<int, 2>& colour = colours_.at(robots[i].player);
@@ -403,7 +404,7 @@ void Mission::draw_tooltip(float x, float y, float scale) {
 void Mission::draw_pointer(float x, float y, float scale) {
     if (!world_ || pointer_x_ < 0 || pointer_y_ < 0) return;
     const std::optional<size_t> over = robot_at(*world_, pointer_x_, pointer_y_);
-    const bool enemy = over && world_->robots()[*over].player != kHuman;
+    const bool enemy = over && world_->robots()[*over].player != world_->human();
     // An armed attack-move shows the pointer of an attack.
     const int which = arming_ ? 2 : own_selected(*world_) ? (enemy ? 2 : 1) : (enemy ? 3 : 0);
     // Its tip is two pixels in from the corner of the 32x32 picture.

@@ -40,8 +40,7 @@ constexpr int kEraserSteps = 4;         // at a near target twice as many of hal
 constexpr float kEraserSide = 50;       // eraser_spread
 constexpr float kEraserArch = 100;      // eraser_vert_amplitude
 constexpr float kRibbonSide = 25, kRibbonBehind = 10, kRibbonRise = 10;  // eraser_trail_spread, _displacement, _level
-constexpr int kSeeSkip = 8;  // can_see_ground_skip: quarter cells before the target that do not block
-constexpr int kHuman = 0;
+constexpr int kSeeSkip = 8;              // can_see_ground_skip: quarter cells before the target that do not block
 constexpr int kAimed = 3;                // adjust.ini: targetting_tollerancy, the head fires within this angle
 constexpr int kSettle = 10;              // after_shot_return_time
 constexpr float kHit = 150;              // a shot hits a robot of another player this close
@@ -364,7 +363,7 @@ void World::fight(int robot) {
         // The code of mission A7 calls a robot off the base for one it sees, so it keeps looking there.
         // So does that of A9 and A10.
         if ((level_ == 7 || level_ == 9 || level_ == 10 || level_ == 13 || level_ == 14 || level_ == 15) &&
-            r.player != kHuman)
+            r.player != human_)
             look(r);
         const Tile at = bases_[r.siege].at;
         const float x = at.x * kCell + 100, y = at.y * kCell + 100;
@@ -389,7 +388,7 @@ void World::fight(int robot) {
     float best = range;
     // ponytail: no code of rr_soft.exe reads this invention either. With it the weakest enemy in range comes first,
     // as the professor says, among equals the nearest.
-    const bool weakest = r.player == kHuman && invented(kWeakestFirst);
+    const bool weakest = r.player == human_ && invented(kWeakestFirst);
     int lowest = INT_MAX;
     for (const int i : r.seen) {
         if (robots_[i].dead || robots_[i].shut() || !targets(r, robots_[i])) continue;
@@ -417,7 +416,7 @@ void World::fight(int robot) {
         const Tile at = tile_of(r.x, r.y), goal = tile_of(v.x, v.y);
         const bool beside = std::abs(at.x - goal.x) <= 1 && std::abs(at.y - goal.y) <= 1;
         const bool aside = r.next >= 0 && r.back >= 0;  // it is making room
-        if (!aside && (r.player != kHuman || r.aim != r.order) && (r.next < 0 ? !beside : r.target != goal))
+        if (!aside && (r.player != human_ || r.aim != r.order) && (r.next < 0 ? !beside : r.target != goal))
             plan(robot, goal, false);
     }
 
@@ -1130,7 +1129,7 @@ void World::hurt(int robot, int power, size_t by, bool mined) {
         if (!other.dead && std::find(other.seen.begin(), other.seen.end(), robot) != other.seen.end())
             stop(static_cast<int>(i));
     }
-    if (r.player == kHuman) ++losses_;
+    if (r.player == human_) ++losses_;
     // Every player with a base gets the funds of its robots back (0x4f4380).
     if (!bases_[treasury(r.player)].standing) return;
     const Tile base = bases_[treasury(r.player)].at;
@@ -1189,7 +1188,7 @@ void World::blow(int player) {
 }
 
 float World::wave_end(int owner) const {
-    return owner == kHuman && owns(kWiderBlast) ? wave_end_ * 1.3f : wave_end_;
+    return owner == human_ && owns(kWiderBlast) ? wave_end_ * 1.3f : wave_end_;
 }
 
 // rr_soft.exe 0x49c3c0: at once every base of another player within nuke_range takes nuke_base_damage and every robot
@@ -1305,7 +1304,7 @@ void World::surge() {
                 hit_base(x, y, wave.owner, blow_power_))
                 wave.struck |= 1u << i;
         }
-        const bool own = wave.owner == kHuman;
+        const bool own = wave.owner == human_;
         for (size_t i = 0; i < robots_.size(); ++i) {
             Robot& r = robots_[i];
             if (r.dead || !reaches(r.x, r.y)) continue;
@@ -1315,7 +1314,7 @@ void World::surge() {
             }
             // With the upgrade a wave leaves a robot of the player 10 points and takes those at its next tick: the
             // ring covers a robot for several.
-            if (r.player == kHuman && owns(kSparingBlast) && r.hp > 10)
+            if (r.player == human_ && owns(kSparingBlast) && r.hp > 10)
                 r.hp = 10;
             else
                 hurt(static_cast<int>(i), own && owns(kStrongerBlast) ? wave_power_ * 130 / 100 : wave_power_,
@@ -1359,7 +1358,7 @@ void World::tick_bases() {
             --b.mine;
             if (b.mine == 0 && b.standing) hit_base(b.at.x * kCell + 100, b.at.y * kCell + 100, -1, mine_damage_);
         }
-        const bool grows = i == kHuman ? owns(kRegeneration) : level_ == 14;
+        const bool grows = i == human_ ? owns(kRegeneration) : level_ == 14;
         if (grows && b.standing && b.hit + recharge_timeout_ < ticks_)
             b.energy = std::min(b.energy + recharge_speed_, b.full);
     }
@@ -1373,10 +1372,10 @@ void World::settle() {
                  souls_.end());
     if (outcome_ != Outcome::kRunning || level_ == 0) return;  // the credits never end by the robots
     // rr_soft.exe 0x479a20: a player is out with neither a base nor a robot left.
-    bool own = bases_[kHuman].standing, others = false;
-    for (int i = 0; i < kPlayers; ++i) others |= i != kHuman && bases_[i].standing;
+    bool own = bases_[human_].standing, others = false;
+    for (int i = 0; i < kPlayers; ++i) others |= i != human_ && bases_[i].standing;
     for (const Robot& r : robots_)
-        if (!r.dead) (r.player == kHuman ? own : others) = true;
+        if (!r.dead) (r.player == human_ ? own : others) = true;
     // Mission 1 is lost with the third robot of the player (0x47b980).
     if (!own || (level_ == 1 && losses_ > 2))
         outcome_ = Outcome::kLost;

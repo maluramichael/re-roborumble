@@ -16,7 +16,6 @@
 namespace rr {
 namespace {
 
-constexpr int kHuman = 0;
 constexpr float kTurn = 6.2831853f / 256;
 // Heights over the seat of the weapon (chain_gun_level, laser_level).
 constexpr float kGunLevel = 55, kLaserLevel = 37;
@@ -435,7 +434,7 @@ void Mission::advance_effects() {
         shown_stages_[i] = b.stages;
         const float x = b.at.x * 200.0f + 100, y = b.at.y * 200.0f + 100;  // 200 to a cell
         sound_at("expl_bas", {x, y, stand(x, y)});
-        if (i == kHuman) say(lang_text(lang_, b.standing ? 16 : 17));
+        if (i == world.human()) say(lang_text(lang_, b.standing ? 16 : 17));
         if (b.standing) {
             shake_ = kShakePictures;
             continue;

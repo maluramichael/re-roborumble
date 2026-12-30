@@ -430,6 +430,7 @@ public:
     int reload_time(int weapon, int booster = -1) const;
 
     const ProductionRules& rules() const { return rules_; }
+    int human() const { return human_; }  // the player number of the human
     bool offers_weapon(int weapon) const;
     bool offers_legs(int legs) const;
     int funds(int player) const { return funds_.at(player); }
@@ -578,6 +579,7 @@ private:
     bool all_out_ = false;                               // mission A7: no robot holds the ground before the gate
     std::array<int, 8> squads_{0, 1, 2, 3, 4, 5, 6, 7};  // mission A8: the order its squads attack in
     int level_;
+    int human_ = 0;
     std::vector<Wave> waves_;
     float wave_end(int owner) const;
     std::vector<Track> track_;

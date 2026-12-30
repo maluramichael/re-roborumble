@@ -16,7 +16,6 @@ namespace rr {
 namespace {
 
 constexpr float kTurn = 6.2831853f / 256;
-constexpr int kHuman = 0;
 constexpr int kEnter = 0x0D, kEscape = 0x1B, kSpace = 0x20;
 
 // Where a part or the robot shows: a rectangle of the 640x480 picture, the model in the axes of the original (z down)
@@ -203,7 +202,7 @@ void Mission::load_shop(const PakSet& paks) {
 
 // Only while the own base stands.
 void Mission::open_shop() {
-    if (bases_[kHuman].state == 0) return;
+    if (!world_ || bases_[world_->human()].state == 0) return;
     building_ = true;
     pressed_ = dragging_ = arming_ = false;
     part_ = -1;
@@ -268,7 +267,7 @@ void Mission::shop_input(World& world, const Event& event) {
 }
 
 void Mission::order(World& world) {
-    const bool paid = world.order(kHuman, chosen_weapon_, chosen_legs_, chosen_booster_);
+    const bool paid = world.order(world.human(), chosen_weapon_, chosen_legs_, chosen_booster_);
     notice_ = lang_text(lang_, paid ? 560 : 561);
     ordered_at_ = frames_;
     hint_ = 0;
@@ -289,7 +288,7 @@ void Mission::say(std::string text, bool quiet) {
 // lost stage of the base (16, 17) is told where it blows up (advance_effects).
 void Mission::announce(const World& world) {
     const std::vector<Robot>& robots = world.robots();
-    const MainBase& own = world.base(kHuman);
+    const MainBase& own = world.base(world.human());
     if (alarm_ > 0) {
         --alarm_;
         if (alarm_ == 0) sound("alarm2");
@@ -309,17 +308,17 @@ void Mission::announce(const World& world) {
     constexpr const char* kSounds[] = {"boostspd", "boostdef", "boostwpn", nullptr};
     for (const Pickup& p : world.pickups()) {
         const Robot& r = robots[p.robot];
-        if (r.player == kHuman) say(lang_text(lang_, kLines[p.bonus - 1]), true);
+        if (r.player == world.human()) say(lang_text(lang_, kLines[p.bonus - 1]), true);
         if (const char* taken = kSounds[p.bonus - 1]) sound_at(taken, place_in_world(r));
     }
     for (const Blast& blast : world.blasts())
-        if (blast.death && robots[blast.robot].player == kHuman) say(lang_text(lang_, 15));
+        if (blast.death && robots[blast.robot].player == world.human()) say(lang_text(lang_, 15));
 }
 
 void Mission::advance_hud(const World& world, size_t robots_before) {
     for (size_t i = robots_before; i < world.robots().size(); ++i) {
         const Robot& robot = world.robots()[i];
-        if (robot.player != kHuman) {  // 0x4789d9: heard where it is built
+        if (robot.player != world.human()) {  // 0x4789d9: heard where it is built
             const Tile base = world.base(robot.player).at;
             const float x = base.x * 200.0f + 100, y = base.y * 200.0f + 100;
             if (!robot.unpaid) sound_at("scanner", {x, y, stand(x, y)});
@@ -336,11 +335,11 @@ void Mission::advance_hud(const World& world, size_t robots_before) {
         message_frames_ = kMessageGo;
     }
 
-    const std::deque<Order>& queue = world.orders(kHuman);
+    const std::deque<Order>& queue = world.orders(world.human());
     int done = 0;
     if (!queue.empty()) {
-        const int total =
-            world.build_time(kHuman, world.cost(queue.front().weapon, queue.front().legs, queue.front().booster));
+        const int total = world.build_time(world.human(),
+                                           world.cost(queue.front().weapon, queue.front().legs, queue.front().booster));
         done = (total - queue.front().ticks_left) * kProgress / std::max(1, total);
     }
     if (done > progress_) sound("teksty", kScannerVolume);
@@ -454,7 +453,7 @@ void Mission::draw_shop(float x, float y, float scale) {
         write(yellow_, x, y, scale, 400 - yellow_.font->width(text), baseline, text);
     };
     value(503, 364, world.cost(chosen_weapon_, chosen_legs_, chosen_booster_));
-    value(504, 381, world.funds(kHuman));
+    value(504, 381, world.funds(world.human()));
 
     if (hint_ != 0) draw_tip(x, y, scale, hint_);
     draw_description(x, y, scale);
@@ -570,12 +569,13 @@ void Mission::draw_hud(float x, float y, float scale) {
     const float right = x + static_cast<float>(picture_width_ - 640) * scale;
     const float low = y + static_cast<float>(picture_height_ - 480) * scale;
     draw_energy(right, low, scale);
-    if (bases_[kHuman].state != 0)
-        write(yellow_, right, y, scale, 530, 20, lang_text(lang_, 504) + ": " + std::to_string(world_->funds(kHuman)));
+    if (bases_[world_->human()].state != 0)
+        write(yellow_, right, y, scale, 530, 20,
+              lang_text(lang_, 504) + ": " + std::to_string(world_->funds(world_->human())));
     for (size_t i = 0; i < messages_.size(); ++i)
         write(red_, x, y, scale, 10, 20 + 20 * static_cast<int>(i), messages_[i]);
 
-    const std::deque<Order>& queue = world_->orders(kHuman);
+    const std::deque<Order>& queue = world_->orders(world_->human());
     if (queue.empty()) return;
     y = low;
     fill(box_red_, x, y, scale, 6, 386, 73, 454);

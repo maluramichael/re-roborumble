@@ -246,7 +246,7 @@ struct Autopilot {
     std::vector<size_t> own() {
         std::vector<size_t> out;
         for (size_t i = 0; i < world().robots().size(); ++i)
-            if (!world().robots()[i].dead && world().robots()[i].player == 0) out.push_back(i);
+            if (!world().robots()[i].dead && world().robots()[i].player == world().human()) out.push_back(i);
         return out;
     }
     // Every own robot into the selection: Ctrl and a click on each one not yet in it.
@@ -271,7 +271,7 @@ struct Autopilot {
         float nearest = 0;
         for (size_t i = 0; i < world().robots().size(); ++i) {
             const rr::Robot& r = world().robots()[i];
-            if (r.dead || r.player == 0) continue;
+            if (r.dead || r.player == world().human()) continue;
             const float d = (r.x - x) * (r.x - x) + (r.y - y) * (r.y - y);
             if (best < 0 || d < nearest) best = static_cast<int>(i), nearest = d;
         }

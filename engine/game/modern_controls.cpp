@@ -8,7 +8,6 @@
 namespace rr {
 namespace {
 
-constexpr int kHuman = 0;
 constexpr float kTurnPerPixel = 0.25f;   // of the middle button, in 256ths of a turn
 constexpr float kTiltPerPixel = 0.125f;  // the pitch has only 25 steps
 constexpr int kTipOfMap = 604;           // of lang.ini, gone with the next button
@@ -28,7 +27,7 @@ bool Mission::modern_input(World& world, const Event& event, const std::set<int>
     };
     const auto enemy_at = [&]() -> std::optional<size_t> {
         const std::optional<size_t> hit = robot_at(world, event.x, event.y);
-        return hit && world.robots()[*hit].player != kHuman ? hit : std::nullopt;
+        return hit && world.robots()[*hit].player != world.human() ? hit : std::nullopt;
     };
     const auto jump = [&](const std::array<float, 2>& to) {
         camera_.x = to[0], camera_.y = to[1];
@@ -107,7 +106,7 @@ void Mission::attack_move(World& world, Tile cell) {
     mark_red_ = true;
     sound("set-enmy");
     for (const size_t i : selected_)
-        if (world.robots()[i].player == kHuman && !world.robots()[i].dead) marches_[i] = {cell};
+        if (world.robots()[i].player == world.human() && !world.robots()[i].dead) marches_[i] = {cell};
 }
 
 // With the orders a player has, too: an attack on what the head aims at, and once that is over the move again.

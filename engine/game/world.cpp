@@ -23,7 +23,6 @@ constexpr float kClimb = 5;      // of a jet pack in a tick, and how close to it
 constexpr Tile kSides[4] = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}};
 // The teleporter (rr_soft.exe 0x44df00): it is gone for 90 ticks, stands on the new cell for 90 more.
 constexpr int kTeleportJump = 90, kTeleportEnd = 180;
-constexpr int kHuman = 0;
 
 // The bonuses of Red Star 3, set by its code (0x4f76d0).
 struct Lying {
@@ -187,7 +186,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     for (int i = 0; i < kPlayers && i < static_cast<int>(bases.size()); ++i) {
         // ponytail: no code of rr_soft.exe reads the base energy upgrade, the professor sells nothing with it. It does
         // here what he says.
-        const int full = i == kHuman && owns(kBaseEnergy) ? full_energy_ * 11 / 10 : full_energy_;
+        const int full = i == human_ && owns(kBaseEnergy) ? full_energy_ * 11 / 10 : full_energy_;
         bases_[i] = {
             {static_cast<int>(bases[i].x / kCell), static_cast<int>(bases[i].y / kCell)}, bases[i].state != 0, 3, full};
         bases_[i].full = full;
@@ -228,7 +227,7 @@ bool World::offers_legs(int legs) const {
 bool World::order(int player, int weapon, int legs, int booster) {
     if (!offers_weapon(weapon) || !offers_legs(legs)) return false;
     // Mission 3 allows one kind of robot: the first order fixes it, paid or not.
-    if (player == kHuman && level_ == 3) {
+    if (player == human_ && level_ == 3) {
         const std::pair<int, int> kind{weapon, legs};
         if (choice_.first >= 0 && choice_ != kind) return false;
         choice_ = kind;
@@ -247,7 +246,7 @@ int World::cost(int weapon, int legs, int booster) const {
 // rr_soft.exe 0x4b1d5c. It compares its mission variable (0xbccc24) with 9, 13 and 14, but that one counts from 0.
 int World::build_time(int player, int price) const {
     const int ticks = rules_.ticks(price);
-    if (player == kHuman) return owns(kFasterProduction) ? ticks * 9 / 10 : ticks;
+    if (player == human_) return owns(kFasterProduction) ? ticks * 9 / 10 : ticks;
     if (level_ == 10) return ticks / 3;
     return level_ == 14 || level_ == 15 ? ticks * 6 / 10 : ticks;
 }
@@ -317,7 +316,7 @@ void World::update(int robot) {
     Robot& self = robots_[robot];
     if (self.shield > 0) --self.shield;
     // 0x439f80: the self repair of the player's robots, 1800 ticks after the last hit.
-    if (self.player == kHuman && invented(kSelfRepair) && ticks_ > self.hurt_at + 1800)
+    if (self.player == human_ && invented(kSelfRepair) && ticks_ > self.hurt_at + 1800)
         self.hp = std::min(self.hp + 20, self.max_hp);
     pick_up(robot);
     // A kangaroo in the air is over the water and acid it jumps across.
@@ -409,7 +408,7 @@ void World::add(const Robot& robot) {
     robots_.back().born = ticks_;
     robots_.back().hover = 10 - depth(robot.x, robot.y);
     // 0x439b6a: what the player gets built is invulnerable at first.
-    if (robot.player == kHuman && invented(kShieldedStart)) robots_.back().shield = 300;
+    if (robot.player == human_ && invented(kShieldedStart)) robots_.back().shield = 300;
     mark(static_cast<int>(robots_.size()) - 1);
 }
 
