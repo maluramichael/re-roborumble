@@ -7,9 +7,68 @@
 
 #include "re/file.h"
 #include "re/key_names.h"
+#include "re/settings_keys.h"
 #include "re/user_dir.h"
 
 namespace rr {
+
+namespace settings = re::settings;
+
+namespace {
+
+constexpr const char* kSfxKey = settings::kVolumeKeys[static_cast<int>(settings::Volume::Sfx)];
+constexpr const char* kMusicKey = settings::kVolumeKeys[static_cast<int>(settings::Volume::Music)];
+
+// The older names are read while today's line is missing: window_mode, resolution, sound_volume.
+std::optional<std::string> window_of(const re::IniFile& ini) {
+    const auto now = ini.get("", settings::kWindowKey);
+    return now ? now : ini.get("", "window_mode");
+}
+
+std::optional<std::string> sfx_of(const re::IniFile& ini) {
+    const auto now = ini.get("", kSfxKey);
+    return now ? now : ini.get("", "sound_volume");
+}
+
+// Nothing: the file says neither 1 nor 0 in any of their words.
+std::optional<bool> switch_of(const re::IniFile& ini, const char* key) {
+    return settings::parse_switch(ini.get("", key).value_or(""));
+}
+
+// Today's line, and the one of the older name goes.
+void write_setting(re::IniFile& ini, const std::string& key, const std::string& value) {
+    if (key == kSizeRow) {
+        const std::array<int, 2> size = size_named(value).value_or(std::array<int, 2>{});
+        ini.set("", settings::kWidthKey, std::to_string(size[0]));
+        ini.set("", settings::kHeightKey, std::to_string(size[1]));
+        ini.remove("", "resolution");
+        return;
+    }
+    ini.set("", key, value);
+    if (key == settings::kWindowKey) ini.remove("", "window_mode");
+    if (key == kSfxKey) ini.remove("", "sound_volume");
+}
+
+// What the row of the menu behind F10 shows, nothing: its default.
+std::optional<std::string> row_of(const re::IniFile& ini, const std::string& key) {
+    if (key == kSizeRow) {
+        const std::array<int, 2> size = size_setting(ini);
+        return size[0] ? std::to_string(size[0]) + "x" + std::to_string(size[1]) : "auto";
+    }
+    if (key == settings::kWindowKey) return window_of(ini);
+    if (key == kSfxKey) return sfx_of(ini);
+    if (key == settings::kMenuKeyKey) {
+        const int vk = menu_key_of(ini.get("", key).value_or(""));
+        return vk ? std::optional<std::string>(re::key_name(vk)) : std::nullopt;
+    }
+    if (key == settings::kSkipIntroKey) {
+        const std::optional<bool> on = switch_of(ini, settings::kSkipIntroKey);
+        return on ? std::optional<std::string>(*on ? "1" : "0") : std::nullopt;
+    }
+    return ini.get("", key);
+}
+
+}  // namespace
 
 std::string parse_options(const std::vector<std::string>& args, Options& out) {
     for (size_t i = 0; i < args.size(); ++i) {
@@ -37,7 +96,8 @@ std::string parse_options(const std::vector<std::string>& args, Options& out) {
         } else if (name == "-ini") {
             out.ini = value;
         } else if (name == "-mode") {
-            if (value != "window" && value != "borderless") return "-mode is window or borderless";
+            if (value != "windowed" && value != "window" && value != "borderless")
+                return "-mode is windowed or borderless";
             out.borderless = value == "borderless";
         } else if (name == "-borders") {
             if (value != "blur" && value != "black") return "-borders is blur or black";
@@ -101,34 +161,66 @@ re::IniFile load_ini(const std::string& path) {
     return ini;
 }
 
+std::array<int, 2> size_setting(const re::IniFile& ini) {
+    const auto width = ini.get("", settings::kWidthKey), height = ini.get("", settings::kHeightKey);
+    // An older version wrote one line, resolution = auto|WxH.
+    const std::string size = width && height ? *width + "x" + *height : ini.get("", "resolution").value_or("");
+    return size_named(size).value_or(std::array<int, 2>{});
+}
+
+int menu_key_of(const std::string& value) {
+    char* end = nullptr;
+    const long number = std::strtol(value.c_str(), &end, 10);
+    const bool numbered = !value.empty() && *end == '\0';
+    const int vk = numbered ? (number >= 1 && number <= 12 ? re::kVkF1 - 1 + static_cast<int>(number) : 0)
+                            : re::key_from_name(value);
+    return vk >= re::kVkF1 && vk <= re::kVkF12 ? vk : 0;
+}
+
+std::optional<std::string> menu_setting(const std::string& path, const std::string& key) {
+    return row_of(load_ini(path), key);
+}
+
+void save_setting(const std::string& path, const std::string& key, const std::string& value) {
+    re::IniFile ini = load_ini(path);
+    write_setting(ini, key, value);
+    ini.save(re::native_path(path));
+}
+
 Display display_setting(const std::string& path) {
     const re::IniFile ini = load_ini(path);
     Display out;
-    out.borderless = ini.get("", "window_mode") == "borderless";
-    out.size = size_named(ini.get("", "resolution").value_or("")).value_or(out.size);
+    out.borderless = window_of(ini) == "borderless";
+    out.size = size_setting(ini);
     out.wide = ini.get_int("", "wide_view", out.wide) != 0;
-    out.blur = ini.get("", "borders") != "black";
+    out.blur = ini.get("", settings::kBordersKey) != "black";
     return out;
 }
 
 Backend renderer_setting(const std::string& path) {
-    return backend_named(load_ini(path).get("", "renderer").value_or("")).value_or(Backend::kAuto);
+    return backend_named(load_ini(path).get("", settings::kRendererKey).value_or("")).value_or(Backend::kAuto);
 }
 
 bool skip_intro_setting(const std::string& path) {
     re::IniFile ini = load_ini(path);
-    if (ini.get("", "skip_intro")) return ini.get_int("", "skip_intro", 1) != 0;
-    ini.set_int("", "skip_intro", 1);
+    if (ini.get("", settings::kSkipIntroKey))
+        return switch_of(ini, settings::kSkipIntroKey).value_or(settings::kSkipIntroDefault);
+    ini.set_int("", settings::kSkipIntroKey, settings::kSkipIntroDefault);
     ini.save(re::native_path(path));
-    return true;
+    return settings::kSkipIntroDefault;
+}
+
+bool cheats_setting(const std::string& path) {
+    return switch_of(load_ini(path), settings::kCheatsKey).value_or(settings::kCheatsDefault);
 }
 
 namespace {
 
 SoundSettings sound_of(const re::IniFile& ini) {
     SoundSettings out;
-    out.music = std::clamp(ini.get_int("", "music_volume", out.music), 0, 100);
-    out.effects = std::clamp(ini.get_int("", "sound_volume", out.effects), 0, 100);
+    out.music = std::clamp(ini.get_int("", kMusicKey, out.music), 0, 100);
+    // Today's line, if it says no number, leaves the older one to count, as the launcher reads it.
+    out.effects = std::clamp(ini.get_int("", kSfxKey, ini.get_int("", "sound_volume", out.effects)), 0, 100);
     out.reverse_stereo = ini.get_int("", "reverse_stereo", 0) != 0;
     return out;
 }
@@ -177,8 +269,8 @@ OptionValues option_values(const std::string& path, OptionValues values) {
 
 void set_option_values(const std::string& path, const OptionValues& values) {
     const std::pair<const char*, int> lines[] = {
-        {"music_volume", values.sound.music},
-        {"sound_volume", values.sound.effects},
+        {kMusicKey, values.sound.music},
+        {kSfxKey, values.sound.effects},
         {"reverse_stereo", values.sound.reverse_stereo},
         {"scroll_speed", values.camera.scroll},
         {"rotate_speed", values.camera.rotate},
@@ -192,8 +284,8 @@ void set_option_values(const std::string& path, const OptionValues& values) {
     bool changed = false;
     for (const auto& [key, value] : lines) {
         const std::string text = std::to_string(value);
-        if (ini.get("", key) == text) continue;
-        ini.set("", key, text);
+        if (row_of(ini, key) == text) continue;
+        write_setting(ini, key, text);
         changed = true;
     }
     if (changed) ini.save(re::native_path(path));

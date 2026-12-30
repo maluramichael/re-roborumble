@@ -9,6 +9,7 @@
 #include "gfx/renderer.h"
 #include "re/key_names.h"
 #include "re/perf.h"
+#include "re/settings_keys.h"
 #include "re/vk.h"
 
 namespace rr {
@@ -17,7 +18,10 @@ namespace {
 using re::menu::Entry;
 using re::menu::Kind;
 using re::menu::Nav;
+namespace settings = re::settings;
 
+constexpr const char* kSfxKey = settings::kVolumeKeys[static_cast<int>(settings::Volume::Sfx)];
+constexpr const char* kMusicKey = settings::kVolumeKeys[static_cast<int>(settings::Volume::Music)];
 constexpr int kMissions = 16;
 constexpr re::menu::Style kStyle{{0, 0, 640, 480}, 460, 24, 14, 0};
 constexpr int kBaseline = 17;  // below the top of a line, for the font of the talks
@@ -25,9 +29,7 @@ constexpr uint32_t kPanel = 0xFF101820, kBorder = 0xFF8C8C8C;
 
 constexpr const char* kSides[] = {"0", "1", "2"};  // last_side of roborumble.ini
 constexpr const char* kRenderers[] = {"auto", kCardName, "gdi"};
-constexpr int kLastMode = static_cast<int>(std::size(kWindowModes)) - 1;
 constexpr int kLastSize = static_cast<int>(std::size(kWindowSizes)) - 1;
-constexpr int kLastBorder = static_cast<int>(std::size(kBorders)) - 1;
 constexpr const char* kKits[] = {"as carried", "as in a new game", "everything"};
 
 constexpr SoundSettings kSound;
@@ -44,17 +46,17 @@ std::string label_of(std::string_view id) {
         {"last_side", "Side at the start"},
         {"skip_intro", "Skip logos and intro"},
         {"renderer", "Renderer"},
-        {"window", "window"},
+        {"windowed", "window"},
         {"borderless", "full screen"},
-        {"window_mode", "Show as"},
-        {"resolution", "Window size"},
+        {"window", "Show as"},
+        {"size", "Window size"},
         {"wide_view", "Fill the screen in missions"},
         {"blur", "blurred picture"},
         {"black", "black"},
         {"borders", "Borders of the menus"},
-        {"menu_key", "Key of this menu, F"},
+        {"menu_key", "Key of this menu"},
         {"music_volume", "Music volume"},
-        {"sound_volume", "Sound volume"},
+        {"sfx_volume", "Sound volume"},
         {"reverse_stereo", "Swap left and right"},
         {"texture_filter", "Smooth textures"},
         {"mipmaps", "Mip-maps"},
@@ -141,7 +143,7 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
     };
     hooks.hint = [](std::string_view id) -> std::string {
         if (id == "last_side" || id == "skip_intro" || id == "renderer") return "Counts from the next start.";
-        if (id == "window_mode") return "Alt+Enter switches too.";
+        if (id == settings::kWindowKey) return "Alt+Enter switches too.";
         if (id == "wide_view") return "Off: the 4:3 picture of the original.";
         if (id == "borders") return "What stands beside menus, talks, films and the build screen.";
         if (id == "texture_filter") return "F in a mission. The 3D version of the original had it on.";
@@ -152,6 +154,7 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
         if (id == "reverse_stereo") return "The original has left and right swapped.";
         if (id == "modern_controls") return "Right button orders, wheel zooms, middle button turns.";
         if (id.rfind("key_", 0) == 0) return "Enter or a click, then the new key: A to Z, 0 to 9, F1 to F12.";
+        if (id == settings::kMenuKeyKey) return "Enter or a click, then F1 to F12.";
         return {};
     };
     menu_ = re::menu::Menu(entries(), std::move(hooks));
@@ -162,24 +165,26 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
 std::vector<Entry> InternalMenu::entries() const {
     std::vector<Entry> out = {
         {"last_side", "Game", Kind::Choice, "", "last_side", 0, 0, 2, 1, kSides},
-        {"skip_intro", "Game", Kind::Toggle, "", "skip_intro", 1},
-        {"renderer", "Game", Kind::Choice, "", "renderer", 0, 0, 2, 1, kRenderers},
-        {"menu_key", "Game", Kind::Number, "", "menu_key", 10, 1, 12, 1},
-        {"music_volume", "Game", Kind::Number, "", "music_volume", kSound.music, 0, 100, 5},
-        {"sound_volume", "Game", Kind::Number, "", "sound_volume", kSound.effects, 0, 100, 5},
+        {settings::kSkipIntroKey, "Game", Kind::Toggle, "", settings::kSkipIntroKey, settings::kSkipIntroDefault},
+        {settings::kRendererKey, "Game", Kind::Choice, "", settings::kRendererKey, 0, 0, 2, 1, kRenderers},
+        {settings::kMenuKeyKey, "Game", Kind::Key, "", settings::kMenuKeyKey, settings::kMenuKeyDefaultCode},
+        {kMusicKey, "Game", Kind::Number, "", kMusicKey, kSound.music, 0, 100, 5},
+        {kSfxKey, "Game", Kind::Number, "", kSfxKey, kSound.effects, 0, 100, 5},
         {"reverse_stereo", "Game", Kind::Toggle, "", "reverse_stereo", kSound.reverse_stereo},
         {"scroll_speed", "Game", Kind::Number, "", "scroll_speed", kCamera.scroll, 0, 100, 5},
         {"rotate_speed", "Game", Kind::Number, "", "rotate_speed", kCamera.rotate, 0, 100, 5},
         {"zoom_speed", "Game", Kind::Number, "", "zoom_speed", kCamera.zoom, 0, 100, 5},
-        {"window_mode", "Game", Kind::Choice, "", "window_mode", 0, 0, kLastMode, 1, kWindowModes},
-        {"resolution", "Game", Kind::Choice, "", "resolution", 0, 0, kLastSize, 1, kWindowSizes},
+        // No exclusive full screen: the first two of the shared words.
+        {settings::kWindowKey, "Game", Kind::Choice, "", settings::kWindowKey, 0, 0, 1, 1, settings::kWindowValues},
+        {kSizeRow, "Game", Kind::Choice, "", kSizeRow, 0, 0, kLastSize, 1, kWindowSizes},
         {"wide_view", "Game", Kind::Toggle, "", "wide_view", 1},
     };
     const PictureOptions picture;
     out.push_back({"texture_filter", "Picture", Kind::Toggle, "", "texture_filter", picture.filter});
     out.push_back({"mipmaps", "Picture", Kind::Toggle, "", "mipmaps", picture.mipmaps});
     out.push_back({"robot_shadows", "Picture", Kind::Toggle, "", "robot_shadows", picture.shadows});
-    out.push_back({"borders", "Picture", Kind::Choice, "", "borders", 0, 0, kLastBorder, 1, kBorders});
+    out.push_back({settings::kBordersKey, "Picture", Kind::Choice, "", settings::kBordersKey, 0, 0, 1, 1,
+                   settings::kBordersValues});
     out.push_back({"gamma", "Picture", Kind::Number, "", "gamma", picture.gamma, 0, 100, 5});
     const std::vector<Entry> performance = re::perf::menu_entries("Picture", "");
     out.insert(out.end(), performance.begin(), performance.end());
@@ -214,6 +219,12 @@ void InternalMenu::reload() {
     dirty_ = true;
 }
 
+bool InternalMenu::binds_here(int key) const {
+    const Entry& row = *menu_.rows()[static_cast<size_t>(menu_.row())];
+    if (std::string_view(row.id) == settings::kMenuKeyKey) return key >= re::kVkF1 && key <= re::kVkF12;
+    return bindable(key);
+}
+
 bool InternalMenu::input(const Event& event) {
     using Type = Event::Type;
     switch (event.type) {
@@ -241,12 +252,12 @@ bool InternalMenu::input(const Event& event) {
             return is_open();
         case Type::kKey: {
             if (held_ && event.key == held_) return true;
-            const bool toggles = event.key == re::kVkF1 - 1 + menu_.value("menu_key");
+            const bool toggles = event.key == menu_.value(settings::kMenuKeyKey);
             // A row that waits for its new key takes the next one that can be bound; Esc gives up.
             if (is_open() && menu_.capturing()) {
                 if (event.key == re::kVkEscape || toggles)
                     menu_.nav(Nav::Back);
-                else if (bindable(event.key))
+                else if (binds_here(event.key))
                     menu_.capture(event.key);
                 held_ = event.key;
                 dirty_ = true;

@@ -36,7 +36,8 @@ protected:
 private:
     const std::string& files() const;  // settings, saves and log
     mutable std::string files_;
-    void restyle();  // the colour and the line on the piece follow the settings
+    bool numbered_menu_key_ = false;  // menu_key of roborumble.ini is still a number, as older versions wrote it
+    void restyle();                   // the colour and the line on the piece follow the settings
     re::launcher::ui::BoxView& box_;
 };
 

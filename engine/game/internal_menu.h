@@ -54,6 +54,8 @@ public:
 
 private:
     void open();
+    // Whether the row that waits for its new key takes this one: the key of the menu is an F key.
+    bool binds_here(int key) const;
     re::menu::Canvas canvas(Image* out) const;
     std::vector<re::menu::Entry> entries() const;
 

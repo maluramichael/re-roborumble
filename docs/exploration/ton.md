@@ -35,7 +35,7 @@ Die Titel sind Spuren der CD, das Original spielt sie über MCI (`0x4e8488`). `0
 
 `0x51b3b0` (Nummer, Lautstärke, Panorama, Schleife). Lautstärken sind Hundertstel Dezibel, wie DirectSound sie nimmt. Dazu kommen `sound_fx_volume` (-100) und der Regler der Effekte. Klingt derselbe noch, beginnt er von vorn. So klingen Menü, Bauschirm, Befehle, Meldungen und Wetter. Leiser sind `teksty` am Fortschritt des Baus (`scanner_volume`, -500) und der Regen (`rain_volume`, -300).
 
-Der Regler (`SoundFXVolume`, Vorgabe 95, `0x51d6d0`) nimmt 2^((1300 - 13 · Wert) / 100) weg, der Exponent ganzzahlig: 95 kostet 0,01 dB, 30 kostet 5,12 dB, 0 kostet 81,92 dB. In der Engine `sound_volume` in `roborumble.ini`.
+Der Regler (`SoundFXVolume`, Vorgabe 95, `0x51d6d0`) nimmt 2^((1300 - 13 · Wert) / 100) weg, der Exponent ganzzahlig: 95 kostet 0,01 dB, 30 kostet 5,12 dB, 0 kostet 81,92 dB. In der Engine `sfx_volume` in `roborumble.ini`.
 
 ### Klänge mit Ort
 

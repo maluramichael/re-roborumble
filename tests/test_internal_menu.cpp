@@ -143,8 +143,10 @@ RE_TEST_DATA(internal_menu_teleports) {
     check(ini["skip_intro"] == "0", "skip_intro is off");
     // The key of the menu can be another one.
     player.press(re::kVkDown, 2);
-    player.press(re::kVkLeft);
-    check(ini["menu_key"] == "9", "F9 from now on");
+    player.press(re::kVkReturn);
+    player.press('W');  // no F key: the row keeps waiting
+    player.press(re::kVkF9);
+    check(ini["menu_key"] == "F9", "F9 from now on: " + ini["menu_key"]);
     // The volumes and the sides.
     player.press(re::kVkDown);
     player.is("Game music_volume 30");
@@ -153,8 +155,8 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkLeft);
     player.press(re::kVkDown);
     player.press(re::kVkRight);
-    check(ini["music_volume"] == "35" && ini["sound_volume"] == "90" && ini["reverse_stereo"] == "1",
-          "music " + ini["music_volume"] + ", sounds " + ini["sound_volume"] + ", swapped " + ini["reverse_stereo"]);
+    check(ini["music_volume"] == "35" && ini["sfx_volume"] == "90" && ini["reverse_stereo"] == "1",
+          "music " + ini["music_volume"] + ", sounds " + ini["sfx_volume"] + ", swapped " + ini["reverse_stereo"]);
     rr::write_png(shots + "/settings.png", picture(game, *renderer));
     player.press(re::kVkF10);
     check(game.internal_menu()->is_open(), "F10 does nothing any more");
@@ -169,7 +171,7 @@ RE_TEST_DATA(internal_menu_teleports) {
 RE_TEST_DATA(internal_menu_hides_the_teleporter_without_cheats) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    std::map<std::string, std::string> ini = {{"menu_key", "5"}};
+    std::map<std::string, std::string> ini = {{"menu_key", "F5"}};
     rr::Game game(paks, *renderer, {}, {}, 1);
     game.add_internal_menu(store_in(ini), false);
     Player player{game};

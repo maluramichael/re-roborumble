@@ -18,10 +18,10 @@ Settings, saved games, screenshots and `roborumble.log` lie beside the program. 
 
 | Page | Settings |
 |---|---|
-| Game | skip logos and intro, side, cheats (the teleporter), scroll, turning and zoom speed, open the log, open the saved games |
-| Picture | renderer, window or full screen, window size, fill the screen in missions, borders, smooth textures, mip-maps, shadows of robots, gamma, performance display and its corner |
-| Sound | music volume, sound volume, swap left and right |
-| Controls | key of the settings menu, modern controls and their six keys |
+| Game | skip the intro, side, cheats (the teleporter), close the launcher when the game starts, scroll, turning and zoom speed, open the log, open the saved games |
+| Picture | renderer, window mode, window size, fill the screen in missions, borders, smooth textures, mip-maps, shadows of robots, gamma, performance display and its corner |
+| Sound | music, effects, swap left and right |
+| Controls | menu key, modern controls and their six keys |
 
 Switches that count for one start only (screenshot then quit, quit after frames, record the campaign as a video, another settings file) have no control: see [command line](#command-line), or hand one through the launcher with `-set`, for example `re-roborumble-launcher -set -quit=60`.
 
@@ -45,12 +45,14 @@ The original draws 640x480. The menus, talks, films and the build screen keep th
 
 | `roborumble.ini` | |
 |---|---|
-| `window_mode` | `window` (default) or `borderless`, the full screen |
-| `resolution` | size of the window, `auto` (default) or width x height, for example `1600x900`; the full screen takes that of the screen |
+| `window` | `windowed` (default) or `borderless`, the full screen |
+| `width`, `height` | size of the window, `0` and `0` (default) for automatic, for example `1600` and `900`; the full screen takes that of the screen |
 | `wide_view` | `1` (default) or `0`: a mission keeps the 4:3 picture of the original, with black around it |
 | `borders` | what stands beside the menus, talks, films and the build screen: `blur` (default), the picture itself blurred, or `black` |
 
-All four are in the launcher and behind `F10` too, where they count at once. In full screen the pointer stays on that screen while a mission is played, so its edges scroll on a desk with two screens.
+A file written by an older version (`window_mode`, `resolution`, `sound_volume`, the menu key as a number) still counts, and the launcher and the menu write today's names when they save.
+
+All five are in the launcher and behind `F10` too (width and height as one row), where they count at once. In full screen the pointer stays on that screen while a mission is played, so its edges scroll on a desk with two screens.
 
 The original came as a software version and as one for 3D cards. The game looks like the software version; what the other one added can be switched on, on the page Display of the options, with a key in a mission, behind `F10`, in the launcher or here:
 
@@ -113,7 +115,7 @@ A key is `A` to `Z`, `0` to `9` or `F1` to `F12`; anything else counts as the de
 
 ## Settings menu and teleporter
 
-`F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`). Side, films and renderer count from the next start, the window and the volumes at once.
+`F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`, `F10` by default). Side, films and renderer count from the next start, the window and the volumes at once.
 
 ### Performance display
 
@@ -131,7 +133,7 @@ The music is that of the CD, as Ogg Vorbis files: `MUSIC/Track02.ogg` to `Track0
 | `roborumble.ini` | |
 |---|---|
 | `music_volume` | 0 to 100, 30 as in the original |
-| `sound_volume` | 0 to 100, 95 as in the original |
+| `sfx_volume` | 0 to 100, 95 as in the original |
 | `reverse_stereo` | `1`: what lies on the right of the picture is heard on the right. The original has the sides swapped, and so has `0` |
 
 All three are in the launcher and behind `F10` too. The original has no recorded voices, its characters talk in text only.
@@ -156,8 +158,8 @@ A victory brings the report of your advisor, pays the bonuses into your account 
 | `-shot <file.png>` | write one frame to a PNG and quit, window hidden |
 | `-quit <frames>` | quit after that many frames, window hidden |
 | `-background` | window off screen, no dialogs; films run as in the original, every start is a first one and `roborumble.ini` is not read |
-| `-mode window\|borderless` | instead of `window_mode` of `roborumble.ini` |
-| `-res <width>x<height>\|auto` | instead of `resolution` of `roborumble.ini` |
+| `-mode windowed\|borderless` | instead of `window` of `roborumble.ini` |
+| `-res <width>x<height>\|auto` | instead of `width` and `height` of `roborumble.ini` |
 | `-borders blur\|black` | instead of `borders` of `roborumble.ini` |
 | `-ini <file>` | read and write the settings in this file, in the background too |
 | `-skipintro` | no logos and intro films |

@@ -25,7 +25,7 @@ struct Options {
     bool background = false;
     bool skip_intro = false;                 // -skipintro
     std::string ini;                         // -ini: the settings file, read and written even in the background
-    std::optional<bool> borderless;          // -mode window|borderless; without it the ini file decides
+    std::optional<bool> borderless;          // -mode windowed|borderless; without it the ini file decides
     std::optional<bool> blur;                // -borders blur|black
     std::optional<std::array<int, 2>> size;  // -res WxH or auto (0, 0)
     std::string record;     // -showcase-record: play the campaign by itself into this video (showcase.h) and quit
@@ -55,12 +55,21 @@ std::optional<std::array<int, 2>> size_named(const std::string& name);
 
 // How the game is shown.
 struct Display {
-    bool borderless = false;    // window_mode = window|borderless
-    std::array<int, 2> size{};  // resolution = auto|WxH of the window, (0, 0) auto
+    bool borderless = false;    // window = windowed|borderless
+    std::array<int, 2> size{};  // width and height of the window, (0, 0) automatic
     bool wide = true;           // wide_view = 0|1: a mission fills the window instead of 4:3
     bool blur = true;           // borders = blur|black: beside menus, talks, films and the build screen
 };
 Display display_setting(const std::string& path);
+// width and height of `ini`, (0, 0) automatic.
+std::array<int, 2> size_setting(const re::IniFile& ini);
+// F1 to F12 as their code; a number from 1 to 12, as older versions wrote it, is that F key. 0 for anything else.
+int menu_key_of(const std::string& value);
+
+// The row `key` of the menu behind F10 as the file at path says it, in today's spelling; nothing: the default.
+std::optional<std::string> menu_setting(const std::string& path, const std::string& key);
+// Writes such a row, or window after Alt+Enter; the line of an older name goes.
+void save_setting(const std::string& path, const std::string& key, const std::string& value);
 
 // How the engine reads roborumble.ini. It has no sections (every key is in section ""), the first line of a key counts,
 // keys have their case and quotes belong to the value. The launcher reads and writes the file the same way.
@@ -70,9 +79,11 @@ re::IniFile load_ini(const std::string& path);
 
 // renderer = auto|d3d9|opengl|gdi in the ini file at path, auto if it says nothing else.
 Backend renderer_setting(const std::string& path);
-// skip_intro = 0|1 in the ini file at path, 1 if it says nothing; then that default is written into it.
+// skip_intro in the ini file at path, on if it says nothing; then that default is written into it.
 bool skip_intro_setting(const std::string& path);
-// music_volume and sound_volume from 0 to 100, reverse_stereo = 0|1.
+// cheats in the ini file at path, off if it says nothing.
+bool cheats_setting(const std::string& path);
+// music_volume and sfx_volume from 0 to 100, reverse_stereo = 0|1.
 SoundSettings sound_setting(const std::string& path);
 // modern_controls = 0|1 and the keys of that set, key_up = W and so on; a key the file names wrongly stays the default.
 ModernControls modern_setting(const std::string& path);

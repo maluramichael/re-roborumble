@@ -5,6 +5,7 @@
 #endif
 
 #include <algorithm>
+#include <cctype>
 #include <tuple>
 #include "assets/pak.h"
 #include "game_folder.h"
@@ -14,6 +15,7 @@
 #include "re/key_names.h"
 #include "re/launcher/performance.h"
 #include "re/launcher/standard.h"
+#include "re/settings_keys.h"
 
 extern const unsigned char roborumble_title[], roborumble_lettering[], roborumble_icon[], roborumble_spine[];
 extern const unsigned int roborumble_title_size, roborumble_lettering_size, roborumble_icon_size, roborumble_spine_size;
@@ -22,6 +24,7 @@ namespace rr::launcher {
 
 using namespace re::launcher;
 namespace ui = re::launcher::ui;
+namespace settings = re::settings;
 
 namespace {
 
@@ -37,34 +40,46 @@ bool has_save(const std::string& folder) {
     return false;
 }
 
-// The value of that key as the engine takes it, so that the window shows what the game does. Nothing: the engine takes
-// its default.
-std::optional<std::string> as_the_engine_reads(const IniFile& ini, const std::string& key) {
+// The value of that line as the engine takes it, so that the window shows what the game does. id: the control, key:
+// the line, which has another name than the control if an older version wrote it. Nothing: the engine takes its
+// default.
+std::optional<std::string> as_the_engine_reads(const IniFile& ini, const std::string& id, const std::string& key) {
     const std::string value = ini.get("", key).value_or("");
     // A key the engine does not know stays its default.
-    if (key.rfind("key_", 0) == 0) {
+    if (id.rfind("key_", 0) == 0) {
         const int code = re::key_from_name(value);
         return bindable(code) ? std::optional<std::string>(re::key_name(code)) : std::nullopt;
     }
-    if (key == "window_mode") return value == "borderless" ? value : "window";
-    if (key == "resolution") return size_named(value) ? value : "auto";
-    if (key == "borders") return value == "black" ? value : "blur";
-    if (key == re::perf::kLevelKey) return re::perf::kLevelNames[static_cast<int>(re::perf::level_from(value))];
-    if (key == re::perf::kCornerKey) return re::perf::kCornerNames[static_cast<int>(re::perf::corner_from(value))];
-    if (key == "renderer") return backend_named(value) ? value : "auto";
+    if (id == settings::kMenuKeyKey) {
+        const int code = menu_key_of(value);
+        return code ? std::optional<std::string>(re::key_name(code)) : std::nullopt;
+    }
+    // Anything but borderless is a window, in the word of the version that wrote the line.
+    if (id == settings::kWindowKey) return value == "borderless" ? value : key == id ? "windowed" : "window";
+    if (id == kWindowSizeId) {
+        // One line of an older version, or width and height, which count as soon as both are there.
+        if (key != settings::kWidthKey && key != settings::kHeightKey) return size_named(value) ? value : "auto";
+        if (!ini.get("", settings::kWidthKey) || !ini.get("", settings::kHeightKey)) return std::nullopt;
+        return std::to_string(size_setting(ini)[key == settings::kWidthKey ? 0 : 1]);
+    }
+    if (id == settings::kBordersKey) return value == "black" ? value : "blur";
+    if (id == re::perf::kLevelKey) return re::perf::kLevelNames[static_cast<int>(re::perf::level_from(value))];
+    if (id == re::perf::kCornerKey) return re::perf::kCornerNames[static_cast<int>(re::perf::corner_from(value))];
+    if (id == settings::kRendererKey) return backend_named(value) ? value : "auto";
+    if (id == settings::kSkipIntroKey || id == settings::kCheatsKey) {
+        const std::optional<bool> on = settings::parse_switch(value);
+        return on ? std::optional<std::string>(*on ? "1" : "0") : std::nullopt;
+    }
     const int number = ini.get_int("", key, 0);
     if (number != ini.get_int("", key, 1)) return std::nullopt;  // no number
-    if (key == "skip_intro") return number ? "1" : "0";
-    if (key == "last_side") return number == 1 || number == 2 ? std::to_string(number) : "0";
-    if (key == "cheats") return number ? "1" : "0";
-    if (key == "menu_key") return number >= 1 && number <= 12 ? std::to_string(number) : "10";
-    if (key == "music_volume" || key == "sound_volume" || key == "scroll_speed" || key == "rotate_speed" ||
-        key == "zoom_speed" || key == "gamma")
+    if (id == "last_side") return number == 1 || number == 2 ? std::to_string(number) : "0";
+    for (const settings::Volume channel : {settings::Volume::Music, settings::Volume::Sfx})
+        if (id == settings::kVolumeKeys[static_cast<int>(channel)]) return std::to_string(std::clamp(number, 0, 100));
+    if (id == "scroll_speed" || id == "rotate_speed" || id == "zoom_speed" || id == "gamma")
         return std::to_string(std::clamp(number, 0, 100));
-    if (key == "reverse_stereo") return number ? "1" : "0";
-    if (key == "wide_view") return number ? "1" : "0";
-    if (key == "modern_controls") return number ? "1" : "0";
-    if (key == "texture_filter" || key == "mipmaps" || key == "robot_shadows") return number ? "1" : "0";
+    if (id == "reverse_stereo" || id == "wide_view" || id == "modern_controls" || id == "texture_filter" ||
+        id == "mipmaps" || id == "robot_shadows")
+        return number ? "1" : "0";
     return std::to_string(number);
 }
 
@@ -103,10 +118,8 @@ void Launcher::declare() {
     model.add("", Kind::Path, "game_dir", "Game folder").stored("own", "launcher", "data").as_switch("-data");
 
     add_standard_page(model, "game");
-    model.add("game", Kind::Check, "skip_intro", "Skip logos and intro")
+    add_skip_intro(model, "game", "")
         .in_group("Game")
-        .with_default("1")
-        .stored("game", "", "skip_intro")
         .as_flag({"-skipintro"})
         .disabled_when([this](const re::launcher::Model& m) {
             return has_films(m.value("game_dir")) ? std::string() : tr("This copy has no films.");
@@ -117,11 +130,10 @@ void Launcher::declare() {
         .with_default("0")
         .with_help("Which campaign the game opens with. Only Red Star can be played so far.")
         .stored("game", "", "last_side");
-    model.add("game", Kind::Check, "cheats", "Cheats")
+    add_cheats(model, "game", "")
         .in_group("Game")
-        .with_help("In the game F10 then has a tab that takes you into every mission and map.")
-        .with_default("0")
-        .stored("game", "", "cheats");
+        .with_help("In the game F10 then has a tab that takes you into every mission and map.");
+    add_close_on_play(model, "own", "launcher").in_group("Game");
     const CameraSpeeds camera;
     for (const auto& [key, label, speed] :
          {std::tuple<const char*, const char*, int>{"scroll_speed", "Scroll speed", camera.scroll},
@@ -145,44 +157,26 @@ void Launcher::declare() {
         });
 
     add_standard_page(model, "picture");
-    model.add("picture", Kind::Choice, "renderer", "Renderer")
+    add_renderer(model, "game", "", {"auto", kCardName, "gdi"})
         .in_group("Picture")
-        .with_choices({{"auto", "Automatic"}, {kCardName, kCardLabel}, {"gdi", "Software"}})
-        .with_default("auto")
         .with_help("Automatic falls back to software.")
-        .stored("game", "", "renderer")
         .as_switch("-renderer")
         .arg.none = "auto";
-    model.add("picture", Kind::Choice, "window_mode", "Show as")
+    // The size and the mode pass no switch: the game reads both from roborumble.ini.
+    add_window_mode(model, "game", "", false, settings::kWindowValues[0])
         .in_group("Picture")
-        .with_choices({{"window", "Window"}, {"borderless", "Full screen"}})
-        .with_default("window")
-        .with_help("Full screen is a window without a frame at the size of the screen. Alt+Enter switches too.")
-        .stored("game", "", "window_mode")
-        .as_switch("-mode")
-        .arg.none = "window";
-    Control& size = model.add("picture", Kind::Choice, "resolution", "Window size")
-                        .in_group("Picture")
-                        .with_default("auto")
-                        .with_help("Automatic is the largest whole multiple of 640x480 that fits the desktop.")
-                        .stored("game", "", "resolution")
-                        .as_switch("-res");
-    size.arg.none = "auto";
-    for (const char* name : kWindowSizes)
-        size.choices.push_back({name, std::string(name) == "auto" ? "Automatic" : name});
+        .formerly("", "window_mode", {{"window", settings::kWindowValues[0]}});
+    Control& size = add_window_size(model, "game", "").in_group("Picture").formerly_joined("", "resolution");
+    size.with_help("Automatic is the largest whole multiple of 640x480 that fits the desktop.");
+    size.choices.clear();  // this game's sizes
+    for (const std::string name : kWindowSizes)
+        size.choices.push_back({name == "auto" ? "0x0" : name, name == "auto" ? "Automatic" : name});
     model.add("picture", Kind::Check, "wide_view", "Fill the screen in missions")
         .in_group("Picture")
         .with_default("1")
         .with_help("Shows more of the map. Off: the 4:3 picture of the original with black borders.")
         .stored("game", "", "wide_view");
-    model.add("picture", Kind::Choice, "borders", "Borders")
-        .in_group("Picture")
-        .with_choices({{"blur", "Blurred picture"}, {"black", "Black"}})
-        .with_default("blur")
-        .with_help("What stands beside the menus, talks, films and the build screen on a wide screen.")
-        .stored("game", "", "borders")
-        .as_switch("-borders")
-        .arg.none = "blur";
+    add_borders(model, "game", "").in_group("Picture").as_switch("-borders").arg.none = settings::kBordersDefault;
     const PictureOptions picture;
     for (const auto& [key, label, on, help] :
          {std::tuple<const char*, const char*, bool, const char*>{
@@ -208,17 +202,10 @@ void Launcher::declare() {
 
     add_standard_page(model, "sound");
     const SoundSettings sound;
-    model.add("sound", Kind::Slider, "music_volume", "Music volume")
+    add_volume(model, "game", "", settings::Volume::Music, sound.music)
         .in_group("Sound")
-        .with_range(0, 100, 5)
-        .with_default(std::to_string(sound.music))
-        .with_help("Needs MUSIC/Track02.ogg to Track09.ogg in the game folder, as GOG has them.")
-        .stored("game", "", "music_volume");
-    model.add("sound", Kind::Slider, "sound_volume", "Sound volume")
-        .in_group("Sound")
-        .with_range(0, 100, 5)
-        .with_default(std::to_string(sound.effects))
-        .stored("game", "", "sound_volume");
+        .with_help("Needs MUSIC/Track02.ogg to Track09.ogg in the game folder, as GOG has them.");
+    add_volume(model, "game", "", settings::Volume::Sfx, sound.effects).in_group("Sound").formerly("", "sound_volume");
     model.add("sound", Kind::Check, "reverse_stereo", "Swap left and right")
         .in_group("Sound")
         .with_default("0")
@@ -226,12 +213,8 @@ void Launcher::declare() {
         .stored("game", "", "reverse_stereo");
 
     add_standard_page(model, "controls");
-    Control& menu_key = model.add("controls", Kind::Choice, "menu_key", "Key of the settings menu")
-                            .in_group("Mouse and keys")
-                            .with_default("10")
-                            .with_help("Opens the settings while you play.")
-                            .stored("game", "", "menu_key");
-    for (int f = 1; f <= 12; ++f) menu_key.choices.push_back({std::to_string(f), "F" + std::to_string(f)});
+    Control& menu_key = add_menu_key(model, "game", "").in_group("Mouse and keys");
+    for (int code = re::kVkF1; code <= re::kVkF12; ++code) menu_key.key_names.push_back(re::key_name(code));
     model.add("controls", Kind::Check, "modern_controls", "Modern controls")
         .in_group("Mouse and keys")
         .with_default("0")
@@ -268,6 +251,8 @@ std::string Launcher::ini_path(const IniSpec& spec) const {
 
 void Launcher::loaded() {
     info.log_file = join_path(files(), "roborumble.log");  // for "The game ended right after the start"
+    // A menu key that is still a number is written as a name with the next save, like a renamed setting.
+    if (numbered_menu_key_) model.find(settings::kMenuKeyKey)->from_former = true;
     restyle();
 }
 
@@ -302,17 +287,20 @@ std::optional<std::string> Launcher::read_value(const Control& control, const In
     if (ref.ini != "game") return re::launcher::Launcher::read_value(control, ini, ref);
     IniFile engine(kIniRules);  // as the engine reads it, not as the launcher does
     engine.parse(ini.text());
-    if (!engine.get("", ref.key)) return std::nullopt;
-    return as_the_engine_reads(engine, ref.key);
+    const std::optional<std::string> line = engine.get("", ref.key);
+    if (control.id == settings::kMenuKeyKey)
+        numbered_menu_key_ = line && menu_key_of(*line) && std::isdigit(static_cast<unsigned char>(line->front()));
+    if (!line) return std::nullopt;
+    return as_the_engine_reads(engine, control.id, ref.key);
 }
 
 bool Launcher::write_value(const Control& control, IniFile& ini, const std::string& ini_id) {
     if (ini_id != "game") return re::launcher::Launcher::write_value(control, ini, ini_id);
     IniFile engine(kIniRules);
     engine.parse(ini.text());
-    engine.set("", control.ini[0].key, control.normalized());
+    const bool written = re::launcher::Launcher::write_value(control, engine, ini_id);  // width and height are two
     ini.parse(engine.text());
-    return true;
+    return written;
 }
 
 std::vector<std::string> Launcher::arguments() {

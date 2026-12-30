@@ -13,12 +13,14 @@
 #include "re/launcher/standard.h"
 #include "re/launcher/system.h"
 #include "re/perf.h"
+#include "re/settings_keys.h"
 #include "re/test.h"
 #include "roborumble_launcher.h"
 #include "support.h"
 
 using re::test::check;
 using namespace re::launcher;
+namespace settings = re::settings;
 namespace ui = re::launcher::ui;
 
 namespace {
@@ -70,19 +72,21 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
     // And what the menu behind F10 reads and writes.
     const std::set<std::string> of_menu = in_source("engine/game/internal_menu.cpp", "\"\", \"([a-z_]+)\"");
     keys.insert(of_menu.begin(), of_menu.end());
-    // app/performance.cpp reads two more under the names anvil gives them.
-    check(keys == std::set<std::string>{"borders",         "cheats",        "gamma",          "key_attack_move",
-                                        "key_down",        "key_left",      "key_right",      "key_screenshot",
-                                        "key_up",          "last_side",     "menu_key",       "mipmaps",
-                                        "modern_controls", "music_volume",  "renderer",       "resolution",
-                                        "reverse_stereo",  "robot_shadows", "rotate_speed",   "scroll_speed",
-                                        "skip_intro",      "sound_volume",  "texture_filter", "wide_view",
-                                        "window_mode",     "zoom_speed"},
+    check(keys == std::set<std::string>{"gamma",          "key_attack_move", "key_down",     "key_left",
+                                        "key_right",      "key_screenshot",  "key_up",       "last_side",
+                                        "mipmaps",        "modern_controls", "resolution",   "reverse_stereo",
+                                        "robot_shadows",  "rotate_speed",    "scroll_speed", "sound_volume",
+                                        "texture_filter", "wide_view",       "window_mode",  "zoom_speed"},
           "the settings of the engine were read");
-    keys.insert({re::perf::kLevelKey, re::perf::kCornerKey});
+    // The shared ones are read under the names of re/settings_keys.h, and app/performance.cpp two more of anvil.
+    keys.insert({settings::kWindowKey, settings::kWidthKey, settings::kHeightKey, settings::kBordersKey,
+                 settings::kRendererKey, settings::kVolumeKeys[1], settings::kVolumeKeys[2], settings::kSkipIntroKey,
+                 settings::kCheatsKey, settings::kMenuKeyKey, re::perf::kLevelKey, re::perf::kCornerKey});
 
     // Developer switches, without a control: the launcher passes them on with -set.
-    for (const char* developer : {"-shot", "-quit", "-showcase-record", "-showcase-speed", "-showcase-nomusic", "-ini"})
+    // -mode and -res: the game reads the window from roborumble.ini, the launcher writes it there.
+    for (const char* developer :
+         {"-shot", "-quit", "-showcase-record", "-showcase-speed", "-showcase-nomusic", "-ini", "-mode", "-res"})
         check(switches.erase(developer) == 1, std::string(developer) + " is a switch");
 
     Rig rig;
@@ -98,6 +102,9 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
             check(switches.count(flag) == 1, "the game does not know " + flag);
         for (const IniRef& ref : control.ini)
             if (ref.ini == "game") held.insert(ref.key);
+        // What an older version wrote is read by the engine too, as long as the launcher has not moved it.
+        for (const FormerName& old : control.former)
+            check(keys.erase(old.key) == 1, "the engine does not read the older name " + old.key);
     }
     check(held == keys, "one control per setting of roborumble.ini");
 }
@@ -106,6 +113,8 @@ RE_TEST(launcher_has_the_standard_pages) {
     Rig rig;
     const std::vector<std::string> problems = standard_problems(rig.launcher.model);
     check(problems.empty(), problems.empty() ? std::string() : problems.front());
+    const std::vector<std::string> spelled = setting_problems(rig.launcher.model);
+    check(spelled.empty(), spelled.empty() ? std::string() : spelled.front());
 }
 
 RE_TEST(launcher_keeps_ini_files_of_players) {
@@ -125,8 +134,8 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
     check(rr::renderer_setting(ini) == rr::kCard && rr::load_ini(ini).get_int("", "last_side", 0) == 1,
           "and the engine reads it");
     Rig odd(
-        "last_side = 9\nrenderer = glide\nskip_intro = 2\nmusic_volume = 200\nsound_volume = -5\nreverse_stereo = 3\n");
-    check(odd.value("music_volume") == "100" && odd.value("sound_volume") == "0" && odd.value("reverse_stereo") == "1",
+        "last_side = 9\nrenderer = glide\nskip_intro = 2\nmusic_volume = 200\nsfx_volume = -5\nreverse_stereo = 3\n");
+    check(odd.value("music_volume") == "100" && odd.value("sfx_volume") == "0" && odd.value("reverse_stereo") == "1",
           "the volumes between 0 and 100");
     const Rig keys("key_up = i\nkey_left = Space\n");
     check(keys.value("key_up") == "I" && keys.value("key_left") == "A",
@@ -150,8 +159,8 @@ RE_TEST(launcher_reads_the_settings_of_an_older_version) {
     const Rig rig(
         "window_mode = borderless\r\nresolution = 1600x900\r\nmusic_volume = 40\r\nsound_volume = 70\r\n"
         "menu_key = 5\r\nborders = black\r\nrenderer = gdi\r\nskip_intro = 0\r\ncheats = 1\r\n");
-    check(rig.value("window_mode") == "borderless" && rig.value("resolution") == "1600x900" &&
-              rig.value("music_volume") == "40" && rig.value("sound_volume") == "70" && rig.value("menu_key") == "5" &&
+    check(rig.value("window") == "borderless" && rig.value("window_size") == "1600x900" &&
+              rig.value("music_volume") == "40" && rig.value("sfx_volume") == "70" && rig.value("menu_key") == "F5" &&
               rig.value("borders") == "black" && rig.value("renderer") == "gdi" && rig.value("skip_intro") == "0" &&
               rig.value("cheats") == "1",
           "the launcher shows what was chosen");
@@ -160,6 +169,40 @@ RE_TEST(launcher_reads_the_settings_of_an_older_version) {
     const rr::SoundSettings sound = rr::sound_setting(rig.ini);
     check(sound.music == 40 && sound.effects == 70, "the volumes");
     check(rr::renderer_setting(rig.ini) == rr::Backend::kGdi && !rr::skip_intro_setting(rig.ini), "renderer and films");
+    check(rr::menu_setting(rig.ini, "menu_key") == "F5" && rr::cheats_setting(rig.ini), "the menu key and cheats");
+
+    Rig saved(content(rig.ini));
+    check(saved.launcher.save(), "save");
+    const std::string now = content(saved.ini);
+    for (const char* line :
+         {"window = borderless", "width = 1600", "height = 900", "music_volume = 40", "sfx_volume = 70",
+          "menu_key = F5", "borders = black", "renderer = gdi", "skip_intro = 0", "cheats = 1"})
+        check(now.find(std::string(line) + "\r\n") != std::string::npos, std::string(line) + " is missing: " + now);
+    for (const char* old : {"window_mode", "resolution", "sound_volume"})
+        check(now.find(old) == std::string::npos, std::string(old) + " stays: " + now);
+    const rr::Display moved = rr::display_setting(saved.ini);
+    check(moved.borderless && moved.size == display.size && !moved.blur && rr::sound_setting(saved.ini).effects == 70 &&
+              rr::menu_setting(saved.ini, "menu_key") == "F5",
+          "and the engine reads the same");
+}
+
+// A check box writes 1 and 0, older files may say it in other words.
+RE_TEST(launcher_switches_in_any_word) {
+    for (const auto& [word, on] : {std::pair{"0", false},
+                                   {"no", false},
+                                   {"Off", false},
+                                   {"false", false},
+                                   {"1", true},
+                                   {"yes", true},
+                                   {"on", true},
+                                   {"TRUE", true}}) {
+        const Rig rig(std::string("skip_intro = ") + word + "\ncheats = " + word + "\n");
+        check(rig.value("skip_intro") == (on ? "1" : "0") && rig.value("cheats") == (on ? "1" : "0"),
+              std::string("the launcher: ") + word);
+        check(rr::skip_intro_setting(rig.ini) == on && rr::cheats_setting(rig.ini) == on &&
+                  rr::menu_setting(rig.ini, "skip_intro") == (on ? "1" : "0"),
+              std::string("the engine and the menu: ") + word);
+    }
 }
 
 RE_TEST(launcher_checks_the_game_folder) {
@@ -233,13 +276,17 @@ RE_TEST_DATA(launcher_plays_the_game_with_the_settings) {
     rr::test::remove_file(ini);
     rr::test::remove_file(png);
     const int code = rr::test::run_program(
-        "re-roborumble-launcher", {"-background", "-ini", ini, "-data", rr::test::path_of_argument(game_dir), "-set",
-                                   "renderer=gdi", "-set", "-shot=" + png, "-play"});
+        "re-roborumble-launcher",
+        {"-background", "-ini", ini, "-data", rr::test::path_of_argument(game_dir), "-set", "renderer=gdi", "-set",
+         "window=windowed", "-set", "window_size=1280x720", "-set", "-shot=" + png, "-play"});
     check(code == 0, "the launcher and the game end with 0, got " + std::to_string(code));
     const std::vector<uint8_t> shot = rr::test::read_file(png);
     re::launcher::Picture picture;
-    check(re::launcher::ui::decode_png(shot.data(), shot.size(), &picture) && picture.width == 640 &&
-              picture.height == 480,
-          "the picture of the game");
-    check(rr::renderer_setting(ini) == rr::Backend::kGdi, "the choice is in the settings file");
+    check(re::launcher::ui::decode_png(shot.data(), shot.size(), &picture) && picture.width == 1280 &&
+              picture.height == 720,
+          "the picture of the game, in the chosen size");
+    const rr::Display display = rr::display_setting(ini);
+    check(rr::renderer_setting(ini) == rr::Backend::kGdi && !display.borderless &&
+              display.size == std::array<int, 2>{1280, 720},
+          "the choices are in the settings file");
 }

@@ -93,7 +93,7 @@ RE_TEST(app_settings_of_the_sound) {
     rr::test::remove_file(ini);
     rr::SoundSettings read = rr::sound_setting(ini);
     check(read.music == 30 && read.effects == 95 && !read.reverse_stereo, "as the original without a file");
-    const std::string text = "music_volume = 250\nsound_volume = 40\nreverse_stereo = 1\n";
+    const std::string text = "music_volume = 250\nsfx_volume = 40\nreverse_stereo = 1\n";
     rr::test::write_file(ini, {text.begin(), text.end()});
     read = rr::sound_setting(ini);
     check(read.music == 100 && read.effects == 40 && read.reverse_stereo, "from the file, held between 0 and 100");

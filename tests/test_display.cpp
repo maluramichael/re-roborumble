@@ -246,6 +246,10 @@ RE_TEST(display_settings_and_switches) {
     check(rr::parse_options({"-mode", "borderless", "-res", "1280x720", "-borders", "black"}, options).empty() &&
               options.borderless == true && options.size == std::array<int, 2>{1280, 720} && options.blur == false,
           "-mode, -res and -borders");
+    for (const char* word : {"windowed", "window"}) {  // the second: what older versions were told
+        rr::Options mode;
+        check(rr::parse_options({"-mode", word}, mode).empty() && mode.borderless == false, word);
+    }
     rr::Options odd;
     check(!rr::parse_options({"-mode", "exclusive"}, odd).empty() && !rr::parse_options({"-res", "big"}, odd).empty() &&
               !rr::parse_options({"-borders", "white"}, odd).empty(),
@@ -255,8 +259,9 @@ RE_TEST(display_settings_and_switches) {
     const rr::Display plain = rr::display_setting(ini);
     check(!plain.borderless && plain.size == std::array<int, 2>{} && plain.wide, "a window, its size by itself, wide");
     re::IniFile file = rr::load_ini(ini);
-    file.set("", "window_mode", "borderless");
-    file.set("", "resolution", "1600x900");
+    file.set("", "window", "borderless");
+    file.set("", "width", "1600");
+    file.set("", "height", "900");
     file.set("", "wide_view", "0");
     file.save(re::native_path(ini));
     check(plain.blur && rr::display_setting(ini).blur, "blurred borders without a line for them");
