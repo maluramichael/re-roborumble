@@ -36,38 +36,40 @@ bool win_first_mission(Player& player) {
     return pilot.world().outcome() == rr::Outcome::kWon;
 }
 
-// The later missions: robots of one head on two legs whenever the funds reach. Each shoots at the nearest enemy close
-// within reach, else it goes for the base of the computer; without that base it hunts what is left. With a guard it
-// only takes on what comes that close to its own base.
+// The later missions: robots with the second head of the side on two legs whenever the funds reach. Each shoots at the
+// nearest enemy close within reach, else it goes for the base of the computer; without that base it hunts what is left.
+// With a guard it only takes on what comes that close to its own base.
 void overrun(Player& player, float reach, float guard, int legs, int wave) {
     Autopilot pilot{player};
+    const int me = pilot.world().human(), foe = 1 - me;
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
     for (int round = 0; round < 6000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        const int cost = pilot.world().rules().cost(rr::kRockets, legs);
-        if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
+        const int first = pilot.world().first_part();
+        const int cost = pilot.world().rules().cost(first + 1, first + legs);
+        if (pilot.world().base(me).standing && pilot.world().funds(me) >= cost) {
             player.press(kSpaceKey);
-            player.click(80, 160);  // the rocket launcher
+            player.click(80, 160);  // the rocket launcher or the pulse gun
             if (legs == rr::kAmphibian) player.click(568, 150);
-            while (pilot.world().funds(0) >= cost && pilot.world().base(0).standing) player.press(kEnterKey);
+            while (pilot.world().funds(me) >= cost && pilot.world().base(me).standing) player.press(kEnterKey);
             player.press(kSpaceKey);
         }
         // Who needs which order: by the enemy to attack, -1 for the base.
         std::map<int, std::vector<size_t>> wanted;
         for (const size_t i : pilot.own()) {
             const rr::Robot& r = pilot.world().robots()[i];
-            const bool base = pilot.world().base(1).standing;
+            const bool base = pilot.world().base(foe).standing;
             int enemy = -1;
             float best = base ? reach * reach : 1e12f;
             for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
                 const rr::Robot& other = pilot.world().robots()[e];
-                if (other.dead || other.player == 0) continue;
-                const float home_x = other.x - pilot.world().base(0).at.x * 200.0f,
-                            home_y = other.y - pilot.world().base(0).at.y * 200.0f;
+                if (other.dead || other.player == me) continue;
+                const float home_x = other.x - pilot.world().base(me).at.x * 200.0f,
+                            home_y = other.y - pilot.world().base(me).at.y * 200.0f;
                 if (guard > 0 && home_x * home_x + home_y * home_y > guard * guard) continue;
                 const float apart = (other.x - r.x) * (other.x - r.x) + (other.y - r.y) * (other.y - r.y);
                 if (apart < best) best = apart, enemy = static_cast<int>(e);
             }
-            if (enemy >= 0 ? r.order != enemy : base && r.siege != 1) wanted[enemy].push_back(i);
+            if (enemy >= 0 ? r.order != enemy : base && r.siege != foe) wanted[enemy].push_back(i);
         }
         // The base is attacked in waves: robots that have no order yet wait at home until there are enough.
         if (auto it = wanted.find(-1); it != wanted.end() && static_cast<int>(it->second.size()) < wave)
@@ -76,7 +78,7 @@ void overrun(Player& player, float reach, float guard, int legs, int wave) {
             pilot.select(robots);
             if (pilot.mission().selected().empty()) continue;
             if (enemy < 0) {
-                if (pilot.world().base(1).standing) pilot.click_base(1);
+                if (pilot.world().base(foe).standing) pilot.click_base(foe);
                 continue;
             }
             if (pilot.world().robots()[enemy].dead) continue;
