@@ -64,8 +64,8 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
     // -background: the launcher hands it on by itself, a control would start a game nobody can see.
     check(switches.erase("-background") == 1, "-background is a switch");
     std::set<std::string> keys =
-        in_source("app/options.cpp", "ini_(?:number|value_of|value_in)\\([^;]*\"([a-z_]+)\"\\)");
-    const std::set<std::string> of_main = in_source("app/main.cpp", "ini_number\\([^;]*\"([a-z_]+)\"");
+        in_source("app/options.cpp", "get(?:_int)?\\(\"\", \"([a-z_]+)\"");
+    const std::set<std::string> of_main = in_source("app/main.cpp", "get(?:_int)?\\(\"\", \"([a-z_]+)\"");
     keys.insert(of_main.begin(), of_main.end());
     // And what the menu behind F10 reads and writes.
     const std::set<std::string> of_menu = in_source("engine/game/internal_menu.cpp", "\"\", \"([a-z_]+)\"");
@@ -109,10 +109,10 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
     rig.launcher.set("last_side", "1");
     check(rig.launcher.save(), "save");
     check(content(rig.ini) ==
-              std::string("other=7\r\nskip_intro=0\r\nlast_side = 1\r\nrenderer = ") + rr::kCardName + "\r\n",
+              std::string("other=7\r\nskip_intro=0\r\n  last_side = 1\r\nrenderer = ") + rr::kCardName + "\r\n",
           "only the changed lines: " + content(rig.ini));
     const std::string ini = rig.ini;
-    check(rr::renderer_setting(ini) == rr::kCard && rr::ini_number(ini, "last_side") == 1, "and the engine reads it");
+    check(rr::renderer_setting(ini) == rr::kCard && rr::load_ini(ini).get_int("", "last_side", 0) == 1, "and the engine reads it");
     Rig odd(
         "last_side = 9\nrenderer = glide\nskip_intro = 2\nmusic_volume = 200\nsound_volume = -5\nreverse_stereo = 3\n");
     check(odd.value("music_volume") == "100" && odd.value("sound_volume") == "0" && odd.value("reverse_stereo") == "1",
@@ -122,11 +122,15 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
           "a key as the engine takes it: " + keys.value("key_up") + " " + keys.value("key_left"));
     check(odd.value("last_side") == "0" && odd.value("renderer") == "auto" && odd.value("skip_intro") == "1",
           "shown as the engine takes it");
+    const Rig words("skip_intro = yes\nmipmaps = \nmusic_volume = loud\n");
+    const Rig none("");
+    for (const char* key : {"skip_intro", "mipmaps", "music_volume"})
+        check(words.value(key) == none.value(key), std::string("no number is the default: ") + key);
     Rig display("performance_display = huge\nperformance_corner = bottom_left\n");
     check(display.value("performance_display") == "off" && display.value("performance_corner") == "bottom_left",
           "the performance display as the engine takes it");
     display.launcher.set("performance_display", "detailed");
-    check(display.launcher.save() && rr::ini_value_in(display.ini, "performance_display") == "detailed",
+    check(display.launcher.save() && rr::load_ini(display.ini).get("", "performance_display") == "detailed",
           "and the engine reads what the launcher wrote");
 }
 

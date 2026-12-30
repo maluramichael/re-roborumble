@@ -113,11 +113,20 @@ RE_TEST(app_setting_skip_intro) {
     rr::test::write_file(ini, {without.begin(), without.end()});
     check(rr::skip_intro_setting(ini) && text().rfind("other=7", 0) == 0, "other lines stay");
     check(rr::skip_intro_setting(ini), "and what was added is read back");
-    rr::set_ini_number(ini, "last_side", 2);
-    rr::set_ini_number(ini, "last_side", 1);
-    check(rr::ini_number(ini, "last_side") == 1 && text() == "other=7\nskip_intro = 1\nlast_side = 1\n",
+    re::IniFile file = rr::load_ini(ini);
+    file.set_int("", "last_side", 2);
+    file.set_int("", "last_side", 1);
+    file.save(re::native_path(ini));
+    // A new line is spaced like the file and ends as the system ends lines, if the file had no line end yet.
+#ifdef _WIN32
+    const std::string eol = "\r\n";
+#else
+    const std::string eol = "\n";
+#endif
+    check(rr::load_ini(ini).get_int("", "last_side", 0) == 1 &&
+              text() == "other=7" + eol + "skip_intro=1" + eol + "last_side=1" + eol,
           "a number is replaced in place");
-    check(!rr::ini_number(ini, "last"), "half a key is no key");
+    check(!rr::load_ini(ini).get("", "last"), "half a key is no key");
 }
 
 // What a player's own file means: the first line of a key counts, keys have their case, quotes belong to the value.
@@ -199,7 +208,7 @@ RE_TEST_DATA(app_normal_launch_lands_on_the_main_menu) {
     clicks.insert(clicks.end(), kQuit.begin(), kQuit.end());
     int code = click_to_quit(args, clicks, 0);
     check(code == 0, "the first start, got " + std::to_string(code));
-    check(rr::ini_number(ini, "last_side") == 1, "Red Star is remembered");
+    check(rr::load_ini(ini).get_int("", "last_side", 0) == 1, "Red Star is remembered");
     // The doors take a quarter of a second and take no clicks.
     code = click_to_quit(args, kQuit, 1500);
     check(code == 0, "the second start is in the main menu, got " + std::to_string(code));

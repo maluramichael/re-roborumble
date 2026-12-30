@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "game/option_values.h"
+#include "re/ini.h"
 
 namespace rr {
 
@@ -54,20 +55,11 @@ struct Display {
 };
 Display display_setting(const std::string& path);
 
-// An ini file of the program has one "key = value" a line and no sections; the first line of a key counts. The value of
-// that line in the text of such a file, and the text with it replaced or appended, every other line as it is. The
-// launcher reads and writes roborumble.ini with these too.
-std::optional<std::string> ini_value_of(const std::string& text, const std::string& key);
-std::string with_ini_value(const std::string& text, const std::string& key, const std::string& value);
-
-// The value of the line "key = value" in the ini file at path.
-std::optional<std::string> ini_value_in(const std::string& path, const std::string& key);
-// Replaces that line or appends it; every other line stays. A folder that cannot be written keeps the old file.
-void set_ini_value(const std::string& path, const std::string& key, const std::string& value);
-// The number of the line "key = number" in the ini file at path.
-std::optional<int> ini_number(const std::string& path, const std::string& key);
-// Replaces that line or appends it; every other line stays. A folder that cannot be written keeps the old file.
-void set_ini_number(const std::string& path, const std::string& key, int value);
+// How the engine reads roborumble.ini. It has no sections (every key is in section ""), the first line of a key counts,
+// keys have their case and quotes belong to the value. The launcher reads and writes the file the same way.
+constexpr re::IniRules kIniRules{false, true, true};
+// The file at path (UTF-8 or as the system passes it), empty if it is missing. Save to re::native_path(path).
+re::IniFile load_ini(const std::string& path);
 
 // renderer = auto|d3d9|opengl|gdi in the ini file at path, auto if it says nothing else.
 Backend renderer_setting(const std::string& path);

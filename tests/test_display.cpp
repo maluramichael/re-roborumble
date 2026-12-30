@@ -20,6 +20,7 @@
 #include "options.h"
 #include "platform/window.h"
 #include "player.h"
+#include "re/file.h"
 #include "re/test.h"
 #include "re/vk.h"
 #include "support.h"
@@ -253,11 +254,14 @@ RE_TEST(display_settings_and_switches) {
     rr::test::remove_file(ini);
     const rr::Display plain = rr::display_setting(ini);
     check(!plain.borderless && plain.size == std::array<int, 2>{} && plain.wide, "a window, its size by itself, wide");
-    rr::set_ini_value(ini, "window_mode", "borderless");
-    rr::set_ini_value(ini, "resolution", "1600x900");
-    rr::set_ini_value(ini, "wide_view", "0");
+    re::IniFile file = rr::load_ini(ini);
+    file.set("", "window_mode", "borderless");
+    file.set("", "resolution", "1600x900");
+    file.set("", "wide_view", "0");
+    file.save(re::native_path(ini));
     check(plain.blur && rr::display_setting(ini).blur, "blurred borders without a line for them");
-    rr::set_ini_value(ini, "borders", "black");
+    file.set("", "borders", "black");
+    file.save(re::native_path(ini));
     const rr::Display set = rr::display_setting(ini);
     check(set.borderless && set.size == std::array<int, 2>{1600, 900} && !set.wide && !set.blur, "as the file says");
 }

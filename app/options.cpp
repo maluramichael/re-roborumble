@@ -4,7 +4,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
-#include <sstream>
 
 #include "re/file.h"
 
@@ -65,25 +64,6 @@ std::string parse_options(const std::vector<std::string>& args, Options& out) {
     return {};
 }
 
-namespace {
-
-// The value of "key = ..." in this line, else null.
-const char* ini_value(const std::string& line, const std::string& key) {
-    const size_t at = line.find_first_not_of(" \t"), equals = line.find('=');
-    if (at == std::string::npos || equals == std::string::npos || line.compare(at, key.size(), key) != 0)
-        return nullptr;
-    if (line.find_first_not_of(" \t", at + key.size()) != equals) return nullptr;  // a longer key
-    return line.c_str() + equals + 1;
-}
-
-std::string text_of(const std::string& path) {
-    std::string text;
-    re::read_file(re::native_path(path), &text);  // missing: empty
-    return text;
-}
-
-}  // namespace
-
 std::string settings_file(const Options& options, bool background, const std::string& program_dir) {
     if (!options.ini.empty()) return options.ini;
     return background ? std::string() : program_dir + "/roborumble.ini";
@@ -107,107 +87,83 @@ std::optional<std::array<int, 2>> size_named(const std::string& name) {
     return std::array<int, 2>{static_cast<int>(width), static_cast<int>(height)};
 }
 
+re::IniFile load_ini(const std::string& path) {
+    re::IniFile ini(kIniRules);
+    ini.load(re::native_path(path));
+    return ini;
+}
+
 Display display_setting(const std::string& path) {
+    const re::IniFile ini = load_ini(path);
     Display out;
-    out.borderless = ini_value_in(path, "window_mode") == "borderless";
-    out.size = size_named(ini_value_in(path, "resolution").value_or("")).value_or(out.size);
-    out.wide = ini_number(path, "wide_view").value_or(1) != 0;
-    out.blur = ini_value_in(path, "borders") != "black";
+    out.borderless = ini.get("", "window_mode") == "borderless";
+    out.size = size_named(ini.get("", "resolution").value_or("")).value_or(out.size);
+    out.wide = ini.get_int("", "wide_view", out.wide) != 0;
+    out.blur = ini.get("", "borders") != "black";
     return out;
-}
-
-std::optional<std::string> ini_value_of(const std::string& text, const std::string& key) {
-    std::istringstream lines(text);
-    for (std::string line; std::getline(lines, line);)
-        if (const char* found = ini_value(line, key)) {
-            const std::string value = found;
-            const size_t first = value.find_first_not_of(" \t\r");
-            if (first == std::string::npos) return std::string();
-            return value.substr(first, value.find_last_not_of(" \t\r") + 1 - first);
-        }
-    return std::nullopt;
-}
-
-std::string with_ini_value(const std::string& text, const std::string& key, const std::string& value) {
-    const std::string wanted = key + " = " + value;
-    std::istringstream lines(text);
-    std::string out;
-    bool found = false;
-    for (std::string line; std::getline(lines, line);) {
-        const bool ended = !lines.eof(), cr = !line.empty() && line.back() == '\r';
-        const bool ours = !found && ini_value(line, key);
-        found = found || ours;
-        out += ours ? wanted + (cr ? "\r" : "") : line;
-        if (ended) out += '\n';
-    }
-    if (!found) out += (out.empty() || out.back() == '\n' ? "" : "\n") + wanted + "\n";
-    return out;
-}
-
-std::optional<std::string> ini_value_in(const std::string& path, const std::string& key) {
-    return ini_value_of(text_of(path), key);
-}
-
-void set_ini_value(const std::string& path, const std::string& key, const std::string& value) {
-    const std::string out = with_ini_value(text_of(path), key, value);
-    re::write_file(re::native_path(path), out);
-}
-
-std::optional<int> ini_number(const std::string& path, const std::string& key) {
-    if (const std::optional<std::string> value = ini_value_in(path, key)) return std::atoi(value->c_str());
-    return std::nullopt;
-}
-
-void set_ini_number(const std::string& path, const std::string& key, int value) {
-    set_ini_value(path, key, std::to_string(value));
 }
 
 Backend renderer_setting(const std::string& path) {
-    return backend_named(ini_value_of(text_of(path), "renderer").value_or("")).value_or(Backend::kAuto);
+    return backend_named(load_ini(path).get("", "renderer").value_or("")).value_or(Backend::kAuto);
 }
 
 bool skip_intro_setting(const std::string& path) {
-    if (const std::optional<int> value = ini_number(path, "skip_intro")) return *value != 0;
-    set_ini_number(path, "skip_intro", 1);
+    re::IniFile ini = load_ini(path);
+    if (ini.get("", "skip_intro")) return ini.get_int("", "skip_intro", 1) != 0;
+    ini.set_int("", "skip_intro", 1);
+    ini.save(re::native_path(path));
     return true;
 }
 
-SoundSettings sound_setting(const std::string& path) {
+namespace {
+
+SoundSettings sound_of(const re::IniFile& ini) {
     SoundSettings out;
-    out.music = std::clamp(ini_number(path, "music_volume").value_or(out.music), 0, 100);
-    out.effects = std::clamp(ini_number(path, "sound_volume").value_or(out.effects), 0, 100);
-    out.reverse_stereo = ini_number(path, "reverse_stereo").value_or(0) != 0;
+    out.music = std::clamp(ini.get_int("", "music_volume", out.music), 0, 100);
+    out.effects = std::clamp(ini.get_int("", "sound_volume", out.effects), 0, 100);
+    out.reverse_stereo = ini.get_int("", "reverse_stereo", 0) != 0;
     return out;
 }
 
-ModernControls modern_setting(const std::string& path) {
+ModernControls modern_of(const re::IniFile& ini) {
     ModernControls out;
     const auto bound = [](const std::optional<std::string>& name, int otherwise) {
         const int vk = key_code(name.value_or(""));
         return vk < 0 ? otherwise : vk;
     };
-    out.on = ini_number(path, "modern_controls").value_or(0) != 0;
-    out.up = bound(ini_value_in(path, "key_up"), out.up);
-    out.left = bound(ini_value_in(path, "key_left"), out.left);
-    out.down = bound(ini_value_in(path, "key_down"), out.down);
-    out.right = bound(ini_value_in(path, "key_right"), out.right);
-    out.attack_move = bound(ini_value_in(path, "key_attack_move"), out.attack_move);
-    out.screenshot = bound(ini_value_in(path, "key_screenshot"), out.screenshot);
+    out.on = ini.get_int("", "modern_controls", 0) != 0;
+    out.up = bound(ini.get("", "key_up"), out.up);
+    out.left = bound(ini.get("", "key_left"), out.left);
+    out.down = bound(ini.get("", "key_down"), out.down);
+    out.right = bound(ini.get("", "key_right"), out.right);
+    out.attack_move = bound(ini.get("", "key_attack_move"), out.attack_move);
+    out.screenshot = bound(ini.get("", "key_screenshot"), out.screenshot);
     return out;
 }
 
+}  // namespace
+
+SoundSettings sound_setting(const std::string& path) {
+    return sound_of(load_ini(path));
+}
+
+ModernControls modern_setting(const std::string& path) {
+    return modern_of(load_ini(path));
+}
+
 OptionValues option_values(const std::string& path, OptionValues values) {
-    values.sound = sound_setting(path);
-    values.modern = modern_setting(path);
+    const re::IniFile ini = load_ini(path);
+    values.sound = sound_of(ini);
+    values.modern = modern_of(ini);
     CameraSpeeds& camera = values.camera;
-    camera.scroll = std::clamp(ini_number(path, "scroll_speed").value_or(camera.scroll), 0, 100);
-    camera.rotate = std::clamp(ini_number(path, "rotate_speed").value_or(camera.rotate), 0, 100);
-    camera.zoom = std::clamp(ini_number(path, "zoom_speed").value_or(camera.zoom), 0, 100);
+    camera.scroll = std::clamp(ini.get_int("", "scroll_speed", camera.scroll), 0, 100);
+    camera.rotate = std::clamp(ini.get_int("", "rotate_speed", camera.rotate), 0, 100);
+    camera.zoom = std::clamp(ini.get_int("", "zoom_speed", camera.zoom), 0, 100);
     PictureOptions& picture = values.picture;
-    picture.filter = ini_number(path, "texture_filter").value_or(picture.filter) != 0;
-    picture.mipmaps = ini_number(path, "mipmaps").value_or(picture.mipmaps) != 0;
-    picture.shadows = ini_number(path, "robot_shadows").value_or(picture.shadows) != 0;
-    picture.gamma = std::clamp(ini_number(path, "gamma").value_or(picture.gamma), 0, 100);
+    picture.filter = ini.get_int("", "texture_filter", picture.filter) != 0;
+    picture.mipmaps = ini.get_int("", "mipmaps", picture.mipmaps) != 0;
+    picture.shadows = ini.get_int("", "robot_shadows", picture.shadows) != 0;
+    picture.gamma = std::clamp(ini.get_int("", "gamma", picture.gamma), 0, 100);
     return values;
 }
 
@@ -224,8 +180,15 @@ void set_option_values(const std::string& path, const OptionValues& values) {
         {"robot_shadows", values.picture.shadows},
         {"gamma", values.picture.gamma},
     };
-    for (const auto& [key, value] : lines)
-        if (ini_number(path, key) != value) set_ini_number(path, key, value);
+    re::IniFile ini = load_ini(path);
+    bool changed = false;
+    for (const auto& [key, value] : lines) {
+        const std::string text = std::to_string(value);
+        if (ini.get("", key) == text) continue;
+        ini.set("", key, text);
+        changed = true;
+    }
+    if (changed) ini.save(re::native_path(path));
 }
 
 }  // namespace rr

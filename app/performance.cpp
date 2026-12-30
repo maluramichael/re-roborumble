@@ -1,5 +1,6 @@
 #include "performance.h"
 
+#include "re/file.h"
 #include "re/log.h"
 #include "re/vk.h"
 
@@ -10,8 +11,9 @@ bool performance_allowed(const Options& options, bool background, bool asked_by_
 }
 
 void PerformanceDisplay::load(const std::string& path) {
-    display_.set_level(re::perf::level_from(ini_value_in(path, re::perf::kLevelKey).value_or("")));
-    display_.set_corner(re::perf::corner_from(ini_value_in(path, re::perf::kCornerKey).value_or("")));
+    const re::IniFile ini = load_ini(path);
+    display_.set_level(re::perf::level_from(ini.get("", re::perf::kLevelKey).value_or("")));
+    display_.set_corner(re::perf::corner_from(ini.get("", re::perf::kCornerKey).value_or("")));
 }
 
 bool PerformanceDisplay::takes(const Event& event, const std::string& path) {
@@ -28,7 +30,11 @@ bool PerformanceDisplay::takes(const Event& event, const std::string& path) {
     held_ = true;
     const char* level = re::perf::kLevelNames[static_cast<int>(display_.level())];
     re::log_line("performance display: %s", level);
-    if (!path.empty()) set_ini_value(path, re::perf::kLevelKey, level);
+    if (!path.empty()) {
+        re::IniFile ini = load_ini(path);
+        ini.set("", re::perf::kLevelKey, level);
+        ini.save(re::native_path(path));
+    }
     return true;
 }
 

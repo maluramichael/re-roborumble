@@ -35,9 +35,23 @@ bool has_save(const std::string& folder) {
     return false;
 }
 
-// A value as the engine takes it, so that the window shows what the game does.
-std::string as_the_engine_reads(const std::string& key, const std::string& value) {
-    const int number = std::atoi(value.c_str());
+// The value of that key as the engine takes it, so that the window shows what the game does. Nothing: the engine takes
+// its default.
+std::optional<std::string> as_the_engine_reads(const IniFile& ini, const std::string& key) {
+    const std::string value = ini.get("", key).value_or("");
+    // A key the engine does not know stays its default.
+    if (key.rfind("key_", 0) == 0) {
+        const int code = key_code(value);
+        return code < 0 ? std::nullopt : std::optional<std::string>(key_name(code));
+    }
+    if (key == "window_mode") return value == "borderless" ? value : "window";
+    if (key == "resolution") return size_named(value) ? value : "auto";
+    if (key == "borders") return value == "black" ? value : "blur";
+    if (key == re::perf::kLevelKey) return re::perf::kLevelNames[static_cast<int>(re::perf::level_from(value))];
+    if (key == re::perf::kCornerKey) return re::perf::kCornerNames[static_cast<int>(re::perf::corner_from(value))];
+    if (key == "renderer") return backend_named(value) ? value : "auto";
+    const int number = ini.get_int("", key, 0);
+    if (number != ini.get_int("", key, 1)) return std::nullopt;  // no number
     if (key == "skip_intro") return number ? "1" : "0";
     if (key == "last_side") return number == 1 || number == 2 ? std::to_string(number) : "0";
     if (key == "cheats") return number ? "1" : "0";
@@ -46,16 +60,10 @@ std::string as_the_engine_reads(const std::string& key, const std::string& value
         key == "zoom_speed" || key == "gamma")
         return std::to_string(std::clamp(number, 0, 100));
     if (key == "reverse_stereo") return number ? "1" : "0";
-    if (key == "window_mode") return value == "borderless" ? value : "window";
-    if (key == "resolution") return size_named(value) ? value : "auto";
     if (key == "wide_view") return number ? "1" : "0";
-    if (key == "borders") return value == "black" ? value : "blur";
     if (key == "modern_controls") return number ? "1" : "0";
     if (key == "texture_filter" || key == "mipmaps" || key == "robot_shadows") return number ? "1" : "0";
-    if (key.rfind("key_", 0) == 0) return key_name(key_code(value));
-    if (key == re::perf::kLevelKey) return re::perf::kLevelNames[static_cast<int>(re::perf::level_from(value))];
-    if (key == re::perf::kCornerKey) return re::perf::kCornerNames[static_cast<int>(re::perf::corner_from(value))];
-    return backend_named(value) ? value : "auto";
+    return std::to_string(number);
 }
 
 }  // namespace
@@ -320,16 +328,18 @@ FolderState Launcher::check_folder(const std::string& folder) {
 
 std::optional<std::string> Launcher::read_value(const Control& control, const IniFile& ini, const IniRef& ref) {
     if (ref.ini != "game") return re::launcher::Launcher::read_value(control, ini, ref);
-    // As the engine reads it: no sections, the first line of a key counts.
-    const std::optional<std::string> value = ini_value_of(ini.text(), ref.key);
-    // A key the engine does not know stays its default.
-    if (!value || (ref.key.rfind("key_", 0) == 0 && key_code(*value) < 0)) return std::nullopt;
-    return as_the_engine_reads(ref.key, *value);
+    IniFile engine(kIniRules);  // as the engine reads it, not as the launcher does
+    engine.parse(ini.text());
+    if (!engine.get("", ref.key)) return std::nullopt;
+    return as_the_engine_reads(engine, ref.key);
 }
 
 bool Launcher::write_value(const Control& control, IniFile& ini, const std::string& ini_id) {
     if (ini_id != "game") return re::launcher::Launcher::write_value(control, ini, ini_id);
-    ini.parse(with_ini_value(ini.text(), control.ini[0].key, control.normalized()));
+    IniFile engine(kIniRules);
+    engine.parse(ini.text());
+    engine.set("", control.ini[0].key, control.normalized());
+    ini.parse(engine.text());
     return true;
 }
 

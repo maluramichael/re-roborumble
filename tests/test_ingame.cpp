@@ -16,6 +16,7 @@
 #include "gfx/png.h"
 #include "options.h"
 #include "player.h"
+#include "re/file.h"
 #include "re/test.h"
 #include "re/vk.h"
 #include "support.h"
@@ -369,9 +370,11 @@ RE_TEST_DATA(ingame_modern_controls_play_the_start_of_mission_1) {
     if (!mission || !mission->world()) return check(false, "in mission A1");
     rr::World& world = *mission->world();
     const std::string file = rr::test::temp_folder("ini-modern") + "/roborumble.ini";
-    rr::set_ini_value(file, "modern_controls", "1");
-    rr::set_ini_value(file, "key_screenshot", "F11");
-    rr::set_ini_value(file, "key_up", "nonsense");
+    re::IniFile keys = rr::load_ini(file);
+    keys.set("", "modern_controls", "1");
+    keys.set("", "key_screenshot", "F11");
+    keys.set("", "key_up", "nonsense");
+    keys.save(re::native_path(file));
     game.menu().set_options(rr::option_values(file, game.menu().options()));
     const rr::ModernControls modern = game.menu().options().modern;
     check(modern.on && modern.screenshot == 0x7A && modern.up == 'W' && modern.attack_move == 'Q',

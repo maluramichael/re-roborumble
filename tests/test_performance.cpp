@@ -58,13 +58,13 @@ RE_TEST(performance_ctrl_f11_goes_through_the_levels) {
     check(press(display, re::kVkF11, ini) && display.level() == Level::Small, "Ctrl+F11: small");
     check(press(display, re::kVkF11, ini) && display.level() == Level::Small, "held down it counts once");
     check(release(display, re::kVkF11), "its release is taken too");
-    check(rr::ini_value_in(ini, "performance_display") == "small", "kept in the ini file");
+    check(rr::load_ini(ini).get("", "performance_display") == "small", "kept in the ini file");
     const re::perf::Image* picture = display.next_picture(640, 480);
     check(picture && picture->x < 320 && picture->y > 240, "in the corner of the ini file");
     check(press(display, re::kVkF11, ini) && release(display, re::kVkF11) && display.level() == Level::Detailed,
           "then detailed");
     check(press(display, re::kVkF11, ini) && release(display, re::kVkF11) && display.level() == Level::Off, "then off");
-    check(rr::ini_value_in(ini, "performance_display") == "off", "off is kept too");
+    check(rr::load_ini(ini).get("", "performance_display") == "off", "off is kept too");
 
     display.takes({Type::kBlur, 0, 0, 0}, ini);  // Ctrl let go while another window was in front
     check(!press(display, re::kVkF11, ini) && display.level() == Level::Off, "no Ctrl any more");
@@ -127,7 +127,7 @@ RE_TEST_DATA(app_performance_display_switches) {
                                                                                 {re::kVkF11, log + "small", 2, true}});
         _putenv_s("ROBORUMBLE_PERF_TEST", "");
         check(code == 0, "exit code " + std::to_string(code));
-        check(rr::ini_value_in(ini, "performance_display") == "small", "stored");
+        check(rr::load_ini(ini).get("", "performance_display") == "small", "stored");
     }
 }
 

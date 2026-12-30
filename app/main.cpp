@@ -71,14 +71,20 @@ int fail(int code, const std::string& what) {
     return code;
 }
 
+void save_setting(const std::string& path, const char* key, const std::string& value) {
+    re::IniFile ini = rr::load_ini(path);
+    ini.set("", key, value);
+    ini.save(re::native_path(path));
+}
+
 // roborumble.ini for the menu behind F10; without a file it keeps nothing. `changed` is called after a change.
 re::menu::Store settings_of(const std::string& ini, std::function<void()> changed) {
     return {[ini](const char*, const char* key) {
-                return ini.empty() ? std::optional<std::string>() : rr::ini_value_in(ini, key);
+                return ini.empty() ? std::optional<std::string>() : rr::load_ini(ini).get("", key);
             },
             [ini, changed = std::move(changed)](const char*, const char* key, const std::string& value) {
                 if (ini.empty()) return;
-                rr::set_ini_value(ini, key, value);
+                save_setting(ini, key, value);
                 changed();
             }};
 }
@@ -143,7 +149,7 @@ int run(const rr::Options& options) {
     // The fact the advisor tells.
     std::srand(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
     const bool skip = options.skip_intro || (!ini.empty() && rr::skip_intro_setting(ini));
-    int last_side = ini.empty() ? 0 : rr::ini_number(ini, "last_side").value_or(0);
+    int last_side = ini.empty() ? 0 : rr::load_ini(ini).get_int("", "last_side", 0);
     step("loading the game");
     rr::Game game(paks, *renderer, own_folder(), skip ? std::string() : folder + "/../PAK2", last_side);
     const bool shot = !options.shot.empty();
@@ -173,7 +179,7 @@ int run(const rr::Options& options) {
     // Unseen the menu behind F10 stays shut, as nobody could close it; a test may ask for it.
     if (!rr::background_mode() || std::getenv("ROBORUMBLE_MENU_TEST"))
         game.add_internal_menu(settings_of(ini, apply_settings),
-                               !ini.empty() && rr::ini_number(ini, "cheats").value_or(0) != 0);
+                               !ini.empty() && rr::load_ini(ini).get_int("", "cheats", 0) != 0);
     std::string internal_row = "closed";  // of that menu, for the log
 
 #ifdef _WIN32
@@ -208,12 +214,12 @@ int run(const rr::Options& options) {
             if (!shot) game.frame();  // a screenshot shows the first picture
         if (!ini.empty() && game.menu().last_side() != last_side) {
             last_side = game.menu().last_side();
-            rr::set_ini_number(ini, "last_side", last_side);
+            save_setting(ini, "last_side", std::to_string(last_side));
         }
         if (window.take_mode_changed()) {
             display.borderless = window.mode() != re::WindowMode::Windowed;
             stored.borderless = display.borderless;
-            if (!ini.empty()) rr::set_ini_value(ini, "window_mode", rr::kWindowModes[display.borderless ? 1 : 0]);
+            if (!ini.empty()) save_setting(ini, "window_mode", rr::kWindowModes[display.borderless ? 1 : 0]);
         }
         window.show_pointer(game.system_pointer());
         // Over the whole screen the pointer stays on it, or the edges would not scroll with a second screen.
