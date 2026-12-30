@@ -60,4 +60,6 @@ jobs:
           SDL_VIDEODRIVER: offscreen
           SDL_AUDIODRIVER: dummy
           LIBGL_ALWAYS_SOFTWARE: 1
+          # SDL unloads the driver with each window. What Mesa keeps for itself would then look like a leak of ours.
+          LD_PRELOAD: libEGL_mesa.so.0
           UBSAN_OPTIONS: print_stacktrace=1
