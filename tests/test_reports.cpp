@@ -84,8 +84,9 @@ std::string log_in(const std::string& folder) {
 // The data of the game in a folder of its own, without music and films.
 void copy_data(const std::string& game_dir, const std::string& to) {
     fs::create_directories(path_of(to + "/PAK"));
-    fs::copy(path_of(rr::find_pak_folder(rr::test::path_of_argument(game_dir))), path_of(to + "/PAK"),
-             fs::copy_options::recursive);
+    const std::string from = rr::find_pak_folder(rr::test::path_of_argument(game_dir));
+    for (const fs::directory_entry& entry : fs::directory_iterator(path_of(from)))
+        fs::copy_file(entry.path(), path_of(to + "/PAK") / entry.path().filename());
 }
 
 // Every file of these folders of the repository, with its text.
