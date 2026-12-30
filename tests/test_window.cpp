@@ -3,6 +3,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
+#include <SDL.h>
+
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #endif
@@ -172,6 +175,40 @@ RE_TEST(window_without_opengl_takes_the_pixels_of_the_software_renderer) {
         window.size(width, height);
         check(width == 64 && height == 48, "the size asked for");
         check(soft->begin_frame(width, height, 0xFF102030) && soft->end_frame(nullptr) && window.pump(), "shown");
+
+        // What SDL tells of the user comes in its order, in the events of the game.
+        window.take_events();
+        SDL_Event event = {};
+        const Uint32 id = SDL_GetWindowID(static_cast<SDL_Window*>(window.shown()->native_handle()));
+        const auto send = [&event](Uint32 type) {
+            event.type = type;
+            SDL_PushEvent(&event);
+            event = {};
+        };
+        event.motion.windowID = id, event.motion.x = 10, event.motion.y = 20;
+        send(SDL_MOUSEMOTION);
+        for (const Uint32 type : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) {
+            event.button.windowID = id, event.button.button = SDL_BUTTON_RIGHT;
+            event.button.x = 11, event.button.y = 21;
+            send(type);
+        }
+        for (const Uint32 type : {SDL_KEYDOWN, SDL_KEYUP}) {
+            event.key.windowID = id, event.key.keysym.sym = SDLK_LEFT;
+            send(type);
+        }
+        event.text.windowID = id;
+        std::snprintf(event.text.text, sizeof(event.text.text), "a\xC3\xA4\xE2\x82\xAC");  // the euro sign is dropped
+        send(SDL_TEXTINPUT);
+        event.window.windowID = id, event.window.event = SDL_WINDOWEVENT_LEAVE;
+        send(SDL_WINDOWEVENT);
+        event.window.windowID = id, event.window.event = SDL_WINDOWEVENT_FOCUS_LOST;
+        send(SDL_WINDOWEVENT);
+        window.pump();
+        const std::string got = listed(window.take_events());
+        check(got ==
+                  "kMove 10 20 0\nkRightClick 11 21 0\nkRightRelease 11 21 0\nkKey 0 0 37\nkKeyUp 0 0 37\n"
+                  "kChar 0 0 97\nkChar 0 0 228\nkMove -1 -1 0\nkBlur 0 0 0\n",
+              "the events in order:\n" + got);
     }
     setenv("ROBORUMBLE_BACKGROUND", background.c_str(), 1);
     if (driver.empty())
