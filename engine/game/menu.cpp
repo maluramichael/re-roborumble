@@ -206,7 +206,8 @@ void Menu::talk_to(int character) {
     if (character == kRepresentative && level() > 1 && level() <= kMissions) label = "R_briefing";
     // After the last mission everyone has a talk of their own (rr_soft.exe 0x4d0600).
     if (level() > kMissions) {
-        // ponytail: side b hears pres_ending only after a game of side a in the same run, not rebuilt.
+        // For side b the original asks REPRESENTATIVE_LIKES_ME first, which only Red Star sets (0x4cb20b) and the
+        // choice of a side clears (0x4e4b8b): it is never set there.
         if (character == kRepresentative) label = side_ == 0 ? "pres_ending" : "pres_ending2";
         if (character == kAdvisor) label = "advisor_ending";
         if (character == kRobo) label = "robo_ending";

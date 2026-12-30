@@ -47,8 +47,11 @@ Report make_report(const World& world, const Records& record, int level, int sec
     }
     for (int p = 0; p < kPlayers; ++p) out.shots[p == world.human() ? 0 : 1] += world.shots_fired(p);
     out.efficiency = out.produced == 0 ? 0 : (out.produced - out.destroyed) * 100 / out.produced;
-    out.energy = world.base(world.human()).stages;
-    out.time_bonus = bonus(record.seconds - seconds);
+    // Without a base there is no energy: Red Star 12, Terraflux 11 and 12 (rr_soft.exe 0x4d3ac5).
+    const MainBase& base = world.base(world.human());
+    out.energy = base.standing ? base.stages : 0;
+    // Reaching the record time pays nothing: the original asks for a shorter one first (0x4d3a23).
+    out.time_bonus = seconds < record.seconds ? kBig : 0;
     out.efficiency_bonus = bonus(out.efficiency - record.efficiency);
     out.energy_bonus = bonus(out.energy - record.energy);
     return out;

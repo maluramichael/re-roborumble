@@ -1,0 +1,86 @@
+# The debriefing of Terraflux 1, won with the cheat (Shift+W+N) as in end-won.txt. Shows two rules of 0x4d39a0: the
+# time that reaches the record pays nothing, and a human without a base has energy 0, as in the missions 11 and 12.
+# The engine's side: the test case terraflux_report_is_that_of_player_1. Needs --seconds 300 --fps 200.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+# The records of b 1 (time, efficiency, energy), then: time as this run needs it (peeked below), energy 0, no base for
+# player 1 (a7dd28 + 8c).
+peek c6ccc8 1
+peek c6cbc8 1
+peek c6cc48 1
+poke c6ccc8 14
+poke c6cc48 0
+peek a7ddb4 1
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+poke a7ddb4 0
+key 13
+frames 300
+move 600 300
+frames 60
+shot b1-prompt
+# Time, produced, destroyed, stage of the base; the bonuses for efficiency, time and energy.
+peek c6c4cc 1
+peek c6c4bc 1
+peek c6c4c4 1
+peek c6cb80 1
+peek c6cb74 3
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+shot b1-report
+quit

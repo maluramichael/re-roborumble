@@ -6,11 +6,13 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/map.h"
 #include "game/mission.h"
 #include "game/parts.h"
+#include "game/report.h"
 #include "game/world.h"
 #include "gfx/image.h"
 #include "platform/window.h"
@@ -189,6 +191,41 @@ RE_TEST_DATA(terraflux_view_shows_the_own_side) {
         check(differ <= rr::test::renderer_slack(left.size()),
               std::string(names[i]) + ": both renderers, " + std::to_string(differ) + " pixels differ");
         check(rr::write_png(folder + "/" + names[i] + ".png", pictures[i]), "picture written");
+    }
+}
+
+// The debriefing counts for the number of the human (rr_soft.exe 0x47820a, 0x4400a4, 0x4d3ac5) and reads the records of
+// side b (0x4d39fa).
+RE_TEST_DATA(terraflux_report_is_that_of_player_1) {
+    const rr::PakSet paks = rr::test::paks_of(game_dir);
+    const std::vector<uint8_t> hiscores = paks.read("hiscores.dat");
+    rr::World world(paks, 1, 1);
+    const size_t others = world.robots().size();  // all of player 0
+    const rr::Tile base = world.base(1).at;
+    const size_t victim = rr::test::gather(world, 1, 0, base, 3).front();
+    const rr::Tile there = rr::test::tile_of(world.robots()[victim]);
+    for (const size_t enemy : rr::test::gather(world, 0, 1, there, 6)) world.attack(enemy, victim);
+    for (int t = 0; t < 4000 && world.losses() == 0; ++t) world.tick();
+    world.decide(rr::Outcome::kWon);
+    check(world.outcome() == rr::Outcome::kWon && world.losses() == 1, "won with one robot lost");
+
+    const rr::Records record = rr::parse_records(hiscores, 1, 1);
+    check(record.seconds == 210 && record.efficiency == 100 && record.energy == 3, "the records of b 1");
+    const rr::Report report = rr::make_report(world, record, 1, 209);
+    check(report.produced == 3 && report.destroyed == 1 && report.efficiency == 66,
+          std::to_string(report.produced) + " built, " + std::to_string(report.destroyed) + " lost, not the " +
+              std::to_string(others) + " of player 0");
+    check(report.energy == 3 && report.energy_bonus == 1000000 && report.efficiency_bonus == 0, "the own base");
+    check(report.time_bonus == 3000000 && rr::make_report(world, record, 1, 210).time_bonus == 0,
+          "only a shorter time than the record pays");
+    check(report.shots[1] == world.shots_fired(0) && report.shots[1] > 0, "the shots of player 0 are the enemy's");
+
+    // No base, no energy, which is the record of these missions.
+    for (const auto& [side, level] : {std::pair{0, 12}, {1, 11}, {1, 12}}) {
+        const rr::Report baseless =
+            rr::make_report(rr::World(paks, side, level), rr::parse_records(hiscores, side, level), level, 1);
+        check(baseless.energy == 0 && baseless.energy_bonus == 1000000,
+              (side == 0 ? "Red Star " : "Terraflux ") + std::to_string(level));
     }
 }
 
