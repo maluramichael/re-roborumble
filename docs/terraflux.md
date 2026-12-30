@@ -51,7 +51,7 @@ Player 0 has robots of the `.ir` in missions 1 (8), 3 (44), 10 (13), 11 (11), 12
 
 ## What the view shows by mission number
 
-The flags are set by the setup functions and cleared before each of them (`0x410f62`, `0x410f67`); no other code of `rr_soft.exe` writes them, and `rr_dx5.exe` has the same writers.
+The two weather flags are cleared at the start of a mission (`0x410f61`, `0x410f66`), then the setup function may set one. Their only other references in `rr_soft.exe` are the loaders of `adjust.ini` (`0x4f2540`, `0x4f2d70`), and `rr_dx5.exe` sets them in the same missions.
 
 | | Red Star | Terraflux | Source |
 |---|---|---|---|
@@ -62,7 +62,7 @@ The flags are set by the setup functions and cleared before each of them (`0x410
 
 `rr_soft.exe` draws neither rain nor snow, only the 3D versions do (`exploration/missionen.md`). The engine draws both.
 
-**Start of mission 1 against the original** (`tools/oracle/scenarios/terraflux-start.txt`, test `terraflux_view_shows_the_own_side`): the camera arrives at the base of player 1, the funds shown are 2350. At the shot the memory of the original holds 1600 and 2350 for players 0 and 1, and 1 as the number of the human.
+**Start of mission 1 against the original** (`tools/oracle/scenarios/terraflux-start.txt`, test `terraflux_view_shows_the_own_side`): the camera arrives at the base of player 1, the funds shown are 2350, as in the original. At the shot the memory of the original holds 1600 and 2350 for players 0 and 1, and 1 as the number of the human. At the same picture count 1.7 % of the pixels differ, nearly all of them single pixels at the edges of the vortex and the diamond; without these two and the blinking "TIP" it is 0.32 %.
 
 ## The missions
 
