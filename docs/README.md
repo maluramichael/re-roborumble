@@ -8,7 +8,7 @@ Start with the file that matches what you want to do.
 | [testing.md](testing.md) | What can be played, what to look at and how to report a difference | Testers |
 | [building.md](building.md) | Tools, tests, screenshots, Linux and looking into the data | Contributors |
 | [architecture.md](architecture.md) | Layers, modules, data flow and where to look for what | Contributors |
-| [macos.md](macos.md) | The native Mac build and what only Windows checks (German) | Contributors |
+| [macos.md](macos.md) | The native Mac build and what only Windows checks | Contributors |
 | [plan.md](plan.md) | Plan of the rebuild and its decisions (German) | Contributors |
 | [slice.md](slice.md) | Check points of the first slice and the picture comparison (German) | Contributors |
 | [progress.md](progress.md) | Features done, generated | Everyone |

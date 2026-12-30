@@ -10,7 +10,19 @@ Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble fold
 
 ![The launcher: the picture built from the art of the game on the left, the settings and the game folder on the right](images/launcher.png)
 
-The launcher finds the game, keeps the settings in `roborumble.ini` (films, side, renderer, window, volumes, the key of the settings menu) and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
+The launcher finds the game, keeps the settings in `roborumble.ini` and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
+
+| Page | Settings |
+|---|---|
+| Settings, Game | skip logos and intro, side, renderer, key of the settings menu |
+| Settings, Picture | window or full screen, window size, fill the screen in missions, borders, smooth textures, mip-maps, shadows of robots, gamma, performance display and its corner |
+| Settings, Sound | music volume, sound volume, swap left and right |
+| Settings, Camera | scroll, turning and zoom speed |
+| Settings, Folders | open the log, open the saved games |
+| Controls | modern controls and their six keys |
+| Workshop | teleporter for testers; for one start only: screenshot then quit, quit after frames, record the campaign as a video (speed, without music), another settings file |
+
+The camera speeds are `scroll_speed` (default 55), `rotate_speed` and `zoom_speed` (default 50) in `roborumble.ini`, each 0 to 100.
 
 `roborumble.exe` works without the launcher too: put it into your Robo Rumble folder and start it.
 

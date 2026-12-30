@@ -88,7 +88,7 @@ Drawn by the engine from the data of the German release, with its software rende
 
 ## Get started
 
-1. Download `re-roborumble-<version>-portable.zip` from the [latest release](https://github.com/maluramichael/re-roborumble/releases/latest) and extract it anywhere you can write to. Or [build the engine](docs/building.md) yourself.
+1. [Build the engine](docs/building.md): there is no release to download yet. Releases will be on the [releases page](https://github.com/maluramichael/re-roborumble/releases) as `re-roborumble-<version>-portable.zip`, to extract anywhere you can write to.
 2. Start `re-roborumble-launcher.exe` and choose your Robo Rumble folder: CD layout, installed or GOG.
 3. Press Play.
 
@@ -103,7 +103,9 @@ It is made for Windows XP and later and developed against the German releases. T
 | [Testing](docs/testing.md) | what can be played and what to look at |
 | [Contributing](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) | how to take part, rules of this repository |
 | [Architecture](docs/architecture.md) | how the engine is built |
-| [macOS](docs/macos.md), [Exploration](docs/exploration.md), [Missions](docs/spielwissen.md), [Plan](docs/plan.md) | native build, file formats, missions and parts (German) |
+| [macOS](docs/macos.md) | the native Mac build |
+| [Exploration](docs/exploration.md), [Missions](docs/spielwissen.md), [Plan](docs/plan.md) | file formats, missions and parts, plan of the rebuild (German) |
+| [Oracle](docs/oracle.md), [Slice](docs/slice.md) | recording the original, check points and picture comparison (German) |
 | [Sources](docs/quellen.md) | other projects and their licenses (German) |
 | [All documents](docs/README.md) | index of the docs |
 

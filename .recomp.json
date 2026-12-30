@@ -7,9 +7,9 @@
   "status": "in-progress",
   "project": "re-roborumble",
   "original": { "revision": "1.08 (German)" },
-  "targets": ["Windows", "macOS"],
+  "targets": ["Windows", "macOS", "Linux"],
   "approach": "Own C++ engine written from the file formats and observed behaviour, with no code from the original programs; reads the player's own copy of the game data.",
-  "notes": "The Red Star campaign plays from mission 1 to the credits, with Direct3D 9 and software renderers and a launcher. Missing: the Terraflux campaign, multiplayer, music and the in-game menus. No release yet, build from source.",
+  "notes": "The Red Star campaign plays from mission 1 to the credits, with its films and music, Direct3D 9, OpenGL and software renderers and a launcher. Missing: the Terraflux campaign, multiplayer, the map editor and an installer. No release yet, build from source.",
   "help": ["playtesting", "bug reports"],
   "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }],
   "tags": ["engine-reimplementation"]
