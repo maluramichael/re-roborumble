@@ -8,7 +8,9 @@
 
 ## Tested
 
+<!-- game:start -->
 <!-- Mission, language, system, version of the game (CD, GOG, Steam). What did you not test? -->
+<!-- game:end -->
 
 ## Screenshots
 

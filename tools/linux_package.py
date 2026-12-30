@@ -38,7 +38,7 @@ PROJECT = "re-roborumble"  # the one folder in the archive and the start of its 
 PROGRAMS = {"bin/roborumble": "roborumble", "bin/re-roborumble-launcher": "re-roborumble-launcher"}
 # further files of the repo, packed beside the programs; the font licence is copied by launcher/CMakeLists.txt
 FILES = ("LICENSE", "NOTICE", "THIRD_PARTY.md", "tools/linux/README.txt", ".local/build-linux-package/OFL-Archivo.txt")
-VERSION_OPTION = ""  # CMake option that takes the version, "": none
+VERSION_OPTION = "ROBORUMBLE_VERSION"  # CMake option that takes the version
 # One folder for all programs: the tests start the game and the launcher beside themselves. /src is the repo.
 CMAKE_OPTIONS = ("-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=/src/.local/build-linux-package/bin",)
 NEWEST_GLIBC = (2, 28)  # what README.txt promises, the glibc of tools/linux/Dockerfile

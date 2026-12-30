@@ -280,11 +280,12 @@ def still_in_source(names: set[str]) -> set[str]:
 
 def required_cases() -> set[str]:
     """The test cases that the test program has on every system: neither inside an #if nor in a file that
-    tests/CMakeLists.txt leaves out on some system."""
+    tests/CMakeLists.txt leaves out on some system. #ifndef _DEBUG does not count: the recorded run is a release
+    build, and autopilot missions stand in such blocks. Its #else does count."""
     left_out = [r.replace("\\\\", "\\")
                 for r in re.findall(r'EXCLUDE REGEX "([^"]+)"', read_text(REPO / "tests" / "CMakeLists.txt"))]
     # An #if, its end, or a case.
-    mark = re.compile(rf"^[ \t]*(?:#[ \t]*(if|endif)|(?:{'|'.join(TEST_MACROS)})\(\s*(\w+)\s*\))", re.M)
+    mark = re.compile(rf"^[ \t]*(?:#[ \t]*(if|endif|else|elif)(ndef[ \t]+_DEBUG\b)?|(?:{'|'.join(TEST_MACROS)})\(\s*(\w+)\s*\))", re.M)
     names = set()
     for path in (REPO / "tests").rglob("*.cpp"):
         if any(re.search(r, path.as_posix()) for r in left_out):
@@ -292,12 +293,16 @@ def required_cases() -> set[str]:
         # Without the macro definitions, a case in one of them has a placeholder for its name.
         text = re.sub(r"^[ \t]*#[ \t]*define\b(?:.*\\\n)*.*", "",
                       path.read_text(encoding="utf-8", errors="replace"), flags=re.M)
-        depth = 0
+        blocks: list[bool] = []  # per open #if: whether its current branch can leave a case out
         for m in mark.finditer(text):
-            if m[1]:
-                depth += 1 if m[1] == "if" else -1
-            elif depth == 0:
-                names.add(m[2])
+            if m[1] == "if":
+                blocks.append(not m[2])
+            elif m[1] == "endif":
+                del blocks[-1:]
+            elif m[1]:
+                blocks[-1:] = [True] * len(blocks[-1:])
+            elif not any(blocks):
+                names.add(m[3])
     return names
 
 

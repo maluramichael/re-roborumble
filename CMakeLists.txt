@@ -2,6 +2,8 @@
 # (docs/macos.md).
 cmake_minimum_required(VERSION 3.20)
 project(roborumble VERSION 0.1.0 LANGUAGES C CXX)
+include(cmake/Version.cmake)
+re_version(roborumble)  # ROBORUMBLE_VERSION: the tag of HEAD, else dev-<commit>
 if(WIN32)
   enable_language(RC)
 endif()

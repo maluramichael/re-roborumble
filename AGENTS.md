@@ -2,14 +2,14 @@
 
 re-roborumble is a new engine in C++ for Robo Rumble (1998). It reads the data files of the player's own copy and has to behave like the original game. It contains no code from the original programs, hooks nothing and loads no original DLL. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
 
+Everything checked in is public, this file too. No credentials, machine names, internal addresses or user paths. What must not go out stays below `.local/` or in `CLAUDE.local.md`.
+
 ## Hard limits
 
-- Everything checked in is public, this file too. No credentials, machine names, internal addresses or user paths. What must not go out stays below `.local/` or in `CLAUDE.local.md`.
-- Never add game files, unpacked archives, original programs, DLLs or memory dumps.
-- Never add decompiler output, also not renamed or translated line by line. Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does, and write new code from that, in the structure of this engine. Name program and address as the source, for example `rr_soft.exe 0x407450`.
+- Never add game files, original programs or decompiler output, also not renamed or translated line by line. Your user may decompile their own copy and you may read the result to understand the behaviour. Then write down in words what it does, and write new code from that, in the structure of this engine. Name program and address as the source, for example `rr_soft.exe 0x407450`.
 - Never download the game or ask for a download. Without game data, work with the tests that need none.
-- Do not invent how the original behaves. Look in `docs/`, look it up in a disassembly you have, measure, or ask your user. Keep what is proven apart from what is a guess, and mark a guess as a guess (`assumption:`).
-- Do not claim a test, a mission or a screenshot you did not run. Say what is untested.
+- Do not invent how the original behaves. Look in `docs/`, measure, or ask your user. Mark what is a guess as a guess, in the code comment and in the pull request.
+- Do not claim a test, a level or a screenshot you did not run. Say what is untested.
 - Do not open issues or pull requests without your user having read them.
 
 ## Build and test
@@ -50,13 +50,17 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/oracle_compare.py` | compare pictures of the original and the engine |
 | `tools/shots.py` | take the gallery of the README again, list in `docs/images/shots.txt`, scenes in `tests/test_gallery.cpp`; needs `uv run --no-project --with pillow` |
 | `tools/progress.py --record` | after a full test run: features done, from `progress/features.txt` |
-| `tools/guard.py` | hard memory limit for Python scripts (`guard.limit()`) |
+| `tools/guard.py` | hard memory and time limit (`guard.limit()`, `guard.run()`) |
+| `tools/check_family.py` | layout, root files, documents, issue forms and tools as in all our game rebuilds; exceptions with a reason in `tools/family.txt` |
+| `tools/sauber.py` | the text rules and layers against the baseline (`--gate`, `--update` writes it) |
+| `tools/anvil_first.py` | find code that anvil already offers, exceptions in `tools/anvil_first.txt` |
+| `cmake/Version.cmake` | the version of a build: the tag of HEAD, else `dev-<commit>` |
 | `tools/build_setup.py` | build the programs and `.local/bin/re-roborumble-setup.exe`; `--portable` also `.local/bin/re-roborumble-<version>-portable.zip`, Windows |
 | `tools/linux_package.py` | `build`: the Linux archive in a container, `try`: start it on another distribution; needs Docker |
 | `tools/release.py` | check and set the tag `v<version>` on the pushed master, GitHub then publishes the release with `tools/release-notes.md`; `--dry-run` only checks |
 | `tools/anvil_bump.py` | raise the anvil pin in `CMakeLists.txt`, build and test, put the old tag back if that fails |
 
-Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/test_anvil_bump.py`, `tools/test_release.py`, `tools/test_linux_package.py`, `tools/guard.py`.
+Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/test_anvil_bump.py`, `tools/test_release.py`, `tools/test_linux_package.py`, `tools/test_doc_check.py`, `tools/test_guard.py`, `tools/test_sauber.py`.
 
 ## Code quality
 
@@ -65,7 +69,7 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 - Search before you write: use or extend the helper that exists. The same logic or value in two places becomes one, when both change for the same reason.
 - Do not let huge files and functions grow. Put new code into a file of its own and move out the part you work on, by topic.
 - Every resource has one owner that frees it. No `new`, `delete` or `malloc`, a raw pointer never owns, every member has a value where it is declared.
-- Game files, saves and network data are untrusted: check sizes, counts, offsets and nesting before you allocate, index or loop. Broken data throws an exception that names the file, it never crashes. A new reader gets its line in `tests/test_broken_files.cpp`; numbers of text files go through `real_number` and `whole_number` (`engine/assets/text.h`).
+- Game files, saves and network data are untrusted: check sizes, counts, offsets and nesting before you allocate, index or loop. Broken data throws an exception that names the file, it never crashes.
 - No chains like `a->b()->c()->d()`: pass in what is needed. Name a class after what it does, not `Manager`, `Helper` or `Util`.
 - A variable earns its line when it names something new, is used more than once or is expensive. No leftovers in the diff.
 - A comment says only what the code cannot: a trap, a reason, the source of a fact, an oddity of the original. Never what the next line does. Comments get old, so read the code itself, and change or delete the comment together with the code.
@@ -75,6 +79,10 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 
 ## Conventions the compiler does not tell you
 
+- No unpacked archives, DLLs or memory dumps in the repo either.
+- Besides `docs/`, a disassembly you have tells how the original does something. A guess in a comment starts with `assumption:`.
+- A new reader of a game file gets its line in `tests/test_broken_files.cpp`. Numbers of text files go through `real_number` and `whole_number` (`engine/assets/text.h`).
+- `tools/sauber.py` keeps the text rules and the clang-tidy findings of today in `.sauber-basis.json` and lets no file get worse: remove a finding where you work.
 - The original behaviour is the default or stays selectable. An improvement is an option.
 - Every new switch or setting gets its control in `launcher/roborumble_launcher.cpp`, otherwise `tests/test_launcher.cpp` fails. The launcher itself is [anvil](https://github.com/maluramichael/anvil).
 - The launcher's title picture, lettering and spine in `launcher/art/` are composed from the game's own art, nothing drawn or generated; the raw art stays below `.local/`. `launcher/art/render.py` makes the icon.

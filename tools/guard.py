@@ -1,14 +1,18 @@
-"""Hard memory limit for long searches: one worker once took 219 GB and brought the machine down.
+"""Memory and time limit for whatever starts the game or the original: one worker once took 219 GB.
 
-limit() holds for the current process and its children. A process over its limit gets a MemoryError or dies, and when
-the first process ends, whatever it left running ends with it.
+limit() holds for the current process and its children. A process over its memory limit gets a MemoryError or dies, and
+when the first process ends, whatever it left running ends with it.
+run() starts a command under such a limit and a time limit of its own and returns its exit code. When the time is over
+the command and everything it started is ended, one line says so and the exit code is 124.
 
 Windows: a job, the system itself refuses the memory.
 macOS and Linux: a second process looks at the process tree every few milliseconds and ends what is over the limit. macOS
 refuses every memory limit of setrlimit. Linux has one that works for a single process, it is set as well. A process
 that detaches itself and loses its parent between two looks is not found.
 
-uv run --no-project python -I tools/guard.py   self-check
+uv run tools/guard.py [--seconds N] <program> ...
+
+tools/check.py calls limit() itself. Template: re-playbook/templates/tools/guard.py, copied unchanged.
 """
 
 import ctypes
@@ -22,6 +26,7 @@ from pathlib import Path
 
 GB = 1 << 30
 PROCESS_MEMORY, JOB_MEMORY, KILL_ON_CLOSE = 0x100, 0x200, 0x2000
+TIMED_OUT = 124
 LOOK_EVERY = 0.02  # seconds
 _job = None  # the job or the watching process, stays until this process ends
 
@@ -191,73 +196,49 @@ def watch(first, process_bytes, total_bytes):
                 del known[pid]
 
 
-def check_windows():
-    limit(0.5, 1)
-    big = [sys.executable, "-c", "x = bytearray(700 << 20)"]
-    small = [sys.executable, "-c", "x = bytearray(100 << 20)"]
-    assert subprocess.run(small).returncode == 0
-    assert b"MemoryError" in subprocess.run(big, capture_output=True).stderr  # the child is limited as well
+def run(command, seconds=None, process_gb=1.5, total_gb=16, **options):
+    """Exit code of the command; TIMED_OUT when it took longer than seconds. options go to subprocess.run.
+
+    A process of its own does the guarding, so the caller survives the end of the tree."""
+    helper = [sys.executable, "-I", str(Path(__file__).resolve()), "--run", str(seconds or 0), str(process_gb), str(total_gb)]
+    return subprocess.run(helper + [str(part) for part in command], **options).returncode
+
+
+def guarded(command, seconds, process_gb, total_gb):
+    """The helper process of run()."""
+    limit(process_gb, total_gb)
+    windows = sys.platform == "win32"
+    # The handles are passed explicitly, else a windowed program loses its messages. A group of its own takes the whole
+    # tree along outside Windows.
+    child = subprocess.Popen(command, stdout=sys.stdout, stderr=sys.stderr, start_new_session=not windows)
     try:
-        bytearray(700 << 20)
-    except MemoryError:
-        print("ok")
+        code = child.wait(seconds or None)
+    except subprocess.TimeoutExpired:
+        print(f"guard: time limit of {seconds:g} s passed, process tree ended", file=sys.stderr, flush=True)
+        code = TIMED_OUT
+    finally:
+        if not windows:  # on Windows the job ends what is left, when this process ends
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass  # nothing left in the group
+    return 128 - code if code < 0 else code
+
+
+def main(args):
+    if args[:1] == ["--watch"]:
+        watch(*map(int, args[1:4]))
+    elif args[:1] == ["--run"]:
+        seconds, process_gb, total_gb = map(float, args[1:4])
+        return guarded(args[4:], seconds, process_gb, total_gb)
     else:
-        raise SystemExit("no limit")
-
-
-def check_watched():
-    def python(code, **options):
-        return subprocess.Popen([sys.executable, "-c", code], **options)
-
-    def refused(process):
-        errors = process.communicate(timeout=30)[1]
-        return process.returncode == -signal.SIGKILL or b"MemoryError" in errors
-
-    def hold(megabytes):
-        return f"import time; x = bytearray({megabytes} << 20); time.sleep(60)"
-
-    # The first process of a tree of its own: it is ended as well, and with it what it left running.
-    folder = str(Path(__file__).resolve().parent)
-    guarded = f"import subprocess, sys, time; sys.path.insert(0, {folder!r}); import guard; guard.limit(0.5, 1); "
-    assert refused(python(guarded + hold(700), stderr=subprocess.PIPE))
-    leaver = python(guarded + "print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'], "
-                    "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).pid, flush=True); time.sleep(0.5)",
-                    stdout=subprocess.PIPE)
-    left = int(leaver.communicate(timeout=30)[0])
-    deadline = time.monotonic() + 5
-    while _alive(left):
-        assert time.monotonic() < deadline, "a process outlived the first one"
-        time.sleep(LOOK_EVERY)
-
-    limit(0.5, 1)
-    assert python("x = bytearray(100 << 20)").wait(timeout=30) == 0
-    assert refused(python(hold(700), stderr=subprocess.PIPE))
-    # Each is allowed, all together are not: one has to go, the others stay.
-    several = [python(hold(400)) for _ in range(3)]
-    deadline = time.monotonic() + 30
-    while all(process.poll() is None for process in several):
-        assert time.monotonic() < deadline, "no limit for all together"
-        time.sleep(LOOK_EVERY)
-    time.sleep(0.5)
-    assert sorted(process.poll() is None for process in several) == [False, True, True]
-    for process in several:
-        process.kill()
-        process.wait()
-    print("ok")
-
-
-def _alive(pid):
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    return True
+        seconds = None
+        if args[:1] == ["--seconds"]:
+            seconds, args = float(args[1]), args[2:]
+        if not args:
+            raise SystemExit("usage: guard.py [--seconds N] <program> ...")
+        return run(args, seconds)
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--watch"]:
-        watch(*map(int, sys.argv[2:5]))
-    elif sys.platform == "win32":
-        check_windows()
-    else:
-        check_watched()
+    sys.exit(main(sys.argv[1:]))

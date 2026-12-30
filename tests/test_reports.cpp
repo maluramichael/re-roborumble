@@ -361,7 +361,7 @@ RE_TEST(report_failed_start_log_has_version_system_folder_and_last_step) {
     const std::string program = fresh("failure-program"), game = fresh("failure-game");
     check(run_copy(program, {"-data", game}) == kNoData, "no data: exit code 3");
     std::string log = log_in(program);
-    check(log.rfind("re-roborumble ", 0) == 0 && std::isdigit(static_cast<unsigned char>(log[14])),
+    check(log.rfind("re-roborumble ", 0) == 0 && (std::isdigit(static_cast<unsigned char>(log[14])) || log.rfind("dev", 14) == 14),
           "the version first: " + log);
     const bool system = log.find("Windows ") != std::string::npos || log.find("Darwin ") != std::string::npos ||
                         log.find("Linux ") != std::string::npos;

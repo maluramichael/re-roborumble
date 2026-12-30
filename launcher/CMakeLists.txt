@@ -6,7 +6,7 @@ target_link_libraries(rr_game_folder PUBLIC rr_engine anvil::launcher)
 # The launcher: the one of anvil with the controls of this game, as a library so that the tests have it.
 add_library(rr_launcher_model STATIC roborumble_launcher.cpp)
 target_include_directories(rr_launcher_model PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(rr_launcher_model PRIVATE ROBORUMBLE_VERSION="${PROJECT_VERSION}")
+target_compile_definitions(rr_launcher_model PRIVATE ROBORUMBLE_VERSION="${ROBORUMBLE_VERSION}")
 target_link_libraries(rr_launcher_model PUBLIC anvil::launcher_ui rr_app_options rr_engine rr_game_folder)
 anvil_embed(rr_launcher_model roborumble_title art/title.png)
 anvil_embed(rr_launcher_model roborumble_lettering art/lettering.png)
