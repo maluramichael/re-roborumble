@@ -10,6 +10,7 @@
 
 #include "options.h"
 #include "re/launcher/canvas.h"
+#include "re/launcher/standard.h"
 #include "re/launcher/system.h"
 #include "re/perf.h"
 #include "re/test.h"
@@ -80,6 +81,10 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
           "the settings of the engine were read");
     keys.insert({re::perf::kLevelKey, re::perf::kCornerKey});
 
+    // Developer switches, without a control: the launcher passes them on with -set.
+    for (const char* developer : {"-shot", "-quit", "-showcase-record", "-showcase-speed", "-showcase-nomusic", "-ini"})
+        check(switches.erase(developer) == 1, std::string(developer) + " is a switch");
+
     Rig rig;
     const std::vector<std::string> missing = rig.launcher.model.uncovered_switches({switches.begin(), switches.end()});
     check(missing.empty(), "no control for " + (missing.empty() ? std::string() : missing.front()));
@@ -95,6 +100,12 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
             if (ref.ini == "game") held.insert(ref.key);
     }
     check(held == keys, "one control per setting of roborumble.ini");
+}
+
+RE_TEST(launcher_has_the_standard_pages) {
+    Rig rig;
+    const std::vector<std::string> problems = standard_problems(rig.launcher.model);
+    check(problems.empty(), problems.empty() ? std::string() : problems.front());
 }
 
 RE_TEST(launcher_keeps_ini_files_of_players) {
@@ -156,8 +167,6 @@ RE_TEST(launcher_checks_the_game_folder) {
     const std::string chosen = rig.launcher.command_preview();
     check(chosen.find("-skipintro") == std::string::npos && chosen.find("-renderer gdi") != std::string::npos,
           "the choices are passed: " + chosen);
-    rig.launcher.set("-quit", "0");
-    check(!rig.launcher.problems(false).empty(), "0 frames are refused");
 }
 
 RE_TEST(launcher_opens_the_log_and_the_saved_games) {

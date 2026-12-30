@@ -18,13 +18,12 @@ Settings, saved games, screenshots and `roborumble.log` lie beside the program. 
 
 | Page | Settings |
 |---|---|
-| Settings, Game | skip logos and intro, side, renderer, key of the settings menu |
-| Settings, Picture | window or full screen, window size, fill the screen in missions, borders, smooth textures, mip-maps, shadows of robots, gamma, performance display and its corner |
-| Settings, Sound | music volume, sound volume, swap left and right |
-| Settings, Camera | scroll, turning and zoom speed |
-| Settings, Folders | open the log, open the saved games |
-| Controls | modern controls and their six keys |
-| Workshop | teleporter for testers; for one start only: screenshot then quit, quit after frames, record the campaign as a video (speed, without music), another settings file |
+| Game | skip logos and intro, side, cheats (the teleporter), scroll, turning and zoom speed, open the log, open the saved games |
+| Picture | renderer, window or full screen, window size, fill the screen in missions, borders, smooth textures, mip-maps, shadows of robots, gamma, performance display and its corner |
+| Sound | music volume, sound volume, swap left and right |
+| Controls | key of the settings menu, modern controls and their six keys |
+
+Switches that count for one start only (screenshot then quit, quit after frames, record the campaign as a video, another settings file) have no control: see [command line](#command-line), or hand one through the launcher with `-set`, for example `re-roborumble-launcher -set -quit=60`.
 
 The camera speeds are `scroll_speed` (default 55), `rotate_speed` and `zoom_speed` (default 50) in `roborumble.ini`, each 0 to 100.
 
@@ -137,7 +136,7 @@ The music is that of the CD, as Ogg Vorbis files: `MUSIC/Track02.ogg` to `Track0
 
 All three are in the launcher and behind `F10` too. The original has no recorded voices, its characters talk in text only.
 
-With "Teleporter for testers" turned on (launcher, Workshop, or `cheats = 1` in `roborumble.ini`) the menu has a tab for it. "Mission or map" names every map of your game data, "Go there" takes you into it:
+With "Cheats" turned on (launcher, page Game, or `cheats = 1` in `roborumble.ini`) the menu has a tab for it. "Mission or map" names every map of your game data, "Go there" takes you into it:
 
 - Red Star 1 to 16 are played as usual. Winning leads on to the briefing of the next one.
 - Terraflux and the other maps show their ground alone, without robots, to look around. `F10` leads out again.

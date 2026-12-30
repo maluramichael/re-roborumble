@@ -5,7 +5,6 @@
 #endif
 
 #include <algorithm>
-#include <cstdlib>
 #include <tuple>
 #include "assets/pak.h"
 #include "game_folder.h"
@@ -14,6 +13,7 @@
 #include "re/file.h"
 #include "re/key_names.h"
 #include "re/launcher/performance.h"
+#include "re/launcher/standard.h"
 
 extern const unsigned char roborumble_title[], roborumble_lettering[], roborumble_icon[], roborumble_spine[];
 extern const unsigned int roborumble_title_size, roborumble_lettering_size, roborumble_icon_size, roborumble_spine_size;
@@ -102,8 +102,8 @@ void Launcher::declare() {
 
     model.add("", Kind::Path, "game_dir", "Game folder").stored("own", "launcher", "data").as_switch("-data");
 
-    model.add_page("settings", "Settings");
-    model.add("settings", Kind::Check, "skip_intro", "Skip logos and intro")
+    add_standard_page(model, "game");
+    model.add("game", Kind::Check, "skip_intro", "Skip logos and intro")
         .in_group("Game")
         .with_default("1")
         .stored("game", "", "skip_intro")
@@ -111,27 +111,49 @@ void Launcher::declare() {
         .disabled_when([this](const re::launcher::Model& m) {
             return has_films(m.value("game_dir")) ? std::string() : tr("This copy has no films.");
         });
-    model.add("settings", Kind::Choice, "last_side", "Side")
+    model.add("game", Kind::Choice, "last_side", "Side")
         .in_group("Game")
         .with_choices({{"0", "Ask me"}, {"1", "Red Star"}, {"2", "Terraflux"}})
         .with_default("0")
         .with_help("Which campaign the game opens with. Only Red Star can be played so far.")
         .stored("game", "", "last_side");
-    model.add("settings", Kind::Choice, "renderer", "Renderer")
+    model.add("game", Kind::Check, "cheats", "Cheats")
         .in_group("Game")
+        .with_help("In the game F10 then has a tab that takes you into every mission and map.")
+        .with_default("0")
+        .stored("game", "", "cheats");
+    const CameraSpeeds camera;
+    for (const auto& [key, label, speed] :
+         {std::tuple<const char*, const char*, int>{"scroll_speed", "Scroll speed", camera.scroll},
+          {"rotate_speed", "Turning speed", camera.rotate},
+          {"zoom_speed", "Zoom speed", camera.zoom}})
+        model.add("game", Kind::Slider, key, label)
+            .in_group("Camera")
+            .with_range(0, 100, 5)
+            .with_default(std::to_string(speed))
+            .stored("game", "", key);
+    model.add("game", Kind::Button, "log", "Open the log")
+        .in_group("Folders")
+        .disabled_when([this](const re::launcher::Model&) {
+            return re::launcher::file_exists(join_path(files(), "roborumble.log")) ? std::string()
+                                                                                   : tr("There is no log yet.");
+        });
+    model.add("game", Kind::Button, "saves", "Open the saved games")
+        .in_group("Folders")
+        .disabled_when([this](const re::launcher::Model&) {
+            return has_save(files()) ? std::string() : tr("No game has been saved yet.");
+        });
+
+    add_standard_page(model, "picture");
+    model.add("picture", Kind::Choice, "renderer", "Renderer")
+        .in_group("Picture")
         .with_choices({{"auto", "Automatic"}, {kCardName, kCardLabel}, {"gdi", "Software"}})
         .with_default("auto")
         .with_help("Automatic falls back to software.")
         .stored("game", "", "renderer")
         .as_switch("-renderer")
         .arg.none = "auto";
-    Control& menu_key = model.add("settings", Kind::Choice, "menu_key", "Key of the settings menu")
-                            .in_group("Game")
-                            .with_default("10")
-                            .with_help("Opens the settings while you play.")
-                            .stored("game", "", "menu_key");
-    for (int f = 1; f <= 12; ++f) menu_key.choices.push_back({std::to_string(f), "F" + std::to_string(f)});
-    model.add("settings", Kind::Choice, "window_mode", "Show as")
+    model.add("picture", Kind::Choice, "window_mode", "Show as")
         .in_group("Picture")
         .with_choices({{"window", "Window"}, {"borderless", "Full screen"}})
         .with_default("window")
@@ -139,7 +161,7 @@ void Launcher::declare() {
         .stored("game", "", "window_mode")
         .as_switch("-mode")
         .arg.none = "window";
-    Control& size = model.add("settings", Kind::Choice, "resolution", "Window size")
+    Control& size = model.add("picture", Kind::Choice, "resolution", "Window size")
                         .in_group("Picture")
                         .with_default("auto")
                         .with_help("Automatic is the largest whole multiple of 640x480 that fits the desktop.")
@@ -148,12 +170,12 @@ void Launcher::declare() {
     size.arg.none = "auto";
     for (const char* name : kWindowSizes)
         size.choices.push_back({name, std::string(name) == "auto" ? "Automatic" : name});
-    model.add("settings", Kind::Check, "wide_view", "Fill the screen in missions")
+    model.add("picture", Kind::Check, "wide_view", "Fill the screen in missions")
         .in_group("Picture")
         .with_default("1")
         .with_help("Shows more of the map. Off: the 4:3 picture of the original with black borders.")
         .stored("game", "", "wide_view");
-    model.add("settings", Kind::Choice, "borders", "Borders")
+    model.add("picture", Kind::Choice, "borders", "Borders")
         .in_group("Picture")
         .with_choices({{"blur", "Blurred picture"}, {"black", "Black"}})
         .with_default("blur")
@@ -170,59 +192,46 @@ void Launcher::declare() {
           {"mipmaps", "Mip-maps", picture.mipmaps,
            "Smaller textures for what is far away, so that it flickers less. M switches them in a mission."},
           {"robot_shadows", "Shadows of robots", picture.shadows, "S switches them in a mission."}})
-        model.add("settings", Kind::Check, key, label)
+        model.add("picture", Kind::Check, key, label)
             .in_group("Picture")
             .with_default(on ? "1" : "0")
             .with_help(help)
             .stored("game", "", key);
-    model.add("settings", Kind::Slider, "gamma", "Gamma")
+    model.add("picture", Kind::Slider, "gamma", "Gamma")
         .in_group("Picture")
         .with_range(0, 100, 5)
         .with_default(std::to_string(picture.gamma))
         .with_help("25 changes nothing, more is brighter.")
         .stored("game", "", "gamma");
-    add_performance_display(model, "settings", "game", "");
+    add_performance_display(model, "picture", "game", "");
     for (const char* key : {re::perf::kLevelKey, re::perf::kCornerKey}) model.find(key)->group = "Picture";
+
+    add_standard_page(model, "sound");
     const SoundSettings sound;
-    model.add("settings", Kind::Slider, "music_volume", "Music volume")
+    model.add("sound", Kind::Slider, "music_volume", "Music volume")
         .in_group("Sound")
         .with_range(0, 100, 5)
         .with_default(std::to_string(sound.music))
         .with_help("Needs MUSIC/Track02.ogg to Track09.ogg in the game folder, as GOG has them.")
         .stored("game", "", "music_volume");
-    model.add("settings", Kind::Slider, "sound_volume", "Sound volume")
+    model.add("sound", Kind::Slider, "sound_volume", "Sound volume")
         .in_group("Sound")
         .with_range(0, 100, 5)
         .with_default(std::to_string(sound.effects))
         .stored("game", "", "sound_volume");
-    model.add("settings", Kind::Check, "reverse_stereo", "Swap left and right")
+    model.add("sound", Kind::Check, "reverse_stereo", "Swap left and right")
         .in_group("Sound")
         .with_default("0")
         .with_help("The original plays what lies on the right of the picture on the left.")
         .stored("game", "", "reverse_stereo");
-    const CameraSpeeds camera;
-    for (const auto& [key, label, speed] :
-         {std::tuple<const char*, const char*, int>{"scroll_speed", "Scroll speed", camera.scroll},
-          {"rotate_speed", "Turning speed", camera.rotate},
-          {"zoom_speed", "Zoom speed", camera.zoom}})
-        model.add("settings", Kind::Slider, key, label)
-            .in_group("Camera")
-            .with_range(0, 100, 5)
-            .with_default(std::to_string(speed))
-            .stored("game", "", key);
-    model.add("settings", Kind::Button, "log", "Open the log")
-        .in_group("Folders")
-        .disabled_when([this](const re::launcher::Model&) {
-            return re::launcher::file_exists(join_path(files(), "roborumble.log")) ? std::string()
-                                                                                   : tr("There is no log yet.");
-        });
-    model.add("settings", Kind::Button, "saves", "Open the saved games")
-        .in_group("Folders")
-        .disabled_when([this](const re::launcher::Model&) {
-            return has_save(files()) ? std::string() : tr("No game has been saved yet.");
-        });
 
-    model.add_page("controls", "Controls");
+    add_standard_page(model, "controls");
+    Control& menu_key = model.add("controls", Kind::Choice, "menu_key", "Key of the settings menu")
+                            .in_group("Mouse and keys")
+                            .with_default("10")
+                            .with_help("Opens the settings while you play.")
+                            .stored("game", "", "menu_key");
+    for (int f = 1; f <= 12; ++f) menu_key.choices.push_back({std::to_string(f), "F" + std::to_string(f)});
     model.add("controls", Kind::Check, "modern_controls", "Modern controls")
         .in_group("Mouse and keys")
         .with_default("0")
@@ -245,51 +254,6 @@ void Launcher::declare() {
         for (int code = '0'; code <= re::kVkF12; ++code)
             if (bindable(code)) bound.choices.push_back({re::key_name(code), re::key_name(code)});
     }
-
-    model.add_page("workshop", "Workshop", true);
-    model.add("workshop", Kind::Check, "cheats", "Teleporter for testers")
-        .in_group("Testing")
-        .with_help("In the game F10 then has a tab that takes you into every mission and map.")
-        .with_default("0")
-        .stored("game", "", "cheats");
-    // The rest is for one start only: passed to the game, never stored.
-    const char* const once = "For one start";
-    Control& shot = model.add("workshop", Kind::Path, "-shot", "Screenshot, then quit");
-    shot.in_group(once).with_help("The window stays hidden.").as_switch("-shot");
-    shot.path_kind = PathKind::SaveFile;
-    shot.filter = "Picture|*.png";
-    model.add("workshop", Kind::Text, "-quit", "Quit after frames")
-        .in_group(once)
-        .with_help("60 frames are a second. The window stays hidden.")
-        .as_switch("-quit")
-        .with_check([](const re::launcher::Model&, const std::string& v) {
-            return v.find_first_not_of("0123456789") == std::string::npos && (v.empty() || std::atoi(v.c_str()) > 0)
-                       ? std::string()
-                       : std::string("Quit after frames: a whole number, 1 or more.");
-        });
-    Control& video = model.add("workshop", Kind::Path, "-showcase-record", "Record the campaign to (mp4)");
-    video.in_group(once)
-        .with_help("The game plays the Red Star campaign by itself, unseen, and writes the video. Needs ffmpeg.")
-        .as_switch("-showcase-record");
-    video.path_kind = PathKind::SaveFile;
-    video.filter = "Video|*.mp4";
-    model.add("workshop", Kind::Text, "-showcase-speed", "Speed of the video")
-        .in_group(once)
-        .with_help("1 is the speed of the game, 2 plays twice as fast.")
-        .as_switch("-showcase-speed")
-        .with_check([](const re::launcher::Model&, const std::string& v) {
-            return v.empty() || std::atof(v.c_str()) >= 1 ? std::string()
-                                                          : std::string("Speed of the video: a number, 1 or more.");
-        });
-    model.add("workshop", Kind::Check, "-showcase-nomusic", "Record without music")
-        .in_group(once)
-        .with_help("Effects stay. The films have music in their sound and run silently.")
-        .with_default("0")
-        .as_flag({"-showcase-nomusic"});
-    Control& other = model.add("workshop", Kind::Path, "-ini", "Settings file");
-    other.in_group(once).with_help("The game reads and writes this one instead of roborumble.ini.").as_switch("-ini");
-    other.path_kind = PathKind::OpenFile;
-    other.filter = "Settings|*.ini";
 }
 
 // The folder the game writes to, so that both mean the same files.
@@ -316,12 +280,10 @@ void Launcher::restyle() {
     ui::Theme& t = box_.theme();
     t.main = ui::rgb(side == "2" ? 0x3FC0AB : 0xFF9A3C);
     const std::string who = side == "1" ? "Red Star" : side == "2" ? "Terraflux" : "Side asked in the game";
-    const std::string how = renderer == kCardName ? std::string(", ") + kCardLabel
-                            : renderer == "gdi"   ? ", software"
-                                                  : "";
-    t.piece_lines["settings"] = who + how;
+    const std::string how = renderer == kCardName ? kCardLabel : renderer == "gdi" ? "Software" : "Automatic renderer";
+    t.piece_lines["game"] = who;
+    t.piece_lines["picture"] = how;
     t.piece_lines["controls"] = model.value("modern_controls") == "1" ? "Modern mouse and keys" : "As in the original";
-    t.piece_lines["workshop"] = "Teleporter, and tests for one start";
     box_.refresh();
 }
 
@@ -356,7 +318,7 @@ bool Launcher::write_value(const Control& control, IniFile& ini, const std::stri
 std::vector<std::string> Launcher::arguments() {
     std::vector<std::string> out = re::launcher::Launcher::arguments();
     // -ini of the launcher names the settings file it wrote: the game reads that one.
-    if (!switches().ini.empty() && model.value("-ini").empty()) out.insert(out.end(), {"-ini", switches().ini});
+    if (!switches().ini.empty()) out.insert(out.end(), {"-ini", switches().ini});
     return out;
 }
 
