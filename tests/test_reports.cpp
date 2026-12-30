@@ -2,8 +2,8 @@
 // name. The kinds are listed in the handbook of the rebuilds.
 #include <algorithm>
 #include <cctype>
-#include <cmath>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -281,8 +281,9 @@ RE_TEST(report_wide_screen_the_corners_map_into_the_picture_and_back) {
                       name + ": a corner is inside the mission, " + std::to_string(at.x) + " " + std::to_string(at.y));
                 const float back = layout.view.x + (static_cast<float>(at.x) + 0.5f) * scale;
                 const float down = layout.view.y + (static_cast<float>(at.y) + 0.5f) * scale;
-                check(std::abs(back - static_cast<float>(x)) <= scale && std::abs(down - static_cast<float>(y)) <= scale,
-                      name + ": and back");
+                check(
+                    std::abs(back - static_cast<float>(x)) <= scale && std::abs(down - static_cast<float>(y)) <= scale,
+                    name + ": and back");
             }
         // The menus, 640x480 in the middle: its corners come back, beside them nothing is hit.
         for (const int x : {0, 639})

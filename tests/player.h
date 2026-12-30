@@ -5,8 +5,8 @@
 #include <string>
 
 #include "game/game.h"
-#include "re/vk.h"
 #include "re/test.h"
+#include "re/vk.h"
 
 namespace rr::test {
 
