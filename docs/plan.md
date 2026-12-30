@@ -67,7 +67,7 @@ Die Missionen 4, 6, 7 und 12 haben keine eigene KI-Datei in der Exe (belegt an d
 
 Epic #6644, zerlegt am 27.12.2026 (#5315). Die Karten laufen in Spielreihenfolge, jede ist durch die vorige gesperrt. Fertig heißt wie bei Meilenstein 2: der Autopilot gewinnt die Missionen mit echten Eingaben, ab dem Spielstand nach der Mission davor. Am Ende spielt er beide Kampagnen vom Start bis zum Abspann.
 
-**Der Mensch ist hier Spieler 1** (an den Karten belegt): in `b-01`, `b-03` und `b-13` steht nur die zweite Basis der `.lgd`, und die Roboter mit Red-Star-Teilen gehören in den `.ir` Spieler 0. Die Engine setzt den Menschen bisher fest auf 0 (`kHuman`).
+**Der Mensch ist hier Spieler 1** (an den Karten belegt): in `b-01`, `b-03` und `b-13` steht nur die zweite Basis der `.lgd`, und die Roboter mit Red-Star-Teilen gehören in den `.ir` Spieler 0. Die 16 Aufbauten stehen in [terraflux.md](terraflux.md).
 
 Setup und Takt der Missionen stehen in `rr_soft.exe` in der zweiten Hälfte (ab Eintrag 20) der Tabellen `0x52f4f0` und `0x52f420`, die Schalter in `0x52f590`:
 

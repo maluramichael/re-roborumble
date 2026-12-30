@@ -134,6 +134,7 @@ int nearest_enemy(const std::vector<Robot>& robots, const Robot& from, int weapo
 }
 
 void World::think() {
+    if (side_ == 1) return;  // what follows lets player 1 build, who is the human here
     if (++thought_ < kThinkEvery) return;
     thought_ = 0;
     // What the mission's code chose the last time goes into the production once the funds reach.

@@ -39,8 +39,8 @@ constexpr int kSnailFrames = 87, kSnailStart = 32, kSnailEnd = 54;
 constexpr Tile kSpawns[16] = {{-2, -2}, {-1, -2}, {0, -2}, {1, -2}, {2, -2}, {2, -1}, {2, 0},  {2, 1},
                               {2, 2},   {1, 2},   {0, 2},  {-1, 2}, {-2, 2}, {-2, 1}, {-2, 0}, {-2, -1}};
 
-// What the missions of Red Star give, set by code in rr_soft.exe (table 0x52f4f0, docs/exploration.md): the funds of
-// the players and the heads and legs offered, a '+' by the number of the part.
+// What the missions give, set by code in rr_soft.exe (table 0x52f4f0, docs/exploration.md): the funds of the players
+// and the heads and legs offered, a '+' for each of the eight parts of the side.
 struct Setup {
     const char *weapons, *legs;
     int funds[kPlayers];
@@ -63,10 +63,30 @@ constexpr Setup kRedStar[16] = {
     {"++++++++", "++++++++", {3500, 15000, 3000, 3000}},
     {"++++++++", "++++++++", {5000, 5000}},
 };
+// The second row of that table, from entry 20 on (docs/terraflux.md). The human is player 1.
+constexpr Setup kTerraflux[16] = {
+    {"+-+-----", "+-------", {1600, 2350}},
+    {"++------", "+-------", {5000, 3000}},
+    {"+++-----", "+--+----", {1600, 2200}},
+    {"++-+----", "+--+----", {5000, 2700}},
+    {"++-++---", "++-+----", {10000, 2500, 10000}},
+    {"++-+----", "++-++---", {5000, 550}},
+    {"++-+++--", "++-++---", {5000, 3000, 3000, 3000}},
+    {"--++-+--", "---++---", {9999, 2000, 3000, 3000}},
+    {"++++++--", "++-+----", {5000, 2800, 3000, 3000}},
+    {"++++++--", "++-+----", {9000, 5000, 3000, 3000}},
+    {"++++++--", "++-+----", {5000, 5000, 3000, 3000}},
+    {"++++++--", "++-+----", {5000, 1600}},
+    {"++++++-+", "+----++-", {5000, 2500, 3000, 3000}},
+    {"++++++-+", "+-++++--", {5000, 1550, 3000, 3000}},
+    {"++++++++", "++++++++", {15000, 4200, 3000, 3000}},
+    {"++++++++", "++++++++", {5000, 5000}},
+};
 
-uint32_t offered(const char* marks) {
+// Mark n stands for part n of Red Star and part 8 + n of Terraflux (level1.ini, [HeadsLegs]).
+uint32_t offered(const char* marks, int side) {
     uint32_t bits = 0;
-    for (int i = 0; marks[i]; ++i) bits |= (marks[i] == '+' ? 1u : 0u) << i;
+    for (int i = 0; marks[i]; ++i) bits |= (marks[i] == '+' ? 1u : 0u) << (i + 8 * side);
     return bits;
 }
 
@@ -140,16 +160,15 @@ ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, c
 }
 
 World::World(const PakSet& paks, int side, int level, const Purchases& bought)
-    : bought_(bought), side_(side), level_(level) {
+    : bought_(bought), side_(side), level_(level), human_(side) {
     // What a mission gives is set by code in the original, not by its data.
-    // ponytail: Red Star only; Terraflux gets its own table once it is built.
-    // Level 0 is the stage of the credits, maps/credits: no base and no rules.
-    if (side != 0 || level < 0 || level > 16) throw std::runtime_error("no rules for this mission yet");
+    // Level 0 of Red Star is the stage of the credits, maps/credits: no base and no rules.
+    if (side < 0 || side > 1 || level < side || level > 16) throw std::runtime_error("no such mission");
     constexpr Setup kStage{"--------", "--------", {}};
-    const Setup& setup = level == 0 ? kStage : kRedStar[level - 1];
+    const Setup& setup = level == 0 ? kStage : (side == 0 ? kRedStar : kTerraflux)[level - 1];
     std::copy(std::begin(setup.funds), std::end(setup.funds), funds_.begin());
-    weapons_ = offered(setup.weapons);
-    legs_ = offered(setup.legs);
+    weapons_ = offered(setup.weapons, side);
+    legs_ = offered(setup.legs, side);
 
     rules_ = parse_production_rules(paks.read("reflux.ini"), paks.read("adjust.ini"));
     const std::map<std::string, std::string> adjust_ini = ini_values(paks.read("adjust.ini"));
@@ -170,7 +189,8 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought)
         walk_speed_[i] = speed == values.end() ? 3.0f : real_number(speed->second, "reflux.ini: WalkSpeed");
         turn_speed_[i] = turn == values.end() ? 10 : whole_number(turn->second, "reflux.ini: TurnSpeed");
     }
-    const std::string name = level == 0 ? "credits" : (level < 10 ? "a-0" : "a-") + std::to_string(level);
+    const std::string letter = side == 0 ? "a-" : "b-";
+    const std::string name = level == 0 ? "credits" : letter + (level < 10 ? "0" : "") + std::to_string(level);
     const std::vector<Base> bases = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
     const Map map = load_map(paks, name);
     grid_ = load_grid(paks, map, bases);
@@ -195,11 +215,12 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought)
             throw std::runtime_error(name + ".lgd: base off the map");
         if (level == 0) bases_[i].standing = false;
         // The code of the last mission takes the computer's base away (0x5166b0), which lies where the own one does.
-        if (red_star(16) && i == 1) bases_[i].standing = false;
+        if (level == 16 && i == 1 - human_) bases_[i].standing = false;
     }
-    // The code of two missions takes two stages: of the computer's base in 5, of both in 6.
-    if (red_star(5) || red_star(6)) bases_[1].stages = 1;
-    if (red_star(6)) bases_[0].stages = 1;
+    // The code of some missions takes two stages: of the computer's base in Red Star 5 and Terraflux 11 (0x50b370) and
+    // 12 (0x50d3c0), of both in mission 6 of either side (0x4f9d20, 0x507230).
+    if (red_star(5) || level == 6) bases_[1].stages = 1;
+    if (level == 6 || terraflux(11) || terraflux(12)) bases_[0].stages = 1;
     // The ring of the wave is as wide as its model, which the original loads at a tenth.
     for (const MeshObject& part : load_model(paks, "effect/disturb.msh").objects)
         for (const MeshVertex& v : part.vertices) wave_unit_ = std::max(wave_unit_, v.x * 0.1f);

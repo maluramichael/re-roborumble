@@ -369,7 +369,9 @@ struct Order {
 
 class World {
 public:
-    // Mission level of a side (0 Red Star, 1 Terraflux). Only Red Star, 1 to 16, so far. Throws std::runtime_error.
+    // Mission level of a side (0 Red Star, 1 Terraflux). 1 to 16; 0 of Red Star is the stage of the credits.
+    // ponytail: the Terraflux missions load, but have no rules of their own and their computers stand still, until each
+    // gets its code. Throws std::runtime_error.
     World(const PakSet& paks, int side, int level, const Purchases& bought = {});
 
     // Pays for a robot and puts it into the production of the player. False if the mission does not offer a part or
@@ -459,8 +461,9 @@ public:
     void set_muzzle(int legs, float over) { muzzle_.at(static_cast<size_t>(legs)) = over; }
 
 private:
-    // A rule of one mission of Red Star, not of the Terraflux mission with the same number.
+    // A rule of one mission of a side, not of the mission of the other side with the same number.
     bool red_star(int level) const { return side_ == 0 && level_ == level; }
+    bool terraflux(int level) const { return side_ == 1 && level_ == level; }
     bool owns(Upgrade upgrade) const { return (bought_.upgrades >> upgrade & 1) != 0; }
     bool invented(Invention invention) const { return (bought_.inventions >> invention & 1) != 0; }
     void add(const Robot& robot);

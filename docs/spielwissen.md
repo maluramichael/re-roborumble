@@ -145,7 +145,7 @@ Aus der Missionstabelle der `rr_soft.exe` (`0x52F4F0`), hier nicht nachgeprüft.
 
 Missionsnamen nennt keine Quelle; die Spielreihenfolge steht in `maps/levels.txt` [P]. Die Gegner-KI ist je Mission in der Exe programmiert [P], sie lässt sich also nicht aus den Daten ablesen.
 
-"Geld" = Robo Funds. Rekord = Zeit / Basisfarbe / Effizienz (Höchstprämie). Geld, Rekord und Kauftipp stammen aus M.
+"Geld" = Robo Funds. Rekord = Zeit / Basisfarbe / Effizienz (Höchstprämie). Geld, Rekord und Kauftipp stammen aus M, das Geld von 14 und 15 aus der `rr_soft.exe`.
 
 ### Firepower
 
@@ -164,7 +164,7 @@ Missionsnamen nennt keine Quelle; die Spielreihenfolge steht in `maps/levels.txt
 | 11 | Drei Basen, Gegner schicken Cubes. Die Basen werden kaum verteidigt; die Explosion der hinteren trifft die anderen [I]. | Force Fields oder Mine Spreader gegen Cubes, schneller Stoßtrupp | 2400 | 9:35 / gelb / 25 % (9M) |
 | 12 | Jagd: Gegner fliehen mit Alien-Speed (Kangaroos), wehren sich kaum. | Treiben, mit Force Field fangen | kein | 19:30 / ohne / 100 % (5M) |
 | 13 | Erasers als Gegner [M]. Schienenwagen kreist um die Gegnerbasis; vier Kreisschalter steuern sein Tempo [I]. | Nukes auf schnellen Rädern, Schalterwachen vorher ausschalten | 3900 | 20:05 / grün / 15 % (7M) |
-| 14 | Schmale Gänge, viele überlegene Gegner; Gegnerbasis regeneriert [I]. | In einem Zug alle Stufen wegnehmen; Force Fields durch die Basis legen [M] | n. a. | 20:40 / grün / 4 % (7M) |
+| 14 | Schmale Gänge, viele überlegene Gegner; Gegnerbasis regeneriert [I]. | In einem Zug alle Stufen wegnehmen; Force Fields durch die Basis legen [M] | 3000 | 20:40 / grün / 4 % (7M) |
 | 15 | Ständig Gegner mit Alien-Waffen; 7 Waffenboni auf der Karte [I]. Laut [M] muss ein Schalter hinter einer Wand besetzt bleiben; die Exe hat keine solche Regel (siehe exploration.md, Mission 15). | Force Fields paarweise; Explosionen treffen beide Seiten [I] | 3500 | 24:33 / grün / 46 % (7M) |
 
 ### Brainpower
@@ -185,7 +185,7 @@ Missionsnamen nennt keine Quelle; die Spielreihenfolge steht in `maps/levels.txt
 | 12 | Ein schwacher Robo, kein Shop. Fallen: Säure, Gebläse, Schienenwagen, mehrere Kreisschalter, Force Fields, Homing-Gruppe. | Gegner in Fallen locken. I vermutet fehlerhafte KI; die Better-Zoom-Mod nennt einen Fix | kein | 16:34 / ohne / 100 % (5M) |
 | 13 | Konvoi darf das Ziel nicht erreichen, Land- und Wasserweg; Alien-Speed auf der Karte. | Nitro friert Wasser ein, beim Tauen ertrinken Gegner [I]; Disrupter auf Hovercraft [M] | 2500 | 3:56 / grün / 66 % (7M) |
 | 14 | Eigene starke Armee ist eingesperrt; Schalter im roten Quadrat öffnet. | Mit Jet-Pack zum Schalter springen [M, I] | 1550 | 9:08 / ohne / 100 % (5M) |
-| 15 | Gegner mit vielen Alien-Boni. | Camouflage mit Infector [M] oder Cubes mit Pulse Gun [I]; Boni links | n. a. | 40:50 / grün / 20 % (7M) |
+| 15 | Gegner mit vielen Alien-Boni. | Camouflage mit Infector [M] oder Cubes mit Pulse Gun [I]; Boni links | 4200 | 40:50 / grün / 20 % (7M) |
 
 ### Alien-Mission (16) [M, AP]
 
@@ -222,6 +222,5 @@ Esc Menü, F1 Hilfe, Leertaste Baubildschirm, Enter oder Doppelklick Befehl, Shi
 
 - Zahlenwerte der Teile aus `reflux.ini` auslesen (Spieldaten, nicht aus dem Web).
 - Missionsnamen, genaue Gegneraufstellung mit Koordinaten (`.ir`, `.map`, KI in der Exe).
-- Start-Geld Firepower 14 und Brainpower 15.
 - Widerspruch Fire Range (+2 Felder oder +30 %).
 - Netzwerkprotokoll, Spielstandformat.

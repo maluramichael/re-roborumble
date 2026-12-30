@@ -40,7 +40,7 @@ Nur der Rechnergegner hat eine: in `0x4fd5f0` bestellt er erst, wenn seine Robos
 
 Karte, Basen (`.lgd`) und Startroboter (`.ir`) kommen aus `maps/a-NN/`. Mission 12 hat keine Basis, bis zu vier Spieler stehen auf einer Karte (7, 11).
 
-Offen: Terraflux. Von den Missionsfunktionen sind nur Mittel, Teile und die Eingriffe an den Basen umgesetzt, nicht die Rechnergegner, Ziele und Sonderregeln (z. B. die zusätzlichen Roboter in 8, die sich erholende Basis in 14).
+Terraflux: [terraflux.md](../terraflux.md). Offen: von den Missionsfunktionen sind nur Mittel, Teile und die Eingriffe an den Basen umgesetzt, nicht die Rechnergegner, Ziele und Sonderregeln (z. B. die zusätzlichen Roboter in 8, die sich erholende Basis in 14).
 
 ## Baubildschirm (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel verglichen)
 

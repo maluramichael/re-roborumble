@@ -14,5 +14,6 @@ Start with the file that matches what you want to do.
 | [progress.md](progress.md) | Features done, generated | Everyone |
 | [exploration.md](exploration.md) | Versions, the original executable, file formats and the rules read from it, split by topic (German) | Engine work |
 | [spielwissen.md](spielwissen.md) | Missions, parts, prices and rules as guides and the original show them (German) | Engine work |
+| [terraflux.md](terraflux.md) | The second campaign: what the code of the original sets up for each mission, and its rules as they are built | Engine work |
 | [oracle.md](oracle.md) | Running the original unseen and recording its pictures (German) | Engine work |
 | [quellen.md](quellen.md) | Other projects and their licenses (German) | Contributors |

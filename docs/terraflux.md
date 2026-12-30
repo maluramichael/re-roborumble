@@ -1,0 +1,139 @@
+# Terraflux, the second campaign
+
+What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, tests in `tests/test_terraflux.cpp`.
+
+All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission and is **not built yet**, and the computers stand still.
+
+## The human is player 1
+
+- The code that readies the players of a campaign mission (`0x41dd40`) asks for the side (`0xbccc20`). For Terraflux it writes 1 as the number of the human (`0xa7dac8`) and gives player 1 the side Terraflux, players 0, 2 and 3 Red Star. For Red Star it writes 0 and the sides the other way round.
+- The maps agree: in `b-01`, `b-03` and `b-13` only the second base of the `.lgd` stands, and the `.ir` gives the robots with Red Star parts to player 0.
+- Funds go into the player structures (`0xa7dab8` to `0xa7dac4`, at +0xc) by player number, so the second number of the table is the human's.
+
+## Setup of the 16 missions
+
+`0x47be10` calls the setup function: entry 20 * side + mission of the table `0x52f4f0`, missions counted from 0. The function copies two strings of `+` and `-`, weapons to `0xb99fbc` and legs to `0xb99f9c`. For Terraflux place n stands for part 8 + n: the build screen takes the numbers from `level1.ini`, `HeadB0` to `HeadB7` and `LegsB0` to `LegsB7`, which are 8 to 15 (read by `0x474f70`).
+
+- Weapons 8 to 15: Laser, Pulse Gun, Eraser, Buzzer, Nitrogrenade, Disrupter, Whirlwind, Infector.
+- Legs 8 to 15: 2-Legs, Teleporter, Jet-Pack, Spider, Jet-Car, Hovercraft, Antigraviton, Cube.
+
+Think is the entry of the same number in `0x52f420`, the function of the computer; switches are in `0x52f590`.
+
+| Mission | Setup | Think | Weapons | Legs | Funds of player 0 to 3 |
+|---|---|---|---|---|---|
+| 1 | `0x5015b0` | `0x5014a0` | `+-+-----` | `+-------` | 1600, 2350 |
+| 2 | `0x502130` | `0x501630` | `++------` | `+-------` | 5000, 3000 |
+| 3 | `0x502850` | `0x502700` | `+++-----` | `+--+----` | 1600, 2200 |
+| 4 | `0x503090` | `0x502910` | `++-+----` | `+--+----` | 5000, 2700 |
+| 5 | `0x506240` | `0x503260` | `++-++---` | `++-+----` | 10000, 2500, 10000 |
+| 6 | `0x507230` | `0x5064f0` | `++-+----` | `++-++---` | 5000, 550 |
+| 7 | `0x507d60` | `0x5075a0` | `++-+++--` | `++-++---` | 5000, 3000, 3000, 3000 |
+| 8 | `0x508cc0` | `0x507ea0` | `--++-+--` | `---++---` | 9999, 2000, 3000, 3000 |
+| 9 | `0x509440` | `0x508e30`, switches `0x5093a0` | `++++++--` | `++-+----` | 5000, 2800, 3000, 3000 |
+| 10 | `0x50ac70` | `0x509590` | `++++++--` | `++-+----` | 9000, 5000, 3000, 3000 |
+| 11 | `0x50b370` | `0x50ace0` | `++++++--` | `++-+----` | 5000, 5000, 3000, 3000 |
+| 12 | `0x50d3c0` | `0x50c1f0`, switches `0x50ca50` | `++++++--` | `++-+----` | 5000, 1600 |
+| 13 | `0x50fb00` | `0x50f8f0` | `++++++-+` | `+----++-` | 5000, 2500, 3000, 3000 |
+| 14 | `0x511520` | `0x50fb90` | `++++++-+` | `+-++++--` | 5000, 1550, 3000, 3000 |
+| 15 | `0x5137d0` | `0x511ab0` | `++++++++` | `++++++++` | 15000, 4200, 3000, 3000 |
+| 16 | `0x5166b0` | `0x513ee0`, switches `0x515ec0` | `++++++++` | `++++++++` | 5000, 5000 |
+
+Players without a number get nothing from the function.
+
+**Bases.** Loading a map gives every base 3 stages and full energy (`0x410d34`), then the setup function takes some away:
+
+- Mission 6 leaves one stage to the bases of both players (`0x507230`).
+- Missions 11 and 12 leave one stage to the base of player 0 (`0x50b370`, `0x50d3c0`). The human has no base there, only the robots of the `.ir`: eleven in mission 11, one in mission 12.
+- Mission 16 takes the base of the player who is not the human away (`0x5166b0`, shared by both sides).
+- Mission 3 switches the bases of players 0 and 2 off and that of player 1 on (`0x502850`), which the `.lgd` says already.
+
+Player 0 has robots of the `.ir` in missions 1 (8), 3 (44), 10 (13), 11 (11), 12 (26) and 13 (8), the human also in 14 (6). The other maps start without any.
+
+## The missions
+
+Each section holds what the setup function does besides the table. Rules, the computer and the goals are added with the mission. Cells are (x, y).
+
+### Mission 1
+
+- Alien defense bonus on (9, 2).
+
+### Mission 2
+
+Nothing besides the table.
+
+### Mission 3
+
+- Marks the robots standing on the cells (0, 0) to (9, 9) and (40, 40) to (49, 49), a byte at +0x48a (`0x47b6b0`).
+
+### Mission 4
+
+- Alien weapon bonus on (35, 4), (9, 17).
+
+### Mission 5
+
+- Three areas, each with bit `0x4000000` on its cells and a direction: (14, 23) to (19, 24) towards -y, (13, 18) to (14, 23) towards +x, (8, 18) to (9, 23) towards -x (`ai_b5.cpp`). `assumption:` they push what stands on them.
+
+### Mission 6
+
+- Alien speed bonus on (26, 34).
+- Alien defense bonus on (42, 2).
+- Alien weapon bonus on (11, 15).
+- Robots of player 0, Rocket Launcher on 2-Legs, speed booster, on (34, 39), (34, 42), (34, 38), (16, 39), (36, 23).
+- Robots of player 0, Magneton on 2-Legs, range booster, on (1, 27), (7, 43).
+- Robots of player 0, Chain Gun on 2-Legs, speed booster, on (8, 19), (5, 19), (5, 24), (8, 24).
+- Rail cars at (6, 10), (28, 37) and (37, 2).
+
+### Mission 7
+
+- Alien weapon bonus on (2, 2), (42, 1), (16, 27), (24, 27).
+- Blocks the cells (21, 21) and (22, 23) with the bits `0x800001`.
+
+### Mission 8
+
+- Alien weapon bonus on (17, 15).
+- Robots of player 0, Homing Missile on 4-Tires, speed booster, on (28, 11), (28, 12), (28, 13).
+- `assumption:` it rains, the flag `0xd1db0c` is the one Red Star 5 sets.
+
+### Mission 9
+
+- Alien weapon bonus on (30, 12), (24, 11).
+- A rail car at (1, 10) with a speed of its own (0.005), a switch glow at (10, 9).
+
+### Mission 10
+
+- Switches `enable_snow` on (`0xd1dde0`), as Red Star 14 does. The exe draws no flake there.
+
+### Mission 11
+
+- Robots of player 0, Mine Spreader on Caterpillar, speed booster, on (18, 15), (17, 14), (19, 14).
+- Robots of player 0, Rocket Launcher on 2-Legs, no booster, on (16, 32), (20, 32).
+- Robots of player 0, Rocket Launcher on 2-Legs, speed booster, on (8, 25), (10, 20), (26, 25), (28, 20), (12, 25), (8, 14), (10, 14), (26, 14), (28, 14), (12, 16), (24, 16), (16, 22), (20, 22).
+
+### Mission 12
+
+- Rail cars at (33, 17) and (2, 17), both standing still. Many switch glows and objects of `ai_b12.cpp`, not listed here yet.
+
+### Mission 13
+
+- Alien speed bonus on (37, 26), (20, 30).
+
+### Mission 14
+
+- Robots of player 0, Rocket Launcher on 2-Legs, speed booster, on (2, 29), (27, 34), (21, 31), (24, 38), (22, 41), (19, 43), (18, 46), (28, 40), (30, 43), (30, 46), (30, 46), (32, 28).
+- Robots of player 0, Homing Missile on 2-Legs, speed booster, on (6, 35), (14, 32), (5, 23), (17, 13), (26, 15), (46, 23).
+- Marks the robots standing on the cells (39, 44) to (43, 47): +0x48a, +0x484 and +0x488 are set to 1.
+
+### Mission 15
+
+- Alien weapon bonus on (3, 40), (3, 42), (3, 44).
+- Robots of player 0, Mine Spreader on Caterpillar, no booster, on (14, 9).
+- Robots of player 0, Rocket Launcher on Caterpillar, no booster, on (14, 4), (13, 15), (12, 15), (4, 15).
+- Robots of player 0, Homing Missile on Caterpillar, no booster, on (7, 16), (6, 12).
+- Robots of player 0, Mine Spreader on 2-Legs, no booster, on (8, 12).
+- Robots of player 0, Homing Missile on 2-Legs, no booster, on (11, 6).
+
+### Mission 16
+
+- Robots of player 3, Alien on Alien, speed booster, on (66, 3), (68, 12), (76, 12).
+- The same function as Red Star 16, on the same map (`b-16` and `a-16` have the same files).
+- Until the mission has its rules the engine ends it as won at the first tick, because no enemy is on the map.
