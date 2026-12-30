@@ -2,12 +2,16 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "assets/pak.h"
+#include "game/mission.h"
 #include "game/world.h"
+#include "gfx/image.h"
 #include "gfx/renderer.h"
 
 namespace rr::test {
@@ -39,6 +43,17 @@ std::unique_ptr<Renderer> other_renderer(Window* window);
 struct Click {
     int x, y;
 };
+// A picture of a mission after so many frames, which is the picture counter of the original (0x535b30). With a click
+// the right button jumps to that place of the small map right after the picture before.
+struct View {
+    std::string name;
+    int frame;
+    std::optional<Click> map = {};
+    std::function<void(Mission&)> look = {};  // more checks at this moment
+};
+// Takes the views with both renderers, checks that they draw the same and writes them to the folder mission-shots
+// beside the test program. The pictures of the software renderer in 16 bit colours, none without a graphics card.
+std::vector<Image> compare_views(const PakSet& paks, int side, int level, const std::vector<View>& views);
 // Runs the game or another program next to the test program and returns its exit code; -1 if it cannot start or has
 // not ended after 5 minutes (the test then ends it). Prints exit code and duration.
 int run_game(const std::vector<std::string>& args);

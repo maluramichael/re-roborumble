@@ -1,13 +1,10 @@
 // The rules of Terraflux 1 (docs/terraflux.md, "Mission 1"). The human is player 1, the computer player 0.
 #include <algorithm>
-#include <memory>
 #include <string>
 #include <vector>
 
-#include "game/mission.h"
 #include "game/world.h"
 #include "gfx/image.h"
-#include "platform/window.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -88,37 +85,15 @@ RE_TEST_DATA(terraflux_1_is_lost_with_the_second_robot) {
 // The start and the pen, as tools/oracle/scenarios/terraflux1.txt takes them in the original: a right click on the map
 // display jumps there. The frames are its picture counter (0x535b30).
 RE_TEST_DATA(terraflux_1_draws_its_views) {
-    const rr::PakSet paks = rr::test::paks_of(game_dir);
-    rr::Window window("test", 640, 480);
-    const auto soft = rr::make_soft_renderer(nullptr);
-    const auto card = rr::test::other_renderer(&window);
-    if (!card) return check(false, "a graphics card");
-    const std::string folder = rr::test::exe_folder() + "/mission-shots";
-    rr::test::make_folder(folder);
-    std::vector<rr::Image> pictures;
-    for (rr::Renderer* renderer : {soft.get(), card.get()}) {
-        rr::Mission mission(paks, 1, 1, *renderer);
-        int count = 0;
-        const auto picture_at = [&](int frame) {
-            for (; count < frame; ++count) mission.frame({});
-            rr::Image image;
-            check(renderer->begin_frame(640, 480, 0xFF000000u), "a frame");
-            mission.draw();
-            renderer->end_frame(&image);
-            for (uint32_t& pixel : image.pixels) pixel = rr::rgb565(pixel);
-            pictures.push_back(image);
-        };
-        mission.input({rr::Event::Type::kMove, 600, 300, 0}, {});
-        picture_at(kStartFrame);
-        mission.input({rr::Event::Type::kRightClick, 584, 67, 0}, {});
-        mission.input({rr::Event::Type::kRightRelease, 584, 67, 0}, {});
-        mission.input({rr::Event::Type::kMove, 600, 300, 0}, {});
-        picture_at(kPenFrame);
+    const auto all_eight = [](rr::Mission& mission) {
         int shown = 0;
         for (const rr::Robot& r : mission.world()->robots()) shown += mission.box_of(r).has_value();
         check(shown == 8, "all eight robots are in the picture: " + std::to_string(shown));
-    }
-    if (pictures.size() != 4) return check(false, "pictures");
+    };
+    const std::vector<rr::Image> pictures = rr::test::compare_views(
+        rr::test::paks_of(game_dir), 1, 1,
+        {{"t1-start", kStartFrame}, {"t1-pen", kPenFrame, rr::test::Click{584, 67}, all_eight}});
+    if (pictures.size() != 2) return;
     // The tip "Robos bauen mit Space-Taste" of the start goes with the click.
     const auto tip = [](const rr::Image& picture) {
         int bright = 0;
@@ -128,13 +103,4 @@ RE_TEST_DATA(terraflux_1_draws_its_views) {
     };
     check(tip(pictures[0]) > 100 && tip(pictures[1]) == 0,
           "tip: " + std::to_string(tip(pictures[0])) + ", then " + std::to_string(tip(pictures[1])) + " bright pixels");
-    const std::vector<std::string> names{"t1-start", "t1-pen"};
-    for (size_t i = 0; i < names.size(); ++i) {
-        const std::vector<uint32_t>&left = pictures[i].pixels, &right = pictures[i + 2].pixels;
-        size_t differ = 0;
-        for (size_t k = 0; k < left.size(); ++k) differ += left[k] != right[k];
-        check(differ <= rr::test::renderer_slack(left.size()),
-              names[i] + ": both renderers, " + std::to_string(differ) + " pixels differ");
-        check(rr::write_png(folder + "/" + names[i] + ".png", pictures[i]), "picture written");
-    }
 }
