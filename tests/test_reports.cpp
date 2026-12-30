@@ -247,7 +247,7 @@ RE_TEST(report_folder_names_no_write_rights) {
     re::log_open(folder + "/roborumble.log");
     re::log_line("x");
     check(!content(folder + "/roborumble.log").empty(), "the log is written there");
-    check(fs::is_empty(path_of(program)), "nothing beside the program");
+    check(fs::directory_iterator(path_of(program)) == fs::directory_iterator(), "nothing beside the program");
 
     const std::string main = content(RR_SOURCE "/app/main.cpp");
     check(main.find("rr::data_folder(program, re::dir_writable(program))") != std::string::npos,

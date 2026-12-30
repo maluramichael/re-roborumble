@@ -214,7 +214,7 @@ void Launcher::declare() {
         .in_group("Folders")
         .disabled_when([this](const re::launcher::Model&) {
             return re::launcher::file_exists(join_path(files(), "roborumble.log")) ? std::string()
-                                                                                 : tr("There is no log yet.");
+                                                                                   : tr("There is no log yet.");
         });
     model.add("settings", Kind::Button, "saves", "Open the saved games")
         .in_group("Folders")
