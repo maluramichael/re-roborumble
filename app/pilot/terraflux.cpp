@@ -33,4 +33,26 @@ bool save_after_terraflux_1(const rr::PakSet& paks, rr::Renderer& renderer, cons
     return saved && saved->side == kTerraflux && saved->variables.at("CURRENT_LEVEL") == 2;
 }
 
+bool save_after_terraflux_2(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
+                            const std::string& folder, const std::string& shots) {
+    if (!save_after_terraflux_1(paks, renderer, watch, folder, shots)) return false;
+    rr::Game game(paks, renderer, folder);
+    Player player{game, renderer, shots, watch};
+    watch.now("Terraflux 2\nof 16\nPulse guns for the base");
+    if (!load_and_start(player, 2, {}, kTerraflux)) return false;
+    player.shot("t2-start");
+    overrun(player, 700);
+    const rr::World& world = *game.mission()->world();
+    tell(watch, 2, world);
+    watch.claim(world.outcome() == rr::Outcome::kWon,
+                "won by fighting, lost robots: " + std::to_string(world.losses()));
+    if (world.outcome() != rr::Outcome::kWon) return false;
+    player.shot("t2-won");
+    save_won_mission(player, "t2");
+    const auto saved = rr::read_save(folder, 3);
+    watch.claim(player.says("Verlorene Robos") && game.menu().level() == 3, "the debriefing of the advisor");
+    player.shot("t2-report");
+    return saved && saved->side == kTerraflux && saved->variables.at("CURRENT_LEVEL") == 3;
+}
+
 }  // namespace rr::pilot

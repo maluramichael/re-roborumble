@@ -13,6 +13,9 @@ bool start_terraflux(Player& player);
 bool save_after_terraflux_1(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
                             const std::string& folder, const std::string& shots);
 void lure_through_the_passage(Player& player);
+// ... and mission 2, saved: mission 3 is next.
+bool save_after_terraflux_2(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
+                            const std::string& folder, const std::string& shots);
 
 void overrun(Player& player, float reach, float guard = 0, int legs = 0, int wave = 1);
 void storm(Player& player);
