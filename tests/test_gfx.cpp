@@ -7,11 +7,14 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <random>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "game/preview.h"
@@ -22,7 +25,6 @@
 
 using re::test::check;
 
-#ifdef _WIN32  // macOS has only the software renderer
 namespace {
 
 rr::Image checker(int width, int height) {
@@ -33,6 +35,75 @@ rr::Image checker(int width, int height) {
                 0xFF000000u | (x * 37 & 255) << 16 | (y * 59 & 255) << 8 | ((x + y) & 1 ? 200u : 20u);
     return image;
 }
+
+constexpr int kRowsWide = 1100, kRowsHigh = 70;
+
+// Rows of all kinds, also beyond the sides of the frame: widths from one pixel to more than the frame and those whose
+// light takes the slow way (512, 1024), one light and two, with and without pairs, near and far.
+std::vector<rr::Row> rows_of_all_kinds() {
+    std::mt19937 random(6729);
+    const auto below = [&](int n) { return static_cast<int>(random() % static_cast<unsigned>(n)); };
+    const auto end = [&](uint32_t light) {
+        const auto place = [&] { return static_cast<float>(below(1 << 22) - (1 << 21)) / (1 << 20); };
+        const float u = place(), v = place();
+        return rr::Row::End{u, v, 10 + static_cast<float>(below(4000)) / 8, light};
+    };
+    std::vector<rr::Row> rows;
+    for (int i = 0; i < 3000; ++i) {
+        const std::array<int, 6> widths{1, 2, 1 + below(40), 512, 1024, 1 + below(1300)};
+        const int from = below(kRowsWide + 100) - 50, wide = widths[static_cast<size_t>(i) % widths.size()];
+        const uint32_t light = random() & 0xFFFFFF, other = i % 3 == 0 ? light : random() & 0xFFFFFF;
+        rows.push_back({below(kRowsHigh + 4) - 2, from, from + wide, end(i % 7 == 0 ? 0xFFFFFF : light),
+                        end(i % 7 == 0 ? 0xFFFFFF : other), i % 2 == 0 ? 0 : 1.0f / 64});
+    }
+    return rows;
+}
+
+// The rows as rows, or as the two triangles each of them stands for.
+rr::Image picture_of(rr::Renderer& renderer, int texture, const std::vector<rr::Row>& rows, bool as_triangles,
+                     bool filtering) {
+    rr::Image out;
+    if (!renderer.begin_frame(kRowsWide, kRowsHigh, 0x203040)) return out;
+    renderer.set_filtering(filtering);
+    std::vector<rr::Vertex> corners;
+    for (const rr::Row& row : rows) {
+        const auto corner = [&](int x, int y, const rr::Row::End& end) {
+            return rr::Vertex{
+                static_cast<float>(x), static_cast<float>(y), end.u, end.v, end.depth, end.light, row.pair};
+        };
+        const rr::Vertex a = corner(row.from, row.y, row.first), b = corner(row.to, row.y, row.last),
+                         c = corner(row.to, row.y + 1, row.last), d = corner(row.from, row.y + 1, row.first);
+        corners.insert(corners.end(), {a, b, c, a, c, d});
+    }
+    if (as_triangles)
+        renderer.draw(texture, corners.data(), static_cast<int>(corners.size()));
+    else
+        renderer.draw_rows(texture, rows.data(), static_cast<int>(rows.size()));
+    renderer.end_frame(&out);
+    return out;
+}
+
+void check_rows(rr::Renderer& renderer) {
+    const std::vector<rr::Row> rows = rows_of_all_kinds();
+    for (const auto& [width, height] : {std::pair{64, 32}, {24, 10}}) {  // the second: no powers of two
+        const int texture = renderer.add_texture(checker(width, height));
+        for (const bool filtering : {false, true}) {
+            const rr::Image quick = picture_of(renderer, texture, rows, false, filtering);
+            const rr::Image slow = picture_of(renderer, texture, rows, true, filtering);
+            size_t differ = quick.pixels.empty() || quick.pixels.size() != slow.pixels.size();
+            for (size_t i = 0; i < std::min(quick.pixels.size(), slow.pixels.size()); ++i)
+                differ += quick.pixels[i] != slow.pixels[i];
+            check(differ == 0, std::string(renderer.name()) + ": rows as their triangles, texture " +
+                                   std::to_string(width) + (filtering ? " filtered" : "") + ", " +
+                                   std::to_string(differ) + " pixels differ");
+        }
+    }
+}
+
+}  // namespace
+
+#ifdef _WIN32  // macOS has only the software renderer
+namespace {
 
 // Quads at whole scales, one reaching outside the frame, and triangles with slanted edges mapped 1:1.
 rr::Image scene(rr::Renderer& renderer, int texture, int width, int height) {
@@ -156,6 +227,32 @@ RE_TEST(gfx_renderers_match) {
 }
 #endif
 
+RE_TEST(gfx_rows_are_their_triangles) {
+    check_rows(*rr::make_soft_renderer(nullptr));
+#ifdef _WIN32
+    rr::Window window(L"test", 100, 80);
+    const auto card = rr::make_d3d9_renderer(window.handle());
+    check(card != nullptr, "Direct3D 9 device");
+    if (card) check_rows(*card);
+#endif
+}
+
+// The software renderer draws only when the frame is needed: what was drawn before a change keeps the old one.
+RE_TEST(gfx_changes_within_a_frame) {
+    const auto soft = rr::make_soft_renderer(nullptr);
+    const int texture = soft->add_texture({1, 1, {0xFF7F7F7F}});
+    rr::Image out;
+    soft->begin_frame(3, 1, 0);
+    soft->draw_quad(texture, 0, 0, 1, 1);
+    soft->update_texture(texture, {1, 1, {0xFF3F3F3F}});
+    soft->draw_quad(texture, 1, 0, 1, 1);
+    soft->set_gamma(2);
+    soft->draw_quad(texture, 2, 0, 1, 1);
+    soft->end_frame(&out);
+    check(out.pixels[0] == 0xFF7F7F7F && out.pixels[1] == 0xFF3F3F3F && out.pixels[2] == 0xFF7F7F7F,
+          "each with the texture and the gamma of its moment");
+}
+
 RE_TEST(gfx_display_options) {
     const auto soft = rr::make_soft_renderer(nullptr);
     const int two = soft->add_texture({2, 1, {0xFF000000, 0xFFFFFFFF}});
@@ -214,12 +311,11 @@ RE_TEST(gfx_fill_rule) {
 // float (the dark line in mission 4).
 RE_TEST(rows_leave_no_gap_at_a_level_edge) {
     for (const float edge : {239.0f, 240.0f}) {
-        std::vector<rr::Vertex> rows;
+        std::vector<rr::Row> rows;
         rr::add_rows(rows, {{{10, 200, 0, 0, 100}, {100, edge, 1, 1, 100}, {10, edge, 0, 1, 100}}}, 64, 64, false);
         rr::add_rows(rows, {{{10, edge, 0, 0, 100}, {100, edge, 1, 0, 100}, {100, 280, 1, 1, 100}}}, 64, 64, false);
         bool drawn = false;
-        // Every row is six vertices, the first one on its upper side.
-        for (size_t i = 0; i < rows.size(); i += 6) drawn = drawn || rows[i].y == edge;
+        for (const rr::Row& row : rows) drawn = drawn || row.y == static_cast<int>(edge);
         check(drawn, "row " + std::to_string(static_cast<int>(edge)) + " is drawn");
     }
 }

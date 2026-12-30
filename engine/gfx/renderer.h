@@ -53,6 +53,18 @@ struct Vertex {
     float pair = 0;
 };
 
+// A strip one pixel high: the columns [from, to) of the row y, to > from. first and last are what a corner on its left
+// and on its right side has, in between it runs as in the two triangles of such a quad.
+struct Row {
+    struct End {
+        float u, v, depth;
+        uint32_t light;
+    };
+    int y, from, to;
+    End first, last;
+    float pair;  // as in Vertex
+};
+
 enum class Blend {
     kCover,
     kAdd,     // channel by channel up to white; the depth stays as it is
@@ -83,6 +95,9 @@ public:
     virtual void set_gamma(float gamma) = 0;
     // Triangle list; count is a multiple of 3. A texel with alpha 0 leaves the pixel alone.
     virtual void draw(int texture, const Vertex* vertices, int count) = 0;
+    // The same for rows, which is most of a mission: the pixels are those of draw() with the two triangles (left upper,
+    // right upper, right lower) and (left upper, right lower, left lower) of each, for a fraction of the work.
+    virtual void draw_rows(int texture, const Row* rows, int count) = 0;
     // The glow of the original (the vortex of a base): as draw(), but the texel is ORed bit by bit into what is there,
     // both in 16 bit colour, and the depth buffer is tested and left as it is. light is not used, unless lit: then the
     // texel is first multiplied by the light of the corners as draw() does it (the liquids).

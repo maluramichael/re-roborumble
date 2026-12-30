@@ -21,6 +21,7 @@
 #include "assets/texture.h"
 #include "game/grid.h"
 #include "game/light.h"
+#include "gfx/parallel.h"
 
 namespace rr {
 namespace {
@@ -836,9 +837,9 @@ Ray ray_through(const Camera& camera, const View& view, float sx, float sy) {
 
 // The rows of a triangle as the software renderer of the original fills them (rr_soft.exe 0x4b542c): affine in 16.16
 // fixed point and sampled on whole pixels. Texture coordinates are taken on the left edge itself and written to the
-// first pixel right of it. Every row comes out as a quad one pixel high, so both backends draw it alike. paired: the
-// ground, which the original writes two pixels at a time, the second with the v of the first (0x4e6571).
-void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int height, bool paired) {
+// first pixel right of it. paired: the ground, which the original writes two pixels at a time, the second with the v of
+// the first (0x4e6571).
+void add_rows(std::vector<Row>& out, std::array<Vertex, 3> t, int width, int height, bool paired) {
     std::sort(t.begin(), t.end(), [](const Vertex& a, const Vertex& b) { return a.y < b.y; });
     const Vertex &top = t[0], &mid = t[1], &low = t[2];
     const double det = double(mid.x - top.x) * (low.y - top.y) - double(low.x - top.x) * (mid.y - top.y);
@@ -887,10 +888,9 @@ void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int 
         for (; row <= last; ++row, xl += xl_step, xr += xr_step, u_at += u_step, v_at += v_step) {
             const long first = static_cast<long>(xl >> 16) + 1, end = static_cast<long>(xr >> 16);
             if (end < first) continue;
-            // The quad of the columns from a to b: column c covers [c, c + 1) and is sampled in its middle.
-            const auto quad = [&](long a, long b, float pair) {
-                // The upper corner on one side; the lower one differs in y alone.
-                const auto corner = [&](long edge) {
+            // The columns from a to b: column c covers [c, c + 1) and is sampled in its middle.
+            const auto strip = [&](long a, long b, float pair) {
+                const auto side = [&](long edge) {
                     const double column = edge - 0.5, steps = column - first;
                     uint32_t colour = 0;
                     for (int c = 0; c < 3; ++c) {
@@ -899,36 +899,34 @@ void add_rows(std::vector<Vertex>& out, std::array<Vertex, 3> t, int width, int 
                         whole += value - whole >= 0.5;
                         colour |= static_cast<uint32_t>(whole) << (16 - 8 * c);
                     }
-                    return Vertex{static_cast<float>(edge),
-                                  static_cast<float>(row),
-                                  static_cast<float>((u_at + steps * du) / wide),
-                                  static_cast<float>((v_at + steps * dv) / high),
-                                  static_cast<float>(1e6 / std::max(near.at(column, row), 1e-3)),
-                                  colour,
-                                  pair};
+                    return Row::End{static_cast<float>((u_at + steps * du) / wide),
+                                    static_cast<float>((v_at + steps * dv) / high),
+                                    static_cast<float>(1e6 / std::max(near.at(column, row), 1e-3)), colour};
                 };
-                const Vertex p = corner(a), q = corner(b);
-                Vertex r = q, s = p;
-                r.y = s.y = static_cast<float>(row + 1);
-                out.insert(out.end(), {p, q, r, p, r, s});
+                out.push_back(
+                    {static_cast<int>(row), static_cast<int>(a), static_cast<int>(b), side(a), side(b), pair});
             };
             long from_column = first;
             const float pair = paired ? static_cast<float>(dv / high) : 0;
             // A row that starts on the second pixel of a pair writes that one by itself.
             if (pair != 0 && first % 2 == 0) {
-                quad(first, first + 1, 0);
+                strip(first, first + 1, 0);
                 ++from_column;
             }
-            if (from_column <= end) quad(from_column, end + 1, pair);
+            if (from_column <= end) strip(from_column, end + 1, pair);
         }
     }
 }
 
 namespace {
 
-// What a batch comes to on screen: its triangles, cut into rows or whole, for the texture, the half sized one and each
-// of Batch::smaller.
-using Built = std::vector<std::vector<Vertex>>;
+// What a batch comes to on screen with one of its textures: its triangles, cut into rows, or whole if they glow.
+struct Triangles {
+    std::vector<Row> rows;
+    std::vector<Vertex> whole;
+};
+// For the texture, the half sized one and each of Batch::smaller.
+using Built = std::vector<Triangles>;
 
 size_t texture_sizes(const Scene::Batch& batch) {
     return 2 + batch.smaller.size();
@@ -1024,28 +1022,25 @@ Built build_batch(const Scene::Batch& batch, const Camera& camera, const View& v
             const int wanted = view.mipmaps ? mipmap_of(a, b, c, batch.width, batch.height)
                                             : static_cast<int>(shrunk(a, b, c, batch.width, batch.height));
             const int shift = std::min(wanted, smallest);
-            std::vector<Vertex>& to = built[static_cast<size_t>(shift)];
+            Triangles& to = built[static_cast<size_t>(shift)];
             if (!glow) {
-                add_rows(to, {a, b, c}, batch.width >> shift, batch.height >> shift, paired);
+                add_rows(to.rows, {a, b, c}, batch.width >> shift, batch.height >> shift, paired);
                 continue;
             }
             // The glow stays whole triangles, half a pixel on so that they are sampled where rows are: Direct3D copies
             // the frame for every triangle of it.
             for (Vertex v : {a, b, c}) {
                 v.x += 0.5f, v.y += 0.5f;
-                to.push_back(v);
+                to.whole.push_back(v);
             }
         }
     }
     return built;
 }
 
-// One pass over a list of vertices of a batch.
-void submit_list(Renderer& renderer, int texture, const std::vector<Vertex>& list, bool glow, bool lit) {
-    if (glow)
-        renderer.draw_glow(texture, list.data(), static_cast<int>(list.size()), lit);
-    else
-        renderer.draw(texture, list.data(), static_cast<int>(list.size()));
+void submit(Renderer& renderer, int texture, const Triangles& list, bool lit) {
+    if (!list.rows.empty()) renderer.draw_rows(texture, list.rows.data(), static_cast<int>(list.rows.size()));
+    if (!list.whole.empty()) renderer.draw_glow(texture, list.whole.data(), static_cast<int>(list.whole.size()), lit);
 }
 
 }  // namespace
@@ -1057,7 +1052,7 @@ void draw_batch(const Scene::Batch& batch, const Camera& camera, const View& vie
     const Blend blend = blend_of(batch);
     if (blend != Blend::kCover) renderer.set_blend(blend);
     for (size_t size = 0; size < built.size(); ++size)
-        submit_list(renderer, texture_of(batch, size), built[size], glow, batch.oring);
+        submit(renderer, texture_of(batch, size), built[size], batch.oring);
     if (blend != Blend::kCover) renderer.set_blend(Blend::kCover);
 }
 
@@ -1201,9 +1196,7 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
     const auto work = [&] {
         for (size_t at; (at = next++) < blocks.size();) build(*blocks[at]);
     };
-    const unsigned cores = std::max(1u, std::min(std::thread::hardware_concurrency(), 8u));
-    std::vector<std::thread> helpers;
-    for (unsigned i = 1; i < cores && blocks.size() > 1; ++i) helpers.emplace_back(work);
+    const Helpers helpers(blocks.size(), work);
     for (size_t at = 0; at < count; ++at) {
         // While a block is not ready the calling thread builds the next one itself instead of waiting.
         for (size_t b = starts[at]; b < starts[at + 1]; ++b)
@@ -1221,12 +1214,11 @@ void draw_scene(const Scene& scene, const Camera& camera, const View& view, Rend
         // All of one texture before the other: where two surfaces lie at one depth the later one wins.
         for (size_t size = 0; size < texture_sizes(batch); ++size)
             for (size_t b = starts[at]; b < starts[at + 1]; ++b) {
-                submit_list(renderer, texture_of(batch, size), blocks[b]->built[size], batch.oring, batch.oring);
-                std::vector<Vertex>().swap(blocks[b]->built[size]);
+                submit(renderer, texture_of(batch, size), blocks[b]->built[size], batch.oring);
+                blocks[b]->built[size] = {};
             }
         if (blend != Blend::kCover) renderer.set_blend(Blend::kCover);
     }
-    for (std::thread& helper : helpers) helper.join();
 }
 
 Image render_preview(const Scene& scene, const Camera& camera, Renderer& renderer) {

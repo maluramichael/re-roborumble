@@ -33,6 +33,24 @@ struct D3dVertex {
 constexpr DWORD kFormat =
     D3DFVF_XYZRHW | D3DFVF_TEX3 | D3DFVF_TEXCOORDSIZE4(0) | D3DFVF_TEXCOORDSIZE3(1) | D3DFVF_TEXCOORDSIZE3(2);
 
+// A corner of a row: a D3dVertex without what only the glow needs.
+struct RowVertex {
+    float x, y, z, rhw, u, v, column, pair, r, g, b;
+};
+constexpr DWORD kRowFormat = D3DFVF_XYZRHW | D3DFVF_TEX2 | D3DFVF_TEXCOORDSIZE4(0) | D3DFVF_TEXCOORDSIZE3(1);
+// The rows the vertex buffer holds: their corners are counted in 16 bits.
+constexpr int kBufferRows = 65536 / 4;
+
+// A channel of a light, 1 leaves the texel as it is.
+float level(uint32_t channel) {
+    static const std::array<float, 256> table = [] {
+        std::array<float, 256> out{};
+        for (int i = 0; i < 256; ++i) out[i] = static_cast<float>(i) / 255;
+        return out;
+    }();
+    return table[channel & 255];
+}
+
 // Whether two triangles share no pixel: all of one lies beyond a side of the other, or on it (the fill rule gives a
 // pixel on a shared side to one of them).
 bool apart(const D3dVertex* a, const D3dVertex* b) {
@@ -101,7 +119,7 @@ public:
                SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kLightShader), shader_.put())) &&
                SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kGlowShader), glow_.put())) &&
                SUCCEEDED(device_->CreatePixelShader(reinterpret_cast<const DWORD*>(kGlowLitShader), glow_lit_.put())) &&
-               create_bits();
+               create_bits() && create_corners();
     }
 
     const char* name() const override { return "d3d9"; }
@@ -146,7 +164,9 @@ public:
             static_cast<UINT>(height) != params_.BackBufferHeight) {
             params_.BackBufferWidth = width;
             params_.BackBufferHeight = height;
-            below_.reset();  // the default pool has to be empty
+            // The default pool has to be empty.
+            below_.reset();
+            rows_.reset();
             if (FAILED(device_->Reset(&params_))) return false;
         }
         device_->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear, 0.0f, 0);
@@ -194,6 +214,37 @@ public:
         // Alpha 0 is a hole, as in the software renderer.
         device_->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
         device_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, count / 3, batch_.data(), sizeof(D3dVertex));
+        device_->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+    }
+
+    void draw_rows(int texture, const Row* rows, int count) override {
+        if (count < 1) return;
+        if (!rows_.get()) {
+            rows_used_ = 0;
+            if (FAILED(device_->CreateVertexBuffer(kBufferRows * 4 * sizeof(RowVertex),
+                                                   D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, kRowFormat, D3DPOOL_DEFAULT,
+                                                   rows_.put(), nullptr)))
+                return;
+        }
+        device_->SetTexture(0, textures_[texture].get());
+        device_->SetRenderState(D3DRS_ALPHATESTENABLE, TRUE);
+        device_->SetFVF(kRowFormat);
+        device_->SetStreamSource(0, rows_.get(), 0, sizeof(RowVertex));
+        device_->SetIndices(corners_.get());
+        for (int done = 0; done < count;) {
+            // A full buffer begins anew, the card keeps the old one until it has drawn it.
+            if (rows_used_ == kBufferRows) rows_used_ = 0;
+            const int part = std::min(count - done, kBufferRows - rows_used_);
+            void* to = nullptr;
+            if (FAILED(rows_->Lock(rows_used_ * 4 * sizeof(RowVertex), part * 4 * sizeof(RowVertex), &to,
+                                   rows_used_ == 0 ? D3DLOCK_DISCARD : D3DLOCK_NOOVERWRITE)))
+                break;
+            fill_rows(static_cast<RowVertex*>(to), texture, rows + done, part);
+            rows_->Unlock();
+            device_->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, rows_used_ * 4, 0, part * 4, 0, part * 2);
+            rows_used_ += part, done += part;
+        }
+        device_->SetFVF(kFormat);
         device_->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
     }
 
@@ -282,11 +333,6 @@ private:
         const float high = static_cast<float>(params_.BackBufferHeight);
         // Direct3D 9 puts pixel centres on whole coordinates, the interface on halves. rhw is 1 for every vertex: the
         // software renderer of the original maps textures without perspective correction.
-        static const std::array<float, 256> level = [] {
-            std::array<float, 256> table{};
-            for (int i = 0; i < 256; ++i) table[i] = static_cast<float>(i) / 255;
-            return table;
-        }();
         D3dVertex* out = batch_.data();
         for (int i = 0; i < count; ++i, ++out) {
             const Vertex& v = vertices[i];
@@ -299,13 +345,53 @@ private:
                     v.v + nudge.second,
                     x / 2,
                     v.pair,
-                    level[v.light >> 16 & 255],
-                    level[v.light >> 8 & 255],
-                    level[v.light & 255],
+                    level(v.light >> 16),
+                    level(v.light >> 8),
+                    level(v.light),
                     x / wide,
                     y / high,
                     1.0f};
         }
+    }
+
+    // The corners of each row: left upper, right upper, right lower, left lower. As fill() makes them; `to` is memory
+    // of the card, written in its order and never read.
+    void fill_rows(RowVertex* to, int texture, const Row* rows, int count) const {
+        const std::pair<float, float> nudge = nudges_[texture];
+        for (const Row* row = rows; row != rows + count; ++row, to += 4) {
+            const auto corner = [&](int column, int y, const Row::End& end) {
+                const float x = static_cast<float>(column);
+                return RowVertex{x - 0.5f,
+                                 static_cast<float>(y) - 0.5f,
+                                 depth_value(end.depth),
+                                 1.0f,
+                                 end.u + nudge.first,
+                                 end.v + nudge.second,
+                                 x / 2,
+                                 row->pair,
+                                 level(end.light >> 16),
+                                 level(end.light >> 8),
+                                 level(end.light)};
+            };
+            RowVertex left = corner(row->from, row->y, row->first), right = corner(row->to, row->y, row->last);
+            to[0] = left, to[1] = right;
+            left.y = right.y = static_cast<float>(row->y + 1) - 0.5f;
+            to[2] = right, to[3] = left;
+        }
+    }
+
+    // Which corners the two triangles of each row take.
+    bool create_corners() {
+        void* to = nullptr;
+        constexpr UINT kBytes = kBufferRows * 6 * sizeof(uint16_t);
+        if (FAILED(device_->CreateIndexBuffer(kBytes, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_MANAGED,
+                                              corners_.put(), nullptr)) ||
+            FAILED(corners_->Lock(0, kBytes, &to, 0)))
+            return false;
+        uint16_t* out = static_cast<uint16_t*>(to);
+        for (int row = 0; row < kBufferRows; ++row)
+            for (const int corner : {0, 1, 2, 0, 2, 3}) *out++ = static_cast<uint16_t>(4 * row + corner);
+        return SUCCEEDED(corners_->Unlock());
     }
 
     // bits[x, y] = x | y, for the glow.
@@ -349,6 +435,9 @@ private:
     ComPtr<IDirect3DDevice9> device_;
     ComPtr<IDirect3DPixelShader9> shader_, glow_, glow_lit_;
     ComPtr<IDirect3DTexture9> bits_, below_;  // below_: a copy of the frame, for the glow
+    ComPtr<IDirect3DIndexBuffer9> corners_;
+    ComPtr<IDirect3DVertexBuffer9> rows_;
+    int rows_used_ = 0;  // of rows_, by what was drawn since it began anew
     std::vector<ComPtr<IDirect3DTexture9>> textures_;
     D3d9Overlay over_;
     std::vector<Image> images_;  // as they came, for another gamma

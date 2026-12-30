@@ -1,10 +1,13 @@
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <utility>
 #include <vector>
 
 #include "gfx/gamma.h"
+#include "gfx/parallel.h"
 #include "gfx/renderer.h"
 #include "platform/window.h"
 #include "re/perf.h"
@@ -21,6 +24,54 @@ struct Point {
     double r, g, b;  // light
 };
 
+Point point_at(int64_t x, int64_t y, float u, float v, float depth, uint32_t light) {
+    return {x,
+            y,
+            u,
+            v,
+            depth > 0 ? 0.5 * kNearDepth / depth : 0.75,  // depth_value, in double
+            static_cast<double>(light >> 16 & 255),
+            static_cast<double>(light >> 8 & 255),
+            static_cast<double>(light & 255)};
+}
+
+// Some lines of the frame, which one thread fills, with the rows that lie in them: those of the call number i of
+// draw_rows() end at ends[i + 1].
+struct Band {
+    int top = 0, bottom = 0;
+    std::vector<Row> rows;
+    std::vector<size_t> ends;
+};
+constexpr int kBandLines = 32;
+
+// What is drawn waits until the frame is needed: then every band goes through all of it in its order, so the pixels
+// are those of one thread that draws at once.
+struct Command {
+    enum class Kind { kClear, kClearDepth, kRows, kTriangles, kGlow, kLitGlow };
+    Kind kind;
+    int texture = -1;
+    size_t first = 0, end = 0;  // of the corners; first: the number of the call for rows
+    Blend blend = Blend::kCover;
+    bool filtering = false;
+    uint32_t colour = 0;  // of kClear
+};
+
+// What the three corners of a triangle have of a run of pixels: `first` of its first one, which grows by `step` from
+// one pixel to the next. whole is the sum of the three. All are whole numbers far below 2^53, so a double is exact.
+struct Shares {
+    std::array<double, 3> first, step;
+    double whole;
+};
+
+// What a run of pixels is painted with.
+struct Paint {
+    const Image& image;
+    Blend blend;
+    bool filtering, glow;
+    bool lit, flat;  // whether light changes the texels, and whether it is the same in all corners
+    double pair;
+};
+
 int64_t edge(const Point& a, const Point& b, int64_t x, int64_t y) {
     return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x);
 }
@@ -30,9 +81,13 @@ int64_t bias(const Point& a, const Point& b) {
     return (b.y == a.y && b.x > a.x) || b.y < a.y ? 0 : -1;
 }
 
+bool power_of_two(int size) {
+    return (size & (size - 1)) == 0;
+}
+
 // Number i of a row of texels that repeats.
 int wrap(int i, int size) {
-    if ((size & (size - 1)) == 0) return i & (size - 1);
+    if (power_of_two(size)) return i & (size - 1);
     i %= size;
     return i < 0 ? i + size : i;
 }
@@ -106,16 +161,33 @@ public:
     }
 
     size_t texture_count() const override { return textures_.size(); }
-    void drop_textures(size_t keep) override { textures_.resize(keep); }
+    void drop_textures(size_t keep) override {
+        flush();
+        textures_.resize(keep);
+    }
 
-    void update_texture(int texture, const Image& image) override { textures_[texture] = image; }
+    void update_texture(int texture, const Image& image) override {
+        // What waits to be drawn with it takes the old pixels.
+        if (std::any_of(commands_.begin(), commands_.end(), [&](const Command& c) { return c.texture == texture; }))
+            flush();
+        textures_[texture] = image;
+    }
 
     bool begin_frame(int width, int height, uint32_t clear) override {
         if (width <= 0 || height <= 0) return false;
         frame_.width = width;
         frame_.height = height;
-        frame_.pixels.assign(static_cast<size_t>(width) * height, clear | 0xFF000000u);
-        depth_.assign(frame_.pixels.size(), 0.0f);
+        frame_.pixels.resize(static_cast<size_t>(width) * height);
+        depth_.resize(frame_.pixels.size());
+        bands_.resize((static_cast<size_t>(height) + kBandLines - 1) / kBandLines);
+        for (size_t i = 0; i < bands_.size(); ++i) {
+            bands_[i].top = static_cast<int>(i) * kBandLines;
+            bands_[i].bottom = std::min(bands_[i].top + kBandLines, height);
+        }
+        forget_commands();
+        Command all{Command::Kind::kClear};
+        all.colour = clear | 0xFF000000u;
+        commands_.push_back(all);
         blend_ = Blend::kCover;
         filtering_ = false;
         return true;
@@ -124,22 +196,29 @@ public:
     void set_blend(Blend blend) override { blend_ = blend; }
     void set_filtering(bool on) override { filtering_ = on; }
     void set_gamma(float gamma) override {
-        if (gamma != gamma_.value()) gamma_ = Gamma(gamma);
+        if (gamma == gamma_.value()) return;
+        flush();
+        gamma_ = Gamma(gamma);
     }
 
-    void clear_depth() override { depth_.assign(depth_.size(), 0.0f); }
+    void clear_depth() override { commands_.push_back({Command::Kind::kClearDepth}); }
 
     void draw(int texture, const Vertex* vertices, int count) override {
-        const Image& image = textures_[texture];
-        for (int i = 0; i + 2 < count; i += 3) triangle(image, vertices + i, false, false);
+        add(Command::Kind::kTriangles, texture, vertices, count - count % 3);
     }
-
+    void draw_rows(int texture, const Row* rows, int count) override {
+        if (count <= 0) return;
+        commands_.push_back({Command::Kind::kRows, texture, row_calls_++, 0, blend_, filtering_});
+        for (const Row* row = rows; row != rows + count; ++row)
+            if (row->y >= 0 && row->y < frame_.height) bands_[row->y / kBandLines].rows.push_back(*row);
+        for (Band& band : bands_) band.ends.push_back(band.rows.size());
+    }
     void draw_glow(int texture, const Vertex* vertices, int count, bool lit) override {
-        const Image& image = textures_[texture];
-        for (int i = 0; i + 2 < count; i += 3) triangle(image, vertices + i, true, lit);
+        add(lit ? Command::Kind::kLitGlow : Command::Kind::kGlow, texture, vertices, count - count % 3);
     }
 
     bool end_frame(Image* readback) override {
+        flush();
         if (readback) *readback = frame_;
         // Into the frame itself: it is read back above and begun anew by the next begin_frame().
         if (overlay_) re::perf::blend(*overlay_, frame_.pixels.data(), frame_.width, frame_.height, frame_.width);
@@ -148,20 +227,97 @@ public:
     }
 
 private:
-    void triangle(const Image& image, const Vertex* in, bool glow, bool shaded) {
-        Point p[3];
-        for (int i = 0; i < 3; ++i) {
-            const double z = in[i].depth > 0 ? 0.5 * kNearDepth / in[i].depth : 0.75;  // depth_value, in double
-            const uint32_t light = in[i].light;
-            p[i] = {fixed(in[i].x),
-                    fixed(in[i].y),
-                    in[i].u,
-                    in[i].v,
-                    z,
-                    static_cast<double>(light >> 16 & 255),
-                    static_cast<double>(light >> 8 & 255),
-                    static_cast<double>(light & 255)};
+    void add(Command::Kind kind, int texture, const Vertex* corners, int count) {
+        if (count <= 0) return;
+        const size_t first = corners_.size();
+        corners_.insert(corners_.end(), corners, corners + count);
+        commands_.push_back({kind, texture, first, corners_.size(), blend_, filtering_});
+    }
+
+    void forget_commands() {
+        commands_.clear();
+        corners_.clear();
+        row_calls_ = 0;
+        for (Band& band : bands_) band.rows.clear(), band.ends.assign(1, 0);
+    }
+
+    // Draws what waits.
+    void flush() {
+        if (commands_.empty()) return;
+        std::atomic<size_t> next{0};
+        const auto work = [&] {
+            for (size_t at; (at = next++) < bands_.size();) fill(bands_[at]);
+        };
+        {
+            const Helpers helpers(bands_.size(), work);
+            work();
         }
+        forget_commands();
+    }
+
+    void fill(const Band& band) {
+        const size_t begin = static_cast<size_t>(band.top) * frame_.width;
+        const size_t end = static_cast<size_t>(band.bottom) * frame_.width;
+        for (const Command& command : commands_) {
+            switch (command.kind) {
+                case Command::Kind::kClear:
+                    std::fill(frame_.pixels.data() + begin, frame_.pixels.data() + end, command.colour);
+                    [[fallthrough]];
+                case Command::Kind::kClearDepth:
+                    std::fill(depth_.data() + begin, depth_.data() + end, 0.0f);
+                    break;
+                case Command::Kind::kRows:
+                    for (size_t i = band.ends[command.first]; i < band.ends[command.first + 1]; ++i)
+                        strip(command, band.rows[i]);
+                    break;
+                default:
+                    for (size_t i = command.first; i < command.end; i += 3) triangle(command, &corners_[i], band);
+            }
+        }
+    }
+
+    // A row as the two triangles of its quad: up to the middle, which the slanted side crosses, the lower left one,
+    // from there on the upper right one. A corner's share of a pixel is what the edge functions of triangle() give,
+    // over 128.
+    void strip(const Command& command, const Row& row) {
+        const int wide = row.to - row.from, middle = row.from + wide / 2;
+        const uint32_t both = row.first.light & row.last.light & 0xFFFFFF;
+        const Paint paint{textures_[command.texture],
+                          command.blend,
+                          command.filtering,
+                          false,
+                          both != 0xFFFFFF,
+                          ((row.first.light | row.last.light) & 0xFFFFFF) == both,
+                          row.pair};
+        const Point a = point_at(0, 0, row.first.u, row.first.v, row.first.depth, row.first.light);
+        const Point b = point_at(0, 0, row.last.u, row.last.v, row.last.depth, row.last.light);
+        // Whether quick_span() may draw it.
+        const bool quick = paint.blend == Blend::kCover && !paint.filtering && !gamma_.changes() && wide % 512 != 0 &&
+                           wide < 8192 && power_of_two(paint.image.width) && power_of_two(paint.image.height);
+        const auto draw = [&](int from, int to, const std::array<const Point*, 3>& p, const Shares& at) {
+            if (quick)
+                quick_span(paint, row.y, from, to, p, at);
+            else
+                span(paint, row.y, from, to, p, at);
+        };
+        const double n = wide;
+        const int left = std::max(row.from, 0), right = std::min(row.to, frame_.width);
+        if (left < middle) {
+            const double at = 2.0 * (left - row.from) + 1;
+            draw(left, std::min(middle, right), {&a, &b, &a}, {{n, at, n - at}, {0, 2, -2}, 2 * n});
+        }
+        if (right > middle) {
+            const int from = std::max(left, middle);
+            const double at = 2.0 * (from - row.from) + 1;
+            draw(from, right, {&a, &b, &b}, {{2 * n - at, at - n, n}, {-2, 2, 0}, 2 * n});
+        }
+    }
+
+    void triangle(const Command& command, const Vertex* in, const Band& band) {
+        const bool glow = command.kind != Command::Kind::kTriangles;
+        Point p[3];
+        for (int i = 0; i < 3; ++i)
+            p[i] = point_at(fixed(in[i].x), fixed(in[i].y), in[i].u, in[i].v, in[i].depth, in[i].light);
         int64_t area = edge(p[0], p[1], p[2].x, p[2].y);
         if (area == 0) return;
         if (area < 0) {
@@ -175,26 +331,21 @@ private:
         // highest.
         const int left = clip(std::min({p[0].x, p[1].x, p[2].x}) + kSub / 2 - 1, frame_.width);
         const int right = clip(std::max({p[0].x, p[1].x, p[2].x}) + kSub / 2, frame_.width);
-        const int top = clip(std::min({p[0].y, p[1].y, p[2].y}) + kSub / 2 - 1, frame_.height);
-        const int bottom = clip(std::max({p[0].y, p[1].y, p[2].y}) + kSub / 2, frame_.height);
+        const int top = std::max(clip(std::min({p[0].y, p[1].y, p[2].y}) + kSub / 2 - 1, frame_.height), band.top);
+        const int bottom = std::min(clip(std::max({p[0].y, p[1].y, p[2].y}) + kSub / 2, frame_.height), band.bottom);
         const int64_t b0 = bias(p[1], p[2]), b1 = bias(p[2], p[0]), b2 = bias(p[0], p[1]);
         const uint32_t all = in[0].light & in[1].light & in[2].light & 0xFFFFFF;
-        const bool lit = (!glow || shaded) && all != 0xFFFFFF;
-        const bool flat = ((in[0].light | in[1].light | in[2].light) & 0xFFFFFF) == all;
+        const Paint paint{textures_[command.texture],
+                          command.blend,
+                          command.filtering && !glow,
+                          glow,
+                          command.kind != Command::Kind::kGlow && all != 0xFFFFFF,
+                          ((in[0].light | in[1].light | in[2].light) & 0xFFFFFF) == all,
+                          in[0].pair};
         // What the edge functions grow by from one column to the next.
         const int64_t s0 = (p[1].y - p[2].y) * kSub, s1 = (p[2].y - p[0].y) * kSub, s2 = (p[0].y - p[1].y) * kSub;
         const double whole = static_cast<double>(area);
         const int64_t cx = static_cast<int64_t>(left) * kSub + kSub / 2;
-        // Locals, so that writing a pixel does not make the compiler read them again.
-        const uint32_t* const texels = image.pixels.data();
-        const int wide = image.width, high = image.height;
-        const Blend blend = blend_;
-        const bool filtering = filtering_ && !glow, brighter = gamma_.changes();
-        const auto texel_of = [&](int column, int line) {
-            const uint32_t texel = texels[static_cast<size_t>(line) * wide + column];
-            return brighter ? gamma_(texel) : texel;
-        };
-        const double pair = in[0].pair;
         for (int y = top; y < bottom; ++y) {
             const int64_t cy = static_cast<int64_t>(y) * kSub + kSub / 2;
             const int64_t e0 = edge(p[1], p[2], cx, cy), e1 = edge(p[2], p[0], cx, cy), e2 = edge(p[0], p[1], cx, cy);
@@ -203,50 +354,109 @@ private:
             narrow(from, to, e1 + b1, s1);
             narrow(from, to, e2 + b2, s2);
             if (from >= to) continue;
-            // Whole numbers far below 2^53: stepping them as doubles is exact.
-            double w0 = static_cast<double>(e0 + s0 * from), w1 = static_cast<double>(e1 + s1 * from),
-                   w2 = static_cast<double>(e2 + s2 * from);
-            const double d0 = static_cast<double>(s0), d1 = static_cast<double>(s1), d2 = static_cast<double>(s2);
-            uint32_t* const row = frame_.pixels.data() + static_cast<size_t>(y) * frame_.width;
-            float* const depths = depth_.data() + static_cast<size_t>(y) * frame_.width;
-            for (int x = left + from; x < left + to; ++x, w0 += d0, w1 += d1, w2 += d2) {
-                const double depth = (w0 * p[0].z + w1 * p[1].z + w2 * p[2].z) / whole;
-                // Never below zero, so cutting it rounds down.
-                const double step = depth * 0xFFFFFF + 0.5;
-                const float z = static_cast<float>(static_cast<int>(step));
-                if (z < depths[x]) continue;
-                // Affine, without perspective correction, as the software renderer of the original maps.
-                const double u = (w0 * p[0].u + w1 * p[1].u + w2 * p[2].u) / whole;
-                const double v = (w0 * p[0].v + w1 * p[1].v + w2 * p[2].v) / whole - (x % 2 ? 0 : pair);
-                uint32_t texel = 0;
-                if (filtering) {
-                    const Between across = between(u, wide), down = between(v, high);
-                    texel = mixed(
-                        mixed(texel_of(across.first, down.first), texel_of(across.second, down.first), across.share),
-                        mixed(texel_of(across.first, down.second), texel_of(across.second, down.second), across.share),
-                        down.share);
-                } else {
-                    texel = texel_of(texel_at(u, wide), texel_at(v, high));
-                }
-                // Alpha 0 is a hole (the pointer).
-                if (!glow && texel >> 24 == 0) continue;
-                if (!glow && blend == Blend::kCover) depths[x] = z;
-                if (lit) {
-                    // As the pixel shader of Direct3D: texel times light over 255, rounded.
-                    const auto mix = [&](int shift, double Point::* channel) {
-                        // The same light in all corners needs no blending, and comes out the same.
-                        const double light =
-                            flat ? p[0].*channel
-                                 : (w0 * p[0].*channel + w1 * p[1].*channel + w2 * p[2].*channel) / whole;
-                        const double value = static_cast<int>(texel >> shift & 255) * light / 255.0;
-                        // Cut through int: to an unsigned number is a call in a 32 bit build.
-                        const double up = value + 0.5 + kLightNudge;
-                        return static_cast<uint32_t>(static_cast<int>(up)) << shift;
-                    };
-                    texel = (texel & 0xFF000000u) | mix(16, &Point::r) | mix(8, &Point::g) | mix(0, &Point::b);
-                }
-                row[x] = glow ? rgb565(row[x] | texel) : over(blend, row[x], texel);
+            const auto real = [](int64_t v) { return static_cast<double>(v); };
+            span(paint, y, left + from, left + to, {&p[0], &p[1], &p[2]},
+                 {{real(e0 + s0 * from), real(e1 + s1 * from), real(e2 + s2 * from)},
+                  {real(s0), real(s1), real(s2)},
+                  whole});
+        }
+    }
+
+    // The pixels of span() for nearly all rows of a mission, with three divisions for each instead of nine.
+    // - u and v: the corners of add_rows() are whole steps of 1/65536 texel or halves of them. In a texture whose sides
+    //   are powers of two the sums of shares times corner are exact, so they are stepped.
+    // - Light: texel times light over 255 is cut to a whole number just above one half. It is a fraction over
+    //   255 * whole, which meets that limit only when whole (twice the width of the row) is a multiple of 1024 and
+    //   otherwise stays 1e-10 away from it: far more than one product with the inverse is off.
+    void quick_span(const Paint& paint, int y, int from, int to, const std::array<const Point*, 3>& p,
+                    const Shares& at) {
+        const auto sum = [&p](const std::array<double, 3>& shares, double Point::* of) {
+            return shares[0] * p[0]->*of + shares[1] * p[1]->*of + shares[2] * p[2]->*of;
+        };
+        double w0 = at.first[0], w1 = at.first[1], w2 = at.first[2];
+        const double d0 = at.step[0], d1 = at.step[1], d2 = at.step[2], whole = at.whole;
+        const double z0 = p[0]->z, z1 = p[1]->z, z2 = p[2]->z;
+        double u = sum(at.first, &Point::u), v = sum(at.first, &Point::v);
+        double red = sum(at.first, &Point::r), green = sum(at.first, &Point::g), blue = sum(at.first, &Point::b);
+        const double du = sum(at.step, &Point::u), dv = sum(at.step, &Point::v);
+        const double dred = sum(at.step, &Point::r), dgreen = sum(at.step, &Point::g), dblue = sum(at.step, &Point::b);
+        const double part = 1 / (255 * whole), pair = paint.pair;
+        const uint32_t* const texels = paint.image.pixels.data();
+        const int wide = paint.image.width, high = paint.image.height;
+        uint32_t* const row = frame_.pixels.data() + static_cast<size_t>(y) * frame_.width;
+        float* const depths = depth_.data() + static_cast<size_t>(y) * frame_.width;
+        for (int x = from; x < to;
+             ++x, w0 += d0, w1 += d1, w2 += d2, u += du, v += dv, red += dred, green += dgreen, blue += dblue) {
+            const float z =
+                static_cast<float>(static_cast<int>((w0 * z0 + w1 * z1 + w2 * z2) / whole * 0xFFFFFF + 0.5));
+            if (z < depths[x]) continue;
+            const int column = whole_below(texels_at(u / whole, wide)) & (wide - 1);
+            const int line = whole_below(texels_at(v / whole - (x % 2 ? 0 : pair), high)) & (high - 1);
+            const uint32_t texel = texels[static_cast<size_t>(line) * wide + column];
+            if (texel >> 24 == 0) continue;
+            depths[x] = z;
+            const auto mix = [&](int shift, double light) {
+                const double value = static_cast<int>(texel >> shift & 255) * light * part;
+                return static_cast<uint32_t>(static_cast<int>(value + (0.5 + kLightNudge))) << shift;
+            };
+            row[x] = (texel & 0xFF000000u) | mix(16, red) | mix(8, green) | mix(0, blue);
+        }
+    }
+
+    // The pixels [from, to) of a line.
+    void span(const Paint& paint, int y, int from, int to, const std::array<const Point*, 3>& p, const Shares& at) {
+        // Locals, so that writing a pixel does not make the compiler read them again.
+        const Point p0 = *p[0], p1 = *p[1], p2 = *p[2];
+        double w0 = at.first[0], w1 = at.first[1], w2 = at.first[2];
+        const double d0 = at.step[0], d1 = at.step[1], d2 = at.step[2], whole = at.whole;
+        const uint32_t* const texels = paint.image.pixels.data();
+        const int wide = paint.image.width, high = paint.image.height;
+        const Blend blend = paint.blend;
+        const bool filtering = paint.filtering, glow = paint.glow, lit = paint.lit, flat = paint.flat;
+        const bool brighter = gamma_.changes();
+        const double pair = paint.pair;
+        const auto texel_of = [&](int column, int line) {
+            const uint32_t texel = texels[static_cast<size_t>(line) * wide + column];
+            return brighter ? gamma_(texel) : texel;
+        };
+        uint32_t* const row = frame_.pixels.data() + static_cast<size_t>(y) * frame_.width;
+        float* const depths = depth_.data() + static_cast<size_t>(y) * frame_.width;
+        for (int x = from; x < to; ++x, w0 += d0, w1 += d1, w2 += d2) {
+            const double depth = (w0 * p0.z + w1 * p1.z + w2 * p2.z) / whole;
+            // Never below zero, so cutting it rounds down.
+            const double step = depth * 0xFFFFFF + 0.5;
+            const float z = static_cast<float>(static_cast<int>(step));
+            if (z < depths[x]) continue;
+            // Affine, without perspective correction, as the software renderer of the original maps.
+            const double u = (w0 * p0.u + w1 * p1.u + w2 * p2.u) / whole;
+            const double v = (w0 * p0.v + w1 * p1.v + w2 * p2.v) / whole - (x % 2 ? 0 : pair);
+            uint32_t texel = 0;
+            if (filtering) {
+                const Between across = between(u, wide), down = between(v, high);
+                texel = mixed(
+                    mixed(texel_of(across.first, down.first), texel_of(across.second, down.first), across.share),
+                    mixed(texel_of(across.first, down.second), texel_of(across.second, down.second), across.share),
+                    down.share);
+            } else {
+                texel = texel_of(texel_at(u, wide), texel_at(v, high));
             }
+            // Alpha 0 is a hole (the pointer).
+            if (!glow && texel >> 24 == 0) continue;
+            if (!glow && blend == Blend::kCover) depths[x] = z;
+            if (lit) {
+                // As the pixel shader of Direct3D: texel times light over 255, rounded.
+                const auto mix = [&](int shift, double Point::* channel) {
+                    // The same light in all corners needs no blending, and comes out the same.
+                    const double light =
+                        flat ? p0.*channel : (w0 * p0.*channel + w1 * p1.*channel + w2 * p2.*channel) / whole;
+                    const double value = static_cast<int>(texel >> shift & 255) * light / 255.0;
+                    // Cut through int: to an unsigned number is a call in a 32 bit build.
+                    const double up = value + 0.5 + kLightNudge;
+                    return static_cast<uint32_t>(static_cast<int>(up)) << shift;
+                };
+                texel = (texel & 0xFF000000u) | mix(16, &Point::r) | mix(8, &Point::g) | mix(0, &Point::b);
+            }
+            row[x] = glow ? rgb565(row[x] | texel) : over(blend, row[x], texel);
         }
     }
 
@@ -276,6 +486,10 @@ private:
     Image frame_;
     std::vector<float> depth_;  // 24 bit steps, larger is nearer
     std::vector<Image> textures_;
+    std::vector<Command> commands_;  // what waits to be drawn, with its corners and the rows in the bands
+    std::vector<Vertex> corners_;
+    std::vector<Band> bands_;
+    size_t row_calls_ = 0;
 };
 
 }  // namespace

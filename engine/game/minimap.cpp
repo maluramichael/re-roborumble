@@ -92,10 +92,10 @@ void Mission::draw_minimap(float x, float y, float scale) {
     };
     const Vertex a = corner(-half_x, -half_y, 0, 0), b = corner(half_x, -half_y, u, 0),
                  d = corner(half_x, half_y, u, v), e = corner(-half_x, half_y, 0, v);
-    std::vector<Vertex> rows;
+    std::vector<Row> rows;
     add_rows(rows, {a, b, d}, kTexture, kTexture, false);
     add_rows(rows, {a, d, e}, kTexture, kTexture, false);
-    renderer_.draw(map_texture_, rows.data(), static_cast<int>(rows.size()));
+    renderer_.draw_rows(map_texture_, rows.data(), static_cast<int>(rows.size()));
 
     // A rectangle of one colour, the last column and row included. The fill of the original loses the last column of
     // an odd width that starts on an even column, which shows on the marks of the bases.
