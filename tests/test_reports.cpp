@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "assets/pak.h"
@@ -18,8 +19,13 @@
 #include "pacing.h"
 #include "platform/window.h"
 #include "player.h"
+#include "re/file.h"
+#include "re/launcher/system.h"
+#include "re/log.h"
 #include "re/test.h"
+#include "re/user_dir.h"
 #include "re/vk.h"
+#include "roborumble_launcher.h"
 #include "support.h"
 
 using re::test::check;
@@ -170,6 +176,116 @@ RE_TEST(report_portable_no_registry_and_no_admin_rights) {
     check(files.size() > 50, "the sources were read");
     const std::string found = containing(files, {"RegCreateKey", "RegSetValue", "HKEY_", "requireAdministrator"});
     check(found.empty(), "no registry, no admin rights: " + found);
+}
+
+namespace {
+
+// Sets variables of the environment and puts the old values back at the end.
+class Environment {
+public:
+    Environment() = default;
+    Environment(const Environment&) = delete;
+    Environment& operator=(const Environment&) = delete;
+    ~Environment() {
+        for (auto old = old_.rbegin(); old != old_.rend(); ++old) re::launcher::set_env(old->first, old->second);
+    }
+    void set(const std::string& name, const std::string& value) {
+        old_.emplace_back(name, re::launcher::env_value(name));
+        re::launcher::set_env(name, value);
+    }
+    // The user folder of the person lies below `home` then, on every system.
+    void home(const std::string& folder) {
+        for (const char* name : {"APPDATA", "HOME", "XDG_CONFIG_HOME"}) set(name, folder);
+    }
+
+private:
+    std::vector<std::pair<std::string, std::string>> old_;
+};
+
+// Writes down what the launcher offers.
+struct RecordingView : re::launcher::ui::BoxView {
+    RecordingView() : BoxView(rr::launcher::theme()) {}
+    std::vector<std::string> messages, actions;
+
+    void offer(re::launcher::Severity severity, const std::string& text, const std::string& action,
+               const std::function<void()>& act) override {
+        messages.push_back(text);
+        actions.push_back(action);
+        BoxView::offer(severity, text, action, act);
+    }
+};
+
+// The launcher of the game, whose game runs unseen.
+struct UnseenGame : rr::launcher::Launcher {
+    using rr::launcher::Launcher::Launcher;
+
+protected:
+    std::vector<std::string> arguments() override {
+        std::vector<std::string> out = rr::launcher::Launcher::arguments();
+        out.push_back("-background");
+        return out;
+    }
+};
+
+}  // namespace
+
+// Installed under Program Files, on a read-only medium: the program folder cannot be written.
+RE_TEST(report_folder_names_no_write_rights) {
+    const std::string program = fresh("readonly-program"), home = fresh("readonly-home");
+    Environment env;
+    env.home(home);
+    const std::string user = re::user_dir(rr::kAppId);
+    check(user.rfind(home, 0) == 0, "the user folder is the temporary one: " + user);
+    check(rr::data_folder(program, true) == program, "a writable program folder keeps everything");
+    const std::string folder = rr::data_folder(program, false);
+    check(folder == user && re::dir_exists(folder), "else the user folder, which is made: " + folder);
+
+    const std::string ini = rr::settings_file({}, false, folder);
+    check(rr::skip_intro_setting(ini) && fs::exists(path_of(ini)), "the ini is written there");
+    rr::SaveGame save;
+    check(rr::write_save(folder, 1, save), "a saved game is written there");
+    re::log_open(folder + "/roborumble.log");
+    re::log_line("x");
+    check(!content(folder + "/roborumble.log").empty(), "the log is written there");
+    check(fs::is_empty(path_of(program)), "nothing beside the program");
+
+    const std::string main = content(RR_SOURCE "/app/main.cpp");
+    check(main.find("rr::data_folder(program, re::dir_writable(program))") != std::string::npos,
+          "the program asks for that folder");
+    check(main.find("rr::settings_file(options, rr::background_mode(), own_folder())") != std::string::npos &&
+              main.find("own_folder() + \"/roborumble.log\"") != std::string::npos &&
+              main.find("rr::save_screenshot(own_folder(), readback)") != std::string::npos,
+          "and writes there");
+}
+
+// Play, and the game is gone at once: the launcher says where the log is.
+RE_TEST(report_start_failure) {
+    const std::string program = fresh("start-program"), game = fresh("start-game");
+    Environment env;
+    env.home(fresh("start-home"));
+    fs::copy_file(path_of(rr::test::exe_folder() + "/" + kExe), path_of(program + "/" + kExe));
+    empty_archive(game + "/PAK");
+    env.set("ROBORUMBLE_BACKGROUND", "");  // else the launcher does not watch the game
+    RecordingView view;
+    UnseenGame launcher(view);
+    view.attach(launcher);
+    launcher.start(program, {"-data", game});
+    launcher.texts.language = "en";
+    view.set_motion(false);
+    launcher.start_watch_ms = 30000;
+    check(launcher.play(), "the game starts");
+    const auto limit = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (view.messages.empty() && std::chrono::steady_clock::now() < limit) {
+        view.tick(0.01);
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    check(launcher.engine_exit_code() != 0, "an exit code other than 0");
+    const std::string want =
+        "The game ended right after the start. The log says why: " + re::join_path(program, "roborumble.log");
+    check(view.messages == std::vector<std::string>{want},
+          "the sentence with the path: " + (view.messages.empty() ? std::string() : view.messages.front()));
+    check(view.actions == std::vector<std::string>{"Open the log"}, "and the button");
+    check(!content(program + "/roborumble.log").empty(), "the log is there");
 }
 
 RE_TEST(report_other_edition_the_three_layouts_are_found) {

@@ -65,6 +65,10 @@ std::string parse_options(const std::vector<std::string>& args, Options& out) {
     return {};
 }
 
+std::string data_folder(const std::string& program_dir, bool /*program_dir_writable*/) {
+    return program_dir;
+}
+
 std::string settings_file(const Options& options, bool background, const std::string& program_dir) {
     if (!options.ini.empty()) return options.ini;
     return background ? std::string() : program_dir + "/roborumble.ini";
