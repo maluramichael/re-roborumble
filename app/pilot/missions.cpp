@@ -76,7 +76,7 @@ void overrun(Player& player, float reach, float guard, int legs, int wave) {
             pilot.select(robots);
             if (pilot.mission().selected().empty()) continue;
             if (enemy < 0) {
-                if (pilot.world().base(1).standing) pilot.click_base();
+                if (pilot.world().base(1).standing) pilot.click_base(1);
                 continue;
             }
             if (pilot.world().robots()[enemy].dead) continue;
@@ -793,13 +793,13 @@ void slip_past_the_cars(Player& player) {
                 before = now;
             }
             if (!pilot.mission().selected().empty()) {
-                pilot.click_base();
+                pilot.click_base(1);
                 sent.insert(waiting.begin(), waiting.end());
             }
         }
         if (!idle.empty() && round % 3 == 0 && pilot.world().base(1).standing) {
             pilot.select(idle);
-            if (!pilot.mission().selected().empty()) pilot.click_base();
+            if (!pilot.mission().selected().empty()) pilot.click_base(1);
         }
         // Without its base what is left has to fall too: everybody goes after the closest one.
         if (const int enemy = pilot.world().base(1).standing ? -1 : pilot.next_enemy(); enemy >= 0) {
@@ -873,13 +873,13 @@ void bomb_the_far_base(Player& player) {
         if (far_base && !fresh.empty()) {
             pilot.select(fresh);
             if (!pilot.mission().selected().empty()) {
-                pilot.click_base();
+                pilot.click_base(1);
                 sent.insert(fresh.begin(), fresh.end());
             }
         }
         if (far_base && !idle.empty() && round % 5 == 0) {
             pilot.select(idle);
-            if (!pilot.mission().selected().empty()) pilot.click_base();
+            if (!pilot.mission().selected().empty()) pilot.click_base(1);
         }
         player.frames(20);
     }
@@ -963,7 +963,7 @@ void strike_first(Player& player) {
             pilot.select(robots);
             if (pilot.mission().selected().empty()) continue;
             if (enemy < 0) {
-                pilot.click_base();
+                pilot.click_base(1);
             } else if (!pilot.world().robots()[enemy].dead) {
                 pilot.scroll_to(pilot.world().robots()[enemy]);
                 if (const auto at = pilot.point_on(enemy)) player.click(at->first, at->second);

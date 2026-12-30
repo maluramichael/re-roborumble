@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/map.h"
 #include "assets/pak.h"
 #include "game/game.h"
 #include "game/preview.h"
@@ -18,6 +19,7 @@
 #include "gfx/image.h"
 #include "gfx/renderer.h"
 #include "pilot/pilot.h"
+#include "pilot/strategies.h"
 #include "platform/window.h"
 #include "re/file.h"
 #include "re/test.h"
@@ -208,6 +210,68 @@ RE_TEST_DATA(autopilot_wins_the_first_mission) {
     player.click(300, 168);  // no saving
     check(player.says("Verlorene Robos") && game.menu().level() == 2, "the debriefing of the advisor");
     player.shot("autopilot-report");
+}
+
+// From the start of the program to the running first mission of Terraflux, where one robot is built.
+RE_TEST_DATA(autopilot_reaches_terraflux_1) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
+    rr::test::make_folder(shots);
+    rr::Game game(paks, *renderer, no_saves("rr-terraflux-1"));
+    Player player{game, *renderer, shots, kTest};
+    if (!start_terraflux(player)) return check(false, "mission 1 runs");
+    const rr::World& world = *game.mission()->world();
+    check(game.menu().side() == kTerraflux && world.human() == 1, "Terraflux, the human is player 1");
+    const std::vector<rr::StartRobot> start = rr::load_map(paks, "b-01").robots;
+    bool same = world.robots().size() == start.size();
+    for (size_t i = 0; same && i < start.size(); ++i)
+        same = rr::test::tile_of(world.robots()[i]) == rr::Tile{start[i][0], start[i][1]} &&
+               world.robots()[i].player == start[i][2];
+    check(same, "the map is b-01: its robots stand where its .ir says");
+
+    for (int i = 0; i < 1200 && game.mission()->flying(); ++i) player.frames(1);
+    player.press(kSpaceKey);
+    check(game.mission()->building(), "the build screen opens");
+    player.press(kEnterKey);
+    player.press(kSpaceKey);
+    const auto& orders = world.orders(world.human());
+    check(orders.size() == 1 && orders[0].weapon == 8 && orders[0].legs == 8, "one robot of the parts 8 ordered");
+    const auto built = [&] {
+        size_t count = 0;
+        for (const rr::Robot& r : world.robots())
+            count += r.player == world.human() && r.weapon == 8 && r.legs == 8 && !r.dead;
+        return count;
+    };
+    const size_t before = built();
+    for (int i = 0; i < 3000 && built() == before; ++i) player.frames(1);
+    check(built() == before + 1, "and it appears");
+    player.frames(2 * rr::kFramesPerSecond);
+    player.shot("terraflux-1");
+}
+
+// The save between the missions holds the side: the loaded campaign goes on with Terraflux, although the program that
+// loads it has no side yet. The mission is won by the cheat of the original, the autopilot has no strategy for it.
+RE_TEST_DATA(autopilot_saves_and_loads_terraflux) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::string folder = no_saves("rr-terraflux-save");
+    {
+        rr::Game game(paks, *renderer, folder);
+        Player player{game, *renderer, {}, kTest};
+        if (!start_terraflux(player)) return check(false, "mission 1 runs");
+        player.frames(2 * rr::kFramesPerSecond);
+        player.cheat('W', 'N');
+        save_won_mission(player, "tf");
+    }
+    const auto saved = rr::read_save(folder, 3);
+    check(saved && saved->side == kTerraflux, "slot 3 holds Terraflux");
+
+    rr::Game game(paks, *renderer, folder);
+    Player player{game, *renderer, {}, kTest};
+    check(load_and_start(player, 2, {}, kTerraflux), "mission 2 runs");
+    check(game.menu().side() == kTerraflux && game.mission() && game.mission()->world()->human() == 1,
+          "still on Terraflux");
 }
 
 RE_TEST_DATA(autopilot_wins_the_second_mission) {

@@ -75,7 +75,7 @@ So drawing is what limits a large picture in software, and it takes the cores: m
 | change selection, orders, the map display or the tooltip | `engine/game/command.cpp`, `minimap.cpp`, `tests/test_mission.cpp`, compare with `tools/oracle/scenarios/select.txt` |
 | change the end of a mission, the debriefing or saving | `engine/game/game.cpp`, `report.cpp`, `save.cpp`, `tests/test_game.cpp`, compare with `tools/oracle/scenarios/end-won.txt` and `end-lost.txt` |
 | change the films, their places or subtitles | `engine/game/films.cpp`, `tests/test_films.cpp`; the decoder: `engine/assets/indeo5.cpp`, `tests/test_video.cpp`, `tools/video_ref.py` |
-| change how the autopilot wins a mission | `app/pilot/missions.cpp`, the order of the campaign in `campaign.cpp`, `tests/test_game.cpp` |
+| change how the autopilot wins a mission | `app/pilot/missions.cpp` (Terraflux: `terraflux.cpp`), the order of the campaign in `campaign.cpp`, `tests/test_game.cpp` |
 | change the recorded video | `app/showcase.cpp`, `engine/platform/mixer.cpp`, `tests/test_showcase.cpp` |
 | add a command line switch or a setting | `app/options.cpp`, `tests/test_app.cpp`, and its control in `launcher/roborumble_launcher.cpp` (`tests/test_launcher.cpp` fails without it) |
 | read another file format | `engine/assets/`, a case in `tests/` that reads every such file |

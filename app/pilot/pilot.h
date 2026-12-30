@@ -1,4 +1,4 @@
-// The autopilot of the Red Star campaign: it plays through the events a player makes, mouse and keyboard only, with
+// The autopilot of the campaigns: it plays through the events a player makes, mouse and keyboard only, with
 // no cheat and no state set. The tests and the recording (app/showcase.h) drive the same one.
 #pragma once
 #include <array>
@@ -41,6 +41,7 @@ struct Watch {
     }
 };
 
+constexpr int kRedStar = 0, kTerraflux = 1;  // the sides, as rr::Menu::side() counts them
 constexpr int kShiftKey = 0x10, kReturn = 0x0D;
 constexpr int kSpaceKey = 0x20, kEnterKey = 0x0D;
 constexpr int kLeftKey = 0x25, kUpKey = 0x26, kRightKey = 0x27, kDownKey = 0x28;
@@ -103,13 +104,28 @@ struct Player {
     }
     bool says(const char* text) const { return said().find(text) != std::string::npos; }
 
-    // As tools/oracle/scenarios/briefing.txt does it: the talk of the president, Red Star, the briefing, start.
-    void to_the_first_mission() {
+    // The choice of the leader: Red Star at the top right, Terraflux below.
+    void choose_side(int side) { click(530, side == kRedStar ? 130 : 370); }
+    // As tools/oracle/scenarios/briefing.txt and briefing-b.txt do it: the talk of the president, the side, the
+    // briefing, start.
+    void to_the_first_mission(int side = kRedStar) {
         for (int i = 0; i < 8; ++i) click(320, 440);
-        click(530, 130);
-        brief_and_start();
+        choose_side(side);
+        brief_and_start(side);
     }
-    void brief_and_start() {
+    void brief_and_start(int side = kRedStar) {
+        if (side == kTerraflux) {
+            click(200, 250);
+            click(300, 144);
+            click(200, 250);
+            click(300, 125);
+            click(200, 250);
+            click(300, 118);                              // "What is my first task?"
+            for (int i = 0; i < 6; ++i) click(200, 250);  // the views of b-01 and what she adds
+            click(300, 144);                              // "Let us start"
+            click(200, 250);
+            return;
+        }
         for (int i = 0; i < 3; ++i) click(200, 250);
         click(300, 169);
         click(200, 300);
@@ -195,7 +211,7 @@ struct Autopilot {
         return std::nullopt;
     }
     // A click on the base of the computer, or beside it, where no robot is in the way.
-    void click_base(int owner = 1) {
+    void click_base(int owner) {
         const rr::Tile base = world().base(owner).at;
         scroll_to(base.x * 200.0f + 100, base.y * 200.0f + 100);
         for (const rr::Tile d : {rr::Tile{0, 0}, rr::Tile{0, 1}, rr::Tile{-1, 0}, rr::Tile{1, 0}, rr::Tile{0, -1}}) {
@@ -286,7 +302,7 @@ void ambush(Player& player);
 void save_won_mission(Player& player, const char* name);
 void buy_upgrades(Player& player, const std::vector<const char*>& wanted);
 bool choose(Player& player, const char* words);
-bool load_and_start(Player& player, int level, const std::vector<const char*>& shopping = {});
+bool load_and_start(Player& player, int level, const std::vector<const char*>& shopping = {}, int side = kRedStar);
 
 // The campaign, each step on the saved games in `folder` (slot 3), pictures of it into `shots` unless empty.
 bool save_after_the_second_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,

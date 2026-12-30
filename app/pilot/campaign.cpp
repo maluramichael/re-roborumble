@@ -128,10 +128,10 @@ bool choose(Player& player, const char* words) {
 }
 
 // A new start of the program: the saved game in the third slot, the briefing and the mission.
-bool load_and_start(Player& player, int level, const std::vector<const char*>& shopping) {
+bool load_and_start(Player& player, int level, const std::vector<const char*>& shopping, int side) {
     player.watch.now(plan(level));
     for (int i = 0; i < 8; ++i) player.click(320, 440);
-    player.click(530, 130);
+    player.choose_side(side);
     player.click(360, 435);
     player.click(200, 250);
     player.click(300, 120);  // load
@@ -292,7 +292,7 @@ void ride_the_wind(Player& player) {
             pilot.select(robots);
             if (pilot.mission().selected().empty()) continue;
             if (enemy < 0) {
-                pilot.click_base();
+                pilot.click_base(1);
                 continue;
             }
             if (pilot.world().robots()[enemy].dead) continue;
@@ -318,7 +318,7 @@ void outlive_the_base(Player& player) {
             const rr::Robot& r = pilot.world().robots()[i];
             if (pilot.world().base(0).standing || r.siege == 1) continue;
             pilot.select({i});
-            if (!pilot.mission().selected().empty()) pilot.click_base();
+            if (!pilot.mission().selected().empty()) pilot.click_base(1);
         }
         player.frames(20);
     }

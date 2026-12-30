@@ -1,7 +1,7 @@
 """Builds roborumble.exe, re-roborumble-launcher.exe, re-roborumble-setup.exe and roborumble_test.exe into .local/bin
 and runs the test.
 
-    uv run --no-project python -I tools/build.py [--no-test] [--game <folder>] [--build-timeout 900] [--test-timeout 3600]
+    uv run --no-project python -I tools/build.py [--no-test] [--game <folder>] [--build-timeout 900] [--test-timeout 7200]
 
 Windows: Release, Win32, v141_xp. Needs Visual Studio 2022 with "MSVC v141 x86/x64 (14.16)" and "C++ Windows XP Support
 for VS 2017 (v141)".
@@ -45,8 +45,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--no-test", action="store_true")
     p.add_argument("--game", type=Path, metavar="FOLDER")
     p.add_argument("--build-timeout", type=int, default=900, metavar="SECONDS")
-    # Twice the full run with game data, which takes about 30 minutes.
-    p.add_argument("--test-timeout", type=int, default=3600, metavar="SECONDS")
+    # The full run with game data takes about 30 minutes, and each Terraflux mission adds an autopilot case to it.
+    p.add_argument("--test-timeout", type=int, default=7200, metavar="SECONDS")
     o = p.parse_args(argv)
     if not machine.WINDOWS:
         if sys.platform != "darwin":
