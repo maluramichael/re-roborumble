@@ -519,11 +519,11 @@ private:
     void transform(int robot);
     void tick_bases();
     void think();
-    void alarm();
+    void alarm(int computer);
     void red_star_2();
     void red_star_3();
     void red_star_4();
-    void hunt();
+    void hunt(int computer);
     bool post(int robot, Tile from, Tile to, bool send);
     void guard(int robot);
     void patrol(int robot);

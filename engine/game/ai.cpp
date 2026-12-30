@@ -7,7 +7,7 @@
 #include <array>
 #include <iterator>
 
-#include "game/world.h"
+#include "game/ai_helpers.h"
 
 namespace rr {
 namespace {
@@ -105,6 +105,8 @@ constexpr Stop kStops[] = {
     {120, {10, 34}, false}, {130, {10, 38}, false}, {200, {46, 37}, false}, {210, {45, 33}, false},
     {220, {42, 36}, false}, {410, {16, 29}, false}, {420, {19, 34}, false}, {430, {23, 21}, false}};
 
+}  // namespace
+
 int nearest_seen(const std::vector<Robot>& robots, const Robot& from) {
     int nearest = -1;
     float best = 0;
@@ -119,8 +121,7 @@ int seen_alive(const std::vector<Robot>& robots, const Robot& from) {
     return static_cast<int>(std::count_if(from.seen.begin(), from.seen.end(), [&](int v) { return !robots[v].dead; }));
 }
 
-// The nearest robot of another player anywhere, with `weapon` if given.
-int nearest_enemy(const std::vector<Robot>& robots, const Robot& from, int weapon = -1) {
+int nearest_enemy(const std::vector<Robot>& robots, const Robot& from, int weapon) {
     int nearest = -1;
     float best = 0;
     for (size_t i = 0; i < robots.size(); ++i) {
@@ -132,8 +133,6 @@ int nearest_enemy(const std::vector<Robot>& robots, const Robot& from, int weapo
     return nearest;
 }
 
-}  // namespace
-
 void World::think() {
     if (++thought_ < kThinkEvery) return;
     thought_ = 0;
@@ -141,7 +140,7 @@ void World::think() {
     // In mission A7 it is the third base that builds.
     const int builder = red_star(7) ? kNobody : kComputer;
     if (next_.weapon != 0 && enqueue(builder, next_.weapon, next_.legs, next_.booster)) next_ = {};
-    if (red_star(1)) alarm();
+    if (red_star(1)) alarm(kComputer);
     if (red_star(2)) red_star_2();
     if (red_star(3)) red_star_3();
     if (red_star(4)) red_star_4();
@@ -665,14 +664,14 @@ void World::red_star_6() {
 }
 
 // Mission A1: the robots of the computer wait until one of them sees an enemy, then all of them go for it.
-void World::alarm() {
+void World::alarm(int computer) {
     const int count = static_cast<int>(robots_.size());
     for (int i = count - 1; i >= 0; --i) {
-        if (robots_[i].dead || robots_[i].player != kComputer) continue;
+        if (robots_[i].dead || robots_[i].player != computer) continue;
         const int enemy = nearest_seen(robots_, robots_[i]);
         if (enemy < 0) continue;
         for (int j = count - 1; j >= 0; --j)
-            if (!robots_[j].dead && robots_[j].player == kComputer && robots_[j].order < 0) attack(j, enemy);
+            if (!robots_[j].dead && robots_[j].player == computer && robots_[j].order < 0) attack(j, enemy);
         return;
     }
 }
@@ -681,7 +680,7 @@ void World::alarm() {
 // the speed booster and search the map for the base of the human.
 void World::red_star_2() {
     const int count = static_cast<int>(robots_.size());
-    if (!bases_[kHuman].standing) return hunt();
+    if (!bases_[kHuman].standing) return hunt(kComputer);
     int guards = 0;
     for (const Robot& r : robots_) guards += !r.dead && r.player == kComputer && r.weapon == kPulse;
     for (const Order& order : orders_[kComputer]) guards += order.weapon == kPulse;
@@ -696,9 +695,9 @@ void World::red_star_2() {
 }
 
 // Once the base of the human is gone there is nothing left to search for: they go for whom they see.
-void World::hunt() {
+void World::hunt(int computer) {
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
-        if (robots_[i].dead || robots_[i].player != kComputer || robots_[i].order >= 0) continue;
+        if (robots_[i].dead || robots_[i].player != computer || robots_[i].order >= 0) continue;
         const int enemy = nearest_seen(robots_, robots_[i]);
         if (enemy >= 0) attack(i, enemy);
     }
@@ -709,7 +708,7 @@ void World::hunt() {
 // patrol of an eraser: -1 no post yet, else ten times the post, plus 1 once there. Of the others: -1 new, 0 waiting for
 // company, 1 on the way to the base.
 void World::red_star_3() {
-    if (!bases_[kHuman].standing) return hunt();
+    if (!bases_[kHuman].standing) return hunt(kComputer);
     int erasers = 0, waiting = 0;
     std::array<bool, 4> held{};
     for (const Order& order : orders_[kComputer]) erasers += order.weapon == kEraser;
@@ -783,7 +782,7 @@ void World::patrol(int robot) {
     const Way& way = kWays[r.patrol / 10];
     const int reached = r.patrol % 10;
     if (reached >= way.length) {
-        if (r.siege < 0 || r.next < 0) move(robot, bases_[kHuman].at);
+        if (r.siege < 0 || r.next < 0) move(robot, bases_[human_].at);
         return;
     }
     const Tile to = way.cells[reached];
@@ -798,7 +797,7 @@ void World::patrol(int robot) {
 // times its switch, plus 1 once there; of a disturber: 0 free, ten times its round + the corner it makes for.
 void World::red_star_13() {
     const auto held = std::count_if(plates_.begin(), plates_.end(), [](const Plate& p) { return p.held; });
-    if (!bases_[kHuman].standing) return hunt();
+    if (!bases_[kHuman].standing) return hunt(kComputer);
     car_speed_ = car_min_ + static_cast<float>(held) * (car_max_ - car_min_) * 0.2f;
 
     const auto count = [&](int weapon) {
@@ -1027,7 +1026,7 @@ void World::red_star_15() {
             next_ = {weapon, kChassis[draw(4)], 0, kSpeedBooster};
         }
     }
-    if (!bases_[kHuman].standing) return hunt();
+    if (!bases_[kHuman].standing) return hunt(kComputer);
 
     // How many are at each task; the two of the holos by the state they wait in, too.
     std::array<int, 10> tens{};  // the states 10 to 89
