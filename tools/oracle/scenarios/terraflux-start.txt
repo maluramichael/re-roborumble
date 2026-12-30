@@ -1,0 +1,58 @@
+# From program start to the first mission of Terraflux, as start.txt for Red Star.
+# The engine's side of it: the test case terraflux_view_shows_the_own_side, .local/bin/mission-shots/b1-start.png.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+shot b-frage
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot b1-start
+# The picture counter, the funds of players 0 and 1, the number of the human.
+peek 535b30 1
+peek a7dab8*c 1
+peek a7dabc*c 1
+peek a7dac8 1
+
+# The build screen of the own base.
+key 32
+frames 200
+shot b1-build
+quit

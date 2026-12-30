@@ -62,7 +62,7 @@ public:
     bool in_room() const { return room_; }
     bool doors() const { return step_ >= 0; }
     bool quit() const { return menu_.quit(); }
-    // A mission without rules yet has no pointer of its own and shows the system's.
+    // A map shown alone has no pointer of its own and shows the system's.
     bool system_pointer() const { return mission_ && !mission_->world() && !room_ && !internal_open(); }
     std::vector<Cue> take_sounds();
     // What goes on beside them for as long as it is asked for (the rain).

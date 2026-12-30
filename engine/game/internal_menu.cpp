@@ -107,8 +107,7 @@ std::vector<Level> levels_of(const PakSet& paks) {
         else if (map[0] == 'a')
             red.push_back({map, "Red Star " + std::to_string(number), 0, number});
         else
-            // Terraflux has no rules yet: its maps are shown without robots.
-            terra.push_back({map, "Terraflux " + std::to_string(number) + " (map only)", 1, 0});
+            terra.push_back({map, "Terraflux " + std::to_string(number), 1, number});
     }
     red.insert(red.end(), terra.begin(), terra.end());
     red.insert(red.end(), other.begin(), other.end());

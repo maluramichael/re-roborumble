@@ -85,15 +85,31 @@ RE_TEST_DATA(internal_menu_teleports) {
         "with everything");
     player.frames(60);
 
-    // A map without rules shows its ground alone and leaves the campaign as it is.
+    // The other side, whose human is player 1.
     player.press(re::kVkF10);
     player.press(re::kVkUp, 2);
     player.press(re::kVkRight, 15);
-    if (!player.is("Teleporter level Terraflux 1 (map only)")) return;
+    if (!player.is("Teleporter level Terraflux 1")) return;
     player.press(re::kVkDown, 2);
     player.press(re::kVkReturn);
-    check(game.take_jumped() == "b-01" && game.mission() && !game.mission()->world(), "the map of Terraflux 1");
-    check(game.menu().level() == 2, "the campaign stays");
+    check(game.take_jumped() == "b-01" && game.mission() && game.mission()->world(), "into Terraflux 1");
+    if (!game.mission() || !game.mission()->world()) return;
+    check(game.mission()->world()->human() == 1, "as player 1");
+    check(game.menu().level() == 1 && game.menu().side() == 1, "the campaign of Terraflux stands there");
+    player.frames(120);
+
+    // A map that belongs to no mission shows its ground alone and leaves the campaign as it is.
+    const std::vector<rr::Level> levels = rr::levels_of(paks);
+    check(levels.size() > 32, "maps beside the missions");
+    if (levels.size() <= 32) return;
+    player.press(re::kVkF10);
+    player.press(re::kVkUp, 2);
+    player.press(re::kVkRight, 16);
+    if (!player.is("Teleporter level " + levels[32].name)) return;
+    player.press(re::kVkDown, 2);
+    player.press(re::kVkReturn);
+    check(game.take_jumped() == levels[32].map && game.mission() && !game.mission()->world(), "a map alone");
+    check(game.menu().level() == 1 && game.menu().side() == 1, "the campaign stays");
     player.frames(120);
 
     // And back to the main menu.
@@ -111,8 +127,8 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkNext);
     if (!player.is("Game last_side ask")) return;
     picture(game, *renderer);
-    player.click(365, 60);                                              // past the tab of the controls
-    if (!player.is("Teleporter level Terraflux 1 (map only)")) return;  // the choice is kept
+    player.click(365, 60);                                          // past the tab of the controls
+    if (!player.is("Teleporter level " + levels[32].name)) return;  // the choice is kept
     player.click(320, 132);
     player.is("Teleporter kit as carried");  // everything is the last: round to the first
     player.click(320, 132, rr::Event::Type::kRightClick);
@@ -175,8 +191,7 @@ RE_TEST_DATA(internal_menu_every_level_loads) {
     const std::vector<rr::Level> levels = rr::levels_of(paks);
     int missions = 0;
     for (const rr::Level& level : levels) missions += level.number != 0;
-    check(missions == 16, "the 16 missions of Red Star, got " + std::to_string(missions));
-    check(levels.size() >= 32, "and the maps of Terraflux, got " + std::to_string(levels.size()));
+    check(missions == 32, "the 16 missions of either side, got " + std::to_string(missions));
     std::string failed;
     for (const rr::Level& level : levels) {
         try {

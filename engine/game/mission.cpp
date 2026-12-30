@@ -91,6 +91,24 @@ void cull(std::vector<Scene::Point>& points, const std::array<float, 3>& sight) 
     points.resize(kept);
 }
 
+// What the computers of Red Star build (ai.cpp), as far as the mission does not offer it to the player as well.
+// The original draws no booster on a robot.
+void red_star_parts(int level, std::set<int>& weapons, std::set<int>& legs) {
+    if (level == 2) weapons.insert({8, 9}), legs.insert({8, 12});
+    if (level == 3) weapons.insert({8, 9, 10}), legs.insert(8);
+    if (level == 7) weapons.insert(8), legs.insert(8);
+    if (level == 9) weapons.insert({8, 9, 10, 11}), legs.insert({8, 11, 12, 13});
+    if (level == 10) weapons.insert({8, 9, 10, 11}), legs.insert({11, 13});
+    if (level == 11) weapons.insert({9, 11}), legs.insert(kCubeLegs);
+    if (level == 13) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({8, 9, 11});
+    if (level == 14) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({0, 11});
+    if (level == 15) weapons.insert({8, 9, 10, 11, kHolo, kInfector}), legs.insert({8, 11, 12, 13});
+    // No robot of a .ir and nothing Red Star offers has a jet pack.
+    // assumption: the computers of the last missions use them (docs/spielwissen.md, mission 14)
+    if (level >= 14) legs.insert(kJetPack);
+    weapons.insert(kNitro);  // Red Star never offers it, but the tests place it there
+}
+
 }  // namespace
 
 Controls controls_of(const std::set<int>& keys, int x, int y, int width, int height, const ModernControls& modern) {
@@ -273,8 +291,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
     speakers_ = load_speakers(paks, map);
     if (side < 0 || side >= kBases) throw std::runtime_error(name + ": no such side");
     if (level == 16) {
-        // rr_soft.exe 0x4725b0: the cells of the first texture are no part of the map, and the rows from 63 on are not
-        // shown before the first gates open (0x40cbd0).
+        // On either side (rr_soft.exe 0x40c350). 0x4725b0: the cells of the first texture are no part of the map, and
+        // the rows from 63 on are not shown before the first gates open (0x40cbd0).
         cut_ = true;
         for (const Cell& cell : map.field.cells) scene_.hidden.push_back(cell.texture == 0);
         scene_.cut_row = kCutRow;
@@ -298,8 +316,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
             load_animated(paks, "effect/romb/romb-" + std::to_string(i), "effect/romb/romb.msa", diamond_scale, shade));
     black_ = renderer.add_texture({1, 1, {0xFF000000u}});
 
-    // Only Red Star has rules so far; the missions of Terraflux show no robots.
-    if (side == 0 && view.empty()) {
+    if (view.empty()) {
         world_.emplace(paks, side, level, bought);
         // Missions 5 and 6 start with stages already gone: nothing blows up and nothing is told for them.
         for (int i = 0; i < kPlayers; ++i) shown_stages_[i] = world_->base(i).stages;
@@ -316,21 +333,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         const std::vector<uint8_t> reflux = paks.read("reflux.ini");
         std::set<int> weapons, legs;
         for (const Robot& robot : world_->robots()) weapons.insert(robot.weapon), legs.insert(robot.legs);
-        // What the computers of missions 2 and 3 build (ai.cpp). The original draws no booster on a robot.
-        if (level == 2) weapons.insert({8, 9}), legs.insert({8, 12});
-        if (level == 3) weapons.insert({8, 9, 10}), legs.insert(8);
-        if (level == 7) weapons.insert(8), legs.insert(8);
-        if (level == 9) weapons.insert({8, 9, 10, 11}), legs.insert({8, 11, 12, 13});
-        if (level == 10) weapons.insert({8, 9, 10, 11}), legs.insert({11, 13});
-        if (level == 11) weapons.insert({9, 11}), legs.insert(kCubeLegs);
-        if (level == 13) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({8, 9, 11});
-        if (level == 14) weapons.insert({8, 9, 10, 11, kDisturberHead}), legs.insert({0, 11});
-        if (level == 15) weapons.insert({8, 9, 10, 11, kHolo, kInfector}), legs.insert({8, 11, 12, 13});
-        // No robot of a .ir and nothing Red Star offers has a jet pack.
-        // assumption: the computers of the last missions, not built yet, use them (docs/spielwissen.md, mission 14)
-        if (level >= 14) legs.insert(kJetPack);
-        // No mission built so far offers the nitrogrenade, those of Brainpower will.
-        weapons.insert(kNitro);
+        if (side == 0) red_star_parts(level, weapons, legs);
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);
@@ -355,15 +358,15 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         load_effects(paks);
         // rr_soft.exe 0x4ee044: the rail cars of mission 13, the first picture of their animation.
         if (!world_->cars().empty()) car_ = load_part(paks, "effect/taran", "effect/taran.msa", 1.0f);
-        // enable_snow, set by the setup of mission 14 (rr_soft.exe 0x4ffef0).
-        if (level == 14) snow_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1));
-        // enable_rain, set by the setup of mission 5 (rr_soft.exe 0x4f8910); only the second campaign has another.
-        if (level == 5) rain_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1), world_->fans());
+        // enable_snow, set by the setups of Red Star 14 (rr_soft.exe 0x4ffef0) and Terraflux 10 (0x50ac70).
+        if (level == (side == 0 ? 14 : 10)) snow_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1));
+        // enable_rain, set by the setups of Red Star 5 (rr_soft.exe 0x4f8910) and Terraflux 8 (0x508cc0).
+        if (level == (side == 0 ? 5 : 8)) rain_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1), world_->fans());
         // rr_soft.exe 0x40dfxx loads the mesh at switch_load_scale, 0x4eb760 reads the rest.
         switch_glow_ = load_part(paks, "effect/sw-glow", "effect/sw-glow.msa", value(v, "switch_load_scale"));
         switch_ = {value(v, "switch_dx"), value(v, "switch_dy"), value(v, "switch_glow_level"),
                    value(v, "switch_angle"), value(v, "switch_glow_range")};
-        if (level == 16) {  // rr_soft.exe 0x40e9c0, 0x516360, 0x48f440
+        if (level == 16) {  // one setup for both sides (0x5166b0); rr_soft.exe 0x40e9c0, 0x516360, 0x48f440
             constexpr const char* kPieces = "drmlu";
             for (int i = 0; i < 5; ++i) {
                 const std::string mesh = std::string("effect/alien-") + kPieces[i];

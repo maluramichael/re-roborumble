@@ -118,7 +118,7 @@ public:
     // The picture at (x, y) of the open frame, scale times as large, black around it.
     void draw(float x = 0, float y = 0, float scale = 1);
 
-    // The robots and their rules; null in a mission without rules yet, which shows none.
+    // The robots and their rules; null on a map shown alone, which has none.
     World* world() { return world_ ? &*world_ : nullptr; }
     size_t ribbons() const { return ribbons_.size(); }  // behind heat guided rockets and the eraser, for the tests
     // Where the fire balls are that burn or are about to, x, y and height, for the tests.

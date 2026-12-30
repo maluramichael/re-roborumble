@@ -58,3 +58,7 @@ b-br-2 385 129 8 13
 08-acid-later 526 4 96 20  # HUD: money
 08-acid-later 543 32 80 80  # HUD: minimap
 08-acid-later 598 300 24 30  # the pointer
+# Terraflux 1 (terraflux-start.txt), taken at the picture count of the original.
+b1-start 8 456 34 20  # "TIP" blinks
+b1-start 196 118 250 182  # the vortex of the base: same turn, single pixels at the edges of its arms differ
+b1-start 270 60 105 90  # the diamond over it, the same

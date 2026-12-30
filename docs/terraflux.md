@@ -1,6 +1,6 @@
 # Terraflux, the second campaign
 
-What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, tests in `tests/test_terraflux.cpp`.
+What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, the view in `engine/game/mission.cpp`, tests in `tests/test_terraflux.cpp`.
 
 All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission and is **not built yet**, and the computers stand still.
 
@@ -48,6 +48,21 @@ Players without a number get nothing from the function.
 - Mission 3 switches the bases of players 0 and 2 off and that of player 1 on (`0x502850`), which the `.lgd` says already.
 
 Player 0 has robots of the `.ir` in missions 1 (8), 3 (44), 10 (13), 11 (11), 12 (26) and 13 (8), the human also in 14 (6). The other maps start without any.
+
+## What the view shows by mission number
+
+The flags are set by the setup functions and cleared before each of them (`0x410f62`, `0x410f67`); no other code of `rr_soft.exe` writes them, and `rr_dx5.exe` has the same writers.
+
+| | Red Star | Terraflux | Source |
+|---|---|---|---|
+| Rain, `enable_rain` (`0xd1db0c`) | 5 (`0x4f8910`) | 8 (`0x508cc0`) | `rr_dx5.exe` `0x4fc3b0`, `0x50c760` |
+| Snow, `enable_snow` (`0xd1dde0`) | 14 (`0x4ffef0`) | 10 (`0x50ac70`) | `rr_dx5.exe` `0x503a41`, `0x50e774` |
+| Cut map | 16 | 16 | `0x40c350`, by the name of the map |
+| Glows of the alien switches | 16 | 16 | one setup function, `0x5166b0` |
+
+`rr_soft.exe` draws neither rain nor snow, only the 3D versions do (`exploration/missionen.md`). The engine draws both.
+
+**Start of mission 1 against the original** (`tools/oracle/scenarios/terraflux-start.txt`, test `terraflux_view_shows_the_own_side`): the camera arrives at the base of player 1, the funds shown are 2350. At the shot the memory of the original holds 1600 and 2350 for players 0 and 1, and 1 as the number of the human.
 
 ## The missions
 
@@ -101,7 +116,7 @@ Nothing besides the table.
 
 ### Mission 10
 
-- Switches `enable_snow` on (`0xd1dde0`), as Red Star 14 does. The exe draws no flake there.
+- Switches `enable_snow` on (`0xd1dde0`), as Red Star 14 does. `rr_soft.exe` draws no flake there, the 3D versions do.
 
 ### Mission 11
 
