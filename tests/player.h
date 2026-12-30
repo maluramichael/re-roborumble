@@ -5,6 +5,7 @@
 #include <string>
 
 #include "game/game.h"
+#include "re/vk.h"
 #include "re/test.h"
 
 namespace rr::test {
@@ -47,6 +48,27 @@ inline rr::Image picture(rr::Game& game, rr::Renderer& renderer) {
         renderer.end_frame(&out);
     }
     return out;
+}
+
+// Clicks bubbles away until there are answers to choose from, or nothing.
+inline void skip(rr::Menu& menu) {
+    for (int i = 0; i < 12 && menu.talk().shown && menu.talk().choices.size() < 2; ++i) menu.key(re::kVkSpace);
+}
+
+// Chooses the answer that leads to `target`, with the keys.
+inline bool pick(rr::Menu& menu, const std::string& target) {
+    skip(menu);
+    int enabled = 0;
+    for (const rr::Choice& choice : menu.talk().choices) {
+        if (choice.target == target) {
+            if (choice.disabled) return false;
+            for (int i = 0; i <= enabled; ++i) menu.key(re::kVkDown);
+            menu.key(re::kVkReturn);
+            return true;
+        }
+        enabled += !choice.disabled;
+    }
+    return false;
 }
 
 }  // namespace rr::test

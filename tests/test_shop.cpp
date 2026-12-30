@@ -12,11 +12,14 @@
 #include "game/save.h"
 #include "game/world.h"
 #include "gfx/png.h"
+#include "player.h"
 #include "re/test.h"
 #include "re/vk.h"
 #include "support.h"
 
 using rr::test::paks_of;
+using rr::test::pick;
+using rr::test::skip;
 using rr::test::ticks;
 
 using re::test::check;
@@ -296,27 +299,6 @@ std::string saved_campaign(const char* name, int money) {
         rr::test::remove_file(folder + "/rr-save" + std::to_string(slot) + ".txt");
     check(rr::write_save(folder, 3, {"rich", 0, money, {{"CURRENT_LEVEL", 1}}}), "written");
     return folder;
-}
-
-// Clicks bubbles away until there are answers to choose from, or nothing.
-void skip(rr::Menu& menu) {
-    for (int i = 0; i < 12 && menu.talk().shown && menu.talk().choices.size() < 2; ++i) menu.key(re::kVkSpace);
-}
-
-// Chooses the answer that leads to `target`, with the keys.
-bool pick(rr::Menu& menu, const std::string& target) {
-    skip(menu);
-    int enabled = 0;
-    for (const rr::Choice& choice : menu.talk().choices) {
-        if (choice.target == target) {
-            if (choice.disabled) return false;
-            for (int i = 0; i <= enabled; ++i) menu.key(re::kVkDown);
-            menu.key(re::kVkReturn);
-            return true;
-        }
-        enabled += !choice.disabled;
-    }
-    return false;
 }
 
 // From the start of the program over the loaded game to the professor's offers.
