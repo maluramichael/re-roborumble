@@ -1,16 +1,17 @@
 # Checks and builds the engine at every push on Windows (check.py, build.py), without
-# game data. Template: re-playbook/templates/.github/workflows/build.yml.
+# game data. A tag v* (tools/release.py sets it) publishes the portable zip as a GitHub release. Template: re-playbook/templates/.github/workflows/build.yml.
 name: build
 
 on:
   push:
     branches: [master, "karte/**"]  # a card is checked before it reaches master
+    tags: ["v*"]  # GitHub ignores paths-ignore for tags
     paths-ignore: ["docs/**", "**.md", "progress/**", "LICENSE", "NOTICE"]
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # only for gh release create on a tag
 
 # Per job, not per workflow: a job that waits for a runner must not hold up the others. On master a
 # running job finishes and only the newest push waits.
@@ -33,6 +34,13 @@ jobs:
         with:
           fetch-depth: 0  # check.py compares with the state before the push
 
+      - name: The tag names the version of CMakeLists.txt
+        if: matrix.part == 'build' && github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content -Raw CMakeLists.txt), 'project\(roborumble VERSION ([0-9.]+)').Groups[1].Value
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "tag $env:GITHUB_REF_NAME, but CMakeLists.txt says $version" }
+
       - name: Progress is up to date
         shell: pwsh
         run: |
@@ -43,7 +51,7 @@ jobs:
         if: matrix.part == 'check'
         shell: pwsh
         run: |
-          foreach ($test in "guard", "test_pak", "test_formats", "test_tools", "test_anvil_bump", "test_check_unused_parameters") {
+          foreach ($test in "guard", "test_pak", "test_formats", "test_tools", "test_anvil_bump", "test_check_unused_parameters", "test_release") {
             python -I "tools/$test.py"
             if ($LASTEXITCODE -ne 0) { throw "tools/$test.py failed" }
           }
@@ -80,8 +88,8 @@ jobs:
         if: matrix.part == 'build'
         shell: pwsh
         run: |
-          python -I tools/build.py
-          if ($LASTEXITCODE -ne 0) { throw "tools/build.py failed" }
+          python -I tools/build_setup.py --portable
+          if ($LASTEXITCODE -ne 0) { throw "tools/build_setup.py failed" }
 
       - name: Runs on Windows XP
         if: matrix.part == 'build'
@@ -96,3 +104,21 @@ jobs:
             .local/bin/re-roborumble-launcher.exe
             .local/bin/OFL-Archivo.txt
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.part == 'build'
+        with:
+          name: re-roborumble-portable
+          path: .local/bin/re-roborumble-*-portable.zip
+          if-no-files-found: error
+
+      - name: Release
+        if: matrix.part == 'build' && github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          # LICENSE and NOTICE as assets of their own: Apache-2.0 asks for both with every copy.
+          gh release create $env:GITHUB_REF_NAME ".local/bin/re-roborumble-$version-portable.zip" LICENSE NOTICE --title "re-roborumble $version" --notes-file tools/release-notes.md
+          if ($LASTEXITCODE -ne 0) { throw "gh release create failed" }

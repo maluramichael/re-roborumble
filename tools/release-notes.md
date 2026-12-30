@@ -1,8 +1,30 @@
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** Probably the whole Red Star campaign, all 16 missions. The Terraflux campaign and multiplayer are missing. There is no release yet, so you have to build it.
+> **How far can you play?** Probably the whole Red Star campaign, all 16 missions. The Terraflux campaign and multiplayer are missing.
 >
 > **Testers and helpers wanted.** Do you remember how Robo Rumble played? Play a mission next to the original and tell us what is off: speeds, health and damage, the enemies, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-roborumble/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-roborumble).
+
+re-roborumble 0.1.0 is a new engine for Robo Rumble (1998), written from scratch in C++. You need your own copy of the game (CD, installed or GOG), no game data is included.
+
+## First release
+
+**Play**
+- The Red Star campaign: 16 missions with their computer opponents, films and credits.
+- The original's rules for damage, range, reload times, prices and production times.
+- Your own robots, boosters, alien bonuses, the professor's shop and the slot machine, saves between missions.
+
+**Extras**
+- A launcher with a control for every setting. No admin rights needed.
+- Direct3D 9 or a software renderer, full screen at your resolution (`Alt+Enter`), modern controls as an option.
+- Made for Windows XP to 11, developed against the German releases.
+
+## Not there yet
+
+The Terraflux campaign, multiplayer, the map editor and an installer.
+
+## Portable
+
+Extract `re-roborumble-0.1.0-portable.zip` anywhere you can write to. Start `re-roborumble-launcher.exe`, choose the folder of your copy of the game there and press Play. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway".
 
 All the classics we are rebuilding are on [games.devnetik.de](https://games.devnetik.de).
