@@ -6,16 +6,14 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::paks_of;
+
 using re::test::check;
 
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1;
 constexpr int kChainGun = 0, kLegs2B = 0;
-
-rr::PakSet paks_of(const std::string& game_dir) {
-    return rr::PakSet(rr::find_pak_folder(rr::test::widen(game_dir)));
-}
 
 // Ticks until the robot is frozen, at most 200.
 bool frozen_soon(rr::World& world, size_t robot) {

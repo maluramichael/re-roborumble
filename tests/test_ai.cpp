@@ -9,13 +9,12 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::lost;
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
 
 // Whether a way of at most five steps over free cells leads from one side of the cell to the other.
 bool way_round(const rr::Grid& grid, rr::Tile wall) {
@@ -52,10 +51,6 @@ rr::Tile behind_a_wall(const rr::World& world) {
                 grid.free({x + 1, y}, rr::kTaken) && way_round(grid, {x, y}) && far({x, y}))
                 return {x, y};
     return {-1, -1};
-}
-
-int lost(const rr::World& world, size_t robot) {
-    return world.robots()[robot].max_hp - world.robots()[robot].hp;
 }
 
 }  // namespace

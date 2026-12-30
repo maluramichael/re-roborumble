@@ -9,16 +9,14 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1;
 constexpr int kPulse = 9, kBuzzer = 11, kCube = 15, kKangaroo = 2, kJetCar = 12;
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
 
 }  // namespace
 

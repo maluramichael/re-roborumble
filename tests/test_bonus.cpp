@@ -8,17 +8,13 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::lost;
+using rr::test::ticks;
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
-
-int lost(const rr::World& world, size_t robot) {
-    return world.robots()[robot].max_hp - world.robots()[robot].hp;
-}
 
 uint32_t lying(const rr::World& world, rr::Tile at) {
     return (world.grid().at(at) & rr::kBonusMask) >> rr::kBonusShift;
@@ -31,10 +27,6 @@ constexpr int kOther = 2;
 
 rr::Tile east(int cells) {
     return {kHere.x + cells, kHere.y};
-}
-
-void ticks(rr::World& world, int count) {
-    for (int i = 0; i < count; ++i) world.tick();
 }
 
 }  // namespace

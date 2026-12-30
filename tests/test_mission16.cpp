@@ -12,6 +12,10 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::paks_of;
+using rr::test::ticks;
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
@@ -21,18 +25,6 @@ constexpr int kRockets = 1, kLegs2B = 0;
 // The middle of the last group of switch cells.
 constexpr rr::Tile kLast{40, 74};
 constexpr rr::Tile kPlus[5] = {{0, -1}, {-1, 0}, {0, 0}, {1, 0}, {0, 1}};
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
-
-void run(rr::World& world, int ticks) {
-    for (int i = 0; i < ticks; ++i) world.tick();
-}
-
-rr::PakSet paks_of(const std::string& game_dir) {
-    return rr::PakSet(rr::find_pak_folder(rr::test::widen(game_dir)));
-}
 
 bool blocked(const rr::World& world, rr::Tile at) {
     return (world.grid().at(at) & 0x800001) != 0;
@@ -74,7 +66,7 @@ RE_TEST_DATA(an_alien_takes_no_damage) {
     const size_t alien = world.place(kComputer, rr::kAlienHead, rr::kAlienLegs, {17, 12});
     for (int y = 11; y <= 13; ++y) world.place(kHuman, kRockets, rr::kSnailLegs, {20, y});
     const int hp = world.robots()[alien].hp;
-    run(world, 400);
+    ticks(world, 400);
     check(!world.robots()[alien].dead && world.robots()[alien].hp == hp, std::to_string(world.robots()[alien].hp));
 }
 
@@ -101,7 +93,7 @@ RE_TEST_DATA(the_shield_burns_what_stands_in_its_square) {
     rr::World world(paks, 0, 16);
     const size_t inside = world.place(kHuman, kRockets, rr::kSnailLegs, {47, 58});
     const size_t outside = world.place(kHuman, kRockets, rr::kSnailLegs, {46, 58});
-    run(world, 2);
+    ticks(world, 2);
     check(world.robots()[inside].dead, "inside");
     check(!world.robots()[outside].dead, "outside");
 }
@@ -111,11 +103,11 @@ RE_TEST_DATA(five_robots_on_the_last_switches_open_the_last_gate_and_the_goal_wi
     rr::World world(paks, 0, 16);
     for (int i = 0; i < 4; ++i)
         world.place(kHuman, kRockets, rr::kSnailLegs, {kLast.x + kPlus[i].x, kLast.y + kPlus[i].y});
-    run(world, 40);
+    ticks(world, 40);
     check(shielded_glows(world) == 4, "four glow: " + std::to_string(shielded_glows(world)));
     check(blocked(world, {37, 84}), "four are not enough");
     world.place(kHuman, kRockets, rr::kSnailLegs, {kLast.x + kPlus[4].x, kLast.y + kPlus[4].y});
-    run(world, 40);
+    ticks(world, 40);
     for (int x = 36; x <= 38; ++x) check(!blocked(world, {x, 84}), "open");
     const auto gate =
         std::find_if(world.gates().begin(), world.gates().end(), [](const rr::Gate& g) { return g.at.y == 84; });
@@ -123,7 +115,7 @@ RE_TEST_DATA(five_robots_on_the_last_switches_open_the_last_gate_and_the_goal_wi
     check(blocked(world, {40, 60}), "the other gates stay");
     check(world.outcome() == rr::Outcome::kRunning, "nobody there yet");
     world.place(kHuman, kRockets, rr::kSnailLegs, {40, 87});
-    run(world, 6);
+    ticks(world, 6);
     check(world.outcome() == rr::Outcome::kWon, "won");
 }
 
@@ -131,7 +123,7 @@ RE_TEST_DATA(an_alien_on_the_middle_switch_holds_the_group_for_good) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 16);
     world.place(kAliens, rr::kAlienHead, rr::kAlienLegs, kLast);
-    run(world, 40);
+    ticks(world, 40);
     check(shielded_glows(world) == 5, "all five: " + std::to_string(shielded_glows(world)));
     check(!blocked(world, {37, 84}), "open");
 }

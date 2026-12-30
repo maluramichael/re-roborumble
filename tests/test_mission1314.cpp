@@ -13,24 +13,16 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::paks_of;
+using rr::test::ticks;
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1;
 constexpr int kChainGun = 0, kPulse = 9, kEraser = 10, kLegs2B = 0, kKangaroo = 2, kLegs2A = 8, kSpider = 11;
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
-
-void run(rr::World& world, int ticks) {
-    for (int i = 0; i < ticks; ++i) world.tick();
-}
-
-rr::PakSet paks_of(const std::string& game_dir) {
-    return rr::PakSet(rr::find_pak_folder(rr::test::widen(game_dir)));
-}
 
 }  // namespace
 
@@ -47,7 +39,7 @@ RE_TEST_DATA(red_star_13_starts_with_erasers_on_the_switches_of_four_rail_cars) 
               "erasers on spiders");
     check(world.cars().size() == 4, std::to_string(world.cars().size()) + " cars");
     // The first think finds all four switches held: the cars run at their full speed.
-    run(world, 3);
+    ticks(world, 3);
     check(std::fabs(world.car_speed() - 0.12f) < 1e-4f, std::to_string(world.car_speed()));
     for (const rr::Robot& r : world.robots())
         check(r.has(rr::kWeaponBonus) && r.has(rr::kDefenseBonus), "with both bonuses");
@@ -84,7 +76,7 @@ RE_TEST_DATA(the_rail_cars_of_red_star_13_circle_and_run_over_robots) {
           "the whole circle: " + std::to_string(left) + " " + std::to_string(right) + " " + std::to_string(top) + " " +
               std::to_string(bottom));
     const size_t victim = world.place(kHuman, kChainGun, kLegs2B, {22, 10});
-    run(world, 400);
+    ticks(world, 400);
     check(world.robots()[victim].dead, "run over");
 }
 
@@ -133,7 +125,7 @@ RE_TEST_DATA(a_disturber_holds_the_robots_around_it) {
     check(world.robots()[held].hp == world.robots()[held].max_hp, "unhurt");
     const float x = world.robots()[held].x, y = world.robots()[held].y;
     world.move(held, {16, 35});
-    run(world, 30);
+    ticks(world, 30);
     check(world.robots()[held].x == x && world.robots()[held].y == y, "it stands");
     check(!world.robots()[head].dead, "the head stays");
 }
@@ -194,7 +186,7 @@ RE_TEST_DATA(a_propeller_hovers_over_water) {
     const size_t flier = world.place(kHuman, kChainGun, rr::kPropellerLegs, water.front());
     // The snail wades no water at all.
     const size_t walker = world.place(kHuman, kChainGun, rr::kSnailLegs, water.back());
-    run(world, 600);
+    ticks(world, 600);
     const auto hurt = [&](size_t i) { return world.robots()[i].hp < world.robots()[i].max_hp; };
     check(!hurt(flier), "the propeller flies over it");
     check(hurt(walker), "the walker drowns");
@@ -203,7 +195,7 @@ RE_TEST_DATA(a_propeller_hovers_over_water) {
 RE_TEST_DATA(the_computer_of_red_star_13_keeps_disturbers_on_their_rounds) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 13);
-    run(world, 6);
+    ticks(world, 6);
     check(world.orders(kComputer).size() == 1, "an order");
     if (world.orders(kComputer).empty()) return;
     const rr::Order first = world.orders(kComputer).front();
@@ -224,7 +216,7 @@ RE_TEST_DATA(the_computer_of_red_star_14_guards_its_edge_and_attacks_in_two_wave
     check(world.funds(kHuman) == 3000 && world.funds(kComputer) == 15000 && world.robots().empty(), "no robots");
     for (const rr::Tile at : {rr::Tile{15, 10}, rr::Tile{34, 10}, rr::Tile{15, 13}, rr::Tile{34, 13}})
         check((world.grid().at(at) & rr::kBonusMask) >> rr::kBonusShift == rr::kSpeedBonus, "speed bonuses");
-    run(world, 6);
+    ticks(world, 6);
     check(world.orders(kComputer).size() == 1 && world.orders(kComputer).front().weapon == kPulse &&
               world.orders(kComputer).front().legs == kLegs2B,
           "a pulse gun first");
@@ -318,15 +310,15 @@ RE_TEST_DATA(a_propeller_climbs_high_before_it_moves_off) {
     const size_t flier = world.place(kHuman, kChainGun, rr::kPropellerLegs, from);
     // Looked up each time: what the computer builds moves the list.
     const auto r = [&]() -> const rr::Robot& { return world.robots()[flier]; };
-    run(world, 40);
+    ticks(world, 40);
     check(r().hover == 45, "stands at " + std::to_string(r().hover));
     const float x = r().x, y = r().y;
     check(world.move(flier, {from.x, from.y - 4}), "sent off");
-    int ticks = 0;
-    while (ticks < 200 && r().x == x && r().y == y) world.tick(), ++ticks;
-    check(r().hover == 345 && ticks > 55, "off at " + std::to_string(r().hover) + " after " + std::to_string(ticks));
+    int waited = 0;
+    while (waited < 200 && r().x == x && r().y == y) world.tick(), ++waited;
+    check(r().hover == 345 && waited > 55, "off at " + std::to_string(r().hover) + " after " + std::to_string(waited));
     for (int i = 0; i < 900 && (r().next >= 0 || r().stepping); ++i) world.tick();
-    run(world, 100);
+    ticks(world, 100);
     check(!r().dead && r().hover == 55, "down at " + std::to_string(r().hover));
 }
 
@@ -372,18 +364,18 @@ RE_TEST_DATA(a_nuke_with_the_weapon_bonus_throws_four_bombs) {
             if ((world.grid().at({x, y}) & rr::kBonusMask) >> rr::kBonusShift == rr::kWeaponBonus) bonus = {x, y};
     check(bonus.x > 0, "a weapon bonus to take");
     const size_t bomb = world.place(kHuman, rr::kNukeHead, kLegs2B, bonus);
-    run(world, 2);  // picked up
+    ticks(world, 2);  // picked up
     // An enemy that fires nothing beside it sets it off.
     world.place(kComputer, rr::kForceField, kLegs2B, {bonus.x + 1, bonus.y});
     for (int i = 0; i < 600 && world.bombs().empty(); ++i) world.tick();
     check(world.bombs().size() == 4, std::to_string(world.bombs().size()) + " bombs");
     const float x = world.robots()[bomb].x, y = world.robots()[bomb].y;
     float furthest = 0;
-    int ticks = 0;
-    for (; !world.bombs().empty() && ticks < 200; ++ticks) {
+    int waited = 0;
+    for (; !world.bombs().empty() && waited < 200; ++waited) {
         for (const rr::Bomb& b : world.bombs()) furthest = std::max(furthest, std::hypot(b.x - x, b.y - y));
         world.tick();
     }
-    check(world.bombs().empty() && ticks > 80 && ticks <= 121, "all down after " + std::to_string(ticks));
+    check(world.bombs().empty() && waited > 80 && waited <= 121, "all down after " + std::to_string(waited));
     check(furthest > 1100 && furthest < 1250, std::to_string(furthest) + " out");
 }

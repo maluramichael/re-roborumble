@@ -40,6 +40,7 @@
 using re::test::check;
 using rr::test::temp_folder;
 using rr::test::write_file;
+using rr::test::paks_of;
 
 namespace {
 
@@ -445,10 +446,6 @@ public:
 private:
     std::wstring folder_;
 };
-
-rr::PakSet paks_of(const std::string& game_dir) {
-    return rr::PakSet(rr::find_pak_folder(rr::test::widen(game_dir)));
-}
 
 const std::vector<std::string> kMapFiles = {"bf", "dct", "flp", "map", "lts", "ini", "trg", "ir", "lgd"};
 

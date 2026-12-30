@@ -8,6 +8,10 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::lost;
+using rr::test::ticks;
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
@@ -16,18 +20,6 @@ constexpr int kHuman = 0, kComputer = 1, kOther = 2;  // no code of a mission mo
 constexpr int kMagneton = 5, kBuzzer = 11, kFourLegs = 1, kAmphibian = 5;
 // Where mission A5 has its switch.
 constexpr rr::Tile kSwitch{22, 33};
-
-int lost(const rr::World& world, size_t robot) {
-    return world.robots()[robot].max_hp - world.robots()[robot].hp;
-}
-
-void ticks(rr::World& world, int count) {
-    for (int i = 0; i < count; ++i) world.tick();
-}
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
 
 }  // namespace
 

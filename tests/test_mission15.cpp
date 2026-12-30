@@ -10,6 +10,10 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::paks_of;
+using rr::test::ticks;
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
@@ -21,18 +25,6 @@ constexpr rr::Tile kHere{17, 12};
 
 rr::Tile east(int cells) {
     return {kHere.x + cells, kHere.y};
-}
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
-
-void run(rr::World& world, int ticks) {
-    for (int i = 0; i < ticks; ++i) world.tick();
-}
-
-rr::PakSet paks_of(const std::string& game_dir) {
-    return rr::PakSet(rr::find_pak_folder(rr::test::widen(game_dir)));
 }
 
 }  // namespace
@@ -57,7 +49,7 @@ RE_TEST_DATA(red_star_15_is_not_lost_with_nobody_on_a_switch) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 15);
     world.place(kHuman, kChainGun, kLegs2B, {44, 31});
-    run(world, 2000);
+    ticks(world, 2000);
     check(world.outcome() == rr::Outcome::kRunning, "still running");
 }
 
@@ -105,9 +97,9 @@ RE_TEST_DATA(an_infected_robot_loses_energy_until_it_is_gone) {
     for (int i = 0; i < 600 && world.robots()[prey].infected == 0; ++i) world.tick();
     check(world.robots()[prey].infected == 1, "ill, without the bonus not catching");
     const int hp = world.robots()[prey].hp;
-    run(world, 40);
+    ticks(world, 40);
     check(world.robots()[prey].dead || world.robots()[prey].hp < hp, "it wastes");
-    run(world, 3000);
+    ticks(world, 3000);
     check(world.robots()[prey].dead, "to the end");
     check(world.robots()[beside].infected == 0, "the one far off stays well");
 }
@@ -121,7 +113,7 @@ RE_TEST_DATA(an_infector_with_the_weapon_bonus_makes_the_neighbours_ill_too) {
     const size_t second = world.place(kHuman, rr::kForceField, kLegs2B, {44, 8});
     for (int i = 0; i < 600 && world.robots()[first].infected == 0 && world.robots()[second].infected == 0; ++i)
         world.tick();
-    run(world, 3);
+    ticks(world, 3);
     check(world.robots()[head].has(rr::kWeaponBonus), "it has the bonus");
     const int a = world.robots()[first].infected, b = world.robots()[second].infected;
     check((a == 2 && b == 1) || (a == 1 && b == 2) || (a == 2 && b == 2), std::to_string(a) + " " + std::to_string(b));
@@ -147,7 +139,7 @@ RE_TEST_DATA(the_waves_of_a_base_of_red_star_15_belong_to_nobody) {
 RE_TEST_DATA(the_computer_of_red_star_15_builds_alien_weapons_and_holds_the_switch) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 15);
-    run(world, 6);
+    ticks(world, 6);
     check(world.orders(kComputer).size() == 1, "an order");
     if (world.orders(kComputer).empty()) return;
     const rr::Order first = world.orders(kComputer).front();

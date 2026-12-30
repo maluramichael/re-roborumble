@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "assets/pak.h"
 #include "game/world.h"
 #include "gfx/renderer.h"
 
@@ -68,6 +69,23 @@ inline std::vector<size_t> gather(rr::World& world, int player, int weapon, rr::
                     out.push_back(world.place(player, weapon, 0, at));
             }
     return out;
+}
+
+inline rr::Tile tile_of(const rr::Robot& r) {
+    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
+}
+
+inline void ticks(rr::World& world, int count) {
+    for (int i = 0; i < count; ++i) world.tick();
+}
+
+// The energy a robot has lost.
+inline int lost(const rr::World& world, size_t robot) {
+    return world.robots()[robot].max_hp - world.robots()[robot].hp;
+}
+
+inline rr::PakSet paks_of(const std::string& game_dir) {
+    return rr::PakSet(rr::find_pak_folder(widen(game_dir)));
 }
 
 }  // namespace rr::test

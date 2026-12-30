@@ -9,6 +9,9 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::ticks;
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
@@ -16,14 +19,6 @@ namespace {
 constexpr int kHuman = 0, kComputer = 1, kOther = 2;  // no code of a mission moves the robots of the third player
 constexpr int kChainGun = 0, kOiler = 4, kLaser = 8, kPulse = 9, kEraser = 10, kBuzzer = 11;
 constexpr int kTwoLegsB = 0, kCaterpillar = 3, kFourTires = 4, kTwoLegsA = 8, kSpider = 11, kJetCar = 12;
-
-void ticks(rr::World& world, int count) {
-    for (int i = 0; i < count; ++i) world.tick();
-}
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
 
 // The first run of `length` free cells in a row with a free row above and below, from row `top` on.
 rr::Tile open_ground(const rr::World& world, int length, int top) {

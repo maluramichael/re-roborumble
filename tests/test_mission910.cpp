@@ -8,6 +8,10 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::lost;
+using rr::test::ticks;
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
@@ -16,18 +20,6 @@ constexpr int kHuman = 0, kComputer = 1, kOther = 2;  // no code of a mission mo
 constexpr int kChainGun = 0, kLaser = 8, kPulse = 9, kEraser = 10, kBuzzer = 11, kSilent = 14;
 constexpr int kTwoLegsB = 0, kCaterpillar = 3, kAmphibian = 5, kTwoLegsA = 8, kSpider = 11, kJetCar = 12,
               kHovercraft = 13;
-
-void ticks(rr::World& world, int count) {
-    for (int i = 0; i < count; ++i) world.tick();
-}
-
-int lost(const rr::World& world, size_t robot) {
-    return world.robots()[robot].max_hp - world.robots()[robot].hp;
-}
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
 
 // The first run of `length` free cells in a row with a free row above and below, from row `top` on.
 rr::Tile open_ground(const rr::World& world, int length, int top) {

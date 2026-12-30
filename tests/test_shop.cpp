@@ -16,6 +16,9 @@
 #include "re/vk.h"
 #include "support.h"
 
+using rr::test::paks_of;
+using rr::test::ticks;
+
 using re::test::check;
 
 namespace {
@@ -24,10 +27,6 @@ constexpr int kOther = 1, kRockets = 1, kNoHead = rr::kForceField;  // a head th
 constexpr int kTough = 11;                                          // the spider, the walking chassis that takes most
 constexpr rr::Tile kHere{17, 12};                                   // open ground to the east
 constexpr int kQuiet = 8;  // a mission whose computer has no robots of its own to get in the way
-
-rr::PakSet game_paks(const std::string& game_dir) {
-    return rr::PakSet(rr::find_pak_folder(rr::test::widen(game_dir)));
-}
 
 rr::Purchases upgrade(rr::Upgrade which) {
     return {0, 1u << which, 0};
@@ -39,10 +38,6 @@ rr::Purchases invention(rr::Invention which) {
 
 rr::Tile east(rr::Tile from, int cells) {
     return {from.x + cells, from.y};
-}
-
-void run(rr::World& world, int ticks) {
-    for (int t = 0; t < ticks; ++t) world.tick();
 }
 
 // Rocket robots of `attacker` around the base of `victim` until it has lost a stage and its waves are on the way.
@@ -66,7 +61,7 @@ int wave_reach(const rr::PakSet& paks, const rr::Purchases& bought) {
     std::vector<std::pair<size_t, int>> observers;
     const int sx = at.x > world.grid().width / 2 ? -1 : 1;
     for (int d = 3; d < 20; ++d) observers.emplace_back(world.place(kOther, kNoHead, 0, {at.x + sx * d, at.y}), d);
-    run(world, 400);
+    ticks(world, 400);
     int reach = 0;
     for (const auto& [robot, d] : observers)
         if (world.robots()[robot].dead) reach = std::max(reach, d);
@@ -100,14 +95,14 @@ size_t shot_at(rr::World& world, rr::Tile here) {
     const size_t enemy = world.place(kOther, 0, 6, east(here, 2));
     for (int t = 0; t < 1000 && world.robots()[own].hp > world.robots()[own].max_hp - 40; ++t) world.tick();
     destroy(world, enemy);
-    run(world, 100);
+    ticks(world, 100);
     return own;
 }
 
 }  // namespace
 
 RE_TEST_DATA(upgrade_faster_production_takes_nine_tenths_of_the_time) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     const auto built_after = [&](const rr::Purchases& bought) {
         rr::World world(paks, 0, 1, bought);
         const size_t before = world.robots().size();
@@ -122,7 +117,7 @@ RE_TEST_DATA(upgrade_faster_production_takes_nine_tenths_of_the_time) {
 }
 
 RE_TEST_DATA(the_computer_builds_faster_in_missions_10_14_and_15) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     constexpr int kPrice = 250, kTicks = 330;
     for (int level = 1; level <= 16; ++level) {
         const rr::World world(paks, 0, level), upgraded(paks, 0, level, upgrade(rr::kFasterProduction));
@@ -137,7 +132,7 @@ RE_TEST_DATA(the_computer_builds_faster_in_missions_10_14_and_15) {
 }
 
 RE_TEST_DATA(upgrade_cheaper_production_is_a_tenth_off_for_both_sides) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     rr::World plain(paks, 0, 1), cheap(paks, 0, 1, upgrade(rr::kCheaperProduction));
     const int price = plain.cost(0, 0, -1) * 9 / 10, before = cheap.funds(0);
     check(cheap.cost(0, 0, -1) == price, "one price for either side");
@@ -145,14 +140,14 @@ RE_TEST_DATA(upgrade_cheaper_production_is_a_tenth_off_for_both_sides) {
 }
 
 RE_TEST_DATA(upgrade_base_energy_gives_the_own_base_a_tenth_more) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 1, upgrade(rr::kBaseEnergy));
     check(world.base(0).energy == 1320 && world.full_energy(0) == 1320, "the own one");
     check(world.base(kOther).energy == 1200 && world.full_energy(kOther) == 1200, "not the other");
 }
 
 RE_TEST_DATA(upgrade_regeneration_heals_a_base_left_alone) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     for (const bool bought : {false, true}) {
         rr::World world(paks, 0, 1, bought ? upgrade(rr::kRegeneration) : rr::Purchases{});
         const rr::Tile at = world.base(0).at;
@@ -160,12 +155,12 @@ RE_TEST_DATA(upgrade_regeneration_heals_a_base_left_alone) {
         world.move(enemy, at);
         for (int t = 0; t < 2000 && world.base(0).energy == 1200; ++t) world.tick();
         destroy(world, enemy);
-        run(world, 100);
+        ticks(world, 100);
         const int hurt = world.base(0).energy;
         check(hurt < 1200, "hit");
-        run(world, 1500);
+        ticks(world, 1500);
         check(world.base(0).energy == hurt, "not before 1800 ticks have passed");
-        run(world, 1500);
+        ticks(world, 1500);
         check(bought ? world.base(0).energy > hurt : world.base(0).energy == hurt,
               std::to_string(hurt) + " then " + std::to_string(world.base(0).energy));
     }
@@ -173,7 +168,7 @@ RE_TEST_DATA(upgrade_regeneration_heals_a_base_left_alone) {
 
 // rr_soft.exe 0x41e194 compares the mission, counted from 0, with 13.
 RE_TEST_DATA(the_computer_base_of_mission_14_regenerates) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     for (const int mission : {13, 14}) {
         rr::World world(paks, 0, mission);
         const rr::Tile at = world.base(1).at;
@@ -183,7 +178,7 @@ RE_TEST_DATA(the_computer_base_of_mission_14_regenerates) {
         const int hurt = world.base(1).energy;
         check(hurt < 1200 && world.base(1).stages == 3, "hit in mission " + std::to_string(mission));
         world.move(own, {at.x - 12, at.y});
-        run(world, 4000);
+        ticks(world, 4000);
         check(mission == 14 ? world.base(1).energy > hurt : world.base(1).energy == hurt,
               "mission " + std::to_string(mission) + ": " + std::to_string(hurt) + " then " +
                   std::to_string(world.base(1).energy));
@@ -191,19 +186,19 @@ RE_TEST_DATA(the_computer_base_of_mission_14_regenerates) {
 }
 
 RE_TEST_DATA(upgrade_stronger_explosion_hits_three_tenths_harder) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     const int plain = wave_damage(paks, {}), strong = wave_damage(paks, upgrade(rr::kStrongerBlast));
     check(plain > 0 && strong == (plain * 13 + 5) / 10, std::to_string(plain) + " and " + std::to_string(strong));
 }
 
 RE_TEST_DATA(upgrade_wider_explosion_reaches_farther) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     const int plain = wave_reach(paks, {}), wide = wave_reach(paks, upgrade(rr::kWiderBlast));
     check(plain > 0 && wide > plain, std::to_string(plain) + " and " + std::to_string(wide) + " cells");
 }
 
 RE_TEST_DATA(upgrade_healing_explosion_restores_own_robots) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     for (const bool bought : {false, true}) {
         rr::World world(paks, 0, kQuiet, bought ? upgrade(rr::kHealingBlast) : rr::Purchases{});
         const rr::Tile at = world.base(0).at;
@@ -211,7 +206,7 @@ RE_TEST_DATA(upgrade_healing_explosion_restores_own_robots) {
         const int hurt = world.robots()[own].hp;
         check(hurt < world.robots()[own].max_hp && !world.robots()[own].dead, "damaged");
         check(blow_a_stage(world, kOther, 0), "a stage blows");
-        run(world, 300);
+        ticks(world, 300);
         const rr::Robot& r = world.robots()[own];
         check(!r.dead && r.hp == (bought ? r.max_hp : hurt), "hp " + std::to_string(r.hp));
     }
@@ -219,7 +214,7 @@ RE_TEST_DATA(upgrade_healing_explosion_restores_own_robots) {
 
 // The enemy's waves leave 10 points and take them a tick later, as the original does.
 RE_TEST_DATA(upgrade_sparing_explosion_leaves_ten_points_for_one_tick) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     for (const bool bought : {false, true}) {
         rr::World world(paks, 0, 9, bought ? upgrade(rr::kSparingBlast) : rr::Purchases{});  // 9 has a base to attack
         check(blow_a_stage(world, 0, kOther), "a stage of the computer's base blows");
@@ -235,41 +230,41 @@ RE_TEST_DATA(upgrade_sparing_explosion_leaves_ten_points_for_one_tick) {
 }
 
 RE_TEST_DATA(invention_weakest_first_aims_at_the_weakest_enemy) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     for (const bool bought : {false, true}) {
         rr::World world(paks, 0, 1, bought ? invention(rr::kWeakestFirst) : rr::Purchases{});
         const size_t own = world.place(0, 0, 0, kHere);
         const size_t closer = world.place(kOther, kNoHead, 0, east(kHere, 2));
         const size_t weak = world.place(kOther, kNoHead, 4, east(kHere, 4));  // fewer points than two legs
-        run(world, 40);
+        ticks(world, 40);
         check(world.robots()[own].aim == static_cast<int>(bought ? weak : closer),
               bought ? "the weak" : "the near one");
     }
 }
 
 RE_TEST_DATA(invention_shield_keeps_a_new_robot_unhurt) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 1, invention(rr::kShieldedStart));
     const size_t own = world.place(0, kNoHead, 0, kHere);
     const size_t enemy = world.place(kOther, 0, 0, east(kHere, 2));
-    run(world, 300);
+    ticks(world, 300);
     check(world.shots_fired(kOther) > 0 && world.robots()[own].hp == world.robots()[own].max_hp, "unhurt 300 ticks");
-    run(world, 100);
+    ticks(world, 100);
     check(world.robots()[own].hp < world.robots()[own].max_hp, "then hurt like any");
     check(world.robots()[enemy].shield == 0, "only the player's");
 }
 
 RE_TEST_DATA(invention_self_repair_heals_a_robot_left_alone) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     for (const bool bought : {false, true}) {
         rr::World world(paks, 0, kQuiet, bought ? invention(rr::kSelfRepair) : rr::Purchases{});
         const rr::Tile at = world.base(0).at;
         const size_t own = shot_at(world, {at.x - 3, at.y + 3});
         const int hurt = world.robots()[own].hp;
         check(hurt < world.robots()[own].max_hp, "damaged");
-        run(world, 1000);
+        ticks(world, 1000);
         check(world.robots()[own].hp == hurt, "not yet");
-        run(world, 1000);
+        ticks(world, 1000);
         const rr::Robot& r = world.robots()[own];
         check(r.hp == (bought ? r.max_hp : hurt), "hp " + std::to_string(r.hp));
     }
@@ -358,7 +353,7 @@ void frames(rr::Menu& menu, int count) {
 }  // namespace
 
 RE_TEST_DATA(shop_upgrade_and_invention_are_bought_by_input_and_survive_the_saved_game) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     const std::wstring folder = saved_campaign(L"rr-shop", kRich);
     rr::Menu menu(paks, folder);
     if (!to_the_professor(menu)) return check(false, "the professor offers");
@@ -412,7 +407,7 @@ RE_TEST_DATA(shop_upgrade_and_invention_are_bought_by_input_and_survive_the_save
 }
 
 RE_TEST_DATA(shop_slot_machine_changes_the_price) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     constexpr int kPrice = 2000000;
     std::vector<int> results;
     for (unsigned seed = 1; seed <= 24; ++seed) {

@@ -14,16 +14,15 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::ticks;
+using rr::test::tile_of;
+
 using re::test::check;
 
 namespace {
 
 std::vector<uint8_t> bytes(const std::string& s) {
     return {s.begin(), s.end()};
-}
-
-void ticks(rr::World& world, int count) {
-    for (int i = 0; i < count; ++i) world.tick();
 }
 
 }  // namespace
@@ -78,10 +77,6 @@ RE_TEST_DATA(world_builds_robots_in_a1) {
 }
 
 namespace {
-
-rr::Tile tile_of(const rr::Robot& r) {
-    return {static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
-}
 
 // Ticks until the robot stands, checking every cell it enters. -1 if it does not stop.
 int walk(rr::World& world, size_t robot, uint32_t blocking) {

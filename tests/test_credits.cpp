@@ -11,13 +11,11 @@
 #include "re/vk.h"
 #include "support.h"
 
+using rr::test::paks_of;
+
 using re::test::check;
 
 namespace {
-
-rr::PakSet paks_of(const std::string& game_dir) {
-    return rr::PakSet(rr::find_pak_folder(rr::test::widen(game_dir)));
-}
 
 rr::Image picture(rr::Credits& credits, rr::Renderer& renderer) {
     rr::Image image;

@@ -6,6 +6,8 @@
 #include "re/test.h"
 #include "support.h"
 
+using rr::test::paks_of;
+
 using re::test::check;
 
 namespace {
@@ -15,10 +17,6 @@ constexpr rr::Tile kHere{17, 12};  // open ground to the east
 
 rr::Tile east(int cells) {
     return {kHere.x + cells, kHere.y};
-}
-
-rr::PakSet game_paks(const std::string& game_dir) {
-    return rr::PakSet(rr::find_pak_folder(rr::test::widen(game_dir)));
 }
 
 // What the first pulse takes from a chain gun robot two cells away: 42 without boosters.
@@ -78,44 +76,44 @@ int turn_of(const rr::PakSet& paks, int booster) {
 }  // namespace
 
 RE_TEST_DATA(the_speed_booster_walks_twice_as_far) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     const float plain = step_of(paks, -1), quick = step_of(paks, rr::kSpeedBooster);
     check(plain > 0 && quick > 1.99f * plain && quick < 2.01f * plain,
           std::to_string(quick) + " and " + std::to_string(plain));
 }
 
 RE_TEST_DATA(the_turning_booster_turns_three_times_as_fast) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     const int plain = turn_of(paks, -1), quick = turn_of(paks, rr::kTurnBooster);
     check(plain > 0 && quick == 3 * plain, std::to_string(quick) + " and " + std::to_string(plain));
 }
 
 RE_TEST_DATA(the_power_booster_adds_three_tenths_of_damage) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     check(pulse_damage(paks, -1, -1) == 42, "42 without");
     check(pulse_damage(paks, rr::kPowerBooster, -1) == 55, "55 with");
 }
 
 RE_TEST_DATA(the_range_booster_reaches_two_cells_further) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     check(!gun_reaches_six_cells(paks, -1), "a chain gun does not reach six cells");
     check(gun_reaches_six_cells(paks, rr::kRangeBooster), "with the booster it does");
 }
 
 RE_TEST_DATA(the_fire_rate_booster_reloads_in_seven_tenths) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     check(pulse_interval(paks, -1) == 96, "96 ticks without");
     const int quick = pulse_interval(paks, rr::kRateBooster);
     check(quick == 67, "67 with, took " + std::to_string(quick));
 }
 
 RE_TEST_DATA(the_shield_booster_takes_three_tenths_of_the_damage) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     check(pulse_damage(paks, -1, rr::kShieldBooster) == 29, "29 of 42");
 }
 
 RE_TEST_DATA(a_camouflaged_robot_is_not_seen_until_it_fires) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 1);
     const size_t hidden = world.place(0, 0, 0, kHere, rr::kCloakBooster);
     const size_t enemy = world.place(kOther, 0, 0, east(3));
@@ -128,7 +126,7 @@ RE_TEST_DATA(a_camouflaged_robot_is_not_seen_until_it_fires) {
 }
 
 RE_TEST_DATA(the_maximum_weapon_booster_is_power_range_and_fire_rate) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     check(pulse_damage(paks, rr::kAttackBooster, -1) == 55, "power");
     check(gun_reaches_six_cells(paks, rr::kAttackBooster), "range");
     check(pulse_interval(paks, rr::kAttackBooster) == 67, "fire rate");
@@ -136,7 +134,7 @@ RE_TEST_DATA(the_maximum_weapon_booster_is_power_range_and_fire_rate) {
 }
 
 RE_TEST_DATA(the_maximum_defense_booster_is_speed_turning_and_shield) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     check(step_of(paks, rr::kDefenseBooster) > 1.99f * step_of(paks, -1), "speed");
     check(turn_of(paks, rr::kDefenseBooster) == 3 * turn_of(paks, -1), "turning");
     check(pulse_damage(paks, -1, rr::kDefenseBooster) == 29, "shield");
@@ -144,7 +142,7 @@ RE_TEST_DATA(the_maximum_defense_booster_is_speed_turning_and_shield) {
 }
 
 RE_TEST_DATA(every_booster_has_its_price_on_the_build_screen) {
-    const rr::PakSet paks = game_paks(game_dir);
+    const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 1);
     const int plain = world.cost(0, 0, -1);
     for (int b = 0; b < rr::kBoosters; ++b) {
