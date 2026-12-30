@@ -92,7 +92,7 @@ Nothing besides the table.
 
 - Alien weapon bonus on (17, 15).
 - Robots of player 0, Homing Missile on 4-Tires, speed booster, on (28, 11), (28, 12), (28, 13).
-- `assumption:` it rains, the flag `0xd1db0c` is the one Red Star 5 sets.
+- It rains, by the flag Red Star 5 sets as well (`0xd1db0c`).
 
 ### Mission 9
 
