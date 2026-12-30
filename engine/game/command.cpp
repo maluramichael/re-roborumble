@@ -248,8 +248,8 @@ void Mission::input(const Event& event, const std::set<int>& held) {
         flight_ = 0;
         return;
     }
-    // The tip about the map goes with the next button that goes down.
-    if ((event.type == Event::Type::kClick || event.type == Event::Type::kRightClick) && hint_ == 604) hint_ = 0;
+    // A tip goes with the next button that goes down.
+    if (event.type == Event::Type::kClick || event.type == Event::Type::kRightClick) hint_ = 0;
     switch (event.type) {
         case Event::Type::kMove:
             // A frame that is pulled out of the window keeps its last place in the picture.

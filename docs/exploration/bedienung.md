@@ -40,7 +40,7 @@ Umgesetzt in `engine/game/minimap.cpp`, `command.cpp` und `shop.cpp`.
 
 **Meldung beim Speichern.** Umschalt und Ziffer mit ausgewählten eigenen Robos: „Gruppe 1 gespeichert. Drücken Sie 1, um sie aufzurufen.“ (`lang.ini` 19) in der Meldungszeile, mit `window.wav`.
 
-**Hinweiszeile** unten („TIP“ blinkt im Sekundentakt): ab dem Start 600 (Bauen mit Space), im ersten Baubildschirm 602, im zweiten 605, nach dem ersten Schließen 604 (Rechtsklick auf die Karte), bis die nächste Maustaste fällt.
+**Hinweiszeile** unten („TIP“ blinkt im Sekundentakt): ab dem Start 600 (Bauen mit Space), im ersten Baubildschirm 602, im zweiten 605, nach dem ersten Schließen 604 (Rechtsklick auf die Karte). 600 und 604 gehen mit der nächsten Maustaste (600 am Orakel mit der rechten Taste belegt, `scenarios/terraflux1.txt`; mit der linken **angenommen**).
 
 **Vergleich** (`scenarios/select.txt`, Aufnahmen `08-over` und `18-grouped` gegen `select-08-over` und `select-18-grouped`): Name, Meldung und Hinweis stehen an derselben Stelle. Auf der kleinen Karte weichen 30 von 3721 Pixeln ab, alle an Texelkanten.
 
