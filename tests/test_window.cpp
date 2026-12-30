@@ -196,18 +196,25 @@ RE_TEST(window_without_opengl_takes_the_pixels_of_the_software_renderer) {
             event.key.windowID = id, event.key.keysym.sym = SDLK_LEFT;
             send(type);
         }
-        event.text.windowID = id;
-        std::snprintf(event.text.text, sizeof(event.text.text), "a\xC3\xA4\xE2\x82\xAC");  // the euro sign is dropped
-        send(SDL_TEXTINPUT);
+        // sdl2-compat (SDL2 over SDL3, patch 50 and up, Homebrew's) crashes when a text event is pushed to it.
+        SDL_version library;
+        SDL_GetVersion(&library);
+        const bool text = library.patch < 50;
+        if (text) {
+            event.text.windowID = id;
+            std::snprintf(event.text.text, sizeof(event.text.text),
+                          "a\xC3\xA4\xE2\x82\xAC");  // the euro sign is dropped
+            send(SDL_TEXTINPUT);
+        }
         event.window.windowID = id, event.window.event = SDL_WINDOWEVENT_LEAVE;
         send(SDL_WINDOWEVENT);
         event.window.windowID = id, event.window.event = SDL_WINDOWEVENT_FOCUS_LOST;
         send(SDL_WINDOWEVENT);
         window.pump();
         const std::string got = listed(window.take_events());
-        check(got ==
-                  "kMove 10 20 0\nkRightClick 11 21 0\nkRightRelease 11 21 0\nkKey 0 0 37\nkKeyUp 0 0 37\n"
-                  "kChar 0 0 97\nkChar 0 0 228\nkMove -1 -1 0\nkBlur 0 0 0\n",
+        const std::string typed = text ? "kChar 0 0 97\nkChar 0 0 228\n" : "";
+        check(got == "kMove 10 20 0\nkRightClick 11 21 0\nkRightRelease 11 21 0\nkKey 0 0 37\nkKeyUp 0 0 37\n" + typed +
+                         "kMove -1 -1 0\nkBlur 0 0 0\n",
               "the events in order:\n" + got);
     }
     setenv("ROBORUMBLE_BACKGROUND", background.c_str(), 1);

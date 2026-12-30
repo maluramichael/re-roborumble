@@ -67,8 +67,9 @@ void empty_archive(const std::string& pak_folder) {
 
 // The game program in a folder of its own, started there without the launcher; its exit code.
 int run_copy(const std::string& folder, std::vector<std::string> args) {
-    fs::copy_file(path_of(rr::test::exe_folder() + "/" + kExe), path_of(folder + "/" + kExe),
-                  fs::copy_options::overwrite_existing);
+    // A new file each time: macOS kills a program that was written over after it had run ("Code Signature Invalid").
+    fs::remove(path_of(folder + "/" + kExe));
+    fs::copy_file(path_of(rr::test::exe_folder() + "/" + kExe), path_of(folder + "/" + kExe));
     args.insert(args.begin(), "-background");
     const std::string below = folder.substr(rr::test::exe_folder().size() + 1);
     return rr::test::run_program(below + "/roborumble", args);
