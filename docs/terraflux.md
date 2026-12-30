@@ -75,6 +75,30 @@ The two weather flags are cleared at the start of a mission (`0x410f61`, `0x410f
 
 **Start of mission 1 against the original** (`tools/oracle/scenarios/terraflux-start.txt`, test `terraflux_view_shows_the_own_side`): the camera arrives at the base of player 1, the funds shown are 2350, as in the original. At the shot the memory of the original holds 1600 and 2350 for players 0 and 1, and 1 as the number of the human. At the same picture count 1.7 % of the pixels differ, nearly all of them single pixels at the edges of the vortex and the diamond; without these two and the blinking "TIP" it is 0.32 %.
 
+## Between the missions
+
+The engine code for the room, the shop, the debriefing and the music is one for both sides. The original asks for the side (`0xbccc20`) only where this section says so.
+
+**Talks.** The side picks the scripts (`0x4cd0bf`, `0x4ccc1d`), the pictures `briefing/b/` and the camera file `lev-b-<n>.seq` (`0x4d13b0`), and the names, texts 310 to 314 (`0x4d333f`). All labels the talks reach before the 16 missions are there (test `terraflux_talks_are_complete`). What the scripts of Terraflux do differently:
+
+- The representative says "Ok." to the start of a mission. Her other line, `play_level1`, is never heard: it wants `REPRESENTATIVE_LIKES_ME` (`0xbccc58`), which is set only by an answer in the first talk of Red Star (`0x4cb20b`), and the choice of a side clears it (`0x4e4b7f`). The same flag chooses between `pres_ending` and `pres_ending2` (`0x4d0659`).
+- The advisor has no tip for the missions 8 to 15, his talk closes at once.
+- The spy has words for a player without the money (`spy_no_money`).
+- Mission 16 has no camera file and no preview, on either side.
+
+**The professor's shop: the same as Red Star.** The list of boosters (`0x4c8c4b`), that of the upgrades (`0x4c8ed0`), the prices (`0x4cb054`, `0x4cb0b4`, `0x4cb0f4`) and the slot machine (`0x4f0fe0`) never read the side. Camouflage is sold from mission 15 on (`0x4c8d7a`), and both sides begin with 2 500 000 and the same six boosters on offer (`0x4e4b60`). Only the script differs: before the missions 12 and 16 the professor of Terraflux turns the player away and sells nothing. Test `shop_sells_the_same_to_terraflux`.
+
+**Debriefing: the same as Red Star** (`0x4d39a0`), for the number of the human and the records of side b:
+
+- Built (`0x47820a`, `0x478ab3`), lost (`0x4400a4`), shots, lives and kills are counted for the human (`0xa7dac8`), so for player 1. All others together are the enemy.
+- The records lie at side * 16 + mission (`0x4d39fa`), read from the lines `side b` of `hiscores.dat`.
+- The energy is the stage of the base of player 1 (`0x4d3ac5`), and 0 without a base. So the missions 11 and 12 pay 1 000 000 for it: their record is 0 as well. The engine counted 3 there and paid 3 000 000.
+- A time equal to the record pays nothing on either side (`0x4d3a23`), equal efficiency or energy pays 1 000 000.
+
+Checked with the original in `tools/oracle/scenarios/terraflux-report.txt`: with the record set to the time of the run and the base taken away it pays nothing for the time and 1 000 000 for energy 0. Test `terraflux_report_is_that_of_player_1`.
+
+**Music: the same as Red Star.** `0x4e8740` gets the kind of screen and the mission, not the side: track 2 in the room, 3 + (mission - 1) mod 7 at the start of a mission (`exploration/ton.md`). Test `sound_track_of_every_screen_and_mission`.
+
 ## The missions
 
 Each section holds what the setup function does besides the table. Rules, the computer and the goals are added with the mission. Cells are (x, y).

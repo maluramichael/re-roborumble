@@ -378,16 +378,37 @@ RE_TEST_DATA(sound_track_of_every_screen_and_mission) {
     check(game.menu().screen() == rr::Menu::Screen::kChoose && game.music().track == 0, "so is the choice of a side");
 
     const auto row = [&](const std::string& start) { return game.internal_menu()->selected().rfind(start, 0) == 0; };
-    for (int level = 1; level <= 16; ++level) {
+    // Steps through the maps of the teleporter, then goes there.
+    const auto teleport = [&](int steps, int key) {
         press(re::kVkF10);  // opens where it was left
         for (int i = 0; i < 2 && !row("Teleporter"); ++i) press(re::kVkPrior);
         for (int i = 0; i < 4 && !row("Teleporter level"); ++i) press(re::kVkUp);
-        if (level > 1) press(re::kVkRight);
+        for (int i = 0; i < steps; ++i) press(key);
         press(re::kVkDown), press(re::kVkDown), press(re::kVkReturn);
+    };
+    const auto plays = [&](int side, int level) {
         const int wanted = 3 + (level - 1) % 7;
-        check(game.mission() && game.menu().level() == level && game.music().track == wanted && !game.music().repeats,
-              "Red Star " + std::to_string(level) + ": track " + std::to_string(game.music().track));
+        check(game.mission() && game.menu().side() == side && game.menu().level() == level &&
+                  game.music().track == wanted && !game.music().repeats,
+              (side == 0 ? "Red Star " : "Terraflux ") + std::to_string(level) + ": track " +
+                  std::to_string(game.music().track));
+    };
+    for (int level = 1; level <= 16; ++level) {
+        teleport(level > 1 ? 1 : 0, re::kVkRight);
+        plays(0, level);
     }
+    // The side makes no difference, 0x4e8740 does not ask for it.
+    teleport(1, re::kVkRight);
+    plays(1, 1);
+    teleport(4, re::kVkRight);
+    plays(1, 5);
+    teleport(11, re::kVkRight);
+    plays(1, 16);
+    press(re::kVkEscape);
+    check(game.menu().side() == 1 && game.music().track == 4, "the room over a mission of Terraflux keeps its music");
+    press(re::kVkEscape);
+    teleport(16, re::kVkLeft);
+    plays(0, 16);
     // From one to the next, and after the last again the first.
     std::vector<int> played;
     for (int i = 0; i < 7; ++i) {

@@ -394,6 +394,53 @@ RE_TEST_DATA(shop_upgrade_and_invention_are_bought_by_input_and_survive_the_save
     check(again.purchases().upgrades == 1u << 4 && again.purchases().inventions == 7, "still owned");
 }
 
+// The code of the shop never asks for the side (rr_soft.exe 0x4c818c, 0x4cb054, 0x4cb0b4, 0x4cb0f4), only the scripts
+// differ: Terraflux's professor sells nothing before the missions 12 and 16.
+RE_TEST_DATA(shop_sells_the_same_to_terraflux) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::Menu menu(paks);
+    const auto visit = [&](int side, int level, const rr::Purchases& bought) {
+        menu.jump(side, level, kRich, bought);
+        menu.click(297, 437);  // the professor
+        for (int i = 0; i < 8 && menu.talk().choices.size() == 1; ++i) menu.key(re::kVkReturn);
+        return menu.talk().choices.size() == 4;
+    };
+    // Every offer, whether it can be bought, and the price he names for it.
+    const auto offers = [&](int side, int level, const rr::Purchases& bought) {
+        std::string all;
+        for (const char* list : {"P_inventions_booster", "P_inventions_base"}) {
+            if (!visit(side, level, bought) || !pick(menu, list)) return std::string();
+            skip(menu);
+            const std::vector<rr::Choice> choices = menu.talk().choices;
+            for (const rr::Choice& choice : choices) {
+                all += choice.target + (choice.disabled ? " -\n" : " ");
+                if (choice.disabled || choice.target == "P_inventions") continue;
+                if (!visit(side, level, bought) || !pick(menu, list)) return std::string();
+                skip(menu);
+                check(pick(menu, choice.target), choice.target);
+                const std::string text = said(menu);
+                const size_t price = text.find('$');
+                all += price == std::string::npos
+                           ? "?"
+                           : text.substr(price, text.find_first_not_of("$0123456789 ", price) - price);
+                all += "\n";
+            }
+        }
+        return all;
+    };
+    constexpr unsigned kSix = 0x3F, kMaximum = 1u << 7;  // the six simple boosters, the maximum attack
+    for (const int level : {1, 14, 15})
+        for (const unsigned boosters : {0u, kSix, kSix | kMaximum}) {
+            const std::string red_star = offers(0, level, {boosters, 1, 0}), own = offers(1, level, {boosters, 1, 0});
+            check(!own.empty() && own == red_star,
+                  "mission " + std::to_string(level) + ", Red Star:\n" + red_star + "Terraflux:\n" + own);
+            const bool camouflage = own.find("buy_booster_6 $15 000 000") != std::string::npos;
+            check(camouflage == (level == 15 && (boosters & kMaximum) != 0), "camouflage from mission 15 on");
+        }
+    for (int level = 1; level <= 16; ++level)
+        check(visit(1, level, {}) == (level != 12 && level != 16), "he sells before mission " + std::to_string(level));
+}
+
 RE_TEST_DATA(shop_slot_machine_changes_the_price) {
     const rr::PakSet paks = paks_of(game_dir);
     constexpr int kPrice = 2000000;

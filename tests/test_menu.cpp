@@ -2,7 +2,9 @@
 #include <algorithm>
 #include <cstring>
 #include <set>
+#include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/font.h"
@@ -597,6 +599,141 @@ RE_TEST_DATA(briefing_leads_to_the_preview) {
     check(other.preview() == 2, "and the next");
     picture("b-br-2");
     check(other.take_unbuilt().empty(), "nothing unbuilt");
+}
+
+namespace {
+
+// Where the talks lead that the engine continues itself: Menu::say, Menu::haggled and the lists of the professor.
+std::vector<std::string> engine_leads_to(const std::string& action, int level) {
+    const std::string number = std::to_string(level);
+    if (action == "R_run_briefing") return {"R_briefing_" + number};
+    if (action == "advisor_goto_level") return {"A_" + number};
+    if (action == "advisor_random_funny_fact") {
+        std::vector<std::string> facts;
+        for (int i = 1; i <= 8; ++i) facts.push_back("advisor_funny_fact_" + std::to_string(i));
+        return facts;
+    }
+    if (action == "LISTBOOSTERS" || action == "LISTBASEUPGRADES") return {"P_price"};
+    if (action == "BUYRANDOMINVENTION") return {"P_price", "P_no_secret_inventions"};
+    if (action == "P_price_accepted")
+        return {"P_no_money",
+                "P_price_accepted_booster",
+                "P_price_accepted_base",
+                "P_price_accepted_surprise_1",
+                "P_price_accepted_surprise_2",
+                "P_price_accepted_surprise_3"};
+    if (action == "P_negotiations")
+        return {"P_negotiations_free", "P_negotiations_less", "P_negotiations_nochange",
+                "P_negotiations_more", "P_negotiations_lost", "P_negotiations_nomoney"};
+    if (action == "P_acquired_secret") return {"P_inventions"};
+    if (action == "spy_buy_unit_info") return {"spy_price"};
+    if (action == "spy_price_accepted") return {"spy_no_money", "spy_" + number};
+    if (action == "CHOOSESAVE") return {"choose_save_name"};
+    if (action == "do_save") return {"save_done"};
+    return {};
+}
+
+}  // namespace
+
+// Terraflux between the missions: every label the talks of the briefing room reach before each mission is there and
+// says something, and the briefing shows every view of its camera file.
+RE_TEST_DATA(terraflux_talks_are_complete) {
+    const rr::PakSet paks = rr::test::paks_of(game_dir);
+    const auto load = [&](const std::string& name) {
+        const std::vector<uint8_t> data = paks.read(name);
+        return rr::parse_dialog({data.begin(), data.end()});
+    };
+    const rr::DialogFile common = load("common.dlg");
+    // Ends of a talk: the mission starts, or another character goes on, whose talks are walked on their own.
+    const std::set<std::string> ends = {"play_level", "advisor_report"};
+    for (int level = 1; level <= 16; ++level) {
+        const std::string number = std::to_string(level);
+        const std::pair<const char*, std::vector<std::string>> talks[] = {
+            {"presid", {level == 1 ? "R_first" : "R_briefing"}},
+            {"advsr", {"A_" + number, "advisor_report"}},
+            {"spy", {"spy", "close_spy"}},
+            {"proffs", {"P_" + number, "P_inventions", "close_spy"}},
+            {"robo", {"prompt_for_save"}}};
+        for (const auto& [name, starts] : talks) {
+            const rr::DialogFile file = load(std::string("b-") + name + ".dlg");
+            std::vector<std::string> open = starts;
+            std::set<std::string> seen(open.begin(), open.end());
+            const auto reach = [&](const std::string& label) {
+                if (seen.insert(label).second) open.push_back(label);
+            };
+            while (!open.empty()) {
+                const std::string label = open.back();
+                open.pop_back();
+                const std::string where = std::string("b-") + name + ", mission " + number + ", " + label;
+                const auto own = file.nodes.find(label), shared = common.nodes.find(label);
+                if (own == file.nodes.end() && shared == common.nodes.end()) {
+                    const std::vector<std::string> next = engine_leads_to(label, level);
+                    check(!next.empty() || ends.count(label) > 0, where + " is missing");
+                    for (const std::string& to : next) reach(to);
+                    continue;
+                }
+                const rr::Node& node = own != file.nodes.end() ? own->second : shared->second;
+                bool list = false;  // the engine fills in the answers
+                for (const std::string& command : node.commands) {
+                    std::istringstream in(command);
+                    std::vector<std::string> words;
+                    for (std::string word; in >> word;) words.push_back(word);
+                    if (words[0] == "GOTO") reach(words.at(1));
+                    if (words[0] == "IF") reach(words.at(5));
+                    if (words[0] == "IF" && words.size() == 8) reach(words[7]);
+                    list = list || words[0] == "CHOOSESAVE" || words[0] == "SAVENAME";
+                    for (const std::string& to : engine_leads_to(words[0], level)) reach(to);
+                }
+                for (const rr::Choice& choice : node.choices) {
+                    if (!list || label == "choose_save_name") reach(choice.target);
+                    const bool text = std::any_of(
+                        choice.lines.begin(), choice.lines.end(),
+                        [](const std::string& line) { return line.find_first_not_of(' ') != std::string::npos; });
+                    check(text || list, where + " says something");
+                }
+            }
+        }
+    }
+
+    // The same as the player walks it. Mission 16 has no camera file and no view on either side.
+    rr::Menu menu(paks);
+    for (int level = 1; level <= 16; ++level) {
+        const std::string where = "briefing " + std::to_string(level) + ": ";
+        menu.jump(1, level, 0, {});
+        menu.click(116, 435);  // the representative
+        int views = 0;
+        bool briefed = false, back = false;
+        for (int step = 0; step < 40 && !back; ++step) {
+            const std::vector<rr::Choice>& choices = menu.talk().choices;
+            const auto brief = std::find_if(choices.begin(), choices.end(), [](const rr::Choice& choice) {
+                return choice.target == "R_run_briefing" || choice.target == "R_briefing_1";
+            });
+            const bool offered = choices.size() > 1 && brief != choices.end();
+            back = briefed && offered;
+            if (back) break;
+            if (choices.size() > 1)
+                for (auto at = choices.begin(); at <= (offered ? brief : choices.begin()); ++at) menu.key(re::kVkDown);
+            briefed = briefed || offered;
+            menu.key(re::kVkReturn);
+            if (menu.preview() > 0) {
+                // A sentence without a command keeps the view.
+                check(menu.preview() == views || menu.preview() == views + 1,
+                      where + "view " + std::to_string(menu.preview()) + " after " + std::to_string(views));
+                views = menu.preview();
+                check(!menu.picture().pixels.empty(), where + "a picture");
+            }
+        }
+        check(back && menu.preview() == 0, where + "it leads back to the question");
+        const std::string seq = "lev-b-" + std::to_string(level) + ".seq";
+        int cameras = 0;
+        if (paks.contains(seq)) {
+            const std::vector<uint8_t> data = paks.read(seq);
+            cameras = static_cast<int>(rr::parse_seq({data.begin(), data.end()}).size());
+        }
+        check(paks.contains(seq) == (level < 16) && views == std::max(cameras - 1, 0),
+              where + std::to_string(views) + " views of " + std::to_string(cameras) + " cameras");
+        check(menu.take_unbuilt().empty(), where + "nothing is unbuilt");
+    }
 }
 
 // The briefing draws a scene nothing animates: the doors of the gates of A4 stand in it, the mission moves them.

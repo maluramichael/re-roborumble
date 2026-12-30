@@ -36,8 +36,8 @@ Menus | Spy | campaign_booster_is_bought_saved_loaded_and_built
 Menus | Advisor | campaign_wins_reports_saves_and_loads,dialogs_of_the_game_run
 Menus | Professor | campaign_booster_is_bought_saved_loaded_and_built
 Menus | Choose the campaign | intro_reads_its_script,briefing_leads_to_the_preview
-Menus | Mission briefing with a preview of the map | preview_sees_the_ground_as_the_original,preview_renders_every_map,briefing_leads_to_the_preview
-Menus | Debriefing | campaign_wins_reports_saves_and_loads
+Menus | Mission briefing with a preview of the map | preview_sees_the_ground_as_the_original,preview_renders_every_map,briefing_leads_to_the_preview,terraflux_talks_are_complete
+Menus | Debriefing | campaign_wins_reports_saves_and_loads,terraflux_report_is_that_of_player_1
 Menus | Slot machine negotiation | slot_machine_counts_alike_and_runs_twice,shop_slot_machine_changes_the_price
 Menus | In-game menu (Esc) | ingame_esc_opens_the_room_and_the_mission_stands_still
 Menus | Help screen (F1) | ingame_help_and_pause
