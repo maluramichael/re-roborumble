@@ -9,7 +9,6 @@
 #include <windows.h>
 
 #include <mmsystem.h>
-#include <shellapi.h>
 #else
 #include <sys/utsname.h>
 #endif
@@ -34,11 +33,12 @@
 #include "options.h"
 #include "pacing.h"
 #include "performance.h"
-#include "platform/files.h"
 #include "platform/mixer.h"
 #include "platform/sound.h"
 #include "platform/window.h"
+#include "re/file.h"
 #include "re/log.h"
+#include "re/os.h"
 #include "showcase.h"
 
 namespace {
@@ -83,9 +83,14 @@ re::menu::Store settings_of(const std::string& ini, std::function<void()> change
             }};
 }
 
+// Where the game data, the settings and the saves are looked for.
+std::string own_folder() {
+    return re::program_dir("roborumble", "PAK/BKG.PAK");  // the marker only counts inside a macOS app
+}
+
 // The films, the menu and the missions; menus at the largest whole scale that fits, a mission over the whole window.
 int run(const rr::Options& options) {
-    const std::string game_folder = options.data.empty() ? rr::program_folder() : options.data;
+    const std::string game_folder = options.data.empty() ? own_folder() : options.data;
     const std::string folder = rr::find_pak_folder(game_folder);
     re::log_line("game folder %s, layout %s", game_folder.c_str(),
                  folder.empty() ? "none" : folder.c_str() + game_folder.size() + 1);
@@ -106,7 +111,7 @@ int run(const rr::Options& options) {
     step("reading the archives");
     const rr::PakSet paks(folder);
 
-    const std::string ini = rr::settings_file(options, rr::background_mode(), rr::program_folder());
+    const std::string ini = rr::settings_file(options, rr::background_mode(), own_folder());
     const rr::Backend backend = options.backend ? *options.backend
                                 : ini.empty()   ? rr::Backend::kAuto
                                                 : rr::renderer_setting(ini);
@@ -140,7 +145,7 @@ int run(const rr::Options& options) {
     const bool skip = options.skip_intro || (!ini.empty() && rr::skip_intro_setting(ini));
     int last_side = ini.empty() ? 0 : rr::ini_number(ini, "last_side").value_or(0);
     step("loading the game");
-    rr::Game game(paks, *renderer, rr::program_folder(), skip ? std::string() : folder + "/../PAK2", last_side);
+    rr::Game game(paks, *renderer, own_folder(), skip ? std::string() : folder + "/../PAK2", last_side);
     const bool shot = !options.shot.empty();
     step("loading the sound");
     constexpr int kSoundRate = 44100;
@@ -228,7 +233,7 @@ int run(const rr::Options& options) {
             renderer->set_overlay(performance.next_picture(width, height));
             const bool shown = renderer->end_frame(shot || picture ? &readback : nullptr);
             if (picture) {
-                const std::string name = shown ? rr::save_screenshot(rr::program_folder(), readback) : std::string();
+                const std::string name = shown ? rr::save_screenshot(own_folder(), readback) : std::string();
                 re::log_line("screenshot: %s", name.empty() ? "failed" : name.c_str());
             }
             if (shot) {
@@ -249,7 +254,7 @@ int run(const rr::Options& options) {
 
 // The program, args without its name.
 int run_program(const std::vector<std::string>& args) {
-    const std::string log = rr::program_folder() + "/roborumble.log";
+    const std::string log = own_folder() + "/roborumble.log";
     re::log_open(log);
     re::log_line("re-roborumble %s, %s", ROBORUMBLE_VERSION, system_name().c_str());
     rr::Options options;
@@ -274,13 +279,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     // SetProcessDPIAware arrived with Vista: fetch it if it is there.
     if (const auto aware = GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware"))
         reinterpret_cast<BOOL(WINAPI*)()>(aware)();
-    int count = 0;
-    LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &count);
-    if (!argv) return 1;
-    std::vector<std::string> args;
-    for (int i = 1; i < count; ++i) args.push_back(rr::path_name(argv[i]));
-    LocalFree(reinterpret_cast<HLOCAL>(argv));
-    return run_program(args);
+    return run_program(re::command_line());
 }
 #else
 int main(int argc, char** argv) {

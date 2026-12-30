@@ -7,11 +7,18 @@
 #include <algorithm>
 #include <stdexcept>
 
-#include "platform/files.h"
 #include "re/background.h"
 
 namespace rr {
 namespace {
+
+// The texts of the program are UTF-8, the window functions of Windows take wide ones.
+std::wstring wide(const std::string& text) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, nullptr, 0);
+    std::wstring out(n > 0 ? n - 1 : 0, L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, text.c_str(), -1, out.data(), n);
+    return out;
+}
 
 constexpr wchar_t kClass[] = L"re-roborumble";
 
@@ -130,7 +137,7 @@ Window::Window(const std::string& title, int width, int height, bool) {
     const POINT origin = {0, 0};
     const RECT frame = centred(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), width, height);
     // Created off screen in background mode: Windows may replace the first ShowWindow with the caller's request.
-    handle_ = CreateWindowExW(0, kClass, stream_name(title).c_str(), WS_OVERLAPPEDWINDOW,
+    handle_ = CreateWindowExW(0, kClass, wide(title).c_str(), WS_OVERLAPPEDWINDOW,
                               hidden ? re::kBackgroundPos : frame.left, hidden ? re::kBackgroundPos : frame.top,
                               frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, instance, nullptr);
     if (!handle_) throw std::runtime_error("cannot create the window");
@@ -252,7 +259,7 @@ void show_pixels(HWND__* window, const Image& frame) {
 
 void show_error(const std::string& what) {
     // what may name a file, so in UTF-8.
-    MessageBoxW(nullptr, stream_name(what).c_str(), L"re-roborumble", MB_OK | MB_ICONERROR);
+    MessageBoxW(nullptr, wide(what).c_str(), L"re-roborumble", MB_OK | MB_ICONERROR);
 }
 
 }  // namespace rr

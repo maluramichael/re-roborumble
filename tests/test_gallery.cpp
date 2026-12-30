@@ -10,7 +10,6 @@
 #include "game/game.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
-#include "platform/files.h"
 #include "platform/window.h"
 #include "re/test.h"
 #include "support.h"

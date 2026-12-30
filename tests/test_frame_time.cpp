@@ -10,7 +10,6 @@
 #include "assets/pak.h"
 #include "game/layout.h"
 #include "game/mission.h"
-#include "platform/files.h"
 #include "platform/window.h"
 #include "re/test.h"
 #include "support.h"

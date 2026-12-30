@@ -12,9 +12,9 @@
 #include "assets/pak.h"
 #include "assets/picture.h"
 #include "options.h"
-#include "platform/files.h"
 #include "platform/mixer.h"
 #include "platform/sound.h"
+#include "re/file.h"
 #include "re/launcher/canvas.h"
 #include "re/test.h"
 #include "support.h"
@@ -162,7 +162,7 @@ std::vector<Click> first_start(bool films) {
 
 RE_TEST_DATA(app_clicks_to_quit) {
     const std::string film = rr::find_pak_folder(rr::test::path_of_argument(game_dir)) + "/../PAK2/topware.avi";
-    std::vector<Click> clicks = first_start(rr::file_exists(film));
+    std::vector<Click> clicks = first_start(re::file_exists(re::native_path(film)));
     clicks.insert(clicks.end(), kQuit.begin(), kQuit.end());
     const int code = click_to_quit({"-data", rr::test::path_of_argument(game_dir)}, clicks, 0);
     check(code == 0, "the game ends itself with 0, got " + std::to_string(code));
@@ -187,7 +187,7 @@ RE_TEST_DATA(app_normal_launch_lands_on_the_main_menu) {
 // silent in the background and takes the samples all the same. The log of a film is written when the next one starts.
 RE_TEST_DATA(app_film_sound_reaches_the_device) {
     const std::string film = rr::find_pak_folder(rr::test::path_of_argument(game_dir)) + "/../PAK2/topware.avi";
-    if (!rr::file_exists(film)) return;  // GOG's version comes without films
+    if (!re::file_exists(re::native_path(film))) return;  // GOG's version comes without films
     // A click after 3 s ends the logos, the first of which (12 s) is still running. The game ends itself after 600
     // frames, at least 9 s.
     check(click_to_quit({"-data", rr::test::path_of_argument(game_dir), "-quit", "600"}, {{320, 440}}, 3000) == 0,

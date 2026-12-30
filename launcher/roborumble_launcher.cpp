@@ -10,7 +10,7 @@
 #include "assets/pak.h"
 #include "gfx/renderer.h"
 #include "options.h"
-#include "platform/files.h"
+#include "re/file.h"
 #include "re/launcher/performance.h"
 
 extern const unsigned char roborumble_title[], roborumble_lettering[], roborumble_icon[], roborumble_spine[];
@@ -26,7 +26,7 @@ namespace {
 // GOG's version comes without films: there is nothing to skip.
 bool has_films(const std::string& folder) {
     const std::string pak = find_pak_folder(folder);
-    return pak.empty() || file_exists(pak + "/../PAK2/topware.avi");
+    return pak.empty() || re::file_exists(re::native_path(pak + "/../PAK2/topware.avi"));
 }
 
 bool has_save(const std::string& folder) {

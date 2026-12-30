@@ -3,10 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <fstream>
 #include <stdexcept>
 
-#include "platform/files.h"
+#include "re/file.h"
 #include "re/log.h"
 
 namespace rr {
@@ -35,13 +34,13 @@ constexpr Show kShow[] = {
     {"outro2", true, 0, 60, 450, 0, 4},
 };
 
+// Empty if the film cannot be read.
 std::vector<uint8_t> read_whole(const std::string& path) {
-    std::ifstream file(stream_name(path), std::ios::binary | std::ios::ate);
-    if (!file) return {};
-    std::vector<uint8_t> data(static_cast<size_t>(file.tellg()));
-    file.seekg(0);
-    file.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size()));
-    return file ? data : std::vector<uint8_t>();
+    try {
+        return re::load_file(re::native_path(path));
+    } catch (const std::runtime_error&) {
+        return {};
+    }
 }
 
 std::vector<uint8_t> wav_of(const Avi& film) {

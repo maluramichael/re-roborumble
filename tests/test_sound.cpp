@@ -21,9 +21,9 @@
 #include "game/save.h"
 #include "game/soundscape.h"
 #include "game/speakers.h"
-#include "platform/files.h"
 #include "platform/mixer.h"
 #include "platform/music.h"
+#include "re/file.h"
 #include "re/test.h"
 #include "re/vk.h"
 #include "support.h"
@@ -413,7 +413,7 @@ RE_TEST_DATA(sound_track_of_every_screen_and_mission) {
     check(!game.credits() && game.music().track == 2 && game.music().repeats, "the hideout");
 
     const std::string films = folder + "/../PAK2";
-    if (!rr::file_exists(films + "/topware.avi")) return;
+    if (!re::file_exists(re::native_path(films + "/topware.avi"))) return;
     rr::Game shown(paks, *renderer, saves, films, 1);
     check(shown.films() && shown.music().track == 0, "silent while a film runs");
     for (int i = 0; i < 5 && shown.films(); ++i) {

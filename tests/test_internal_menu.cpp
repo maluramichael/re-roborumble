@@ -8,7 +8,6 @@
 #include "assets/pak.h"
 #include "game/game.h"
 #include "gfx/png.h"
-#include "platform/files.h"
 #include "player.h"
 #include "re/test.h"
 #include "re/vk.h"

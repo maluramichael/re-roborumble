@@ -18,7 +18,6 @@
 #include "game/layout.h"
 #include "gfx/png.h"
 #include "options.h"
-#include "platform/files.h"
 #include "platform/window.h"
 #include "player.h"
 #include "re/test.h"

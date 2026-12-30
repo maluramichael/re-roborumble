@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-#include "platform/files.h"
+#include "re/file.h"
 #include "stb_vorbis_api.h"
 
 namespace rr {
@@ -79,21 +79,19 @@ std::string find_music(const std::string& pak_folder, int track) {
     // PAK lies in DATA of the game or in the game itself, MUSIC beside it or beside DATA.
     for (const char* up : {"/../", "/../../"}) {
         std::string path = pak_folder + up + name;
-        if (file_exists(path)) return path;
+        if (re::file_exists(re::native_path(path))) return path;
     }
     return {};
 }
 
 std::unique_ptr<MusicStream> open_music(const std::string& path) {
-    const std::unique_ptr<FILE, Close> file(open_for_reading(path));
-    if (!file) throw std::runtime_error(path + ": cannot be read");
-    std::vector<uint8_t> data;
-    std::vector<uint8_t> part(1 << 16);
-    while (const size_t got = std::fread(part.data(), 1, part.size(), file.get())) {
-        data.insert(data.end(), part.begin(), part.begin() + static_cast<std::ptrdiff_t>(got));
-        if (data.size() > kMaxFile) break;
-    }
-    return std::make_unique<MusicStream>(std::move(data), path);
+    const std::string native = re::native_path(path);
+    std::string data;
+    // One byte more than allowed is enough for MusicStream to refuse the file.
+    const size_t size = static_cast<size_t>(std::min<uint64_t>(re::file_size(native), kMaxFile + 1));
+    if (!re::file_exists(native) || !re::read_range(native, 0, size, &data))
+        throw std::runtime_error(path + ": cannot be read");
+    return std::make_unique<MusicStream>(std::vector<uint8_t>(data.begin(), data.end()), path);
 }
 
 }  // namespace rr

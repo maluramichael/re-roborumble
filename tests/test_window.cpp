@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "gfx/renderer.h"
-#include "platform/files.h"
 #include "platform/window.h"
 #include "re/test.h"
 #include "support.h"

@@ -14,7 +14,6 @@
 #include <system_error>
 #include <thread>
 
-#include "platform/files.h"
 #include "platform/window.h"
 #include "support.h"
 
@@ -45,16 +44,6 @@ std::string temp_folder(const char* name) {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / name;
     make_folder(folder.string());
     return folder.string();
-}
-
-void make_folder(const std::string& folder) {
-    std::error_code error;
-    std::filesystem::create_directory(folder, error);
-}
-
-void remove_file(const std::string& path) {
-    std::error_code error;
-    std::filesystem::remove(path, error);
 }
 
 bool card_expected() {

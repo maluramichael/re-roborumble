@@ -49,11 +49,11 @@ add_library(rr_engine STATIC
   platform/music.cpp
   platform/sound.cpp)
 if(WIN32)
-  target_sources(rr_engine PRIVATE gfx/d3d9_overlay.cpp gfx/d3d9_renderer.cpp platform/files_win32.cpp platform/sound_win32.cpp
+  target_sources(rr_engine PRIVATE gfx/d3d9_overlay.cpp gfx/d3d9_renderer.cpp platform/sound_win32.cpp
     platform/window.cpp)
   target_link_libraries(rr_engine PUBLIC user32 gdi32 winmm)
 else()
-  target_sources(rr_engine PRIVATE gfx/gl_overlay.cpp gfx/gl_renderer.cpp platform/files_posix.cpp platform/sound_sdl.cpp
+  target_sources(rr_engine PRIVATE gfx/gl_overlay.cpp gfx/gl_renderer.cpp platform/sound_sdl.cpp
     platform/window_sdl.cpp)
   target_link_libraries(rr_engine PUBLIC anvil::sdl)
 endif()

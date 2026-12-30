@@ -1,9 +1,9 @@
 #include "game/save.h"
 
 #include <cstdlib>
-#include <fstream>
+#include <sstream>
 
-#include "platform/files.h"
+#include "re/file.h"
 
 namespace rr {
 namespace {
@@ -19,7 +19,9 @@ std::string path_of(const std::string& folder, int slot) {
 
 std::optional<SaveGame> read_save(const std::string& folder, int slot) {
     if (folder.empty()) return {};
-    std::ifstream in(stream_name(path_of(folder, slot)), std::ios::binary);
+    std::string text;
+    if (!re::read_file(re::native_path(path_of(folder, slot)), &text)) return {};
+    std::istringstream in(text);
     std::string line;
     if (!std::getline(in, line) || line != kHead) return {};
     SaveGame save;
@@ -45,16 +47,11 @@ std::optional<SaveGame> read_save(const std::string& folder, int slot) {
 
 bool write_save(const std::string& folder, int slot, const SaveGame& save) {
     if (folder.empty()) return false;
-    const std::string path = path_of(folder, slot), next = path + ".new";
-    {
-        std::ofstream out(stream_name(next), std::ios::binary);
-        out << kHead << "\nname=" << save.name << "\nside=" << save.side << "\nmoney=" << save.money << "\n";
-        for (const auto& [name, value] : save.variables) out << name << "=" << value << "\n";
-        out << "end\n";
-        out.close();
-        if (!out) return false;
-    }
-    return replace_file(next, path);
+    std::ostringstream out;
+    out << kHead << "\nname=" << save.name << "\nside=" << save.side << "\nmoney=" << save.money << "\n";
+    for (const auto& [name, value] : save.variables) out << name << "=" << value << "\n";
+    out << "end\n";
+    return re::write_file(re::native_path(path_of(folder, slot)), out.str());
 }
 
 }  // namespace rr

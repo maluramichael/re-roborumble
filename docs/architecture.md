@@ -60,7 +60,7 @@ So drawing is what limits a large picture in software, and it takes the cores: m
 ## Rules
 
 - XP: toolset `v141_xp`, 32 bit, static runtime. Direct3D 9 is loaded at run time, nothing newer than XP is linked.
-- Only `platform`, `gfx/d3d9_renderer.cpp`, `gfx/d3d9_overlay.cpp`, `app`, `launcher` and some tests include `windows.h`. Everything else builds on macOS too: files are opened through `platform/files.h` (`stream_name()` for the streams).
+- Only `platform`, `gfx/d3d9_renderer.cpp`, `gfx/d3d9_overlay.cpp`, `app`, `launcher` and some tests include `windows.h`. Everything else builds on macOS too: files are opened through `re/file.h` of [anvil](https://github.com/maluramichael/anvil) (paths are UTF-8, game files go through `re::native_path`).
 - Only `assets` knows where bytes come from.
 - Tests and agent runs use the background mode (`ROBORUMBLE_BACKGROUND=1` or `-background`): the window is off screen and never activated, there are no dialogs.
 - Errors go to `roborumble.log` next to the program.

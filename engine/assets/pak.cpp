@@ -1,25 +1,14 @@
 #include "assets/pak.h"
 
-#include <cstdio>
 #include <cstring>
-#include <memory>
 #include <stdexcept>
 
-#include "platform/files.h"
+#include <re/file.h>
+
+#include "assets/text.h"
 
 namespace rr {
 namespace {
-
-struct FileCloser {
-    void operator()(FILE* f) const { std::fclose(f); }
-};
-using File = std::unique_ptr<FILE, FileCloser>;
-
-File open(const std::string& path) {
-    File f(open_for_reading(path));
-    if (!f) throw std::runtime_error("cannot open a PAK archive");
-    return f;
-}
 
 std::string key(const std::string& name) {
     std::string k = name;
@@ -30,50 +19,66 @@ std::string key(const std::string& name) {
     return k;
 }
 
-void read_exact(FILE* f, void* to, size_t size) {
-    if (std::fread(to, 1, size, f) != size) throw std::runtime_error("PAK archive ends early");
-}
+// Reads one archive's index front to back.
+class Cursor {
+public:
+    explicit Cursor(const std::string& path) : file_(path) {}
 
-uint32_t read_u32(FILE* f) {
-    uint8_t b[4];
-    read_exact(f, b, 4);
-    return b[0] | b[1] << 8 | b[2] << 16 | static_cast<uint32_t>(b[3]) << 24;
-}
+    std::vector<uint8_t> take(size_t size) {
+        if (size > left()) throw std::runtime_error("PAK archive ends early");
+        std::vector<uint8_t> out = file_.read_at(at_, size);
+        at_ += size;
+        return out;
+    }
+    uint32_t u32() {
+        const std::vector<uint8_t> b = take(4);
+        return b[0] | b[1] << 8 | b[2] << 16 | static_cast<uint32_t>(b[3]) << 24;
+    }
+    void skip(uint64_t size) { at_ += size; }
+    uint64_t at() const { return at_; }
+    uint64_t left() const { return file_.size() - at_; }
+
+private:
+    re::RandomAccessFile file_;
+    uint64_t at_ = 0;
+};
 
 }  // namespace
 
 std::string find_pak_folder(const std::string& game_dir) {
     for (const char* sub : {"/PAK", "/DATA/PAK", "/DATA/DATA/PAK"}) {
         const std::string folder = game_dir + sub;
-        if (file_exists(folder + "/BKG.PAK")) return folder;
+        if (re::file_exists(re::native_path(folder + "/BKG.PAK"))) return folder;
     }
     return {};
+}
+
+std::vector<std::string> pak_files(const std::string& folder) {
+    std::vector<std::string> out;
+    for (const std::string& name : re::list_dir(re::native_path(folder), false)) {
+        const std::string low = lower(name);
+        if (low.size() >= 4 && low.compare(low.size() - 4, 4, ".pak") == 0) out.push_back(folder + "/" + name);
+    }
+    return out;
 }
 
 PakSet::PakSet(const std::string& pak_folder) : archives_(pak_files(pak_folder)) {
     if (archives_.empty()) throw std::runtime_error("no PAK archives");
 
     for (size_t a = 0; a < archives_.size(); ++a) {
-        const File f = open(archives_[a]);
-        std::fseek(f.get(), 0, SEEK_END);
-        const long end = std::ftell(f.get());
-        std::fseek(f.get(), 0, SEEK_SET);
-        char magic[4];
-        read_exact(f.get(), magic, 4);
-        if (std::memcmp(magic, "VFSD", 4) != 0) throw std::runtime_error("PAK archive has no VFSD header");
-        for (uint32_t count = read_u32(f.get()); count; --count) {
-            uint8_t length = 0;
-            read_exact(f.get(), &length, 1);
-            std::string name(length, '\0');
-            read_exact(f.get(), name.data(), length);
-            const uint32_t size = read_u32(f.get());
-            const long offset = std::ftell(f.get());
-            if (size > static_cast<uint32_t>(end - offset) || std::fseek(f.get(), static_cast<long>(size), SEEK_CUR))
+        Cursor in(archives_[a]);
+        if (std::memcmp(in.take(4).data(), "VFSD", 4) != 0) throw std::runtime_error("PAK archive has no VFSD header");
+        for (uint32_t count = in.u32(); count; --count) {
+            const std::vector<uint8_t> raw = in.take(in.take(1)[0]);
+            const std::string name(raw.begin(), raw.end());
+            const uint32_t size = in.u32();
+            // Offsets are kept as 32 bit; no archive of the game comes near.
+            if (size > in.left() || in.at() + size > UINT32_MAX)
                 throw std::runtime_error(name + ": data beyond the end of the archive");
-            entries_[key(name)] = {a, static_cast<uint32_t>(offset), size};
+            entries_[key(name)] = {a, static_cast<uint32_t>(in.at()), size};
+            in.skip(size);
         }
-        read_exact(f.get(), magic, 4);
-        if (std::memcmp(magic, "DSFV", 4) != 0 || std::ftell(f.get()) != end)
+        if (std::memcmp(in.take(4).data(), "DSFV", 4) != 0 || in.left() != 0)
             throw std::runtime_error("PAK archive does not end with its DSFV footer");
     }
 }
@@ -92,11 +97,7 @@ bool PakSet::contains(const std::string& name) const {
 std::vector<uint8_t> PakSet::read(const std::string& name) const {
     const auto it = entries_.find(key(name));
     if (it == entries_.end()) throw std::runtime_error(name + ": not in the PAK archives");
-    const File f = open(archives_[it->second.archive]);
-    std::fseek(f.get(), static_cast<long>(it->second.offset), SEEK_SET);
-    std::vector<uint8_t> data(it->second.size);
-    read_exact(f.get(), data.data(), data.size());
-    return data;
+    return re::RandomAccessFile(archives_[it->second.archive]).read_at(it->second.offset, it->second.size);
 }
 
 }  // namespace rr

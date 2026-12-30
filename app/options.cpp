@@ -3,11 +3,10 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
-#include <fstream>
 #include <iterator>
 #include <sstream>
 
-#include "platform/files.h"
+#include "re/file.h"
 
 namespace rr {
 
@@ -78,15 +77,16 @@ const char* ini_value(const std::string& line, const std::string& key) {
 }
 
 std::string text_of(const std::string& path) {
-    std::ifstream ini(stream_name(path), std::ios::binary);
-    return {std::istreambuf_iterator<char>(ini), std::istreambuf_iterator<char>()};
+    std::string text;
+    re::read_file(re::native_path(path), &text);  // missing: empty
+    return text;
 }
 
 }  // namespace
 
-std::string settings_file(const Options& options, bool background, const std::string& program_folder) {
+std::string settings_file(const Options& options, bool background, const std::string& program_dir) {
     if (!options.ini.empty()) return options.ini;
-    return background ? std::string() : program_folder + "/roborumble.ini";
+    return background ? std::string() : program_dir + "/roborumble.ini";
 }
 
 std::optional<Backend> backend_named(const std::string& name) {
@@ -150,7 +150,7 @@ std::optional<std::string> ini_value_in(const std::string& path, const std::stri
 
 void set_ini_value(const std::string& path, const std::string& key, const std::string& value) {
     const std::string out = with_ini_value(text_of(path), key, value);
-    std::ofstream(stream_name(path), std::ios::binary) << out;
+    re::write_file(re::native_path(path), out);
 }
 
 std::optional<int> ini_number(const std::string& path, const std::string& key) {

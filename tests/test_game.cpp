@@ -18,8 +18,8 @@
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "pilot/pilot.h"
-#include "platform/files.h"
 #include "platform/window.h"
+#include "re/file.h"
 #include "re/test.h"
 #include "re/vk.h"
 #include "support.h"
@@ -274,7 +274,7 @@ RE_TEST_DATA(campaign_losing_the_last_mission_plays_its_film) {
     const std::string folder = no_saves("rr-lost-16");
     check(rr::write_save(folder, 3, {"ef", 0, 100, {{"CURRENT_LEVEL", 16}}}), "written");
     const std::string films = data + "/../PAK2";
-    if (!rr::file_exists(films + "/outro2.avi")) return;
+    if (!re::file_exists(re::native_path(films + "/outro2.avi"))) return;
     rr::Game game(paks, *renderer, folder, films);
     Player player{game, *renderer, shots, kTest};
     for (int i = 0; i < 3 && game.films(); ++i) player.press(re::kVkEscape);
@@ -467,7 +467,7 @@ RE_TEST_DATA(startup_runs_as_the_original) {
     const std::string shots = rr::test::exe_folder() + "/start-shots";
     rr::test::make_folder(shots);
     const std::string films = data + "/../PAK2";
-    const bool filmed = rr::file_exists(films + "/topware.avi");
+    const bool filmed = re::file_exists(re::native_path(films + "/topware.avi"));
 
     rr::Game first(paks, *renderer, folder, films);
     Player player{first, *renderer, shots, kTest};

@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "assets/pak.h"
-#include "platform/files.h"
+#include "re/file.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -80,23 +80,21 @@ RE_TEST(files_work_in_a_folder_outside_ascii) {
     const std::string folder = temp_folder("files-\xc3\xbc-\xd0\x96");
     const std::string inner = folder + "/inner-\xc3\xbc-\xd0\x96";
     const std::string fresh = inner + "/new-\xd0\x96.txt", old = inner + "/old-\xc3\xbc.txt";
-    check(rr::make_folder(inner), "makes the folder");
-    check(rr::make_folder(inner), "and finds it there the second time");
+    check(re::make_dirs(inner), "makes the folder");
+    check(re::make_dirs(inner), "and finds it there the second time");
     write_file(fresh, bytes("hi"));
     write_file(old, bytes("before"));
-    check(rr::file_exists(fresh), "the file written through stream_name is there");
-    char read[3] = {};
-    if (FILE* file = rr::open_for_reading(fresh)) {
-        check(std::fread(read, 1, 2, file) == 2, "two bytes");
-        std::fclose(file);
-    }
-    check(std::string(read) == "hi", "opens it for reading");
-    check(rr::replace_file(fresh, old), "renames it over another file");
-    check(!rr::file_exists(fresh) && rr::test::read_file(old) == bytes("hi"), "which then holds it");
+    check(re::file_exists(fresh), "the file written under such a name is there");
+    std::string read;
+    check(re::read_file(fresh, &read) && read.size() == 2, "two bytes");
+    check(read == "hi", "opens it for reading");
+    check(re::replace_file(fresh, old), "renames it over another file");
+    check(!re::file_exists(fresh) && rr::test::read_file(old) == bytes("hi"), "which then holds it");
     write_file(inner + "/b.pak", {});
     write_file(inner + "/A.pak", {});
     check(rr::pak_files(inner) == std::vector<std::string>{inner + "/A.pak", inner + "/b.pak"},
           "lists the archives in the order of their names");
-    for (const std::string& path : {inner + "/b.pak", inner + "/A.pak", old, inner, folder}) rr::remove_path(path);
-    check(!rr::file_exists(folder), "removes files and empty folders");
+    for (const std::string& path : {inner + "/b.pak", inner + "/A.pak", old, inner, folder})
+        if (!re::remove_file(path)) re::remove_dir(path);
+    check(!re::dir_exists(folder), "removes files and empty folders");
 }

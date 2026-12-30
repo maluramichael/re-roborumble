@@ -15,7 +15,6 @@
 #include "game/screenshot.h"
 #include "gfx/png.h"
 #include "options.h"
-#include "platform/files.h"
 #include "player.h"
 #include "re/test.h"
 #include "re/vk.h"

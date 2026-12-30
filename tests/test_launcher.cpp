@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "options.h"
-#include "platform/files.h"
 #include "re/launcher/canvas.h"
 #include "re/launcher/system.h"
 #include "re/perf.h"

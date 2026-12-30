@@ -19,7 +19,6 @@
 #include <utility>
 #include <vector>
 
-#include "platform/files.h"
 #include "platform/window_sdl.h"
 #include "re/background.h"
 #include "re/log.h"

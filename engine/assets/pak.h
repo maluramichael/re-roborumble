@@ -11,6 +11,9 @@ namespace rr {
 // of the CD (DATA/DATA/PAK) or the data folder itself (PAK). Empty if there is none.
 std::string find_pak_folder(const std::string& game_dir);
 
+// The .pak files of a folder with their folder, in the order of their names.
+std::vector<std::string> pak_files(const std::string& folder);
+
 // Index over all *.pak files of one folder. Data is read on demand.
 class PakSet {
 public:

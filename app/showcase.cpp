@@ -5,7 +5,7 @@
 #include <stdexcept>
 
 #include "game/save.h"
-#include "platform/files.h"
+#include "re/file.h"
 #include "re/log.h"
 
 namespace rr {
@@ -163,14 +163,15 @@ int record_showcase(const std::string& pak_folder, const Showcase& showcase) {
     // Saved games of its own, not those of the player.
     const std::string saves = showcase.video + ".saves";
     const auto clear = [&saves] {
-        for (int slot = 1; slot <= kSaveSlots; ++slot) remove_path(saves + "/rr-save" + std::to_string(slot) + ".txt");
+        for (int slot = 1; slot <= kSaveSlots; ++slot)
+            re::remove_file(saves + "/rr-save" + std::to_string(slot) + ".txt");
     };
-    if (!make_folder(saves)) throw std::runtime_error("cannot create " + saves);
+    if (!re::make_dirs(saves)) throw std::runtime_error("cannot create " + saves);
     clear();
     const auto done = [&](bool ok) {
         recording.finish();
         clear();
-        remove_path(saves);
+        re::remove_dir(saves);
         return ok && !recording.failed() ? 0 : 1;
     };
     try {

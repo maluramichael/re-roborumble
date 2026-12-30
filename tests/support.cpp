@@ -1,24 +1,29 @@
 #include "support.h"
 
-#include <fstream>
-#include <iterator>
-
-#include "platform/files.h"
+#include "re/file.h"
 
 namespace rr::test {
 
 std::string exe_folder() {
-    return program_folder();
+    return re::executable_dir();
 }
 
 void write_file(const std::string& path, const std::vector<uint8_t>& data) {
-    std::ofstream file(stream_name(path), std::ios::binary);
-    file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    re::write_file(re::native_path(path), data);
 }
 
 std::vector<uint8_t> read_file(const std::string& path) {
-    std::ifstream file(stream_name(path), std::ios::binary);
-    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    std::string data;
+    if (!re::read_file(re::native_path(path), &data)) return {};
+    return {data.begin(), data.end()};
+}
+
+void make_folder(const std::string& folder) {
+    re::make_dirs(folder);
+}
+
+void remove_file(const std::string& path) {
+    re::remove_file(path);
 }
 
 }  // namespace rr::test

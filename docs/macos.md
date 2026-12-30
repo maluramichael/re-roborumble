@@ -31,7 +31,7 @@ CMake picks the file, the rest of the code knows only the header.
 | --- | --- | --- |
 | Window, mouse, keyboard (`platform/window.h`) | `window.cpp` (Win32, GDI) | `window_sdl.cpp` on `re::sdl::Window` of anvil |
 | Sound (`platform/sound.h`) | `sound_win32.cpp` (waveOut) | `sound_sdl.cpp` on `re::sdl::AudioOutput`; both only play what `mixer.cpp` mixes |
-| Files and folders (`platform/files.h`) | `files_win32.cpp` | `files_posix.cpp` |
+| Files and folders (`re/file.h` of anvil) | anvil | anvil |
 | Graphics card (`make_card_renderer()` in `gfx/renderer.h`) | `d3d9_renderer.cpp` | `gl_renderer.cpp`: OpenGL 3.3 on `re/gl` of anvil |
 | Tests (`tests/support.h`) | `platform_win32.cpp` | `platform_posix.cpp` |
 

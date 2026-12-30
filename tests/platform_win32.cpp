@@ -4,8 +4,9 @@
 #include <d3d9.h>
 
 #include <cstdio>
+#include <filesystem>
 
-#include "platform/files.h"
+#include "re/file.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -14,6 +15,10 @@ namespace {
 
 // A test runs next to builds and games, at BelowNormal priority: a start of a second has taken more than 80 s.
 constexpr DWORD kPatience = 5 * 60 * 1000;
+
+std::wstring wide(const std::string& utf8) {
+    return std::filesystem::u8path(utf8).wstring();
+}
 
 // A started program in a job of its own, so that what it starts (the launcher the game) can be ended with it.
 struct Child {
@@ -25,9 +30,9 @@ struct Child {
 
 // The game or another program next to the test with these arguments, each in quotes.
 bool start(const std::vector<std::string>& args, Child& child, const std::string& name = "roborumble") {
-    const std::wstring exe = stream_name(exe_folder() + "\\" + name + ".exe");
+    const std::wstring exe = wide(exe_folder() + "\\" + name + ".exe");
     std::wstring command = L"\"" + exe + L"\"";
-    for (const std::string& arg : args) command += L" \"" + stream_name(arg) + L"\"";
+    for (const std::string& arg : args) command += L" \"" + wide(arg) + L"\"";
     STARTUPINFOW startup = {sizeof(startup)};
     child.name = name;
     child.started = GetTickCount();
@@ -92,23 +97,15 @@ bool logged(const Child& child, const std::string& line, int times) {
 }  // namespace
 
 std::string path_of_argument(const std::string& argument) {
-    return path_name(widen(argument));
+    return re::from_ansi(argument);
 }
 
 std::string temp_folder(const char* name) {
     wchar_t temp[MAX_PATH] = {};
     GetTempPathW(MAX_PATH, temp);
-    const std::string folder = path_name(temp) + name;
+    const std::string folder = std::filesystem::path(temp).u8string() + name;
     make_folder(folder);
     return folder;
-}
-
-void make_folder(const std::string& folder) {
-    CreateDirectoryW(stream_name(folder).c_str(), nullptr);
-}
-
-void remove_file(const std::string& path) {
-    DeleteFileW(stream_name(path).c_str());
 }
 
 bool card_expected() {

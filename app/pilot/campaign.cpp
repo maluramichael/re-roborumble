@@ -5,7 +5,7 @@
 
 #include "game/save.h"
 #include "pilot.h"
-#include "platform/files.h"
+#include "re/file.h"
 #include "strategies.h"
 
 namespace rr::pilot {
@@ -547,7 +547,7 @@ bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& rend
 // keyboard, the outro, the credits and the hideout that follows. No cheat and no state set.
 void finish_the_campaign(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch, const std::string& folder,
                          const std::string& shots, const std::string& films) {
-    const bool filmed = rr::file_exists(films + "/outro.avi");
+    const bool filmed = re::file_exists(re::native_path(films + "/outro.avi"));
     rr::Game game(paks, renderer, folder, films);
     Player player{game, renderer, shots, watch};
     for (int i = 0; i < 3 && game.films(); ++i) player.press(re::kVkEscape);  // logos and intro

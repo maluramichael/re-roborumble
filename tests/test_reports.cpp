@@ -16,7 +16,6 @@
 #include "game/save.h"
 #include "options.h"
 #include "pacing.h"
-#include "platform/files.h"
 #include "platform/window.h"
 #include "player.h"
 #include "re/test.h"
@@ -161,8 +160,7 @@ RE_TEST(report_portable_settings_log_and_saves_lie_beside_the_program) {
     check(rr::settings_file(options, true, "P").empty(), "none unattended");
     options.ini = "mine.ini";
     check(rr::settings_file(options, false, "P") == "mine.ini", "-ini goes before it");
-    check(content(RR_SOURCE "/app/main.cpp").find("rr::Game game(paks, *renderer, rr::program_folder()") !=
-              std::string::npos,
+    check(content(RR_SOURCE "/app/main.cpp").find("rr::Game game(paks, *renderer, own_folder()") != std::string::npos,
           "the saves of the game go there too");
 }
 

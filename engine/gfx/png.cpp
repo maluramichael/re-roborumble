@@ -1,9 +1,8 @@
 #include "gfx/png.h"
 
 #include <algorithm>
-#include <fstream>
 
-#include "platform/files.h"
+#include "re/file.h"
 
 namespace rr {
 namespace {
@@ -70,11 +69,7 @@ std::vector<uint8_t> encode_png(const Image& image) {
 }
 
 bool write_png(const std::string& path, const Image& image) {
-    const std::vector<uint8_t> data = encode_png(image);
-    std::ofstream file(stream_name(path), std::ios::binary);
-    file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-    file.close();
-    return !file.fail();
+    return re::write_file(re::native_path(path), encode_png(image));
 }
 
 }  // namespace rr

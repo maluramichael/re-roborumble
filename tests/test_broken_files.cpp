@@ -30,9 +30,9 @@
 #include "game/report.h"
 #include "game/save.h"
 #include "game/world.h"
-#include "platform/files.h"
 #include "platform/mixer.h"
 #include "platform/music.h"
+#include "re/file.h"
 #include "re/test.h"
 #include "support.h"
 #include "tone_ogg.h"
@@ -642,7 +642,7 @@ RE_TEST_DATA(broken_files_of_the_game) {
 RE_TEST_DATA(broken_films_of_the_game) {
     for (const char* name : {"/PAK2/TOPWARE.AVI", "/PAK2/RR-LOGO.AVI"}) {
         const std::string path = rr::test::path_of_argument(game_dir) + name;
-        if (!rr::file_exists(path)) continue;  // GOG's version comes without films
+        if (!re::file_exists(re::native_path(path))) continue;  // GOG's version comes without films
         const rr::Avi film = rr::read_avi(rr::test::read_file(path));
         std::vector<Bytes> frames;
         for (size_t i = 0; i < std::min<size_t>(film.frames.size(), 40); ++i) {

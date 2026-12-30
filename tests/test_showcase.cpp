@@ -7,7 +7,7 @@
 #include "assets/pak.h"
 #include "options.h"
 #include "pilot/pilot.h"
-#include "platform/files.h"
+#include "re/file.h"
 #include "re/test.h"
 #include "showcase.h"
 #include "support.h"
@@ -112,7 +112,7 @@ RE_TEST_DATA(showcase_without_music_the_films_are_silent) {
     if (!has_ffmpeg()) return;
     const std::string data = rr::find_pak_folder(rr::test::path_of_argument(game_dir));
     const std::string films = data + "/../PAK2";
-    if (!rr::file_exists(films + "/topware.avi")) return;
+    if (!re::file_exists(re::native_path(films + "/topware.avi"))) return;
     const rr::PakSet paks(data);
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     for (const bool music : {true, false}) {
@@ -148,5 +148,5 @@ RE_TEST_DATA(showcase_the_program_records) {
           "color_transfer=bt709", "nb_read_frames=900", "codec_type=audio"})
         check(out.find(wanted) != std::string::npos, std::string(wanted) + " in: " + out);
     check(loudest(video) > -30, "the clicks of the menu are heard");
-    check(!rr::file_exists(video + ".saves"), "its saved games are gone");
+    check(!re::file_exists(re::native_path(video + ".saves")), "its saved games are gone");
 }
