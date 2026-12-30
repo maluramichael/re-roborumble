@@ -209,7 +209,7 @@ private:
     struct Part {
         Animated model;
         float pivot_z = 0;
-        int loop_begin = 0, loop_end = 30;  // the frames a walk repeats
+        int loop_begin = 1, loop_end = 30;  // the frames a walk repeats
         // The textures of the materials by palette level, for the levels the appear effect uses.
         std::array<std::vector<Scene::Batch>, 16> glows;
         std::optional<Scene::Batch> shadow;  // made when it is first drawn, see shadow_of()

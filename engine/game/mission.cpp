@@ -255,7 +255,7 @@ Mission::Part Mission::load_part(const PakSet& paks, const std::vector<uint8_t>&
     // The defaults of the original.
     Part part = load_part(paks, model, model + ".msa", number("LoadScale", 0.6f));
     part.pivot_z = number("PivotZ", 0);
-    part.loop_begin = whole_part(number("ShopLoopBegin", 0), "reflux.ini: ShopLoopBegin");
+    part.loop_begin = whole_part(number("ShopLoopBegin", 1), "reflux.ini: ShopLoopBegin");
     part.loop_end = whole_part(number("ShopLoopEnd", 30), "reflux.ini: ShopLoopEnd");
     return part;
 }
