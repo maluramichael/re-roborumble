@@ -15,6 +15,7 @@
 #include "platform/files.h"
 #include "platform/mixer.h"
 #include "platform/sound.h"
+#include "re/launcher/canvas.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -137,7 +138,10 @@ RE_TEST_DATA(app_shot_same_in_both_renderers) {
             {"-data", rr::test::path_of_argument(game_dir), "-skipintro", "-renderer", renderer, "-shot", png});
         check(code == 0, "-shot exits with 0, got " + std::to_string(code));
         const std::vector<uint8_t> data = rr::test::read_file(png);
-        check(data.size() > 640 * 480, "a 640x480 picture");
+        re::launcher::Picture picture;
+        check(re::launcher::ui::decode_png(data.data(), data.size(), &picture) && picture.width == 640 &&
+                  picture.height == 480,
+              "a 640x480 picture");
         if (first.empty())
             first = data;
         else

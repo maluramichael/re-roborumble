@@ -10,6 +10,7 @@
 
 #include "options.h"
 #include "platform/files.h"
+#include "re/launcher/canvas.h"
 #include "re/launcher/system.h"
 #include "re/perf.h"
 #include "re/test.h"
@@ -206,6 +207,10 @@ RE_TEST_DATA(launcher_plays_the_game_with_the_settings) {
         "re-roborumble-launcher", {"-background", "-ini", ini, "-data", rr::test::path_of_argument(game_dir), "-set",
                                    "renderer=gdi", "-set", "-shot=" + png, "-play"});
     check(code == 0, "the launcher and the game end with 0, got " + std::to_string(code));
-    check(rr::test::read_file(png).size() > 640 * 480, "the picture of the game");
+    const std::vector<uint8_t> shot = rr::test::read_file(png);
+    re::launcher::Picture picture;
+    check(re::launcher::ui::decode_png(shot.data(), shot.size(), &picture) && picture.width == 640 &&
+              picture.height == 480,
+          "the picture of the game");
     check(rr::renderer_setting(ini) == rr::Backend::kGdi, "the choice is in the settings file");
 }
