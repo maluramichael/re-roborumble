@@ -15,9 +15,7 @@ std::wstring stream_name(const std::string& path);
 // What Windows gives (arguments, found files, folders) as UTF-8.
 std::string path_name(const std::wstring& name);
 
-// A name in the code page of the system and back, only for what really means it: narrow() the log in app/main.cpp
-// (anvil opens it with fopen), widen() the arguments of the test program (tests/platform_win32.cpp).
-std::string narrow(const std::wstring& text);
+// The arguments of the test program come in the code page of the system (tests/platform_win32.cpp).
 std::wstring widen(const std::string& text);
 #else
 std::string stream_name(const std::string& path);

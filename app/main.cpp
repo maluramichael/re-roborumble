@@ -250,11 +250,7 @@ int run(const rr::Options& options) {
 // The program, args without its name.
 int run_program(const std::vector<std::string>& args) {
     const std::string log = rr::program_folder() + "/roborumble.log";
-#ifdef _WIN32
-    re::log_open(rr::narrow(rr::stream_name(log)));  // anvil takes the code page of the system
-#else
     re::log_open(log);
-#endif
     re::log_line("re-roborumble %s, %s", ROBORUMBLE_VERSION, system_name().c_str());
     rr::Options options;
     const std::string bad = rr::parse_options(args, options);
