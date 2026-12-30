@@ -15,7 +15,7 @@ You do not have to finish a mission. Ten minutes in one mission, looked at close
 
 ## What can be played
 
-Probably the whole **Red Star** campaign, all 16 missions, with its films and the credits. Of the **Terraflux** campaign only mission 1 has its opponent, in the later ones the computer does not act yet. Multiplayer is missing.
+Probably the whole **Red Star** campaign, all 16 missions, with its films and the credits. Of the **Terraflux** campaign missions 1 and 2 have their opponent, in the later ones the computer does not act yet. Multiplayer is missing.
 
 The video links go to MaeL's playthrough of the Red Star campaign in the English version.
 

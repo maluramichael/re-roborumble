@@ -158,4 +158,6 @@ Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle
 
 **Terraflux 1 (`scenarios/terraflux1.txt`):** Start, Gehege und was der Rechner tut, wenn erst ein Laser und dann ein Eraser davor steht. Ergebnis in [terraflux.md](terraflux.md), „Mission 1“. Ein Rahmen wählt nur aus, wenn zwischen `ldown`, `move` und `lup` ein paar Bilder liegen (`sel` in `trace`).
 
+**Terraflux 2 (`scenarios/terraflux2.txt`):** gewinnt Terraflux 1 mit dem Cheat, geht ohne Speichern in Mission 2 und nimmt den Start und viermal die linke Gasse auf, `trace` schreibt dazu jeden Robo. Ergebnis in [terraflux.md](terraflux.md), „Mission 2“. Der Bildzähler `0x535b30` läuft von Mission zu Mission weiter, das Szenario setzt ihn deshalb beim Start auf den Stand einer ersten Mission.
+
 **Offen:** Die Regeln des Schießens und die Gegner-KI sind nicht gemessen, nur ihr Bild.

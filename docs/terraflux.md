@@ -2,7 +2,7 @@
 
 What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, which mission runs which code in `engine/game/terraflux.cpp`, a mission in `engine/game/terraflux_<n>.cpp`, the view in `engine/game/mission.cpp`, the autopilot in `app/pilot/terraflux.cpp`, tests in `tests/test_terraflux.cpp` and `tests/test_terraflux<n>.cpp`.
 
-All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Mission 1 is built. Of the missions from 2 on it is **not built yet**, and their computers stand still.
+All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 and 2 are built. Of the missions from 3 on it is **not built yet**, and their computers stand still.
 
 ## The human is player 1
 
@@ -107,7 +107,7 @@ Each section holds what the setup function does besides the table. Rules, the co
 
 - **Setup** (`0x5015b0`): alien defense bonus on (9, 2). The eight robots of player 0 come from the `.ir`: Homing Missile on the 2-Legs of Red Star, no booster.
 - **Map:** they stand in a pen, x 15 to 23 and y 9 to 15. Its only way out is a passage one cell wide, from (19, 17) down to (19, 25). There is no base of the computer, so it builds nothing.
-- **The computer** (`0x5014a0`) looks at each of its robots that has no attack order, every third tick like all missions (`0x47baf0`):
+- **The computer** (`0x5014a0`) looks at each of its robots that has no attack order, whenever it thinks ([mission 2](#mission-2) has when; the engine still thinks every third tick here):
   - It goes for the nearest enemy it sees, but never for one that carries an Eraser (`0x440720`, head 10). Its head still fires at an Eraser by itself.
   - Without such an enemy it walks back to the cell it appeared on, which every robot keeps from its start (`0x47bbc0`, `+0x444`). One still under way walks to its end first.
   - None of them calls the others, unlike Red Star 1.
@@ -122,7 +122,38 @@ Each section holds what the setup function does besides the table. Rules, the co
 
 ### Mission 2
 
-Nothing besides the table.
+- **Setup** (`0x502130`): nothing besides the table.
+- **Map:** 41 x 41 cells, no robots. The base of the computer stands on (19, 2), that of the human on (19, 37).
+- **Turns:** the game runs in turns of five ticks (`0x479500`). At the end of each (`0x479a20`) every computer counts, and on every third one it orders its last choice and runs the code of the mission (`0x47baf0`, `computer_ai_every`). After that the turn draws one random number (`0x478d94`). Measured on the running original: one draw in 8 pictures, a think every 24. It decides what is built: the lowest bit of the random numbers changes with every draw, so without it the choice below would always fall on the same weapon.
+- **What the computer builds** (`0x501630`, `ai_b2.cpp`): as soon as the last choice is paid and it has fewer than eight robots, built and ordered together, it draws the next one: Chain Gun or Homing Missile, half and half, on the 2-Legs of Red Star, with one of the boosters 0 to 3 (speed, turn, power, range).
+- **Orders** go to robots that stand, the newest first. A rectangle means a cell drawn in it.
+- **Chain Guns** come down the left edge of the map, which is the right of the screen:
+  - From (5, 1) to (40, 6) into the corner (1, 1) to (4, 4). They wait there until three robots of the computer stand in it.
+  - Then, and from anywhere on (1, 5) to (4, 34), to (1, 35) to (4, 38).
+  - From (1, 35) to (10, 38), and from every other place unless they attack the base already, to (11, 35) to (13, 38).
+- **Homing Missiles** take two lanes through the middle, up to column 18 the left one:
+
+  | | Left | Right |
+  |---|---|---|
+  | First post | (11, 16) | (27, 16) |
+  | Second post | (11, 25) | (27, 25) |
+  | End of the lane | (10, 32) | (28, 32) |
+  | Attack from | (10, 32) to (18, 32) | (20, 32) to (27, 32) |
+
+  - One in (1, 1) to (40, 15) goes to the first post if nobody stands there or is on the way.
+  - With somebody on the first post the next one goes to the second, if that is free in the same way.
+  - Once the second post is taken, the one on the first walks to the end of the lane, and so does each that stands in the last seven cells of it: on to the row it attacks from.
+  - A think ends with the first Homing Missile that gets an order or stands in that row, so the older robots wait for the next one.
+- **Attack:** whoever enters (11, 35) to (13, 38), under way or not, goes for the base of the human.
+- Once the base of the human is gone all go for whom they see, as in Red Star 2.
+- **Won** when the base of the computer is gone, whatever robots it has left (`0x47b980`). It is asked before anything else, so it also wins in the tick the human loses the last robot.
+- **Compared with the original** (`tools/oracle/scenarios/terraflux2.txt`, every robot traced for 15000 pictures with nobody playing):
+  - Chain Guns stood in the corner, on (1 to 4, 34 to 38) and on (11 to 14, 35 to 38), Homing Missiles on both posts of both lanes, on (28, 32), on row 32 and by the base of the human. In the engine they take the same places.
+  - The first eight robots alternate in both, Chain Gun first, as their ways show. The lanes differ, the first Homing Missile takes the right one in the original and the left one here: the cell a robot appears on is drawn too, and other parts of the game draw in between.
+  - The view at the start and that of the first post with a Homing Missile on it (`terraflux_2_draws_its_views`): 2.0 % and 3.1 % of the pixels are more than 24 levels off, in the vortex and in the ground. Both renderers give the same picture.
+  - The original shows no tip "Robos bauen mit Space-Taste" at the start of this mission, which came after another one in the same run. The engine shows it in every mission.
+  - The end with the base of the computer is read, not seen in the original.
+- **Autopilot** (`save_after_terraflux_2`): Pulse Guns on 2-Legs whenever the funds reach. Each shoots at what comes within 700, else it goes for the base. Won at the first try after 5:27, 13 of 21 robots lost, yellow base.
 
 ### Mission 3
 

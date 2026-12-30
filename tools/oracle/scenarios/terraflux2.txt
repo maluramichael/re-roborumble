@@ -1,0 +1,123 @@
+# Terraflux 2: the start and the way of the computer's homing missiles (ROB-6646). Terraflux 1 is won with the cheat
+# (Shift+W+N), without saving. The picture counter (0x535b30) runs on from mission to mission; it is set to what a first
+# mission has at this place, so that the waves match. "trace" writes every robot to game.log.
+# The engine's side: tests/test_terraflux2.cpp, pictures t2-start and t2-lane (here t2-lane6). Needs --seconds 520 --fps 600.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+frames 59
+poke 535b30 652
+frames 1
+shot t2-start
+peek 535b30 1
+
+# A right click on the small map jumps to the first post of the left lane.
+trace
+frames 1200
+frames 1200
+frames 1200
+rclick 594 76
+move 600 300
+frames 60
+shot t2-lane3
+peek 535b30 1
+frames 1200
+frames 1200
+frames 1200
+rclick 594 76
+move 600 300
+frames 60
+shot t2-lane6
+peek 535b30 1
+frames 1200
+frames 1200
+frames 1200
+rclick 594 76
+move 600 300
+frames 60
+shot t2-lane9
+peek 535b30 1
+frames 1200
+frames 1200
+frames 1200
+rclick 594 76
+move 600 300
+frames 60
+shot t2-lane12
+peek 535b30 1
+quit
