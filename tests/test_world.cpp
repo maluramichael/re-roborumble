@@ -36,7 +36,7 @@ RE_TEST(ini_sections_are_kept_apart) {
 }
 
 RE_TEST_DATA(world_builds_robots_in_a1) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t enemies = world.robots().size();
     check(enemies == 9, "the nine robots of the .ir");
@@ -112,7 +112,7 @@ RE_TEST(path_goes_round_a_wall) {
 }
 
 RE_TEST_DATA(world_walks_robots_in_a1) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t robot = world.robots().size();
     check(world.order(0, 0, 0), "one order");
@@ -141,7 +141,7 @@ RE_TEST_DATA(world_walks_robots_in_a1) {
 // first, sent by a click on the ground and then by one on the small map. All 1433 logged positions and directions were
 // the engine's; kept here are the cells walked over, the ticks and where it ends.
 RE_TEST_DATA(world_walks_as_the_original) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t robot = world.place(0, 0, 0, {35, 2});
     struct Order {
@@ -181,7 +181,7 @@ RE_TEST_DATA(world_walks_as_the_original) {
 
 // A robot that stands is not walked over: the way goes round it, and an order onto it ends beside it.
 RE_TEST_DATA(robots_block_each_other) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t standing = world.place(0, 0, 0, {20, 12});
     const size_t walking = world.place(0, 0, 0, {17, 12});
@@ -260,7 +260,7 @@ bool run_until(rr::World& world, Done done) {
 
 // Columns 8 and 9 of A1 are a corridor two cells wide between pipes, the way round it is far longer.
 RE_TEST_DATA(a_standing_robot_steps_aside_and_comes_back) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t first = world.place(0, 0, 0, {8, 18}), second = world.place(0, 0, 0, {9, 18});
     const size_t walker = world.place(0, 0, 0, {8, 16});
@@ -277,7 +277,7 @@ RE_TEST_DATA(a_standing_robot_steps_aside_and_comes_back) {
 }
 
 RE_TEST_DATA(standing_robots_make_room_in_turn) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t first = world.place(0, 0, 0, {8, 18}), second = world.place(0, 0, 0, {9, 18});
     const size_t behind = world.place(0, 0, 0, {8, 19});
@@ -294,7 +294,7 @@ RE_TEST_DATA(standing_robots_make_room_in_turn) {
 
 // A robot of another chassis walks into the corner the pipes and acid close for two legs.
 RE_TEST_DATA(propeller_legs_cross_the_closed_corner) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t robot = world.place(0, 0, 6, {35, 2});
     check(world.move(robot, {2, 2}), "has a way");
@@ -324,7 +324,7 @@ struct Duel {
 }  // namespace
 
 RE_TEST_DATA(weapons_of_a1_do_the_damage_of_the_original) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     int ticks = 0;
     // 70 percent of the firepower: chain gun 3 x 4, two rockets of 25 (17.5 comes out as 17, as measured on the
     // oracle), a bolt of 10.
@@ -359,7 +359,7 @@ RE_TEST_DATA(weapons_of_a1_do_the_damage_of_the_original) {
 RE_TEST_DATA(rockets_swing_as_in_the_original) {
     const float measured[] = {3729.104f, 3692.149f, 3663.865f, 3648.558f, 3648.558f, 3663.865f, 3692.149f, 3729.104f,
                               3769.104f, 3806.060f, 3834.344f, 3849.651f, 3849.651f, 3834.344f, 3806.060f, 3769.104f};
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     // Along an open column, seen seven cells away; head 14 never fires.
     const size_t mine = world.place(0, 1, 0, {12, 8}, rr::kRangeBooster);
@@ -380,7 +380,7 @@ RE_TEST_DATA(rockets_swing_as_in_the_original) {
 
 // rr_soft.exe 0x43faf0: a propeller takes what others take while it stands, under way any hit brings it down.
 RE_TEST_DATA(any_hit_brings_down_a_propeller_under_way) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const bool flies : {false, true}) {
         rr::World world(paks, 0, 1);
         const size_t target = world.place(0, 0, rr::kPropellerLegs, {17, 12}, rr::kShieldBooster);
@@ -396,7 +396,7 @@ RE_TEST_DATA(any_hit_brings_down_a_propeller_under_way) {
 
 // rr_soft.exe 0x43faf0 and 0x43fe20
 RE_TEST_DATA(nothing_harms_the_alien_chassis) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const int weapon : {1, 3}) {  // rockets, a mine
         rr::World world(paks, 0, 1);
         const size_t target = world.place(1, 0, rr::kAlienLegs, {20, 12});
@@ -415,7 +415,7 @@ RE_TEST_DATA(nothing_harms_the_alien_chassis) {
 }
 
 RE_TEST_DATA(nothing_fires_through_a_wall) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     // Any obstacle with a free cell on both sides of it.
     const rr::Grid& grid = world.grid();
@@ -436,7 +436,7 @@ RE_TEST_DATA(nothing_fires_through_a_wall) {
 
 // The computer's robots wait; once one of them sees an enemy, all of them go for it.
 RE_TEST_DATA(a1_enemies_attack_together) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const auto ordered = [&] {
         return std::count_if(world.robots().begin(), world.robots().end(),
@@ -453,7 +453,7 @@ RE_TEST_DATA(a1_enemies_attack_together) {
 
 // The end of the mission, both ways. Robots are put next to the computer's without paying for them.
 RE_TEST_DATA(a1_is_won_and_lost) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const bool strong : {false, true}) {
         rr::World world(paks, 0, 1);
         const std::vector<rr::Robot> enemies = world.robots();
@@ -556,7 +556,7 @@ RE_TEST(kangaroo_and_teleporter_jump_over_what_walkers_cannot) {
 // rr_soft.exe 0x44e8f0: the jet pack tests the height map once more, against max_jetpack_obstacle_height, but that is
 // 0 in adjust.ini and the map never rises above 0, so the test never stops it and the mask decides alone.
 RE_TEST_DATA(the_jet_pack_has_no_limit_but_its_mask) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto adjust = rr::ini_values(paks.read("adjust.ini"));
     check(std::atof(adjust.at("max_jetpack_obstacle_height").c_str()) == 0, "the limit of the height map is 0");
     check(rr::reach_of(10) == rr::Reach::kWalk, "the jet pack walks like the others");
@@ -566,7 +566,7 @@ RE_TEST_DATA(the_jet_pack_has_no_limit_but_its_mask) {
 // rr_soft.exe 0x44e530: it rises 5 a tick until it is within 5 of jetpack_height (100) above what lies below it, over
 // an obstacle that high above the obstacle (0x44e320).
 RE_TEST_DATA(a_jet_pack_flies_100_above_ground_and_obstacles) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     int crossed = 0;
     for (int level = 1; level <= 16; ++level) {
         rr::World world(paks, 0, level);
@@ -616,7 +616,7 @@ RE_TEST_DATA(a_jet_pack_flies_100_above_ground_and_obstacles) {
 // Measured on rr_soft.exe in A1: a jet pack whose height is taken away while it walks stands until it is within 5 of
 // it again, and goes on in that very tick. The same from the ground, where it climbs from 10 up.
 RE_TEST_DATA(a_jet_pack_walks_on_only_at_its_height) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t robot = world.place(0, 0, rr::kJetPack, {35, 2});
     check(world.move(robot, {37, 2}), "has a way");
@@ -631,7 +631,7 @@ RE_TEST_DATA(a_jet_pack_walks_on_only_at_its_height) {
 // rr_soft.exe 0x45ae20: what reaches above 200 on an inner quarter of a cell stops the jet pack unless its mask says
 // 'L'. The heights and the number of cells are read from the running original.
 RE_TEST_DATA(obstacles_above_200_stop_the_jet_pack) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto too_high = [](const rr::Grid& grid) {
         return std::count_if(grid.flags.begin(), grid.flags.end(),
                              [](uint32_t flags) { return (flags & rr::kTooHigh) != 0; });
@@ -656,7 +656,7 @@ RE_TEST_DATA(obstacles_above_200_stop_the_jet_pack) {
 // rr_soft.exe 0x44ce70: a hop of the kangaroo takes kangaroo_frame_count (129) ticks; it is in the air from tick 67 to
 // 92 and flies the 400 units of a jump of two cells then.
 RE_TEST_DATA(a_kangaroo_hops_through_the_air_for_26_of_129_ticks) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t robot = world.place(0, 0, 2, {35, 2});
     const float x0 = 35 * 200 + 100;
@@ -688,7 +688,7 @@ RE_TEST_DATA(a_kangaroo_hops_through_the_air_for_26_of_129_ticks) {
 // rr_soft.exe 0x44df00: a teleporter is gone for 90 ticks, then stands on the cell it goes to; 90 ticks later the
 // step is over. Both cells are taken all the while.
 RE_TEST_DATA(a_teleporter_goes_after_90_ticks_and_is_done_after_180) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t robot = world.place(0, 0, 9, {35, 2});
     const float x0 = 35 * 200 + 100, y0 = 2 * 200 + 100;
@@ -725,7 +725,7 @@ int ticks_until(rr::World& world, const std::function<bool()>& done, int limit =
 // rr_soft.exe 0x44c790 and 0x44cce0: a cube that stands unfolds, a step of its counter a tick, and takes the four cells
 // beside it then. It begins only with all four free.
 RE_TEST_DATA(a_cube_unfolds_where_it_has_room) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t cube = world.place(0, 0, rr::kCubeLegs, {32, 5});
     const auto robot = [&]() -> const rr::Robot& { return world.robots()[cube]; };
@@ -753,7 +753,7 @@ RE_TEST_DATA(a_cube_unfolds_where_it_has_room) {
 
 // rr_soft.exe 0x44c5e0: ordered off it folds first, rolls a cell in 30 ticks and lies 90 before the next roll.
 RE_TEST_DATA(a_cube_folds_up_to_roll) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t cube = world.place(0, 0, rr::kCubeLegs, {32, 5});
     const auto robot = [&]() -> const rr::Robot& { return world.robots()[cube]; };
@@ -781,7 +781,7 @@ RE_TEST_DATA(a_cube_folds_up_to_roll) {
 // rr_soft.exe 0x43faf0, 0x444690 and 0x444a00: folded up nothing but its mine harms it, and only unfolded does it fire
 // and is it aimed at.
 RE_TEST_DATA(a_folded_cube_takes_no_damage_and_does_not_fire) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t cube = world.place(0, 0, rr::kCubeLegs, {32, 5});
     const size_t enemy = world.place(1, 0, 0, {29, 5});
@@ -796,7 +796,7 @@ RE_TEST_DATA(a_folded_cube_takes_no_damage_and_does_not_fire) {
 // rr_soft.exe 0x47e340, measured on the oracle with tools/oracle/scenarios/alien.txt: the rocket of the alien head
 // that started on the side of higher x, fired down the map (heading 64), and the small ones both shed.
 RE_TEST_DATA(the_alien_rocket_swings_and_sheds_small_ones) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t mine = world.place(0, rr::kAlienHead, rr::kAlienLegs, {20, 8});
     const size_t other = world.place(1, 0, rr::kAlienLegs, {20, 16});  // neither can be hurt

@@ -159,7 +159,7 @@ rr::Image smooth_scene(rr::Renderer& renderer, int texture, int width, int heigh
 }  // namespace
 
 RE_TEST(gfx_renderers_match) {
-    rr::Window window(L"test", 100, 80);
+    rr::Window window("test", 100, 80);
     const auto soft = rr::make_soft_renderer(window.handle());
     const auto card = rr::make_card_renderer(window.handle());
     check(card || !rr::test::card_expected(), rr::kCardLabel);
@@ -209,7 +209,7 @@ RE_TEST(gfx_renderers_match) {
 
 RE_TEST(gfx_rows_are_their_triangles) {
     check_rows(*rr::make_soft_renderer(nullptr), 0);
-    rr::Window window(L"test", 100, 80);
+    rr::Window window("test", 100, 80);
     const auto card = rr::make_card_renderer(window.handle());
     check(card || !rr::test::card_expected(), rr::kCardLabel);
     // Direct3D 9 draws both alike. OpenGL counts rows in whole numbers and lets the card blend between the corners of
@@ -329,7 +329,7 @@ RE_TEST(gfx_png) {
 
 RE_TEST(window_background_offscreen) {
     check(rr::background_mode(), "tests run in background mode");
-    rr::Window window(L"test", 320, 200);
+    rr::Window window("test", 320, 200);
     window.pump();
     int width = 0, height = 0;
     window.size(width, height);

@@ -290,10 +290,10 @@ namespace {
 constexpr int kRich = 100000000;
 
 // A campaign with `money`, saved in the third slot.
-std::wstring saved_campaign(const wchar_t* name, int money) {
-    const std::wstring folder = rr::test::temp_folder(name);
+std::string saved_campaign(const char* name, int money) {
+    const std::string folder = rr::test::temp_folder(name);
     for (int slot = 1; slot <= rr::kSaveSlots; ++slot)
-        rr::test::remove_file(folder + L"/rr-save" + std::to_wstring(slot) + L".txt");
+        rr::test::remove_file(folder + "/rr-save" + std::to_string(slot) + ".txt");
     check(rr::write_save(folder, 3, {"rich", 0, money, {{"CURRENT_LEVEL", 1}}}), "written");
     return folder;
 }
@@ -340,10 +340,10 @@ std::string said(const rr::Menu& menu) {
     return all;
 }
 
-void shot(rr::Menu& menu, const wchar_t* name) {
-    const std::wstring folder = rr::test::exe_folder() + L"/shop-shots";
+void shot(rr::Menu& menu, const char* name) {
+    const std::string folder = rr::test::exe_folder() + "/shop-shots";
     rr::test::make_folder(folder);
-    check(rr::write_png(folder + L"/" + name + L".png", menu.picture()), "picture written");
+    check(rr::write_png(folder + "/" + name + ".png", menu.picture()), "picture written");
 }
 
 // Lets the machine run: a picture every 60th of a second.
@@ -355,7 +355,7 @@ void frames(rr::Menu& menu, int count) {
 
 RE_TEST_DATA(shop_upgrade_and_invention_are_bought_by_input_and_survive_the_saved_game) {
     const rr::PakSet paks = paks_of(game_dir);
-    const std::wstring folder = saved_campaign(L"rr-shop", kRich);
+    const std::string folder = saved_campaign("rr-shop", kRich);
     rr::Menu menu(paks, folder);
     if (!to_the_professor(menu)) return check(false, "the professor offers");
 
@@ -363,7 +363,7 @@ RE_TEST_DATA(shop_upgrade_and_invention_are_bought_by_input_and_survive_the_save
     check(pick(menu, "P_inventions_base"), "asked for an upgrade");
     skip(menu);
     check(menu.talk().choices.size() == 5, "four upgrades and the way back");
-    shot(menu, L"upgrades");
+    shot(menu, "upgrades");
     check(pick(menu, "buy_base_upgrade_4"), "the stronger explosion");
     skip(menu);
     check(said(menu).find("Verhandeln") != std::string::npos, "he names a price and waits");
@@ -413,7 +413,7 @@ RE_TEST_DATA(shop_slot_machine_changes_the_price) {
     std::vector<int> results;
     for (unsigned seed = 1; seed <= 24; ++seed) {
         std::srand(seed);
-        rr::Menu menu(paks, saved_campaign(L"rr-bandit", kRich));
+        rr::Menu menu(paks, saved_campaign("rr-bandit", kRich));
         if (!to_the_professor(menu)) return check(false, "the professor offers");
         check(pick(menu, "P_inventions_base"), "an upgrade");
         skip(menu);
@@ -424,7 +424,7 @@ RE_TEST_DATA(shop_slot_machine_changes_the_price) {
         frames(menu, 60);
         check(menu.bandit()->ready(), "it has slid in");
         const int places = menu.bandit()->icons()[0] + menu.bandit()->icons()[1];
-        if (seed == 1) shot(menu, L"bandit-spinning");
+        if (seed == 1) shot(menu, "bandit-spinning");
         // The button for the first press, space for the others.
         menu.click(180 + 320 + 5, 158 + 5);
         // A thumb ends it at once, and a press after the end closes the machine.
@@ -440,7 +440,7 @@ RE_TEST_DATA(shop_slot_machine_changes_the_price) {
         const std::array<int, 3> icons = menu.bandit()->icons();
         frames(menu, 30);
         check(menu.bandit()->icons() == icons, "the reels stand, " + std::to_string(places));
-        if (seed == 1) shot(menu, L"bandit-stopped");
+        if (seed == 1) shot(menu, "bandit-stopped");
         frames(menu, 260);
         if (menu.bandit()) return check(false, "it slides out again after 3 seconds");
         results.push_back(result);
@@ -456,7 +456,7 @@ RE_TEST_DATA(shop_slot_machine_changes_the_price) {
         check(menu.money() == kRich - paid && menu.purchases().upgrades == 1u << 4,
               std::to_string(result) + ": paid " + std::to_string(kRich - menu.money()));
         check(menu.banner().find("2 000 000") != std::string::npos && !menu.talk().shown, "a notice: " + menu.banner());
-        if (seed == 1) shot(menu, L"banner");
+        if (seed == 1) shot(menu, "banner");
         menu.click(200, 250);
         check(menu.banner().empty() && menu.talk().choices.size() == 4, "back to the offers");
     }

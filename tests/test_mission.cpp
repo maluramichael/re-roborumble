@@ -101,14 +101,14 @@ namespace {
 // tools/oracle_compare.py against the runs of the original (docs/slice.md).
 struct Pair {
     rr::PakSet paks;
-    rr::Window window{L"test", 640, 480};
+    rr::Window window{"test", 640, 480};
     std::unique_ptr<rr::Renderer> soft = rr::make_soft_renderer(nullptr);
     std::unique_ptr<rr::Renderer> d3d9 = rr::test::other_renderer(window.handle());
     std::unique_ptr<rr::Mission> software, hardware;
-    const std::wstring folder = rr::test::exe_folder() + L"/mission-shots";
+    const std::string folder = rr::test::exe_folder() + "/mission-shots";
 
     explicit Pair(const std::string& game, int level = 1, unsigned boosters = 0)
-        : paks(rr::find_pak_folder(rr::test::widen(game))) {
+        : paks(rr::find_pak_folder(rr::test::path_of_argument(game))) {
         rr::test::make_folder(folder);
         if (!d3d9) return;
         software = std::make_unique<rr::Mission>(paks, 0, level, *soft, rr::Purchases{boosters});
@@ -147,7 +147,7 @@ struct Pair {
         for (size_t i = 0; i < left.pixels.size(); ++i) differ += left.pixels[i] != right.pixels[i];
         check(differ <= rr::test::renderer_slack(left.pixels.size()),
               what + ": both renderers, " + std::to_string(differ) + " pixels differ");
-        check(rr::write_png(folder + L"/" + rr::test::widen(what) + L".png", left), "picture written");
+        check(rr::write_png(folder + "/" + rr::test::path_of_argument(what) + ".png", left), "picture written");
         const rr::Camera& c = software->camera();
         re::test::progress(("camera " + what + " h " + std::to_string(c.heading) + " p " + std::to_string(c.pitch) +
                             " x " + std::to_string(c.x) + " y " + std::to_string(c.y) + " z " + std::to_string(c.z))
@@ -311,8 +311,7 @@ RE_TEST_DATA(a_pressed_floor_switch_glows_green) {
         holders.push_back(m->world()->place(0, 0, 0, {7, 21}));
     pair.run({}, 170);  // past the glow a new robot appears in
     const int lit = green();
-    check(rr::write_png(pair.folder + L"/switch-lit.png", Pair::picture(*pair.software, *pair.soft)),
-          "picture written");
+    check(rr::write_png(pair.folder + "/switch-lit.png", Pair::picture(*pair.software, *pair.soft)), "picture written");
     check(lit > dark + 1500, "green " + std::to_string(dark) + " to " + std::to_string(lit));
     size_t i = 0;
     for (rr::Mission* m : {pair.software.get(), pair.hardware.get()})
@@ -1646,7 +1645,7 @@ RE_TEST_DATA(mission_16_draws_its_aliens_shield_switches_and_gates) {
 
 // How high rr_soft.exe puts its fire balls and its rockets (ROB-6215). A1 is flat where the robots stand, at 10.
 RE_TEST_DATA(fire_balls_and_rockets_are_as_high_as_in_the_original) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto renderer = rr::make_soft_renderer(nullptr);
     constexpr rr::Tile kHere{17, 12};
     constexpr int kComputer = 2;
@@ -1690,7 +1689,7 @@ RE_TEST_DATA(fire_balls_and_rockets_are_as_high_as_in_the_original) {
 // rr_soft.exe 0x439f80 and 0x4a1780 (ROB-6277): a robot in acid or water throws a fire ball every 14th frame, and a
 // projectile of the infector flies on past what it was aimed at until it comes under the ground, where it bursts.
 RE_TEST_DATA(fire_balls_of_a_soaked_robot_and_of_an_infector_orb_on_the_ground) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto renderer = rr::make_soft_renderer(nullptr);
 
     // Mission 15 loads the infector, whose meshes say how high the orb leaves; open ground.

@@ -424,27 +424,27 @@ Bytes archive_of(const std::vector<std::pair<std::string, Bytes>>& files) {
 class Overlay {
 public:
     Overlay(const rr::PakSet& game, const std::string& name, const std::set<std::string>& folders)
-        : folder_(temp_folder(std::wstring(name.begin(), name.end()).c_str())) {
+        : folder_(temp_folder(std::string(name.begin(), name.end()).c_str())) {
         std::vector<std::pair<std::string, Bytes>> files;
         for (const std::string& file : game.names())
             if (file.find('/') == std::string::npos || folders.count(file.substr(0, file.find('/'))))
                 files.emplace_back(file, game.read(file));
-        write_file(folder_ + L"/a.pak", archive_of(files));
+        write_file(folder_ + "/a.pak", archive_of(files));
     }
     ~Overlay() {
-        rr::test::remove_file(folder_ + L"/a.pak");
-        rr::test::remove_file(folder_ + L"/z.pak");
+        rr::test::remove_file(folder_ + "/a.pak");
+        rr::test::remove_file(folder_ + "/z.pak");
     }
     Overlay(const Overlay&) = delete;
     Overlay& operator=(const Overlay&) = delete;
 
     rr::PakSet with(const std::string& name, const Bytes& data) const {
-        write_file(folder_ + L"/z.pak", archive_of({{name, data}}));
+        write_file(folder_ + "/z.pak", archive_of({{name, data}}));
         return rr::PakSet(folder_);
     }
 
 private:
-    std::wstring folder_;
+    std::string folder_;
 };
 
 const std::vector<std::string> kMapFiles = {"bf", "dct", "flp", "map", "lts", "ini", "trg", "ir", "lgd"};
@@ -475,9 +475,9 @@ std::vector<std::pair<std::string, Bytes>> small_map(const std::string& extensio
 }
 
 // A folder for each case: they run next to each other.
-rr::PakSet small_paks(const std::vector<std::pair<std::string, Bytes>>& files, const wchar_t* name = L"broken-map") {
-    const std::wstring folder = temp_folder(name);
-    write_file(folder + L"/bkg.pak", archive_of(files));
+rr::PakSet small_paks(const std::vector<std::pair<std::string, Bytes>>& files, const char* name = "broken-map") {
+    const std::string folder = temp_folder(name);
+    write_file(folder + "/bkg.pak", archive_of(files));
     return rr::PakSet(folder);
 }
 
@@ -595,7 +595,7 @@ RE_TEST(broken_numbers) {
         check(refuses([&] { rr::real_number(text, "a"); }), std::string(text) + " is refused");
     check(refuses([] { rr::whole_part(4e9f, "a"); }), "a real number too large for a whole one is refused");
     for (const char* line : {"shadow_level = nan", "fogColor = 1e30"})
-        check(refuses([&] { rr::load_map(small_paks(small_map("ini", bytes(line)), L"broken-numbers"), "m"); }), line);
+        check(refuses([&] { rr::load_map(small_paks(small_map("ini", bytes(line)), "broken-numbers"), "m"); }), line);
 }
 
 RE_TEST(broken_models) {
@@ -612,13 +612,13 @@ RE_TEST(broken_models) {
 }
 
 RE_TEST(broken_saves) {
-    const std::wstring folder = temp_folder(L"broken-saves");
+    const std::string folder = temp_folder("broken-saves");
     const std::string good = "re-roborumble save 1\nname=a\nside=0\nmoney=2500000\nCURRENT_LEVEL=2\nend\n";
     read_changed("save", bytes(good), rounds(500), [&](const Bytes& b) {
-        write_file(folder + L"/rr-save1.txt", b);
+        write_file(folder + "/rr-save1.txt", b);
         rr::read_save(folder, 1);
     });
-    rr::test::remove_file(folder + L"/rr-save1.txt");
+    rr::test::remove_file(folder + "/rr-save1.txt");
 }
 
 // Every file of the game that a reader takes alone.
@@ -640,8 +640,8 @@ RE_TEST_DATA(broken_files_of_the_game) {
 }
 
 RE_TEST_DATA(broken_films_of_the_game) {
-    for (const wchar_t* name : {L"/PAK2/TOPWARE.AVI", L"/PAK2/RR-LOGO.AVI"}) {
-        const std::wstring path = rr::test::widen(game_dir) + name;
+    for (const char* name : {"/PAK2/TOPWARE.AVI", "/PAK2/RR-LOGO.AVI"}) {
+        const std::string path = rr::test::path_of_argument(game_dir) + name;
         if (!rr::file_exists(path)) continue;  // GOG's version comes without films
         const rr::Avi film = rr::read_avi(rr::test::read_file(path));
         std::vector<Bytes> frames;

@@ -40,7 +40,7 @@ rr::Tile open_ground(const rr::World& world, int length, int top) {
 }  // namespace
 
 RE_TEST_DATA(two_standing_force_fields_hold_a_beam_that_burns_what_stands_in_it) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     const rr::Tile at = open_ground(world, 6, 36);
     const size_t left = world.place(kHuman, rr::kForceField, kTwoLegsFirepower, at);
@@ -61,7 +61,7 @@ RE_TEST_DATA(two_standing_force_fields_hold_a_beam_that_burns_what_stands_in_it)
 }
 
 RE_TEST_DATA(a_longer_force_field_is_weaker) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     std::vector<int> took;
     for (const int apart : {2, 5}) {
         rr::World world(paks, 0, 5);
@@ -78,7 +78,7 @@ RE_TEST_DATA(a_longer_force_field_is_weaker) {
 }
 
 RE_TEST_DATA(hovercraft_and_amphibian_cross_deep_water_unharmed) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     const rr::Tile deep{3, 15};  // four steps of water
     const size_t tracks = world.place(kOther, kChainGun, kCaterpillar, {2, 15});
@@ -94,7 +94,7 @@ RE_TEST_DATA(hovercraft_and_amphibian_cross_deep_water_unharmed) {
 }
 
 RE_TEST_DATA(a_force_field_with_the_weapon_bonus_holds_on_the_walk) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     const rr::Tile at = open_ground(world, 6, 36);
     world.drop_bonus(rr::kWeaponBonus, at);
@@ -108,7 +108,7 @@ RE_TEST_DATA(a_force_field_with_the_weapon_bonus_holds_on_the_walk) {
 }
 
 RE_TEST_DATA(the_computer_of_red_star_9_builds_robots_with_alien_bonuses) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 9);
     check(!world.offers_weapon(rr::kForceField), "no force field yet");
     check((world.grid().at({37, 31}) & rr::kBonusMask) >> rr::kBonusShift == rr::kWeaponBonus &&
@@ -145,7 +145,7 @@ RE_TEST_DATA(the_computer_of_red_star_9_builds_robots_with_alien_bonuses) {
 }
 
 RE_TEST_DATA(a_robot_of_red_star_9_runs_from_more_than_three) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 9);
     int runner = -1;
     for (int i = 0; i < 20000 && runner < 0; ++i) {
@@ -177,7 +177,7 @@ RE_TEST_DATA(a_robot_of_red_star_9_runs_from_more_than_three) {
 }
 
 RE_TEST_DATA(the_computer_of_red_star_10_takes_its_posts_and_opens_the_gate) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 10);
     check(world.offers_weapon(rr::kForceField) && world.offers_legs(kAmphibian), "force field and amphibian");
     bool posted = false, floating = false, opened = false, boosted = true;

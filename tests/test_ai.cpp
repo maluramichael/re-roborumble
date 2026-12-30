@@ -56,7 +56,7 @@ rr::Tile behind_a_wall(const rr::World& world) {
 }  // namespace
 
 RE_TEST_DATA(a_homing_missile_flies_round_a_wall) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const int weapon : {2, 1}) {
         rr::World world(paks, 0, 1);
         const rr::Tile wall = behind_a_wall(world);
@@ -78,7 +78,7 @@ RE_TEST_DATA(a_homing_missile_flies_round_a_wall) {
 }
 
 RE_TEST_DATA(a_pulse_goes_through_the_robots) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t gun = world.place(1, 9, 8, {17, 12});
     const size_t near = world.place(0, 0, 0, {19, 12}), far = world.place(0, 0, 0, {21, 12});
@@ -92,7 +92,7 @@ RE_TEST_DATA(a_pulse_goes_through_the_robots) {
 
 // 2300 buy two robots with a pulse gun on two legs and six with a laser, jet car legs and the speed booster.
 RE_TEST_DATA(the_computer_of_mission_2_builds_guards_and_hunters) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 2);
     check(world.robots().empty() && world.funds(1) == 2300, "it starts without robots");
     for (int t = 0; t < 30; ++t) world.tick();
@@ -142,7 +142,7 @@ RE_TEST_DATA(the_computer_of_mission_2_builds_guards_and_hunters) {
 // rr_soft.exe 0x4f4380: the funds of a destroyed robot go back to its owner, the computer too. The computer spends
 // them at once.
 RE_TEST_DATA(the_computer_gets_the_funds_of_its_robots_back) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 2);
     for (int t = 0; t < 30; ++t) world.tick();
     check(world.funds(1) == 100, "the computer has 100 left");
@@ -161,7 +161,7 @@ RE_TEST_DATA(the_computer_gets_the_funds_of_its_robots_back) {
 // What the player has to see of an attack: the head of the enemy fires (its animation and sound hang on that), its
 // bolt takes hit points and bursts on the robot.
 RE_TEST_DATA(an_enemy_in_range_attacks_and_its_hit_bursts) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const rr::Robot enemy = world.robots().front();
     check(enemy.player == 1 && enemy.weapon == 8, "the computer of A1 has lasers");

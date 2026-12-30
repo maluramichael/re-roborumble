@@ -35,7 +35,7 @@ constexpr Show kShow[] = {
     {"outro2", true, 0, 60, 450, 0, 4},
 };
 
-std::vector<uint8_t> read_whole(const std::wstring& path) {
+std::vector<uint8_t> read_whole(const std::string& path) {
     std::ifstream file(stream_name(path), std::ios::binary | std::ios::ate);
     if (!file) return {};
     std::vector<uint8_t> data(static_cast<size_t>(file.tellg()));
@@ -91,7 +91,7 @@ std::vector<Subtitle> parse_subtitles(const std::string& dsc) {
     return out;
 }
 
-Films::Films(const PakSet& paks, std::wstring folder, int first, int end)
+Films::Films(const PakSet& paks, std::string folder, int first, int end)
     : paks_(paks),
       folder_(std::move(folder)),
       font_(paks.read("eusml1.pcx"), paks.read("eusml1.fnt")),
@@ -113,7 +113,7 @@ void Films::load(int show) {
     for (show_ = show; !done(); ++show_) {
         const std::string name = kShow[show_].name;
         try {
-            std::vector<uint8_t> data = read_whole(folder_ + L"/" + std::wstring(name.begin(), name.end()) + L".avi");
+            std::vector<uint8_t> data = read_whole(folder_ + "/" + name + ".avi");
             if (data.empty()) continue;  // GOG's version comes without films
             film_ = read_avi(std::move(data));
             if (film_.frames.empty() || film_.rate <= 0 || film_.scale <= 0) throw std::runtime_error("no pictures");

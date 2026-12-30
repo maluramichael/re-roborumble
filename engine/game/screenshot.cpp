@@ -8,13 +8,13 @@
 
 namespace rr {
 
-std::string save_screenshot(const std::wstring& folder, const Image& picture) {
+std::string save_screenshot(const std::string& folder, const Image& picture) {
     constexpr int kNames = 100000;  // of five digits
     char name[16];
-    std::wstring path;
+    std::string path;
     for (int i = 0; i < kNames; ++i) {
         std::snprintf(name, sizeof(name), "ref%05d.tga", i);
-        path = folder + L"/" + widen(name);
+        path = folder + "/" + name;
         if (!file_exists(path)) break;
         if (i + 1 == kNames) return {};
     }

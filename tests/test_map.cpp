@@ -91,7 +91,7 @@ RE_TEST(mesh_binary_takes_textures_from_the_txt) {
 }
 
 RE_TEST_DATA(map_reads_all_maps) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto classes = rr::load_obstacle_classes(paks);
     const std::vector<std::string> names = rr::map_names(paks);
     std::set<std::string> kinds;
@@ -146,7 +146,7 @@ RE_TEST_DATA(map_reads_all_maps) {
 // The first line of a material name counts for every model (rr_soft.exe 0x407450): MAT0 is that of con_arm, the first
 // obstacle class, and the heads take the names of the heads before them.
 RE_TEST_DATA(mesh_shares_material_names) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const rr::MaterialTable table = rr::material_table(paks);
     for (const auto& [name, texture] : {std::pair{"MAT0", "elemtxt/REMIE3"}, std::pair{"00", "elemtxt/SPOT"},
                                         std::pair{"0NITY", "txt/NITY"}, std::pair{"0WEAPON", "txt/REDBRON"}})
@@ -159,7 +159,7 @@ RE_TEST_DATA(mesh_shares_material_names) {
 }
 
 RE_TEST_DATA(mesh_reads_all_models) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     int models = 0, animations = 0;
     for (const std::string& name : paks.names()) {
         try {

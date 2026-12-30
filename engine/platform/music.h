@@ -28,8 +28,8 @@ private:
 };
 
 // The file of a track beside the archives in `pak_folder`, in any upper and lower case; empty without one.
-std::wstring find_music(const std::wstring& pak_folder, int track);
+std::string find_music(const std::string& pak_folder, int track);
 // Throws std::runtime_error if it cannot be read or is no music.
-std::unique_ptr<MusicStream> open_music(const std::wstring& path);
+std::unique_ptr<MusicStream> open_music(const std::string& path);
 
 }  // namespace rr

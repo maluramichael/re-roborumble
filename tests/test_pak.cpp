@@ -1,4 +1,4 @@
-#include <cwchar>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -22,8 +22,8 @@ const std::string kEntry = std::string("\x07", 1) + "a\\B.txt" + std::string("\x
 const std::string kGood = std::string("VFSD\x01\0\0\0", 8) + kEntry + "DSFV";
 
 bool rejects(const std::string& archive) {
-    const std::wstring folder = temp_folder(L"pak-broken");
-    write_file(folder + L"/bkg.pak", bytes(archive));
+    const std::string folder = temp_folder("pak-broken");
+    write_file(folder + "/bkg.pak", bytes(archive));
     try {
         const rr::PakSet paks(folder);
     } catch (const std::runtime_error&) {
@@ -35,8 +35,8 @@ bool rejects(const std::string& archive) {
 }  // namespace
 
 RE_TEST(pak_reads_and_rejects) {
-    const std::wstring folder = temp_folder(L"pak-good");
-    write_file(folder + L"/bkg.pak", bytes(kGood));
+    const std::string folder = temp_folder("pak-good");
+    write_file(folder + "/bkg.pak", bytes(kGood));
     const rr::PakSet paks(folder);
     check(paks.names() == std::vector<std::string>{"a/b.txt"}, "one entry, name in lower case with '/'");
     check(paks.read("A\\b.TXT") == bytes("hi"), "read without regard to case and slash");
@@ -49,24 +49,24 @@ RE_TEST(pak_reads_and_rejects) {
 
 RE_TEST(pak_finds_folder) {
     int number = 0;
-    for (const wchar_t* layout : {L"PAK", L"DATA/PAK", L"DATA/DATA/PAK"}) {
-        const std::wstring root = temp_folder((L"layout" + std::to_wstring(++number)).c_str());
-        std::wstring path = root;
-        for (const wchar_t* part = layout; *part;) {
-            const size_t n = std::wcscspn(part, L"/");
-            path += L"/" + std::wstring(part, n);
+    for (const char* layout : {"PAK", "DATA/PAK", "DATA/DATA/PAK"}) {
+        const std::string root = temp_folder(("layout" + std::to_string(++number)).c_str());
+        std::string path = root;
+        for (const char* part = layout; *part;) {
+            const size_t n = std::strcspn(part, "/");
+            path += "/" + std::string(part, n);
             rr::test::make_folder(path);
             part += part[n] ? n + 1 : n;
         }
-        write_file(path + L"/BKG.PAK", bytes(kGood));
-        check(rr::find_pak_folder(root) == root + L"/" + layout,
+        write_file(path + "/BKG.PAK", bytes(kGood));
+        check(rr::find_pak_folder(root) == root + "/" + layout,
               "finds the archives in layout " + std::to_string(number));
     }
-    check(rr::find_pak_folder(temp_folder(L"layout-empty")).empty(), "no archives, no folder");
+    check(rr::find_pak_folder(temp_folder("layout-empty")).empty(), "no archives, no folder");
 }
 
 RE_TEST_DATA(pak_reads_all) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     check(paks.archive_count() == 16, "16 archives");
     const std::vector<std::string> names = paks.names();
     check(names.size() == 2108, "2108 entries, got " + std::to_string(names.size()));
@@ -77,9 +77,9 @@ RE_TEST_DATA(pak_reads_all) {
 }
 
 RE_TEST(files_work_in_a_folder_outside_ascii) {
-    const std::wstring folder = temp_folder(L"files-\u00fc-\u0416");
-    const std::wstring inner = folder + L"/inner-\u00fc-\u0416";
-    const std::wstring fresh = inner + L"/new-\u0416.txt", old = inner + L"/old-\u00fc.txt";
+    const std::string folder = temp_folder("files-\xc3\xbc-\xd0\x96");
+    const std::string inner = folder + "/inner-\xc3\xbc-\xd0\x96";
+    const std::string fresh = inner + "/new-\xd0\x96.txt", old = inner + "/old-\xc3\xbc.txt";
     check(rr::make_folder(inner), "makes the folder");
     check(rr::make_folder(inner), "and finds it there the second time");
     write_file(fresh, bytes("hi"));
@@ -93,10 +93,10 @@ RE_TEST(files_work_in_a_folder_outside_ascii) {
     check(std::string(read) == "hi", "opens it for reading");
     check(rr::replace_file(fresh, old), "renames it over another file");
     check(!rr::file_exists(fresh) && rr::test::read_file(old) == bytes("hi"), "which then holds it");
-    write_file(inner + L"/b.pak", {});
-    write_file(inner + L"/A.pak", {});
-    check(rr::pak_files(inner) == std::vector<std::wstring>{inner + L"/A.pak", inner + L"/b.pak"},
+    write_file(inner + "/b.pak", {});
+    write_file(inner + "/A.pak", {});
+    check(rr::pak_files(inner) == std::vector<std::string>{inner + "/A.pak", inner + "/b.pak"},
           "lists the archives in the order of their names");
-    for (const std::wstring& path : {inner + L"/b.pak", inner + L"/A.pak", old, inner, folder}) rr::remove_path(path);
+    for (const std::string& path : {inner + "/b.pak", inner + "/A.pak", old, inner, folder}) rr::remove_path(path);
     check(!rr::file_exists(folder), "removes files and empty folders");
 }

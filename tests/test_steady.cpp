@@ -53,7 +53,7 @@ RE_TEST_DATA(red_star_runs_the_same_without_a_player) {
     constexpr std::array<uint32_t, 16> expected{0x47666E7A, 0x9DC813B2, 0x3CA3EA1B, 0xD750D156, 0xF456A02D, 0xDDD16E3C,
                                                 0x38240F57, 0x2C12BB45, 0xEF59FA8A, 0x79E7DE2C, 0x87AA7EB5, 0x16B4EB3B,
                                                 0x10E056DC, 0x24FA1B17, 0xD202F46E, 0x4FF6D5B3};
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     std::string differs;
     for (int level = 1; level <= static_cast<int>(expected.size()); ++level) {
         rr::World world(paks, 0, level);

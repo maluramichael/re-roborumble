@@ -21,7 +21,7 @@ double seconds_of(const Sample& sample) {
 
 }  // namespace
 
-Soundscape::Soundscape(const PakSet& paks, Mixer& mixer, std::wstring pak_folder, bool music)
+Soundscape::Soundscape(const PakSet& paks, Mixer& mixer, std::string pak_folder, bool music)
     : paks_(paks), mixer_(mixer), pak_folder_(std::move(pak_folder)), music_(music) {
     set({});
 }
@@ -134,7 +134,7 @@ void Soundscape::music(Game& game) {
     track_plays_ = false;
     mixer_.music(nullptr, false);
     if (!track_) return;
-    const std::wstring path = find_music(pak_folder_, track_);
+    const std::string path = find_music(pak_folder_, track_);
     if (path.empty()) {
         if (!std::exchange(missing_told_, true))
             re::log_line("no music: MUSIC/Track%02d.ogg is not in the game folder", track_);

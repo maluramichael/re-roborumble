@@ -29,7 +29,7 @@ int ticks_until(rr::World& world, int limit, const Done& done) {
 
 // The cells of the original in mission A1, read from the running rr_soft.exe with the oracle's peek.
 RE_TEST_DATA(a_turned_obstacle_lies_left_of_or_above_its_cell) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const rr::World world(paks, 0, 1);
     const auto row = [&](int y) {
         std::string out;
@@ -42,7 +42,7 @@ RE_TEST_DATA(a_turned_obstacle_lies_left_of_or_above_its_cell) {
 }
 
 RE_TEST_DATA(a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 4);
     check(world.gates().size() == 4, "four gates");
     for (const rr::Tile door : {rr::Tile{7, 14}, {7, 20}, {7, 26}, {7, 32}}) {
@@ -79,7 +79,7 @@ RE_TEST_DATA(a_floor_switch_holds_its_gate_open_and_a_closing_gate_crushes) {
 // rr_soft.exe 0x4ea9a0 and 0x4eb660: a glow rises 4 of 256 a tick to the top of its sine while the switch is held and
 // runs on to the end once it is let go; a new press lights another one.
 RE_TEST_DATA(a_pressed_floor_switch_glows) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 4);
     check(world.glows().empty(), "dark without a robot");
     const size_t holder = world.place(0, 0, 0, {7, 25});
@@ -97,7 +97,7 @@ RE_TEST_DATA(a_pressed_floor_switch_glows) {
 
 // The same with the fan switch of mission A5, 20 a tick up and down (0x4f90e0).
 RE_TEST_DATA(the_fan_switch_glows) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     const size_t holder = world.place(0, 0, 0, {22, 33});
     for (int t = 0; t < 10; ++t) world.tick();
@@ -110,7 +110,7 @@ RE_TEST_DATA(the_fan_switch_glows) {
 // rr_soft.exe 0x4443d0: the mine spreader needs no look at a robot. A chain gun in the same place does not fire.
 // Its head reaches 399, so only the range booster takes it past a wall with a cell on each side.
 RE_TEST_DATA(a_mine_spreader_mines_a_robot_behind_a_wall) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const int weapon : {3, 0}) {
         rr::World world(paks, 0, 2);
         const rr::Tile base = world.base(1).at;  // open ground, four cells to each side
@@ -128,7 +128,7 @@ RE_TEST_DATA(a_mine_spreader_mines_a_robot_behind_a_wall) {
 
 // rr_soft.exe 0x4a96b1: the gate hurts as a shot does (0x43faf0), which a folded cube and the alien chassis ignore.
 RE_TEST_DATA(a_closing_gate_spares_a_folded_cube_and_the_alien_chassis) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const int legs : {rr::kCubeLegs, rr::kAlienLegs}) {
         rr::World world(paks, 0, 4);
         const rr::Gate& gate = *gate_at(world, {7, 26});
@@ -146,7 +146,7 @@ RE_TEST_DATA(a_closing_gate_spares_a_folded_cube_and_the_alien_chassis) {
 // Nobody of the player fights: the lasers of the escort lie in wait south of the walls, and the convoy drives from the
 // start to the tunnel.
 RE_TEST_DATA(the_convoy_of_red_star_4_reaches_the_tunnel) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 4);
     size_t carrier = world.robots().size();
     for (size_t i = 0; i < world.robots().size(); ++i)
@@ -168,7 +168,7 @@ RE_TEST_DATA(the_convoy_of_red_star_4_reaches_the_tunnel) {
 
 // Legs11 of reflux.ini, 210 energy: the escort of the computer walks on spider legs.
 RE_TEST_DATA(the_escort_of_red_star_4_walks_on_spider_legs) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 4);
     size_t spider = world.robots().size();
     for (size_t i = 0; i < world.robots().size(); ++i)
@@ -182,7 +182,7 @@ RE_TEST_DATA(the_escort_of_red_star_4_walks_on_spider_legs) {
 
 // The mine spreader of the player: a mine on a robot goes off after 900 ticks, or with the first other hit.
 RE_TEST_DATA(a_mine_destroys_a_robot_in_time_or_with_the_next_hit) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const bool shot_at : {false, true}) {
         rr::World world(paks, 0, 4);
         for (int t = 0; t < 4000; ++t) world.tick();    // until a laser lies in wait at (10,38)
@@ -217,7 +217,7 @@ RE_TEST_DATA(a_mine_destroys_a_robot_in_time_or_with_the_next_hit) {
 
 // On a base the mine takes mine_base_damage off it once its time is up.
 RE_TEST_DATA(a_mine_on_a_base_goes_off_in_time) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 4);
     const rr::Tile base = world.base(1).at;
     world.drop_bonus(rr::kDefenseBonus, {base.x - 2, base.y});

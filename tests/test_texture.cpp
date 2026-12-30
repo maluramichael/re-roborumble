@@ -51,7 +51,7 @@ RE_TEST(texture_decodes_formats) {
 }
 
 RE_TEST_DATA(texture_decodes_all) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     int decoded = 0, total = 0;
     for (const std::string& name : paks.names()) {
         if (name.size() < 4 || name.compare(name.size() - 4, 4, ".3df") != 0) continue;

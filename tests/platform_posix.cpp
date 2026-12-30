@@ -28,7 +28,7 @@ namespace {
 // one starts them.
 void only_one_at_a_time() {
     static const int lock = [] {
-        const int file = open(narrow(exe_folder() + L"/started.lock").c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0644);
+        const int file = open((exe_folder() + "/started.lock").c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0644);
         if (file >= 0) flock(file, LOCK_EX);
         return file;
     }();
@@ -37,18 +37,22 @@ void only_one_at_a_time() {
 
 }  // namespace
 
-std::wstring temp_folder(const wchar_t* name) {
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / name;
-    make_folder(folder.wstring());
-    return folder.wstring();
+std::string path_of_argument(const std::string& argument) {
+    return argument;
 }
 
-void make_folder(const std::wstring& folder) {
+std::string temp_folder(const char* name) {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / name;
+    make_folder(folder.string());
+    return folder.string();
+}
+
+void make_folder(const std::string& folder) {
     std::error_code error;
     std::filesystem::create_directory(folder, error);
 }
 
-void remove_file(const std::wstring& path) {
+void remove_file(const std::string& path) {
     std::error_code error;
     std::filesystem::remove(path, error);
 }
@@ -63,7 +67,7 @@ bool card_expected() {
 }
 
 bool drawn_by_software_driver() {
-    const Window window(L"test", 1, 1);
+    const Window window("test", 1, 1);
     return make_card_renderer(window.handle()) && !make_card_renderer(window.handle(), false);
 }
 
@@ -74,10 +78,10 @@ std::unique_ptr<Renderer> other_renderer(HWND__* window) {
     return make_soft_renderer(nullptr);
 }
 
-int run_program(const std::wstring& name, const std::vector<std::wstring>& args) {
+int run_program(const std::string& name, const std::vector<std::string>& args) {
     only_one_at_a_time();
-    std::vector<std::string> words = {narrow(exe_folder() + L"/" + name)};
-    for (const std::wstring& arg : args) words.push_back(narrow(arg));
+    std::vector<std::string> words = {exe_folder() + "/" + name};
+    for (const std::string& arg : args) words.push_back(arg);
     std::vector<char*> argv;
     argv.reserve(words.size() + 1);
     for (std::string& word : words) argv.push_back(word.data());
@@ -110,20 +114,20 @@ int run_program(const std::wstring& name, const std::vector<std::wstring>& args)
     return code;
 }
 
-int run_game(const std::vector<std::wstring>& args) {
-    return run_program(L"roborumble", args);
+int run_game(const std::vector<std::string>& args) {
+    return run_program("roborumble", args);
 }
 
 // The hidden game has no window to send anything to: it reads its input from a file (window_sdl.cpp).
-int click_to_quit(const std::vector<std::wstring>& args, const std::vector<Click>& clicks, int wait) {
-    const std::string script = narrow(temp_folder(L"input")) + "/" + std::to_string(getpid()) + ".txt";
+int click_to_quit(const std::vector<std::string>& args, const std::vector<Click>& clicks, int wait) {
+    const std::string script = temp_folder("input") + "/" + std::to_string(getpid()) + ".txt";
     {
         std::ofstream file(script);
         file << "wait " << wait << "\n";
         for (const Click& at : clicks) file << "click " << at.x << " " << at.y << "\n";
     }
-    std::vector<std::wstring> hidden = args;
-    hidden.insert(hidden.begin(), L"-background");
+    std::vector<std::string> hidden = args;
+    hidden.insert(hidden.begin(), "-background");
     setenv("ROBORUMBLE_INPUT", script.c_str(), 1);
     const int code = run_game(hidden);
     unsetenv("ROBORUMBLE_INPUT");

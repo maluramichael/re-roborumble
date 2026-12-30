@@ -47,7 +47,7 @@ int fail(int code, const std::string& what) {
 }
 
 // roborumble.ini for the menu behind F10; without a file it keeps nothing. `changed` is called after a change.
-re::menu::Store settings_of(const std::wstring& ini, std::function<void()> changed) {
+re::menu::Store settings_of(const std::string& ini, std::function<void()> changed) {
     return {[ini](const char*, const char* key) {
                 return ini.empty() ? std::optional<std::string>() : rr::ini_value_in(ini, key);
             },
@@ -60,7 +60,7 @@ re::menu::Store settings_of(const std::wstring& ini, std::function<void()> chang
 
 // The films, the menu and the missions; menus at the largest whole scale that fits, a mission over the whole window.
 int run(const rr::Options& options) {
-    const std::wstring folder = rr::find_pak_folder(options.data.empty() ? rr::program_folder() : options.data);
+    const std::string folder = rr::find_pak_folder(options.data.empty() ? rr::program_folder() : options.data);
     if (folder.empty())
         return fail(3, "Game data not found. Put the program into the Robo Rumble folder or pass -data <folder>.");
     if (!options.record.empty()) {
@@ -77,9 +77,9 @@ int run(const rr::Options& options) {
 
     // Unattended runs take the films as the original does, start as the first time and read no settings, unless
     // -ini names a file.
-    const std::wstring ini = !options.ini.empty()    ? options.ini
-                             : rr::background_mode() ? std::wstring()
-                                                     : rr::program_folder() + L"/roborumble.ini";
+    const std::string ini = !options.ini.empty()    ? options.ini
+                            : rr::background_mode() ? std::string()
+                                                    : rr::program_folder() + "/roborumble.ini";
     const rr::Backend backend = options.backend ? *options.backend
                                 : ini.empty()   ? rr::Backend::kAuto
                                                 : rr::renderer_setting(ini);
@@ -97,7 +97,7 @@ int run(const rr::Options& options) {
         return std::array<int, 2>{rr::Menu::kWidth * times, rr::Menu::kHeight * times};
     };
     const bool card = backend == rr::Backend::kAuto || backend == rr::kCard;
-    rr::Window window(L"Robo Rumble (re-roborumble)", client(display)[0], client(display)[1], card);
+    rr::Window window("Robo Rumble (re-roborumble)", client(display)[0], client(display)[1], card);
     if (display.borderless) window.set_mode(re::WindowMode::Borderless);
     std::unique_ptr<rr::Renderer> renderer;
     if (card) renderer = rr::make_card_renderer(window.handle(), backend != rr::Backend::kAuto);
@@ -111,7 +111,7 @@ int run(const rr::Options& options) {
     std::srand(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
     const bool skip = options.skip_intro || (!ini.empty() && rr::skip_intro_setting(ini));
     int last_side = ini.empty() ? 0 : rr::ini_number(ini, "last_side").value_or(0);
-    rr::Game game(paks, *renderer, rr::program_folder(), skip ? std::wstring() : folder + L"/../PAK2", last_side);
+    rr::Game game(paks, *renderer, rr::program_folder(), skip ? std::string() : folder + "/../PAK2", last_side);
     const bool shot = !options.shot.empty();
     constexpr int kSoundRate = 44100;
     rr::Mixer mixer(kSoundRate);
@@ -224,8 +224,13 @@ int run(const rr::Options& options) {
 }
 
 // The program, args without its name.
-int run_program(const std::vector<std::wstring>& args) {
-    re::log_open(rr::narrow(rr::program_folder() + L"/roborumble.log"));  // anvil takes the code page of the system
+int run_program(const std::vector<std::string>& args) {
+    const std::string log = rr::program_folder() + "/roborumble.log";
+#ifdef _WIN32
+    re::log_open(rr::narrow(rr::stream_name(log)));  // anvil takes the code page of the system
+#else
+    re::log_open(log);
+#endif
     rr::Options options;
     const std::string bad = rr::parse_options(args, options);
 #ifdef _WIN32
@@ -251,14 +256,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int count = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &count);
     if (!argv) return 1;
-    const std::vector<std::wstring> args(argv + 1, argv + count);
+    std::vector<std::string> args;
+    for (int i = 1; i < count; ++i) args.push_back(rr::path_name(argv[i]));
     LocalFree(reinterpret_cast<HLOCAL>(argv));
     return run_program(args);
 }
 #else
 int main(int argc, char** argv) {
-    std::vector<std::wstring> args;
-    for (int i = 1; i < argc; ++i) args.push_back(rr::widen(argv[i]));
-    return run_program(args);
+    return run_program(std::vector<std::string>(argv + 1, argv + argc));
 }
 #endif

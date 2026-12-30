@@ -71,8 +71,8 @@ Drawn drawn_by(rr::Renderer& renderer, const rr::PakSet& paks, int level, int wi
 }  // namespace
 
 RE_TEST_DATA(frame_time_of_a_mission) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    const rr::Window window{L"test", 640, 480};
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    const rr::Window window{"test", 640, 480};
     for (const int level : {1, 16})
         for (const std::array<int, 2>& size : {std::array{640, 480}, {1920, 1080}, {3840, 2160}}) {
             NoRenderer none;

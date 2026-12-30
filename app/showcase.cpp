@@ -33,7 +33,7 @@ Recording::Recording(const PakSet& paks, Renderer& renderer, const Showcase& sho
     format.height = kHeight;
     format.fps = kFramesPerSecond;
     format.audio_rate = kRate;
-    if (!recorder_.open(utf8(showcase.video), format)) throw std::runtime_error(recorder_.error());
+    if (!recorder_.open(showcase.video, format)) throw std::runtime_error(recorder_.error());
     re::log_line("showcase: music %s", showcase.music ? "on" : "off, the films run silently");
 }
 
@@ -141,14 +141,14 @@ void Recording::finish() {
                  static_cast<double>(recorder_.frames()) / kFramesPerSecond);
 }
 
-int record_showcase(const std::wstring& pak_folder, const Showcase& showcase) {
+int record_showcase(const std::string& pak_folder, const Showcase& showcase) {
     const PakSet paks(pak_folder);
     // Off screen in background mode: the graphics card draws far faster than the software renderer and gives the same
     // picture.
     std::optional<Window> window;
     std::unique_ptr<Renderer> renderer;
     if (showcase.card) {
-        window.emplace(L"Robo Rumble (re-roborumble)", Menu::kWidth, Menu::kHeight, true);
+        window.emplace("Robo Rumble (re-roborumble)", Menu::kWidth, Menu::kHeight, true);
         renderer = make_card_renderer(window->handle(), false);
     }
     if (!renderer) renderer = make_soft_renderer(nullptr);
@@ -161,12 +161,11 @@ int record_showcase(const std::wstring& pak_folder, const Showcase& showcase) {
     };
 
     // Saved games of its own, not those of the player.
-    const std::wstring saves = showcase.video + L".saves";
+    const std::string saves = showcase.video + ".saves";
     const auto clear = [&saves] {
-        for (int slot = 1; slot <= kSaveSlots; ++slot)
-            remove_path(saves + L"/rr-save" + std::to_wstring(slot) + L".txt");
+        for (int slot = 1; slot <= kSaveSlots; ++slot) remove_path(saves + "/rr-save" + std::to_string(slot) + ".txt");
     };
-    if (!make_folder(saves)) throw std::runtime_error("cannot create " + narrow(saves));
+    if (!make_folder(saves)) throw std::runtime_error("cannot create " + saves);
     clear();
     const auto done = [&](bool ok) {
         recording.finish();
@@ -176,7 +175,7 @@ int record_showcase(const std::wstring& pak_folder, const Showcase& showcase) {
     };
     try {
         const bool there = pilot::save_after_the_fifteenth_mission(paks, *renderer, watch, saves, {});
-        if (there) pilot::finish_the_campaign(paks, *renderer, watch, saves, {}, pak_folder + L"/../PAK2");
+        if (there) pilot::finish_the_campaign(paks, *renderer, watch, saves, {}, pak_folder + "/../PAK2");
         recording.hold(5);
         return done(there);
     } catch (const Recording::Enough&) {

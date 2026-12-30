@@ -2,7 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <cwchar>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -11,60 +11,55 @@
 
 namespace rr {
 
-std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
-    const auto narrow = [](const std::wstring& s) {
-        std::string n;
-        for (const wchar_t c : s) n += c < 128 ? static_cast<char>(c) : '?';
-        return n;
-    };
+std::string parse_options(const std::vector<std::string>& args, Options& out) {
     for (size_t i = 0; i < args.size(); ++i) {
-        const std::wstring& name = args[i];
-        if (name == L"-background") {
+        const std::string& name = args[i];
+        if (name == "-background") {
             out.background = true;
             continue;
         }
-        if (name == L"-skipintro") {
+        if (name == "-skipintro") {
             out.skip_intro = true;
             continue;
         }
-        if (name == L"-showcase-nomusic") {
+        if (name == "-showcase-nomusic") {
             out.no_music = true;
             continue;
         }
-        if (name != L"-data" && name != L"-shot" && name != L"-renderer" && name != L"-quit" && name != L"-ini" &&
-            name != L"-showcase-record" && name != L"-showcase-speed" && name != L"-mode" && name != L"-res" &&
-            name != L"-borders")
-            return "unknown switch " + narrow(name);
-        if (++i == args.size()) return narrow(name) + " needs a value";
-        const std::wstring& value = args[i];
-        if (name == L"-data") {
+        if (name != "-data" && name != "-shot" && name != "-renderer" && name != "-quit" && name != "-ini" &&
+            name != "-showcase-record" && name != "-showcase-speed" && name != "-mode" && name != "-res" &&
+            name != "-borders")
+            return "unknown switch " + name;
+        if (++i == args.size()) return name + " needs a value";
+        const std::string& value = args[i];
+        if (name == "-data") {
             out.data = value;
-        } else if (name == L"-ini") {
+        } else if (name == "-ini") {
             out.ini = value;
-        } else if (name == L"-mode") {
-            if (value != L"window" && value != L"borderless") return "-mode is window or borderless";
-            out.borderless = value == L"borderless";
-        } else if (name == L"-borders") {
-            if (value != L"blur" && value != L"black") return "-borders is blur or black";
-            out.blur = value == L"blur";
-        } else if (name == L"-res") {
-            out.size = size_named(narrow(value));
+        } else if (name == "-mode") {
+            if (value != "window" && value != "borderless") return "-mode is window or borderless";
+            out.borderless = value == "borderless";
+        } else if (name == "-borders") {
+            if (value != "blur" && value != "black") return "-borders is blur or black";
+            out.blur = value == "blur";
+        } else if (name == "-res") {
+            out.size = size_named(value);
             if (!out.size) return "-res is WxH, at least 320x240, or auto";
-        } else if (name == L"-shot") {
+        } else if (name == "-shot") {
             out.shot = value;
             out.background = true;
-        } else if (name == L"-showcase-record") {
+        } else if (name == "-showcase-record") {
             out.record = value;
             out.background = true;
-        } else if (name == L"-showcase-speed") {
-            out.speed = std::wcstod(value.c_str(), nullptr);
+        } else if (name == "-showcase-speed") {
+            out.speed = std::strtod(value.c_str(), nullptr);
             if (!(out.speed >= 1)) return "-showcase-speed needs a number, 1 or more";
-        } else if (name == L"-quit") {
-            out.quit_after = static_cast<int>(std::wcstol(value.c_str(), nullptr, 10));
+        } else if (name == "-quit") {
+            out.quit_after = static_cast<int>(std::strtol(value.c_str(), nullptr, 10));
             if (out.quit_after <= 0) return "-quit needs a number of frames";
             out.background = true;
         } else {
-            out.backend = backend_named(narrow(value));
+            out.backend = backend_named(value);
             if (!out.backend) return "-renderer is d3d9, opengl, gdi or auto";
         }
     }
@@ -82,7 +77,7 @@ const char* ini_value(const std::string& line, const std::string& key) {
     return line.c_str() + equals + 1;
 }
 
-std::string text_of(const std::wstring& path) {
+std::string text_of(const std::string& path) {
     std::ifstream ini(stream_name(path), std::ios::binary);
     return {std::istreambuf_iterator<char>(ini), std::istreambuf_iterator<char>()};
 }
@@ -107,7 +102,7 @@ std::optional<std::array<int, 2>> size_named(const std::string& name) {
     return std::array<int, 2>{static_cast<int>(width), static_cast<int>(height)};
 }
 
-Display display_setting(const std::wstring& path) {
+Display display_setting(const std::string& path) {
     Display out;
     out.borderless = ini_value_in(path, "window_mode") == "borderless";
     out.size = size_named(ini_value_in(path, "resolution").value_or("")).value_or(out.size);
@@ -144,35 +139,35 @@ std::string with_ini_value(const std::string& text, const std::string& key, cons
     return out;
 }
 
-std::optional<std::string> ini_value_in(const std::wstring& path, const std::string& key) {
+std::optional<std::string> ini_value_in(const std::string& path, const std::string& key) {
     return ini_value_of(text_of(path), key);
 }
 
-void set_ini_value(const std::wstring& path, const std::string& key, const std::string& value) {
+void set_ini_value(const std::string& path, const std::string& key, const std::string& value) {
     const std::string out = with_ini_value(text_of(path), key, value);
     std::ofstream(stream_name(path), std::ios::binary) << out;
 }
 
-std::optional<int> ini_number(const std::wstring& path, const std::string& key) {
+std::optional<int> ini_number(const std::string& path, const std::string& key) {
     if (const std::optional<std::string> value = ini_value_in(path, key)) return std::atoi(value->c_str());
     return std::nullopt;
 }
 
-void set_ini_number(const std::wstring& path, const std::string& key, int value) {
+void set_ini_number(const std::string& path, const std::string& key, int value) {
     set_ini_value(path, key, std::to_string(value));
 }
 
-Backend renderer_setting(const std::wstring& path) {
+Backend renderer_setting(const std::string& path) {
     return backend_named(ini_value_of(text_of(path), "renderer").value_or("")).value_or(Backend::kAuto);
 }
 
-bool skip_intro_setting(const std::wstring& path) {
+bool skip_intro_setting(const std::string& path) {
     if (const std::optional<int> value = ini_number(path, "skip_intro")) return *value != 0;
     set_ini_number(path, "skip_intro", 1);
     return true;
 }
 
-SoundSettings sound_setting(const std::wstring& path) {
+SoundSettings sound_setting(const std::string& path) {
     SoundSettings out;
     out.music = std::clamp(ini_number(path, "music_volume").value_or(out.music), 0, 100);
     out.effects = std::clamp(ini_number(path, "sound_volume").value_or(out.effects), 0, 100);
@@ -180,7 +175,7 @@ SoundSettings sound_setting(const std::wstring& path) {
     return out;
 }
 
-ModernControls modern_setting(const std::wstring& path) {
+ModernControls modern_setting(const std::string& path) {
     ModernControls out;
     const auto bound = [](const std::optional<std::string>& name, int otherwise) {
         const int vk = key_code(name.value_or(""));
@@ -196,7 +191,7 @@ ModernControls modern_setting(const std::wstring& path) {
     return out;
 }
 
-OptionValues option_values(const std::wstring& path, OptionValues values) {
+OptionValues option_values(const std::string& path, OptionValues values) {
     values.sound = sound_setting(path);
     values.modern = modern_setting(path);
     CameraSpeeds& camera = values.camera;
@@ -211,7 +206,7 @@ OptionValues option_values(const std::wstring& path, OptionValues values) {
     return values;
 }
 
-void set_option_values(const std::wstring& path, const OptionValues& values) {
+void set_option_values(const std::string& path, const OptionValues& values) {
     const std::pair<const char*, int> lines[] = {
         {"music_volume", values.sound.music},
         {"sound_volume", values.sound.effects},

@@ -9,12 +9,12 @@ bool performance_allowed(const Options& options, bool background, bool asked_by_
     return options.shot.empty() && options.record.empty() && (!background || asked_by_test);
 }
 
-void PerformanceDisplay::load(const std::wstring& path) {
+void PerformanceDisplay::load(const std::string& path) {
     display_.set_level(re::perf::level_from(ini_value_in(path, re::perf::kLevelKey).value_or("")));
     display_.set_corner(re::perf::corner_from(ini_value_in(path, re::perf::kCornerKey).value_or("")));
 }
 
-bool PerformanceDisplay::takes(const Event& event, const std::wstring& path) {
+bool PerformanceDisplay::takes(const Event& event, const std::string& path) {
     const bool down = event.type == Event::Type::kKey;
     if (event.type == Event::Type::kBlur) ctrl_ = held_ = false;
     if (!down && event.type != Event::Type::kKeyUp) return false;

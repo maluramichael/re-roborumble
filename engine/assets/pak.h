@@ -9,13 +9,13 @@ namespace rr {
 
 // Folder with the archives below a game folder: the folder of an installation (DATA/PAK, as GOG lays it out),
 // of the CD (DATA/DATA/PAK) or the data folder itself (PAK). Empty if there is none.
-std::wstring find_pak_folder(const std::wstring& game_dir);
+std::string find_pak_folder(const std::string& game_dir);
 
 // Index over all *.pak files of one folder. Data is read on demand.
 class PakSet {
 public:
     // Reads the index of every archive. Throws std::runtime_error on an unreadable or malformed archive.
-    explicit PakSet(const std::wstring& pak_folder);
+    explicit PakSet(const std::string& pak_folder);
 
     size_t archive_count() const { return archives_.size(); }
     // Entry names, lower case with '/', sorted.
@@ -30,7 +30,7 @@ private:
         uint32_t offset;
         uint32_t size;
     };
-    std::vector<std::wstring> archives_;
+    std::vector<std::string> archives_;
     std::map<std::string, Entry> entries_;
 };
 

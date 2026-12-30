@@ -33,15 +33,15 @@ struct InMission {
     const rr::PakSet paks;
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     std::map<std::string, std::string> ini = {{"skip_intro", "1"}};
-    std::wstring saves, shots;
+    std::string saves, shots;
     std::unique_ptr<rr::Game> game;
     std::unique_ptr<Player> player;
 
-    explicit InMission(const std::string& data) : paks(rr::find_pak_folder(rr::test::widen(data))) {
-        saves = rr::test::temp_folder(L"rr-ingame");
+    explicit InMission(const std::string& data) : paks(rr::find_pak_folder(rr::test::path_of_argument(data))) {
+        saves = rr::test::temp_folder("rr-ingame");
         for (int slot = 1; slot <= rr::kSaveSlots; ++slot)
-            rr::test::remove_file(saves + L"/rr-save" + std::to_wstring(slot) + L".txt");
-        shots = rr::test::exe_folder() + L"/ingame-shots";
+            rr::test::remove_file(saves + "/rr-save" + std::to_string(slot) + ".txt");
+        shots = rr::test::exe_folder() + "/ingame-shots";
         rr::test::make_folder(shots);
         game = std::make_unique<rr::Game>(paks, *renderer, saves);
         game->add_internal_menu(rr::test::store_in(ini), true);
@@ -60,7 +60,7 @@ struct InMission {
         teleport(0);
     }
     void shot(const char* name) {
-        rr::write_png(shots + L"/" + rr::test::widen(name) + L".png", rr::test::picture(*game, *renderer));
+        rr::write_png(shots + "/" + rr::test::path_of_argument(name) + ".png", rr::test::picture(*game, *renderer));
     }
     int ticks() const { return game->mission()->world()->ticks(); }
     // The first answer on screen leads here.
@@ -285,13 +285,13 @@ RE_TEST_DATA(ingame_help_and_pause) {
     player.press('D');
     check(mission.take_screenshot_request() && !mission.take_screenshot_request(), "D asks for one picture");
     const std::string name = rr::save_screenshot(at.saves, before);
-    const std::wstring path = at.saves + L"/" + rr::test::widen(name);
+    const std::string path = at.saves + "/" + rr::test::path_of_argument(name);
     check(!name.empty() && rr::decode_tga(rr::test::read_file(path)).pixels == before.pixels,
           "written as TGA: " + name);
     const std::string next = rr::save_screenshot(at.saves, before);
     check(!next.empty() && next != name, "no picture is overwritten: " + next);
     rr::test::remove_file(path);
-    rr::test::remove_file(at.saves + L"/" + rr::test::widen(next));
+    rr::test::remove_file(at.saves + "/" + rr::test::path_of_argument(next));
 }
 
 RE_TEST_DATA(ingame_camera_keys) {
@@ -369,7 +369,7 @@ RE_TEST_DATA(ingame_modern_controls_play_the_start_of_mission_1) {
     rr::Mission* mission = game.mission();
     if (!mission || !mission->world()) return check(false, "in mission A1");
     rr::World& world = *mission->world();
-    const std::wstring file = rr::test::temp_folder(L"ini-modern") + L"/roborumble.ini";
+    const std::string file = rr::test::temp_folder("ini-modern") + "/roborumble.ini";
     rr::set_ini_value(file, "modern_controls", "1");
     rr::set_ini_value(file, "key_screenshot", "F11");
     rr::set_ini_value(file, "key_up", "nonsense");

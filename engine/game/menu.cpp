@@ -110,7 +110,7 @@ Image Menu::load(const std::string& name) const {
     return name.compare(name.size() - 4, 4, ".tga") == 0 ? decode_tga(data) : decode_pcx(data);
 }
 
-Menu::Menu(const PakSet& paks, std::wstring save_folder, int last_side)
+Menu::Menu(const PakSet& paks, std::string save_folder, int last_side)
     : paks_(paks),
       text_(paks.read("eusml1.pcx"), paks.read("eusml1.fnt")),
       bright_(paks.read("eusml2.pcx"), paks.read("eusml2.fnt")),

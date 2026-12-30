@@ -17,8 +17,8 @@ using re::test::check;
 // Only mission 5 sets enable_rain; rr_dx5.exe lets num_drops 500 fall. The first storm comes after 500 ticks and then
 // every 400 to 800. ROBORUMBLE_SHOTS saves two pictures, one of a flash.
 RE_TEST_DATA(red_star_5_has_rain_and_storms_and_red_star_4_none) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    rr::Window window(L"test", 640, 480);
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    rr::Window window("test", 640, 480);
     const auto soft = rr::make_soft_renderer(nullptr);
     const auto d3d9 = rr::test::other_renderer(window.handle());
     if (!d3d9) {
@@ -81,7 +81,7 @@ RE_TEST_DATA(red_star_5_has_rain_and_storms_and_red_star_4_none) {
               "both renderers: " + std::to_string(differ) + " pixels differ");
     }
     if (const char* folder = std::getenv("ROBORUMBLE_SHOTS")) {
-        check(rr::write_png(rr::test::widen(folder) + L"/rain5.png", pictures[0]), "picture written");
-        check(rr::write_png(rr::test::widen(folder) + L"/rain5-flash.png", flashes[0]), "picture written");
+        check(rr::write_png(rr::test::path_of_argument(folder) + "/rain5.png", pictures[0]), "picture written");
+        check(rr::write_png(rr::test::path_of_argument(folder) + "/rain5-flash.png", flashes[0]), "picture written");
     }
 }

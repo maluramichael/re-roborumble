@@ -33,7 +33,7 @@ public:
 
     // folder holds the .avi files. Shows the films from first up to, not including, end: all of them, the logos (0 to
     // kIntro) or the intro. A film that is missing or broken is left out. paks outlives this.
-    Films(const PakSet& paks, std::wstring folder, int first = 0, int end = kShows);
+    Films(const PakSet& paks, std::string folder, int first = 0, int end = kShows);
 
     // 1/60 s passes.
     void tick();
@@ -56,7 +56,7 @@ private:
     void paint_subtitle(int frame);
 
     const PakSet& paks_;
-    std::wstring folder_;
+    std::string folder_;
     Font font_;
     Avi film_;
     Yuv410 decoded_;

@@ -47,7 +47,7 @@ void end_film(Player& player, const std::string& name) {
 // A lost try of a mission is not for a recording: it has each try played unseen first, on a game of its own, and the
 // one that wins once more for the picture. The game is deterministic, so that goes the same way. True without a
 // rehearsal.
-bool worth_showing(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch, const std::wstring& folder,
+bool worth_showing(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch, const std::string& folder,
                    const std::function<bool(Player&)>& play) {
     if (!watch.rehearse) return true;
     watch.rehearse(true);
@@ -152,7 +152,7 @@ bool load_and_start(Player& player, int level, const std::vector<const char*>& s
 
 // A new campaign: mission 1 and 2 won by fighting, saved after each.
 bool save_after_the_second_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                   const std::wstring& folder, const std::wstring& shots) {
+                                   const std::string& folder, const std::string& shots) {
     {
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots, watch};
@@ -164,29 +164,29 @@ bool save_after_the_second_mission(const rr::PakSet& paks, rr::Renderer& rendere
     rr::Game game(paks, renderer, folder);
     Player player{game, renderer, shots, watch};
     if (!load_and_start(player, 2)) return false;
-    player.shot(L"m2-start");
+    player.shot("m2-start");
     overrun(player, 700);
     const rr::World& world = *game.mission()->world();
     tell(watch, 2, world);
     watch.claim(world.outcome() == rr::Outcome::kWon,
                 "won by fighting, lost robots: " + std::to_string(world.losses()));
     if (world.outcome() != rr::Outcome::kWon) return false;
-    player.shot(L"m2-won");
+    player.shot("m2-won");
     save_won_mission(player, "cd");
     const auto saved = rr::read_save(folder, 3);
     watch.claim(player.says("Verlorene Robos") && game.menu().level() == 3, "the debriefing of the advisor");
-    player.shot(L"m2-report");
+    player.shot("m2-report");
     return saved && saved->variables.at("CURRENT_LEVEL") == 3;
 }
 
 // ... and mission 3, saved: mission 4 is next.
 bool save_after_the_third_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                  const std::wstring& folder, const std::wstring& shots) {
+                                  const std::string& folder, const std::string& shots) {
     if (!save_after_the_second_mission(paks, renderer, watch, folder, shots)) return false;
     rr::Game game(paks, renderer, folder);
     Player player{game, renderer, shots, watch};
     if (!load_and_start(player, 3)) return false;
-    player.shot(L"m3-start");
+    player.shot("m3-start");
     // Its erasers sit on the defense bonuses and take a fifth: the army does not turn to them, it goes for the base.
     overrun(player, 0);
     const rr::World& world = *game.mission()->world();
@@ -194,7 +194,7 @@ bool save_after_the_third_mission(const rr::PakSet& paks, rr::Renderer& renderer
     watch.claim(world.outcome() == rr::Outcome::kWon,
                 "won by fighting, lost robots: " + std::to_string(world.losses()));
     if (world.outcome() != rr::Outcome::kWon) return false;
-    player.shot(L"m3-won");
+    player.shot("m3-won");
     save_won_mission(player, "ef");
     watch.claim(player.says("Verlorene Robos") && game.menu().level() == 4, "the debriefing of the advisor");
     return game.menu().level() == 4;
@@ -203,13 +203,13 @@ bool save_after_the_third_mission(const rr::PakSet& paks, rr::Renderer& renderer
 // ... and mission 4, saved: mission 5 is next. The fight wins about one start in three: the mine spreaders need no
 // line of sight and now and then mine the carrier of the prototype. A lost try is loaded again, as in mission 15.
 bool save_after_the_fourth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                   const std::wstring& folder, const std::wstring& shots) {
+                                   const std::string& folder, const std::string& shots) {
     if (!save_after_the_third_mission(paks, renderer, watch, folder, shots)) return false;
     bool won = false;
     for (int attempt = 0; attempt < 12 && !won; ++attempt) {
         const auto play = [&](Player& player) {
             if (!load_and_start(player, 4)) return false;
-            player.shot(L"m4-start");
+            player.shot("m4-start");
             for (int i = 0; i < 1200 && player.game.mission()->flying(); ++i) player.frames(1);
             player.frames(attempt * 37);
             ambush(player);
@@ -221,7 +221,7 @@ bool save_after_the_fourth_mission(const rr::PakSet& paks, rr::Renderer& rendere
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots, watch};
         if (!play(player)) continue;
-        player.shot(L"m4-won");
+        player.shot("m4-won");
         save_won_mission(player, "gh");
         watch.claim(player.says("Verlorene Robos") && game.menu().level() == 5, "the debriefing of the advisor");
         won = game.menu().level() == 5;
@@ -326,19 +326,19 @@ void outlive_the_base(Player& player) {
 
 // ... and mission 5, saved: mission 6 is next.
 bool save_after_the_fifth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                  const std::wstring& folder, const std::wstring& shots) {
+                                  const std::string& folder, const std::string& shots) {
     if (!save_after_the_fourth_mission(paks, renderer, watch, folder, shots)) return false;
     rr::Game game(paks, renderer, folder);
     Player player{game, renderer, shots, watch};
     if (!load_and_start(player, 5)) return false;
-    player.shot(L"m5-start");
+    player.shot("m5-start");
     ride_the_wind(player);
     const rr::World& world = *game.mission()->world();
     tell(watch, 5, world);
     watch.claim(world.outcome() == rr::Outcome::kWon,
                 "won by fighting, lost robots: " + std::to_string(world.losses()));
     if (world.outcome() != rr::Outcome::kWon) return false;
-    player.shot(L"m5-won");
+    player.shot("m5-won");
     save_won_mission(player, "ij");
     watch.claim(game.menu().level() == 6, "mission 6 is next");
     return game.menu().level() == 6;
@@ -346,19 +346,19 @@ bool save_after_the_fifth_mission(const rr::PakSet& paks, rr::Renderer& renderer
 
 // ... and mission 6, saved: mission 7 is next.
 bool save_after_the_sixth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                  const std::wstring& folder, const std::wstring& shots) {
+                                  const std::string& folder, const std::string& shots) {
     if (!save_after_the_fifth_mission(paks, renderer, watch, folder, shots)) return false;
     rr::Game game(paks, renderer, folder);
     Player player{game, renderer, shots, watch};
     if (!load_and_start(player, 6)) return false;
-    player.shot(L"m6-start");
+    player.shot("m6-start");
     outlive_the_base(player);
     const rr::World& world = *game.mission()->world();
     tell(watch, 6, world);
     watch.claim(world.outcome() == rr::Outcome::kWon,
                 "won by fighting, lost robots: " + std::to_string(world.losses()));
     if (world.outcome() != rr::Outcome::kWon) return false;
-    player.shot(L"m6-won");
+    player.shot("m6-won");
     save_won_mission(player, "kl");
     watch.claim(game.menu().level() == 7, "mission 7 is next");
     return game.menu().level() == 7;
@@ -366,28 +366,28 @@ bool save_after_the_sixth_mission(const rr::PakSet& paks, rr::Renderer& renderer
 
 // ... and missions 7 and 8, saved: mission 9 is next.
 bool save_after_the_eighth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                   const std::wstring& folder, const std::wstring& shots) {
+                                   const std::string& folder, const std::string& shots) {
     if (!save_after_the_sixth_mission(paks, renderer, watch, folder, shots)) return false;
     {
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots, watch};
         // A stronger and wider wave of the own base: the pilot wins fifteen times in sixteen, without it one in four.
         if (!load_and_start(player, 7, {"Wucht", "Reichweite der"})) return false;
-        player.shot(L"m7-start");
+        player.shot("m7-start");
         storm(player);
         const rr::World& world = *game.mission()->world();
         tell(watch, 7, world);
         watch.claim(world.outcome() == rr::Outcome::kWon,
                     "won by fighting, lost robots: " + std::to_string(world.losses()));
         if (world.outcome() != rr::Outcome::kWon) return false;
-        player.shot(L"m7-won");
+        player.shot("m7-won");
         save_won_mission(player, "mn");
         watch.claim(game.menu().level() == 8, "mission 8 is next");
     }
     rr::Game game(paks, renderer, folder);
     Player player{game, renderer, shots, watch};
     if (!load_and_start(player, 8)) return false;
-    player.shot(L"m8-start");
+    player.shot("m8-start");
     // The squads come to the base: its rocket launchers meet them there.
     overrun(player, 700, 2000);
     const rr::World& world = *game.mission()->world();
@@ -395,7 +395,7 @@ bool save_after_the_eighth_mission(const rr::PakSet& paks, rr::Renderer& rendere
     watch.claim(world.outcome() == rr::Outcome::kWon,
                 "won by fighting, lost robots: " + std::to_string(world.losses()));
     if (world.outcome() != rr::Outcome::kWon) return false;
-    player.shot(L"m8-won");
+    player.shot("m8-won");
     save_won_mission(player, "op");
     watch.claim(game.menu().level() == 9, "mission 9 is next");
     return game.menu().level() == 9;
@@ -404,7 +404,7 @@ bool save_after_the_eighth_mission(const rr::PakSet& paks, rr::Renderer& rendere
 // ... and missions 9 and 10, saved: mission 11 is next. Before mission 9 the professor's money goes into the base: four
 // more upgrades make it last longer and build faster, and one booster arms the first robot.
 bool save_after_the_tenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                  const std::wstring& folder, const std::wstring& shots) {
+                                  const std::string& folder, const std::string& shots) {
     if (!save_after_the_eighth_mission(paks, renderer, watch, folder, shots)) return false;
     {
         rr::Game game(paks, renderer, folder);
@@ -413,21 +413,21 @@ bool save_after_the_tenth_mission(const rr::PakSet& paks, rr::Renderer& renderer
                 player, 9,
                 {"Produktionszeit", "Basisenergie", "Automatische Regeneration", "laden Spieler", "B:Feuerkraft"}))
             return false;
-        player.shot(L"m9-start");
+        player.shot("m9-start");
         hold_the_ring(player);
         const rr::World& world = *game.mission()->world();
         tell(watch, 9, world);
         watch.claim(world.outcome() == rr::Outcome::kWon,
                     "won by fighting, lost robots: " + std::to_string(world.losses()));
         if (world.outcome() != rr::Outcome::kWon) return false;
-        player.shot(L"m9-won");
+        player.shot("m9-won");
         save_won_mission(player, "qr");
         watch.claim(game.menu().level() == 10, "mission 10 is next");
     }
     rr::Game game(paks, renderer, folder);
     Player player{game, renderer, shots, watch};
     if (!load_and_start(player, 10)) return false;
-    player.shot(L"m10-start");
+    player.shot("m10-start");
     // Rocket launchers on amphibian legs go straight through the deep water to the base of the computer, eight at a
     // time: one by one the erasers on the way take them.
     overrun(player, 0, 0, 5, 8);
@@ -436,7 +436,7 @@ bool save_after_the_tenth_mission(const rr::PakSet& paks, rr::Renderer& renderer
     watch.claim(world.outcome() == rr::Outcome::kWon,
                 "won by fighting, lost robots: " + std::to_string(world.losses()));
     if (world.outcome() != rr::Outcome::kWon) return false;
-    player.shot(L"m10-won");
+    player.shot("m10-won");
     save_won_mission(player, "st");
     watch.claim(game.menu().level() == 11, "mission 11 is next");
     return game.menu().level() == 11;
@@ -446,14 +446,14 @@ bool save_after_the_tenth_mission(const rr::PakSet& paks, rr::Renderer& renderer
 // cannot unfold, or the last jet cars stay out of reach of a beam, is loaded again, as a player would do, and started
 // a little later.
 bool save_after_the_twelfth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                    const std::wstring& folder, const std::wstring& shots) {
+                                    const std::string& folder, const std::string& shots) {
     if (!save_after_the_tenth_mission(paks, renderer, watch, folder, shots)) return false;
     for (const int level : {11, 12}) {
         bool won = false;
         for (int attempt = 0; attempt < 8 && !won; ++attempt) {
             const auto play = [&](Player& player) {
                 if (!load_and_start(player, level)) return false;
-                player.shot(level == 11 ? L"m11-start" : L"m12-start");
+                player.shot(level == 11 ? "m11-start" : "m12-start");
                 for (int i = 0; i < 1200 && player.game.mission()->flying(); ++i) player.frames(1);
                 player.frames(attempt * 7);
                 if (level == 11)
@@ -468,7 +468,7 @@ bool save_after_the_twelfth_mission(const rr::PakSet& paks, rr::Renderer& render
             rr::Game game(paks, renderer, folder);
             Player player{game, renderer, shots, watch};
             if (!play(player)) continue;
-            player.shot(level == 11 ? L"m11-won" : L"m12-won");
+            player.shot(level == 11 ? "m11-won" : "m12-won");
             save_won_mission(player, level == 11 ? "uv" : "wx");
             won = game.menu().level() == level + 1;
         }
@@ -481,14 +481,14 @@ bool save_after_the_twelfth_mission(const rr::PakSet& paks, rr::Renderer& render
 // ... and missions 13 and 14, saved: mission 15 is next. A lost try is loaded again, as a player would do, and started
 // a little later.
 bool save_after_the_fourteenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                       const std::wstring& folder, const std::wstring& shots) {
+                                       const std::string& folder, const std::string& shots) {
     if (!save_after_the_twelfth_mission(paks, renderer, watch, folder, shots)) return false;
     for (const int level : {13, 14}) {
         bool won = false;
         for (int attempt = 0; attempt < 8 && !won; ++attempt) {
             const auto play = [&](Player& player) {
                 if (!load_and_start(player, level)) return false;
-                player.shot(level == 13 ? L"m13-start" : L"m14-start");
+                player.shot(level == 13 ? "m13-start" : "m14-start");
                 player.frames(attempt * 37);
                 if (level == 13)
                     slip_past_the_cars(player);
@@ -502,7 +502,7 @@ bool save_after_the_fourteenth_mission(const rr::PakSet& paks, rr::Renderer& ren
             rr::Game game(paks, renderer, folder);
             Player player{game, renderer, shots, watch};
             if (!play(player)) continue;
-            player.shot(level == 13 ? L"m13-won" : L"m14-won");
+            player.shot(level == 13 ? "m13-won" : "m14-won");
             save_won_mission(player, level == 13 ? "yz" : "ab");
             won = game.menu().level() == level + 1;
         }
@@ -515,13 +515,13 @@ bool save_after_the_fourteenth_mission(const rr::PakSet& paks, rr::Renderer& ren
 // ... and mission 15, saved: mission 16 is next. A lost try is loaded again, as a player would do, and started a little
 // later.
 bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                      const std::wstring& folder, const std::wstring& shots) {
+                                      const std::string& folder, const std::string& shots) {
     if (!save_after_the_fourteenth_mission(paks, renderer, watch, folder, shots)) return false;
     bool won = false;
     for (int attempt = 0; attempt < 8 && !won; ++attempt) {
         const auto play = [&](Player& player) {
             if (!load_and_start(player, 15, {"I:weakest first", "I:shielded start", "I:self repair"})) return false;
-            player.shot(L"m15-start");
+            player.shot("m15-start");
             for (int i = 0; i < 1200 && player.game.mission()->flying(); ++i) player.frames(1);
             // The strike wins from about every second start time; a lost one is loaded again and started a little
             // later.
@@ -535,7 +535,7 @@ bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& rend
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots, watch};
         if (!play(player)) continue;
-        player.shot(L"m15-won");
+        player.shot("m15-won");
         save_won_mission(player, "cd");
         won = game.menu().level() == 16;
     }
@@ -545,9 +545,9 @@ bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& rend
 
 // From the saved campaign after mission 15 to its end: the film before mission 16, the mission won by mouse and
 // keyboard, the outro, the credits and the hideout that follows. No cheat and no state set.
-void finish_the_campaign(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch, const std::wstring& folder,
-                         const std::wstring& shots, const std::wstring& films) {
-    const bool filmed = rr::file_exists(films + L"/outro.avi");
+void finish_the_campaign(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch, const std::string& folder,
+                         const std::string& shots, const std::string& films) {
+    const bool filmed = rr::file_exists(films + "/outro.avi");
     rr::Game game(paks, renderer, folder, films);
     Player player{game, renderer, shots, watch};
     for (int i = 0; i < 3 && game.films(); ++i) player.press(re::kVkEscape);  // logos and intro
@@ -556,7 +556,7 @@ void finish_the_campaign(const rr::PakSet& paks, rr::Renderer& renderer, const W
     if (filmed) {
         watch.claim(game.films() && game.films()->name() == "aliens", "the film before the last mission");
         player.frames(3 * rr::kFramesPerSecond);
-        player.shot(L"m16-film-aliens");
+        player.shot("m16-film-aliens");
         end_film(player, "aliens");
     }
     open_the_way(player);
@@ -564,22 +564,22 @@ void finish_the_campaign(const rr::PakSet& paks, rr::Renderer& renderer, const W
     tell(watch, 16, world);
     watch.claim(world.outcome() == rr::Outcome::kWon, "a robot reaches the super weapon");
     if (world.outcome() != rr::Outcome::kWon) return;
-    player.shot(L"m16-won");
+    player.shot("m16-won");
     watch.now("The end of the war\nOutro and credits");
     player.press(kEnterKey);
     player.frames(20);
-    player.shot(L"m16-doors");
+    player.shot("m16-doors");
     for (int i = 0; i < 200 && !game.films() && !game.credits(); ++i) player.frames(1);
     if (filmed) {
         watch.claim(game.films() && game.films()->name() == "outro", "the outro behind the doors");
         player.frames(3 * rr::kFramesPerSecond);
-        player.shot(L"m16-film-outro");
+        player.shot("m16-film-outro");
         end_film(player, "outro");
     }
     player.frames(1);
     watch.claim(game.credits() != nullptr, "then the credits");
     player.frames(10 * rr::kFramesPerSecond);
-    player.shot(L"m16-credits");
+    player.shot("m16-credits");
     int frames = 0;
     while (game.credits() && ++frames < 600 * rr::kFramesPerSecond) player.frames(1);
     watch.claim(!game.credits(), "they come to their end");
@@ -590,7 +590,7 @@ void finish_the_campaign(const rr::PakSet& paks, rr::Renderer& renderer, const W
     watch.claim(player.says("Verlorene Robos"), "the report of the advisor");
     player.click(116, 437);  // the representative
     watch.claim(player.says("Retter"), "her words on the end of the war");
-    player.shot(L"m16-ending");
+    player.shot("m16-ending");
 }
 
 }  // namespace rr::pilot

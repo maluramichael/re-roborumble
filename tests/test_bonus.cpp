@@ -32,7 +32,7 @@ rr::Tile east(int cells) {
 }  // namespace
 
 RE_TEST_DATA(the_bonuses_of_red_star_3_lie_where_its_code_puts_them) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const rr::World world(paks, 0, 3);
     for (const rr::Tile at : {rr::Tile{7, 7}, rr::Tile{20, 6}, rr::Tile{17, 6}, rr::Tile{7, 14}})
         check(lying(world, at) == rr::kDefenseBonus, "defense at " + std::to_string(at.x));
@@ -46,7 +46,7 @@ RE_TEST_DATA(the_bonuses_of_red_star_3_lie_where_its_code_puts_them) {
 }
 
 RE_TEST_DATA(a_robot_takes_the_bonus_of_its_cell) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     world.drop_bonus(rr::kSpeedBonus, kHere);
     world.drop_bonus(rr::kIntelligenceBonus, east(5));
@@ -68,7 +68,7 @@ RE_TEST_DATA(a_robot_takes_the_bonus_of_its_cell) {
 }
 
 RE_TEST_DATA(the_defense_bonus_takes_a_fifth_of_the_damage) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     world.drop_bonus(rr::kDefenseBonus, east(2));
     world.place(kOther, 9, 8, kHere);
@@ -78,7 +78,7 @@ RE_TEST_DATA(the_defense_bonus_takes_a_fifth_of_the_damage) {
 }
 
 RE_TEST_DATA(the_weapon_bonus_changes_what_a_head_fires) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto first_shot = [&](int weapon, bool armed) {
         rr::World world(paks, 0, 1);
         if (armed) world.drop_bonus(rr::kWeaponBonus, kHere);
@@ -115,7 +115,7 @@ RE_TEST_DATA(the_weapon_bonus_changes_what_a_head_fires) {
 
 // rr_soft.exe GOG 1.08 (0x47c080, 0x47cac4), measured on the oracle with tools/oracle/scenarios/split.txt.
 RE_TEST_DATA(rockets_split_with_the_weapon_bonus) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto turned = [](const rr::Shot& shot) {
         return std::lround(std::atan2(shot.dy, shot.dx) * 128 / 3.14159265);
     };
@@ -164,7 +164,7 @@ RE_TEST_DATA(rockets_split_with_the_weapon_bonus) {
 }
 
 RE_TEST_DATA(a_rocket_splits_on_the_robot_it_hits) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     world.drop_bonus(rr::kWeaponBonus, {12, 8});
     world.place(0, 1, 0, {12, 8});
@@ -178,7 +178,7 @@ RE_TEST_DATA(a_rocket_splits_on_the_robot_it_hits) {
 }
 
 RE_TEST_DATA(an_eraser_hits_what_walks_or_stands_beside_it) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     {
         rr::World world(paks, 0, 1);
         world.place(kOther, 10, 8, kHere);
@@ -221,7 +221,7 @@ RE_TEST(the_ribbons_of_the_eraser_lie_as_in_the_original) {
 
 // Three projectiles fly 30 a step, four steps a tick (hs of "eraser"), and burst where they come down.
 RE_TEST_DATA(an_eraser_flies_120_a_tick_and_bursts_where_it_comes_down) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const size_t shooter = world.place(kOther, 10, 8, kHere);
     world.salute(shooter, world.robots()[shooter].x + 1000, world.robots()[shooter].y);
@@ -241,7 +241,7 @@ RE_TEST_DATA(an_eraser_flies_120_a_tick_and_bursts_where_it_comes_down) {
 
 // The eraser asks for no line of sight to a robot (0x445d70), the others stop at any wall on it.
 RE_TEST_DATA(an_eraser_shoots_through_a_wall_near_its_target) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const int weapon : {10, 1}) {
         rr::World world(paks, 0, 1);
         // A cell something stands on between two free ones.
@@ -267,7 +267,7 @@ RE_TEST_DATA(an_eraser_shoots_through_a_wall_near_its_target) {
 }
 
 RE_TEST_DATA(an_eraser_shoots_through_a_wall_far_from_its_target) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const int weapon : {10, 1}) {
         rr::World world(paks, 0, 1);
         const_cast<rr::Grid&>(world.grid()).at(east(1)) |= rr::kTaken;
@@ -280,7 +280,7 @@ RE_TEST_DATA(an_eraser_shoots_through_a_wall_far_from_its_target) {
 }
 
 RE_TEST_DATA(the_caterpillar_walks_slowly_and_takes_more) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 3);
     const rr::Tile base = world.base(0).at;
     const size_t cat = world.place(0, 0, 3, {base.x - 3, base.y - 3}), two = world.place(0, 0, 0, {base.x - 3, base.y});
@@ -290,7 +290,7 @@ RE_TEST_DATA(the_caterpillar_walks_slowly_and_takes_more) {
 }
 
 RE_TEST_DATA(mission_3_holds_the_player_to_one_kind_of_robot) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 3);
     check(world.fixed_choice().first < 0, "free at the start");
     check(world.order(0, 2, 3) && world.order(0, 2, 3), "the same again");
@@ -301,7 +301,7 @@ RE_TEST_DATA(mission_3_holds_the_player_to_one_kind_of_robot) {
 }
 
 RE_TEST_DATA(the_computer_of_mission_3_guards_the_defense_bonuses) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 3);
     const std::vector<rr::Tile> posts{{7, 7}, {17, 6}, {20, 6}, {7, 14}};
     int posted = 0;
@@ -331,7 +331,7 @@ RE_TEST_DATA(the_computer_of_mission_3_guards_the_defense_bonuses) {
 // Every rocket gives one fire ball: on the robot it hits, or where its range ends, a little to the side (0x489e00). A
 // laser bolt bursts on the obstacle in its way (0x489f50). The picture lifts each by these marks (ROB-6138).
 RE_TEST_DATA(a_rocket_gives_one_fire_ball_and_a_bolt_bursts_on_a_wall) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const bool target : {false, true}) {
         rr::World world(paks, 0, 1);
         const size_t shooter = world.place(kOther, 1, 0, kHere);

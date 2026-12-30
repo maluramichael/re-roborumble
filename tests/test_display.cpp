@@ -44,7 +44,7 @@ struct Screen {
 
     Screen(const rr::PakSet& paks, rr::Renderer& renderer, int width, int height)
         : renderer(renderer),
-          game(paks, renderer, rr::test::temp_folder(L"rr-display")),
+          game(paks, renderer, rr::test::temp_folder("rr-display")),
           width(width),
           height(height),
           layout(rr::layout_of(width, height, true)) {
@@ -162,7 +162,7 @@ size_t own_robot(Screen& wide, Screen& original) {
     return found;
 }
 
-void check_borders(const rr::PakSet& paks, const rr::Window& window, const std::wstring& shots, int width, int height) {
+void check_borders(const rr::PakSet& paks, const rr::Window& window, const std::string& shots, int width, int height) {
     const auto soft = rr::make_soft_renderer(nullptr), card = rr::test::other_renderer(window.handle());
     check(card != nullptr, "Direct3D 9");
     if (!card) return;
@@ -189,7 +189,7 @@ void check_borders(const rr::PakSet& paks, const rr::Window& window, const std::
         check(differing_where(true, black, blur, page) == 0, name + ": the same picture in the middle");
         check(differing_where(false, blur, other, page) <= rr::test::renderer_slack(blur.pixels.size()),
               name + ": both renderers blur alike");
-        rr::write_png(shots + L"/" + rr::test::widen("borders-" + size + "-" + what) + L".png", blur);
+        rr::write_png(shots + "/" + rr::test::path_of_argument("borders-" + size + "-" + what) + ".png", blur);
     };
     in_both(false);
     const rr::Image mission = game.picture();
@@ -243,15 +243,14 @@ RE_TEST(display_settings_and_switches) {
     for (const char* bad : {"", "1920", "1920x", "x1080", "100x100", "1920x1080p", "99999x1080"})
         check(!rr::size_named(bad), std::string("no size: ") + bad);
     rr::Options options;
-    check(rr::parse_options({L"-mode", L"borderless", L"-res", L"1280x720", L"-borders", L"black"}, options).empty() &&
+    check(rr::parse_options({"-mode", "borderless", "-res", "1280x720", "-borders", "black"}, options).empty() &&
               options.borderless == true && options.size == std::array<int, 2>{1280, 720} && options.blur == false,
           "-mode, -res and -borders");
     rr::Options odd;
-    check(!rr::parse_options({L"-mode", L"exclusive"}, odd).empty() &&
-              !rr::parse_options({L"-res", L"big"}, odd).empty() &&
-              !rr::parse_options({L"-borders", L"white"}, odd).empty(),
+    check(!rr::parse_options({"-mode", "exclusive"}, odd).empty() && !rr::parse_options({"-res", "big"}, odd).empty() &&
+              !rr::parse_options({"-borders", "white"}, odd).empty(),
           "other values are refused");
-    const std::wstring ini = rr::test::temp_folder(L"rr-display") + L"/display.ini";
+    const std::string ini = rr::test::temp_folder("rr-display") + "/display.ini";
     rr::test::remove_file(ini);
     const rr::Display plain = rr::display_setting(ini);
     check(!plain.borderless && plain.size == std::array<int, 2>{} && plain.wide, "a window, its size by itself, wide");
@@ -267,7 +266,7 @@ RE_TEST(display_settings_and_switches) {
 #ifdef _WIN32  // the keys of the window of Windows; on macOS anvil's window switches by itself
 RE_TEST(display_alt_enter_switches_and_stays_out_of_the_game) {
     check(rr::background_mode(), "unattended");
-    rr::Window window{L"test", 640, 480};
+    rr::Window window{"test", 640, 480};
     window.pump();
     window.take_events();
     const LPARAM alt = 1 << 29, held = 1 << 30;
@@ -288,9 +287,9 @@ RE_TEST(display_alt_enter_switches_and_stays_out_of_the_game) {
 #endif
 
 RE_TEST_DATA(display_borders_are_blurred_or_black) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    const rr::Window window{L"test", 800, 600};
-    const std::wstring shots = rr::test::exe_folder() + L"/display-shots";
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    const rr::Window window{"test", 800, 600};
+    const std::string shots = rr::test::exe_folder() + "/display-shots";
     rr::test::make_folder(shots);
     // 1280x1024 has its borders above and below, 640x480 none.
     for (const auto& [width, height] :
@@ -300,9 +299,9 @@ RE_TEST_DATA(display_borders_are_blurred_or_black) {
 
 // With a side chosen before, the game starts with the doors that open on the main menu.
 RE_TEST_DATA(display_doors_move_alike_with_both_borders) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto renderer = rr::make_soft_renderer(nullptr);
-    rr::Game game(paks, *renderer, rr::test::temp_folder(L"rr-display"), {}, 1);
+    rr::Game game(paks, *renderer, rr::test::temp_folder("rr-display"), {}, 1);
     constexpr int kWidth = 1920, kHeight = 1080;
     const re::Fit page = rr::layout_of(kWidth, kHeight, true).page;
     const auto picture = [&](bool blur) {
@@ -320,7 +319,7 @@ RE_TEST_DATA(display_doors_move_alike_with_both_borders) {
         const rr::Image black = picture(false), blur = picture(true);
         check(borders_of(black, page).lit == 0 && borders_of(blur, page).lit > 0, name + ": the borders");
         check(differing_where(true, black, blur, page) == 0, name + ": the same picture in the middle");
-        rr::write_png(rr::test::exe_folder() + L"/display-doors-" + std::to_wstring(frame) + L".png", blur);
+        rr::write_png(rr::test::exe_folder() + "/display-doors-" + std::to_string(frame) + ".png", blur);
         moving += game.doors();
         for (int i = 0; i < 4; ++i) game.frame();
     }
@@ -328,9 +327,9 @@ RE_TEST_DATA(display_doors_move_alike_with_both_borders) {
 }
 
 RE_TEST_DATA(display_mission_in_other_sizes) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    rr::Window window{L"test", 800, 600};
-    const std::wstring shots = rr::test::exe_folder() + L"/display-shots";
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    rr::Window window{"test", 800, 600};
+    const std::string shots = rr::test::exe_folder() + "/display-shots";
     rr::test::make_folder(shots);
     // The first device on a hidden window presents slowly as long as it lives: it is not one of those measured.
     if (const auto first = rr::test::other_renderer(window.handle()); first && first->begin_frame(640, 480, 0))
@@ -354,7 +353,7 @@ RE_TEST_DATA(display_mission_in_other_sizes) {
         const size_t apart = differing(soft_picture, hardware.picture());
         check(apart <= rr::test::renderer_slack(soft_picture.pixels.size()),
               name + ": " + std::to_string(apart) + " pixels differ between the renderers");
-        rr::write_png(shots + L"/" + rr::test::widen(name) + L".png", soft_picture);
+        rr::write_png(shots + "/" + rr::test::path_of_argument(name) + ".png", soft_picture);
 
         // The pointer at the right and lower edge of the screen scrolls, wherever the picture ends.
         const rr::Camera before = wide.mission().camera();
@@ -387,7 +386,7 @@ RE_TEST_DATA(display_mission_in_other_sizes) {
                                           original.picture(), 0, 0, reference.width, reference.height);
         check(off <= rr::test::renderer_slack(static_cast<size_t>(reference.width) * reference.height),
               name + ": 4:3, " + std::to_string(off) + " pixels differ from the original's picture");
-        rr::write_png(shots + L"/" + rr::test::widen(name) + L"-4x3.png", narrow);
+        rr::write_png(shots + "/" + rr::test::path_of_argument(name) + "-4x3.png", narrow);
         wide.game.show_in(width, height, true, true);
 
         // A click on a robot selects it, a click on the ground beside sends it: as in the original's picture, at the
@@ -426,7 +425,7 @@ RE_TEST_DATA(display_mission_in_other_sizes) {
             check(wide.mission().chosen() == original.mission().chosen(), name + ": the parts");
         }
         wide.send(Type::kMove, layout.view, 323 + dx / 2, 119 + dy / 2);
-        rr::write_png(shots + L"/" + rr::test::widen(name) + L"-build.png", wide.picture());
+        rr::write_png(shots + "/" + rr::test::path_of_argument(name) + "-build.png", wide.picture());
         for (Screen* screen : {&wide, &original}) screen->player.press(re::kVkSpace);
         check(!wide.mission().building(), name + ": closed");
 
@@ -441,7 +440,7 @@ RE_TEST_DATA(display_mission_in_other_sizes) {
         check(apart_in_piece(room, static_cast<int>(layout.page.x), static_cast<int>(layout.page.y), room_of_original,
                              0, 0, room_of_original.width, room_of_original.height) == 0,
               name + ": the menu in the middle");
-        rr::write_png(shots + L"/" + rr::test::widen(name) + L"-room.png", room);
+        rr::write_png(shots + "/" + rr::test::path_of_argument(name) + "-room.png", room);
         for (Screen* screen : {&wide, &hardware}) screen->game.input({Type::kKey, 0, 0, 'D'});  // nothing in the room
 
         const double soft_ms = wide.milliseconds_a_picture(), card_ms = hardware.milliseconds_a_picture();

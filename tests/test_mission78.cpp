@@ -55,7 +55,7 @@ struct Spill {
 }  // namespace
 
 RE_TEST_DATA(oil_lands_on_the_enemy_and_stops_its_fire_and_its_walk) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     Spill s(paks, false);
     const rr::Puddle puddle = s.world.puddles().front();
     check(puddle.player == kHuman && !puddle.strong && puddle.left == 750, "30 seconds of oil of the human");
@@ -74,7 +74,7 @@ RE_TEST_DATA(oil_lands_on_the_enemy_and_stops_its_fire_and_its_walk) {
 }
 
 RE_TEST_DATA(own_oil_takes_the_effect_away) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     Spill s(paks, false);
     const rr::Tile middle = tile_of(s.enemy());
     const size_t own = s.world.place(kHuman, kChainGun, kTwoLegsFirepower, {middle.x, middle.y + 1});
@@ -85,7 +85,7 @@ RE_TEST_DATA(own_oil_takes_the_effect_away) {
 }
 
 RE_TEST_DATA(the_oil_of_the_weapon_bonus_holds_and_burns) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     Spill s(paks, true);
     check(s.world.puddles().front().strong, "strong oil");
     s.world.move(s.victim, {s.at.x + 5, s.at.y});
@@ -98,7 +98,7 @@ RE_TEST_DATA(the_oil_of_the_weapon_bonus_holds_and_burns) {
 }
 
 RE_TEST_DATA(four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     const rr::Tile at = open_ground(world, 6, 36);
     const size_t tires = world.place(kOther, kChainGun, kFourTires, at);
@@ -116,7 +116,7 @@ RE_TEST_DATA(four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar) 
 }
 
 RE_TEST_DATA(red_star_7_starts_with_the_bonuses_and_the_third_base) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const rr::World world(paks, 0, 7);
     check(world.offers_legs(kFourTires) && !world.offers_weapon(kOiler), "four tires, no oiler yet");
     check(world.funds(kHuman) == 1600 && world.funds(kOther) == 2000, "the funds");
@@ -132,7 +132,7 @@ RE_TEST_DATA(red_star_7_starts_with_the_bonuses_and_the_third_base) {
 }
 
 RE_TEST_DATA(the_third_base_builds_for_the_computer_and_gets_its_souls) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 7);
     for (int i = 0; i < 3000 && world.robots().size() == 8; ++i) world.tick();
     check(world.robots().size() > 8, "a robot is built");
@@ -157,7 +157,7 @@ RE_TEST_DATA(the_third_base_builds_for_the_computer_and_gets_its_souls) {
 }
 
 RE_TEST_DATA(the_computer_of_red_star_7_holds_the_gate_open_and_goes_out) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 7);
     bool opened = false, through = false, at_switch = false;
     for (int i = 0; i < 12000 && !(opened && through); ++i) {
@@ -175,7 +175,7 @@ RE_TEST_DATA(the_computer_of_red_star_7_holds_the_gate_open_and_goes_out) {
 }
 
 RE_TEST_DATA(red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 8);
     check(world.offers_weapon(kOiler) && world.offers_legs(kFourTires), "the oiler and four tires");
     check((world.grid().at({20, 14}) & rr::kBonusMask) >> rr::kBonusShift == rr::kWeaponBonus &&
@@ -208,7 +208,7 @@ RE_TEST_DATA(red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base) {
 
 // A tunnel (elements/tunel1.m: xTx) is two walls with a way between them.
 RE_TEST_DATA(a_tunnel_of_red_star_8_is_walked_through_between_its_walls) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 8);
     const rr::Grid& grid = world.grid();
     for (int y : {32, 33})

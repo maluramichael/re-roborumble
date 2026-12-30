@@ -20,11 +20,11 @@ using rr::test::Player;
 using rr::test::store_in;
 
 RE_TEST_DATA(internal_menu_teleports) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring saves = rr::test::temp_folder(L"rr-teleport");
-    for (int slot = 1; slot <= 9; ++slot) rr::test::remove_file(saves + L"/rr-save" + std::to_wstring(slot) + L".txt");
-    const std::wstring shots = rr::test::exe_folder() + L"/menu-shots";
+    const std::string saves = rr::test::temp_folder("rr-teleport");
+    for (int slot = 1; slot <= 9; ++slot) rr::test::remove_file(saves + "/rr-save" + std::to_string(slot) + ".txt");
+    const std::string shots = rr::test::exe_folder() + "/menu-shots";
     rr::test::make_folder(shots);
 
     std::map<std::string, std::string> ini = {{"skip_intro", "1"}};
@@ -40,7 +40,7 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkRight, 2);
     player.press(re::kVkDown);
     player.is("Teleporter kit as carried");
-    rr::write_png(shots + L"/teleporter-main-menu.png", picture(game, *renderer));
+    rr::write_png(shots + "/teleporter-main-menu.png", picture(game, *renderer));
     player.press(re::kVkDown);
     player.down(re::kVkReturn);
     player.down(re::kVkReturn);  // held: it means nothing to the mission
@@ -59,7 +59,7 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.frames(120);
     check(game.mission()->frames() == frames, "the game stands still");
     check(game.going_sounds().empty(), "and is silent");
-    rr::write_png(shots + L"/teleporter-mission.png", picture(game, *renderer));
+    rr::write_png(shots + "/teleporter-mission.png", picture(game, *renderer));
     player.down(re::kVkEscape);
     player.down(re::kVkEscape);
     player.up(re::kVkEscape);
@@ -105,7 +105,7 @@ RE_TEST_DATA(internal_menu_teleports) {
     check(game.take_jumped() == "menu" && !game.mission(), "the main menu");
     check(game.menu().screen() == rr::Menu::Screen::kTalk && game.menu().talk().choices.size() > 1, "with its answers");
     player.frames(2);
-    rr::write_png(shots + L"/after-home.png", picture(game, *renderer));
+    rr::write_png(shots + "/after-home.png", picture(game, *renderer));
 
     // The mouse: the tab, a row forward and back.
     player.press(re::kVkF10);
@@ -140,19 +140,19 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkRight);
     check(ini["music_volume"] == "35" && ini["sound_volume"] == "90" && ini["reverse_stereo"] == "1",
           "music " + ini["music_volume"] + ", sounds " + ini["sound_volume"] + ", swapped " + ini["reverse_stereo"]);
-    rr::write_png(shots + L"/settings.png", picture(game, *renderer));
+    rr::write_png(shots + "/settings.png", picture(game, *renderer));
     player.press(re::kVkF10);
     check(game.internal_menu()->is_open(), "F10 does nothing any more");
     player.press(re::kVkF9);
     check(!game.internal_menu()->is_open(), "F9 closes");
 
     for (int slot = 1; slot <= 9; ++slot)
-        check(rr::test::read_file(saves + L"/rr-save" + std::to_wstring(slot) + L".txt").empty(), "nothing saved");
+        check(rr::test::read_file(saves + "/rr-save" + std::to_string(slot) + ".txt").empty(), "nothing saved");
 }
 
 // Without cheats the menu has the settings and the controls alone.
 RE_TEST_DATA(internal_menu_hides_the_teleporter_without_cheats) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     std::map<std::string, std::string> ini = {{"menu_key", "5"}};
     rr::Game game(paks, *renderer, {}, {}, 1);
@@ -170,8 +170,8 @@ RE_TEST_DATA(internal_menu_hides_the_teleporter_without_cheats) {
 
 // Every map of the data, as the teleporter reaches it, loads and shows something.
 RE_TEST_DATA(internal_menu_every_level_loads) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    const std::wstring shots = rr::test::exe_folder() + L"/level-shots";
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    const std::string shots = rr::test::exe_folder() + "/level-shots";
     rr::test::make_folder(shots);
     const std::vector<rr::Level> levels = rr::levels_of(paks);
     int missions = 0;
@@ -191,7 +191,7 @@ RE_TEST_DATA(internal_menu_every_level_loads) {
                 mission.draw();
                 renderer->end_frame(&image);
             }
-            rr::write_png(shots + L"/" + rr::widen(level.map) + L".png", image);
+            rr::write_png(shots + "/" + level.map + ".png", image);
             size_t lit = 0;
             for (const uint32_t pixel : image.pixels) lit += (pixel & 0xFFFFFF) != 0;
             if (lit < image.pixels.size() / 20) failed += " " + level.map + " (black)";

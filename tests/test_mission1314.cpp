@@ -237,7 +237,7 @@ RE_TEST_DATA(the_computer_of_red_star_14_guards_its_edge_and_attacks_in_two_wave
 // Only mission 14 sets enable_snow; rr_dx5.exe lets num_snow_drops 500 flakes fall. ROBORUMBLE_SHOTS saves the picture.
 RE_TEST_DATA(red_star_14_has_snow_and_red_star_13_none) {
     const rr::PakSet paks = paks_of(game_dir);
-    rr::Window window(L"test", 640, 480);
+    rr::Window window("test", 640, 480);
     const auto soft = rr::make_soft_renderer(nullptr);
     const auto d3d9 = rr::test::other_renderer(window.handle());
     if (!d3d9) {
@@ -285,7 +285,7 @@ RE_TEST_DATA(red_star_14_has_snow_and_red_star_13_none) {
     check(differ <= rr::test::renderer_slack(pictures[0].pixels.size()),
           "both renderers: " + std::to_string(differ) + " pixels differ");
     if (const char* folder = std::getenv("ROBORUMBLE_SHOTS"))
-        check(rr::write_png(rr::test::widen(folder) + L"/snow14.png", pictures[0]), "picture written");
+        check(rr::write_png(rr::test::path_of_argument(folder) + "/snow14.png", pictures[0]), "picture written");
 }
 
 // Measured on rr_soft.exe in A1 (tools/oracle/scenarios/propeller.txt): 45 over the floor when built, 345 before it
@@ -325,7 +325,7 @@ RE_TEST_DATA(a_propeller_climbs_high_before_it_moves_off) {
 // The cars take their light from six sides (Taran::draw). ROBORUMBLE_SHOTS saves the picture.
 RE_TEST_DATA(the_rail_cars_look_alike_in_both_renderers) {
     const rr::PakSet paks = paks_of(game_dir);
-    rr::Window window(L"test", 640, 480);
+    rr::Window window("test", 640, 480);
     const auto soft = rr::make_soft_renderer(nullptr);
     const auto d3d9 = rr::test::other_renderer(window.handle());
     if (!d3d9) {
@@ -351,7 +351,7 @@ RE_TEST_DATA(the_rail_cars_look_alike_in_both_renderers) {
     check(differ <= rr::test::renderer_slack(pictures[0].pixels.size()),
           "both renderers: " + std::to_string(differ) + " pixels differ");
     if (const char* folder = std::getenv("ROBORUMBLE_SHOTS"))
-        check(rr::write_png(rr::test::widen(folder) + L"/cars13.png", pictures[0]), "picture written");
+        check(rr::write_png(rr::test::path_of_argument(folder) + "/cars13.png", pictures[0]), "picture written");
 }
 
 // Mission 15 offers the nuke and has weapon bonuses lying about: with one it throws four bombs that go off like itself.

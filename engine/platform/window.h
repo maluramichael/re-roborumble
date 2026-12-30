@@ -43,7 +43,7 @@ class Window {
 public:
     // card: for make_card_renderer(). On macOS and Linux such a window cannot take the pixels of the software renderer,
     // unless that function gives up on it. On Windows, and in background mode, every window does for both.
-    Window(const std::wstring& title, int width, int height, bool card = false);
+    Window(const std::string& title, int width, int height, bool card = false);
     ~Window();
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;

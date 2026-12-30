@@ -36,7 +36,7 @@ std::string listed(const std::vector<rr::Event>& events) {
 #ifdef _WIN32
 RE_TEST(window_reports_mouse_keys_and_focus_in_order) {
     check(rr::background_mode(), "unattended");
-    rr::Window window{L"test", 640, 480};
+    rr::Window window{"test", 640, 480};
     window.pump();
     window.take_events();
 
@@ -87,7 +87,7 @@ RE_TEST(window_reports_mouse_keys_and_focus_in_order) {
 // Alt+Enter itself: display_alt_enter_switches_and_stays_out_of_the_game.
 RE_TEST(window_reports_nothing_for_a_new_mode_or_size) {
     check(rr::background_mode(), "unattended");
-    rr::Window window{L"test", 640, 480};
+    rr::Window window{"test", 640, 480};
     window.pump();
     window.take_events();
 
@@ -107,13 +107,13 @@ RE_TEST(window_reports_nothing_for_a_new_mode_or_size) {
 // The hidden window has no SDL window: its input is the script ROBORUMBLE_INPUT names.
 RE_TEST(window_reports_scripted_clicks_in_order) {
     check(rr::background_mode(), "unattended");
-    const std::string script = rr::narrow(rr::test::temp_folder(L"rr-window")) + "/input.txt";
+    const std::string script = rr::test::temp_folder("rr-window") + "/input.txt";
     {
         std::ofstream file(script);
         file << "wait 20\nclick 320 188\nclick 10 20\nwait 20\nclick 600 400\n";
     }
     setenv("ROBORUMBLE_INPUT", script.c_str(), 1);
-    rr::Window window{L"test", 640, 480};
+    rr::Window window{"test", 640, 480};
     unsetenv("ROBORUMBLE_INPUT");
 
     std::vector<rr::Event> events;
@@ -135,7 +135,7 @@ RE_TEST(window_without_opengl_takes_the_pixels_of_the_software_renderer) {
     setenv("SDL_VIDEODRIVER", "dummy", 1);
     setenv("ROBORUMBLE_BACKGROUND", "0", 1);
     {
-        rr::Window window{L"test", 64, 48, true};
+        rr::Window window{"test", 64, 48, true};
         check(rr::make_card_renderer(window.handle()) == nullptr, "no OpenGL");
         const auto soft = rr::make_soft_renderer(window.handle());
         int width = 0, height = 0;

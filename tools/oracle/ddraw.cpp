@@ -157,8 +157,7 @@ void write_shot(const std::string& name, const uint16_t* pixels) {
         g_argb[i] = 0xFF000000u | (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
     }
     const std::string path = g_out + "\\" + name + ".png";
-    const std::wstring wide(path.begin(), path.end());  // the runner passes an ASCII folder
-    const bool ok = rr::write_png(wide, rr::Image{kWidth, kHeight, g_argb});
+    const bool ok = rr::write_png(path, rr::Image{kWidth, kHeight, g_argb});  // the runner passes an ASCII folder
     say("shot %s %s, game time %lu ms", name.c_str(), ok ? "written" : "FAILED", g_virtual_clock ? game_time() : 0);
 }
 

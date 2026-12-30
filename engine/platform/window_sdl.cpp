@@ -38,8 +38,15 @@ Event at(const HWND__& window, Event::Type type, int x, int y) {
 
 // Printable Latin-1 out of UTF-8, as the window on Windows takes it from code page 1252.
 void push_text(Window& window, const char* text) {
-    for (const wchar_t c : widen(text))
-        if ((c >= 32 && c < 127) || (c >= 160 && c < 256)) window.push({Event::Type::kChar, 0, 0, static_cast<int>(c)});
+    for (const auto* at = reinterpret_cast<const unsigned char*>(text); *at; ++at) {
+        int c = *at;
+        // U+0080 to U+00FF are two bytes, led by 0xC2 or 0xC3; anything longer is outside Latin-1.
+        if ((c == 0xC2 || c == 0xC3) && (at[1] & 0xC0) == 0x80)
+            c = (c & 3) << 6 | (*++at & 0x3F);
+        else if (c >= 127)
+            continue;
+        if (c >= 32 && (c < 127 || c >= 160)) window.push({Event::Type::kChar, 0, 0, c});
+    }
 }
 
 int SDLCALL watch(void* to, SDL_Event* event) {
@@ -129,10 +136,10 @@ void HWND__::close() {
 
 namespace rr {
 
-Window::Window(const std::wstring& title, int width, int height, bool card) {
+Window::Window(const std::string& title, int width, int height, bool card) {
     auto window = std::make_unique<HWND__>();
     window->window = this;
-    window->title = narrow(title);
+    window->title = title;
     window->width = width;
     window->height = height;
     if (background_mode()) {

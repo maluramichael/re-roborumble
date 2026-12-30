@@ -111,7 +111,7 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
     check(content(rig.ini) ==
               std::string("other=7\r\nskip_intro=0\r\nlast_side = 1\r\nrenderer = ") + rr::kCardName + "\r\n",
           "only the changed lines: " + content(rig.ini));
-    const std::wstring ini = rr::widen(rig.ini);
+    const std::string ini = rig.ini;
     check(rr::renderer_setting(ini) == rr::kCard && rr::ini_number(ini, "last_side") == 1, "and the engine reads it");
     Rig odd(
         "last_side = 9\nrenderer = glide\nskip_intro = 2\nmusic_volume = 200\nsound_volume = -5\nreverse_stereo = 3\n");
@@ -126,7 +126,7 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
     check(display.value("performance_display") == "off" && display.value("performance_corner") == "bottom_left",
           "the performance display as the engine takes it");
     display.launcher.set("performance_display", "detailed");
-    check(display.launcher.save() && rr::ini_value_in(rr::widen(display.ini), "performance_display") == "detailed",
+    check(display.launcher.save() && rr::ini_value_in(display.ini, "performance_display") == "detailed",
           "and the engine reads what the launcher wrote");
 }
 
@@ -185,26 +185,26 @@ RE_TEST(launcher_box_is_readable_for_both_sides) {
 
 // The finished program beside the test, without game data: it draws its window, and Play is refused.
 RE_TEST(launcher_program_starts_without_a_game) {
-    const std::wstring folder = rr::test::temp_folder(L"launcher-window");
-    const std::wstring png = folder + L"/window.png", empty = folder + L"/empty";
+    const std::string folder = rr::test::temp_folder("launcher-window");
+    const std::string png = folder + "/window.png", empty = folder + "/empty";
     rr::test::remove_file(png);
     rr::test::make_folder(empty);
-    check(rr::test::run_program(L"re-roborumble-launcher", {L"-background", L"-shot", png}) == 0, "opens and closes");
+    check(rr::test::run_program("re-roborumble-launcher", {"-background", "-shot", png}) == 0, "opens and closes");
     check(rr::test::read_file(png).size() > 10000, "a picture of the window");
     // 3: the exit code of anvil's launcher for no usable game data.
-    check(rr::test::run_program(L"re-roborumble-launcher", {L"-background", L"-data", empty, L"-play"}) == 3,
+    check(rr::test::run_program("re-roborumble-launcher", {"-background", "-data", empty, "-play"}) == 3,
           "Play without game data is refused");
 }
 
 // Launcher, roborumble.ini and game together, unattended: a picture of the game drawn by the chosen renderer.
 RE_TEST_DATA(launcher_plays_the_game_with_the_settings) {
-    const std::wstring folder = rr::test::temp_folder(L"launcher-play");
-    const std::wstring ini = folder + L"/roborumble.ini", png = folder + L"/shot.png";
+    const std::string folder = rr::test::temp_folder("launcher-play");
+    const std::string ini = folder + "/roborumble.ini", png = folder + "/shot.png";
     rr::test::remove_file(ini);
     rr::test::remove_file(png);
-    const int code = rr::test::run_program(L"re-roborumble-launcher",
-                                           {L"-background", L"-ini", ini, L"-data", rr::test::widen(game_dir), L"-set",
-                                            L"renderer=gdi", L"-set", L"-shot=" + png, L"-play"});
+    const int code = rr::test::run_program(
+        "re-roborumble-launcher", {"-background", "-ini", ini, "-data", rr::test::path_of_argument(game_dir), "-set",
+                                   "renderer=gdi", "-set", "-shot=" + png, "-play"});
     check(code == 0, "the launcher and the game end with 0, got " + std::to_string(code));
     check(rr::test::read_file(png).size() > 640 * 480, "the picture of the game");
     check(rr::renderer_setting(ini) == rr::Backend::kGdi, "the choice is in the settings file");

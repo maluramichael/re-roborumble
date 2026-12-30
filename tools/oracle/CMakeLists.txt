@@ -3,7 +3,8 @@
 set_property(DIRECTORY PROPERTY COMPILE_DEFINITIONS WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS
                                                     _WIN32_WINNT=0x0601 WINVER=0x0601)
 
-add_library(oracle_ddraw SHARED ddraw.cpp ddraw.def ${PROJECT_SOURCE_DIR}/engine/gfx/png.cpp)
+add_library(oracle_ddraw SHARED ddraw.cpp ddraw.def ${PROJECT_SOURCE_DIR}/engine/gfx/png.cpp
+  ${PROJECT_SOURCE_DIR}/engine/platform/files_win32.cpp)
 set_target_properties(oracle_ddraw PROPERTIES OUTPUT_NAME DDRAW)
 target_include_directories(oracle_ddraw PRIVATE ${PROJECT_SOURCE_DIR}/engine)
 target_link_libraries(oracle_ddraw PRIVATE user32 winmm)

@@ -15,7 +15,7 @@ struct FileCloser {
 };
 using File = std::unique_ptr<FILE, FileCloser>;
 
-File open(const std::wstring& path) {
+File open(const std::string& path) {
     File f(open_for_reading(path));
     if (!f) throw std::runtime_error("cannot open a PAK archive");
     return f;
@@ -42,15 +42,15 @@ uint32_t read_u32(FILE* f) {
 
 }  // namespace
 
-std::wstring find_pak_folder(const std::wstring& game_dir) {
-    for (const wchar_t* sub : {L"/PAK", L"/DATA/PAK", L"/DATA/DATA/PAK"}) {
-        const std::wstring folder = game_dir + sub;
-        if (file_exists(folder + L"/BKG.PAK")) return folder;
+std::string find_pak_folder(const std::string& game_dir) {
+    for (const char* sub : {"/PAK", "/DATA/PAK", "/DATA/DATA/PAK"}) {
+        const std::string folder = game_dir + sub;
+        if (file_exists(folder + "/BKG.PAK")) return folder;
     }
     return {};
 }
 
-PakSet::PakSet(const std::wstring& pak_folder) : archives_(pak_files(pak_folder)) {
+PakSet::PakSet(const std::string& pak_folder) : archives_(pak_files(pak_folder)) {
     if (archives_.empty()) throw std::runtime_error("no PAK archives");
 
     for (size_t a = 0; a < archives_.size(); ++a) {

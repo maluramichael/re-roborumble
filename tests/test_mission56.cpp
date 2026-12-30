@@ -24,7 +24,7 @@ constexpr rr::Tile kSwitch{22, 33};
 }  // namespace
 
 RE_TEST_DATA(the_setup_of_red_star_5_puts_six_buzzers_and_four_fans) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     check(world.fans().size() == 4 && world.wind() == 0, "four fans at rest");
     check(world.robots().size() == 6, "six robots");
@@ -40,7 +40,7 @@ RE_TEST_DATA(the_setup_of_red_star_5_puts_six_buzzers_and_four_fans) {
 }
 
 RE_TEST_DATA(the_fans_blow_while_a_robot_stands_on_the_switch) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     // One in the north and one in the south of the fan at (13,29).
     const size_t north = world.place(kHuman, 0, 0, {14, 28}), south = world.place(kHuman, 0, 0, {13, 35});
@@ -61,7 +61,7 @@ RE_TEST_DATA(the_fans_blow_while_a_robot_stands_on_the_switch) {
 
 // The cells as the running original has them in mission A5.
 RE_TEST_DATA(obstacles_take_the_cells_their_drawn_parts_cover) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const rr::World world(paks, 0, 5);
     const auto taken = [&world](int x, int y) { return !world.grid().free({x, y}, rr::kTaken); };
     check(!taken(4, 28) && !taken(7, 28) && !taken(21, 26), "the ends of the air ducts take no cell");
@@ -75,7 +75,7 @@ RE_TEST_DATA(obstacles_take_the_cells_their_drawn_parts_cover) {
 // memory (0x89df8c). The first is over every cell inside the border: tall, corner piece, water, acid, pit, static and
 // too high for the jet pack. The second is over every cell with the taken bit, where no robot stands otherwise.
 RE_TEST_DATA(obstacle_cells_equal_those_of_the_original) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     constexpr uint32_t kObstacle = rr::kTall | rr::kCornerPiece | rr::kStatic | rr::kTooHigh;
     const uint32_t kGround = kObstacle | rr::kWater | 0x1030000 | rr::kAcid | rr::kPit;
     const std::pair<uint32_t, uint32_t> originals[] = {
@@ -116,7 +116,7 @@ RE_TEST_DATA(obstacle_cells_equal_those_of_the_original) {
 }
 
 RE_TEST_DATA(deep_acid_hurts_and_flat_acid_does_not) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     const rr::Tile deep{17, 34}, flat{21, 33};
     check(!world.grid().free(deep, rr::kAcid) && world.grid().free(flat, rr::kAcid), "only the deep one bars the way");
@@ -131,7 +131,7 @@ RE_TEST_DATA(deep_acid_hurts_and_flat_acid_does_not) {
 
 // rr_soft.exe 0x44daa0
 RE_TEST_DATA(propeller_and_antigrav_stay_above_acid_and_water) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     std::vector<size_t> flyers;
     for (const int legs : {rr::kPropellerLegs, rr::kAntigravLegs})
@@ -142,7 +142,7 @@ RE_TEST_DATA(propeller_and_antigrav_stay_above_acid_and_water) {
 }
 
 RE_TEST_DATA(legs_wade_as_deep_as_their_max_water_level) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     const rr::Tile two{2, 15}, four{3, 15};
     check(!world.grid().free(two, 0x10000) && world.grid().free(two, 0x20000), "water two deep");
@@ -156,7 +156,7 @@ RE_TEST_DATA(legs_wade_as_deep_as_their_max_water_level) {
 }
 
 RE_TEST_DATA(a_magnet_throws_what_it_hits) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const bool armed : {false, true}) {
         rr::World world(paks, 0, 1);
         const rr::Grid& grid = world.grid();
@@ -192,7 +192,7 @@ RE_TEST_DATA(a_magnet_throws_what_it_hits) {
 // The heights of rr_soft.exe 1.08 on the oracle (scenarios/magneton.txt): the robot's own tick puts it back on its
 // stance before every step of the throw, which adds the climb to that, so it sinks in a line and hops three times.
 RE_TEST_DATA(a_thrown_robot_hops_and_spins_as_in_the_original) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 1);
     const rr::Grid& grid = world.grid();
     rr::Tile at{-1, -1};  // nine flat and free cells in a row, far from everyone
@@ -234,7 +234,7 @@ RE_TEST_DATA(a_thrown_robot_hops_and_spins_as_in_the_original) {
 }
 
 RE_TEST_DATA(a_buzzer_discharges_over_several_ticks_and_through_water) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 5);
     const rr::Tile dry{1, 28}, wet{1, 27}, far{9, 27};
     check(world.grid().free(dry, rr::kWater) && !world.grid().free(wet, rr::kWater) &&
@@ -252,7 +252,7 @@ RE_TEST_DATA(a_buzzer_discharges_over_several_ticks_and_through_water) {
 }
 
 RE_TEST_DATA(the_weapon_bonus_lengthens_the_buzzer) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     for (const bool armed : {false, true}) {
         rr::World world(paks, 0, 1);
         if (armed) world.drop_bonus(rr::kWeaponBonus, {17, 12});
@@ -264,7 +264,7 @@ RE_TEST_DATA(the_weapon_bonus_lengthens_the_buzzer) {
 }
 
 RE_TEST_DATA(the_computer_of_mission_6_waits_and_then_goes_for_the_base) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 6);
     const auto lying = [&](rr::Tile at) { return (world.grid().at(at) & rr::kBonusMask) >> rr::kBonusShift; };
     check(lying({9, 3}) == rr::kDefenseBonus && lying({42, 30}) == rr::kWeaponBonus, "its two bonuses");

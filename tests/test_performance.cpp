@@ -18,7 +18,7 @@ namespace {
 using re::test::check;
 using Type = rr::Event::Type;
 
-bool press(rr::PerformanceDisplay& display, int key, const std::wstring& ini = {}) {
+bool press(rr::PerformanceDisplay& display, int key, const std::string& ini = {}) {
     return display.takes({Type::kKey, 0, 0, key}, ini);
 }
 bool release(rr::PerformanceDisplay& display, int key) {
@@ -33,8 +33,8 @@ RE_TEST(performance_stays_out_of_test_runs) {
     check(!rr::performance_allowed(played, true, false), "not unseen: tests, pictures");
     check(rr::performance_allowed(played, true, true), "unless a test asks for it");
     rr::Options shot, recording;
-    shot.shot = L"a.png";
-    recording.record = L"a.mp4";
+    shot.shot = "a.png";
+    recording.record = "a.mp4";
     check(!rr::performance_allowed(shot, false, true), "never in the picture of -shot");
     check(!rr::performance_allowed(recording, false, true), "never in a recording of the autopilot");
 
@@ -46,7 +46,7 @@ RE_TEST(performance_stays_out_of_test_runs) {
 
 RE_TEST(performance_ctrl_f11_goes_through_the_levels) {
     using re::perf::Level;
-    const std::wstring ini = rr::test::temp_folder(L"rr-performance") + L"/roborumble.ini";
+    const std::string ini = rr::test::temp_folder("rr-performance") + "/roborumble.ini";
     const std::string lines = "performance_corner = bottom_left\n";
     rr::test::write_file(ini, {lines.begin(), lines.end()});
     rr::PerformanceDisplay display(true);
@@ -75,7 +75,7 @@ RE_TEST(performance_is_drawn_after_the_picture_is_read_back) {
     const uint32_t red = 0xFFFF0000u, blue = 0xFF0000FFu;
     const std::vector<uint32_t> square(4, red);
     const re::perf::Image overlay{square.data(), 2, 2, 10, 20, 3, 1};
-    rr::Window window{L"test", 64, 48};
+    rr::Window window{"test", 64, 48};
     const auto soft = rr::make_soft_renderer(nullptr);
     const auto card = rr::test::other_renderer(window.handle());
     for (rr::Renderer* renderer : {soft.get(), card.get()}) {
@@ -113,19 +113,18 @@ RE_TEST(performance_is_drawn_after_the_picture_is_read_back) {
 #ifdef _WIN32
 // The whole program with real key messages: the key, the row of the menu behind F10, the ini file.
 RE_TEST_DATA(app_performance_display_switches) {
-    const std::wstring ini = rr::test::temp_folder(L"rr-performance") + L"/roborumble.ini";
-    const std::wstring data = rr::test::widen(game_dir);
+    const std::string ini = rr::test::temp_folder("rr-performance") + "/roborumble.ini";
+    const std::string data = rr::test::path_of_argument(game_dir);
     const std::string log = "performance display: ";
     for (const char* renderer : {"gdi", "auto"}) {
         const std::string settings = std::string("skip_intro = 1\nrenderer = ") + renderer + "\n";
         rr::test::write_file(ini, {settings.begin(), settings.end()});
-        rr::test::remove_file(rr::test::exe_folder() + L"/roborumble.log");
+        rr::test::remove_file(rr::test::exe_folder() + "/roborumble.log");
         _putenv_s("ROBORUMBLE_PERF_TEST", "1");
-        const int code =
-            rr::test::press_to_quit({L"-data", data, L"-ini", ini}, {{re::kVkF11, log + "small", 1, true},
-                                                                     {re::kVkF11, log + "detailed", 1, true},
-                                                                     {re::kVkF11, log + "off", 1, true},
-                                                                     {re::kVkF11, log + "small", 2, true}});
+        const int code = rr::test::press_to_quit({"-data", data, "-ini", ini}, {{re::kVkF11, log + "small", 1, true},
+                                                                                {re::kVkF11, log + "detailed", 1, true},
+                                                                                {re::kVkF11, log + "off", 1, true},
+                                                                                {re::kVkF11, log + "small", 2, true}});
         _putenv_s("ROBORUMBLE_PERF_TEST", "");
         check(code == 0, "exit code " + std::to_string(code));
         check(rr::ini_value_in(ini, "performance_display") == "small", "stored");
@@ -133,16 +132,15 @@ RE_TEST_DATA(app_performance_display_switches) {
 }
 
 RE_TEST_DATA(app_shot_has_no_performance_display) {
-    const std::wstring folder = rr::test::temp_folder(L"rr-performance");
-    const std::wstring ini = folder + L"/roborumble.ini", data = rr::test::widen(game_dir);
-    const auto shot = [&](const std::string& settings, const std::wstring& to) {
+    const std::string folder = rr::test::temp_folder("rr-performance");
+    const std::string ini = folder + "/roborumble.ini", data = rr::test::path_of_argument(game_dir);
+    const auto shot = [&](const std::string& settings, const std::string& to) {
         rr::test::write_file(ini, {settings.begin(), settings.end()});
-        check(rr::test::run_game({L"-data", data, L"-ini", ini, L"-renderer", L"gdi", L"-shot", folder + to}) == 0,
-              "shot");
+        check(rr::test::run_game({"-data", data, "-ini", ini, "-renderer", "gdi", "-shot", folder + to}) == 0, "shot");
         return rr::test::read_file(folder + to);
     };
-    const std::vector<uint8_t> plain = shot("skip_intro = 1\n", L"/off.png");
-    check(!plain.empty() && shot("skip_intro = 1\nperformance_display = detailed\n", L"/on.png") == plain,
+    const std::vector<uint8_t> plain = shot("skip_intro = 1\n", "/off.png");
+    check(!plain.empty() && shot("skip_intro = 1\nperformance_display = detailed\n", "/on.png") == plain,
           "the same picture with the display switched on");
 }
 #endif

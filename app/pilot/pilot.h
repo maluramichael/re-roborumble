@@ -48,7 +48,7 @@ constexpr int kLeftKey = 0x25, kUpKey = 0x26, kRightKey = 0x27, kDownKey = 0x28;
 struct Player {
     rr::Game& game;
     rr::Renderer& renderer;
-    std::wstring shots;  // empty: no pictures
+    std::string shots;  // empty: no pictures
     const Watch& watch;
 
     void send(rr::Event::Type type, int x, int y, int key) { game.input({type, x, y, key}); }
@@ -86,13 +86,13 @@ struct Player {
         while (game.doors() && count < 200) frames(1), ++count;
         return count;
     }
-    void shot(const wchar_t* name) {
+    void shot(const char* name) {
         if (shots.empty()) return;
         rr::Image picture;
         renderer.begin_frame(640, 480, 0);
         game.draw();
         renderer.end_frame(&picture);
-        watch.claim(rr::write_png(shots + L"/" + name + L".png", picture), "picture written");
+        watch.claim(rr::write_png(shots + "/" + name + ".png", picture), "picture written");
     }
     std::string said() const {
         std::string out;
@@ -290,22 +290,22 @@ bool load_and_start(Player& player, int level, const std::vector<const char*>& s
 
 // The campaign, each step on the saved games in `folder` (slot 3), pictures of it into `shots` unless empty.
 bool save_after_the_second_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                   const std::wstring& folder, const std::wstring& shots);
+                                   const std::string& folder, const std::string& shots);
 bool save_after_the_third_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                  const std::wstring& folder, const std::wstring& shots);
+                                  const std::string& folder, const std::string& shots);
 bool save_after_the_fourth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                   const std::wstring& folder, const std::wstring& shots);
+                                   const std::string& folder, const std::string& shots);
 bool save_after_the_fifth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                  const std::wstring& folder, const std::wstring& shots);
+                                  const std::string& folder, const std::string& shots);
 bool save_after_the_sixth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                  const std::wstring& folder, const std::wstring& shots);
+                                  const std::string& folder, const std::string& shots);
 bool save_after_the_eighth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                   const std::wstring& folder, const std::wstring& shots);
+                                   const std::string& folder, const std::string& shots);
 bool save_after_the_fifteenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
-                                      const std::wstring& folder, const std::wstring& shots);
+                                      const std::string& folder, const std::string& shots);
 // From the save after mission 15 to the end: the film before mission 16, the mission, the outro, the credits and the
 // hideout. `films` is the folder of the .avi files, without them the run goes on as GOG's version does.
-void finish_the_campaign(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch, const std::wstring& folder,
-                         const std::wstring& shots, const std::wstring& films);
+void finish_the_campaign(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch, const std::string& folder,
+                         const std::string& shots, const std::string& films);
 
 }  // namespace rr::pilot

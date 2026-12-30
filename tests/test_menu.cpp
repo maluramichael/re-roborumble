@@ -182,8 +182,8 @@ RE_TEST(corners_of_obstacles_share_their_light) {
 }
 
 RE_TEST_DATA(preview_renders_every_map) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    rr::Window window(L"test", rr::kPreviewWidth, rr::kPreviewHeight);
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    rr::Window window("test", rr::kPreviewWidth, rr::kPreviewHeight);
     int rendered = 0;
     size_t differ = 0, pixels = 0;
     for (const std::string& name : rr::map_names(paks)) {
@@ -284,7 +284,7 @@ RE_TEST(pictures_decode) {
 }
 
 RE_TEST_DATA(pictures_decode_all) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     int pictures = 0, good = 0, fonts = 0;
     for (const std::string& name : paks.names()) {
         const std::string extension = name.substr(name.find_last_of('.') + 1);
@@ -311,7 +311,7 @@ RE_TEST_DATA(pictures_decode_all) {
 
 // Every label of every talk runs; what the scripts want beyond the engine is exactly this list.
 RE_TEST_DATA(dialogs_of_the_game_run) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto load = [&](const std::string& name) {
         const std::vector<uint8_t> data = paks.read(name);
         return rr::parse_dialog({data.begin(), data.end()});
@@ -417,17 +417,17 @@ RE_TEST_DATA(dialogs_of_the_game_run) {
 // The states of tools/oracle/scenarios/menu.txt. The pictures are left in menu-shots next to the test program, for
 // tools/oracle_compare.py against the run of the original (docs/slice.md).
 RE_TEST_DATA(menu_runs_and_renders) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::Menu menu(paks);
-    const std::wstring folder = rr::test::exe_folder() + L"/menu-shots";
+    const std::string folder = rr::test::exe_folder() + "/menu-shots";
     rr::test::make_folder(folder);
     std::vector<uint32_t> last;
-    const auto shot = [&](const wchar_t* name) {
+    const auto shot = [&](const char* name) {
         const rr::Image& picture = menu.picture();
         check(picture.width == 640 && picture.height == 480, "640x480");
         check(picture.pixels != last, "every state looks different");
         last = picture.pixels;
-        check(rr::write_png(folder + L"/" + name + L".png", picture), "picture written");
+        check(rr::write_png(folder + "/" + name + ".png", picture), "picture written");
     };
     const auto click_and_leave = [&](int x, int y) {
         menu.click(x, y);
@@ -441,49 +441,49 @@ RE_TEST_DATA(menu_runs_and_renders) {
     check(menu.screen() == rr::Menu::Screen::kIntro && menu.take_sounds().empty(), "the intro starts silent");
     to_the_greeting(menu);
     menu.move(600, 300);
-    shot(L"menu-gruss");
+    shot("menu-gruss");
     click_and_leave(200, 250);
-    shot(L"menu-haupt");
+    shot("menu-haupt");
     check(menu.take_sounds() == std::vector<std::string>{"wav/menu1.wav"}, "a click sounds");
     check(paks.contains("wav/menu1.wav"), "the sound is there");
     menu.move(300, 120);
-    shot(L"menu-hover");
+    shot("menu-hover");
     rest_on(110);
-    shot(L"name-presid");
+    shot("name-presid");
     rest_on(175);
-    shot(L"name-advsr");
+    shot("name-advsr");
     rest_on(235);
-    shot(L"name-spy");
+    shot("name-spy");
     rest_on(295);
-    shot(L"name-proffs");
+    shot("name-proffs");
     rest_on(360);
-    shot(L"name-robo");
+    shot("name-robo");
     click_and_leave(300, 171);
-    shot(L"menu-ende-frage");
+    shot("menu-ende-frage");
     click_and_leave(200, 250);
-    shot(L"menu-ende-antwort");
+    shot("menu-ende-antwort");
     click_and_leave(300, 171);  // "Nein."
     check(!menu.quit(), "no quit after Nein");
     click_and_leave(300, 120);
-    shot(L"menu-laden");
+    shot("menu-laden");
     click_and_leave(200, 250);
     click_and_leave(300, 95);
     click_and_leave(200, 250);
     click_and_leave(300, 120);
     click_and_leave(200, 250);
-    shot(L"mehrspieler-antworten");
+    shot("mehrspieler-antworten");
     // Loading without a saved game says so and leads back.
     check(menu.take_unbuilt().empty(), "nothing is unbuilt up to here");
     click_and_leave(235, 435);
-    shot(L"spion");
+    shot("spion");
     click_and_leave(200, 250);
-    shot(L"spion-2");
+    shot("spion-2");
     click_and_leave(116, 435);
-    shot(L"knopf-presid");
+    shot("knopf-presid");
     click_and_leave(177, 435);
-    shot(L"knopf-advsr");
+    shot("knopf-advsr");
     click_and_leave(297, 435);
-    shot(L"knopf-proffs");
+    shot("knopf-proffs");
 
     // An action the engine cannot do yet is named, and a click returns to the answers.
     click_and_leave(360, 435);
@@ -512,12 +512,12 @@ RE_TEST_DATA(menu_runs_and_renders) {
 // original (Terraflux: briefing-b.txt). The pictures are left in briefing-shots for tools/oracle_compare.py
 // (docs/slice.md).
 RE_TEST_DATA(briefing_leads_to_the_preview) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::Menu menu(paks);
-    const std::wstring folder = rr::test::exe_folder() + L"/briefing-shots";
+    const std::string folder = rr::test::exe_folder() + "/briefing-shots";
     rr::test::make_folder(folder);
-    const auto shot = [&](const wchar_t* name) {
-        check(rr::write_png(folder + L"/" + name + L".png", menu.picture()), "picture written");
+    const auto shot = [&](const char* name) {
+        check(rr::write_png(folder + "/" + name + ".png", menu.picture()), "picture written");
     };
     const auto click = [&](int x, int y, int rest_x = 600, int rest_y = 300) {
         menu.click(x, y);
@@ -532,38 +532,38 @@ RE_TEST_DATA(briefing_leads_to_the_preview) {
     check(menu.screen() == rr::Menu::Screen::kIntro, "new campaign");
 
     menu.move(600, 300);
-    shot(L"01-vorspann");
+    shot("01-vorspann");
     for (int i = 1; i <= 8; ++i) {
         menu.click(320, 440);
-        if (i == 3) shot(L"01-seite-b");
-        if (i == 5) shot(L"01-seite-a");
+        if (i == 3) shot("01-seite-b");
+        if (i == 5) shot("01-seite-a");
     }
     check(menu.screen() == rr::Menu::Screen::kChoose, "choose a leader");
     menu.move(320, 440);
-    shot(L"02-anfuehrer");
+    shot("02-anfuehrer");
     menu.move(530, 380);
-    shot(L"02-brainpower");
+    shot("02-brainpower");
     click(530, 130, 320, 240);
     check(menu.screen() == rr::Menu::Screen::kTalk && menu.side() == 0, "Red Star");
-    shot(L"03-gespraech");
+    shot("03-gespraech");
 
     click(200, 250);
     click(200, 250);  // "A woman?"
     click(200, 250);
     click(300, 169, 600, 300);  // the second of the two answers
     click(200, 300);
-    shot(L"05-missionsfrage");
+    shot("05-missionsfrage");
     click(380, 141, 380, 141);
     check(menu.preview() == 1, "the first view");
-    shot(L"br-1");
+    shot("br-1");
     click(200, 250);
     check(menu.preview() == 2, "the second view");
-    shot(L"br-2");
+    shot("br-2");
     click(200, 250);
     check(menu.preview() == 0, "closed");
-    shot(L"br-3");
+    shot("br-3");
     click(200, 250);
-    shot(L"br-frage");
+    shot("br-frage");
     check(menu.take_unbuilt().empty(), "nothing on the way is unbuilt");
     click(300, 169);  // "start the mission"
     click(200, 250);
@@ -576,32 +576,32 @@ RE_TEST_DATA(briefing_leads_to_the_preview) {
         other.click(x, y);
         other.move(rest_x, rest_y);
     };
-    const auto picture = [&](const wchar_t* name) {
-        check(rr::write_png(folder + L"/" + name + L".png", other.picture()), "picture written");
+    const auto picture = [&](const char* name) {
+        check(rr::write_png(folder + "/" + name + ".png", other.picture()), "picture written");
     };
     skip_intro(other);
     go(530, 380, 320, 240);
     check(other.screen() == rr::Menu::Screen::kTalk && other.side() == 1, "Terraflux");
-    picture(L"b-gespraech");
+    picture("b-gespraech");
     go(200, 250);  // after her greeting
     go(300, 144);
     go(200, 250);  // after the names
     go(300, 125);
     go(200, 250);
-    picture(L"b-frage");
+    picture("b-frage");
     go(300, 118, 300, 118);  // "What is my first task?"
     go(200, 250);
     check(other.preview() == 1, "a view of b-01");
-    picture(L"b-br-1");
+    picture("b-br-1");
     go(200, 250);
     check(other.preview() == 2, "and the next");
-    picture(L"b-br-2");
+    picture("b-br-2");
     check(other.take_unbuilt().empty(), "nothing unbuilt");
 }
 
 // The briefing draws a scene nothing animates: the doors of the gates of A4 stand in it, the mission moves them.
 RE_TEST_DATA(briefing_keeps_the_doors_of_the_gates) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> soft = rr::make_soft_renderer(nullptr);
     const auto standing = [&](bool gates_move) {
         const rr::Scene scene = rr::load_scene(paks, "a-04", *soft, gates_move);
@@ -615,7 +615,7 @@ RE_TEST_DATA(briefing_keeps_the_doors_of_the_gates) {
 // The pipes at the rim of the pit of B1 have a moving part: the briefing draws it as it rests, as the mission does at
 // its first tick.
 RE_TEST_DATA(briefing_draws_the_resting_moving_parts) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> soft = rr::make_soft_renderer(nullptr);
     const auto points = [](const rr::Scene& scene) {
         size_t sum = 0;

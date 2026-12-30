@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "platform/files.h"
 #include "re/background.h"
 
 namespace rr {
@@ -115,7 +116,7 @@ bool background_mode() {
     return re::background_mode("ROBORUMBLE_BACKGROUND");
 }
 
-Window::Window(const std::wstring& title, int width, int height, bool) {
+Window::Window(const std::string& title, int width, int height, bool) {
     const HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSW type = {};
     type.lpfnWndProc = procedure;
@@ -129,9 +130,9 @@ Window::Window(const std::wstring& title, int width, int height, bool) {
     const POINT origin = {0, 0};
     const RECT frame = centred(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), width, height);
     // Created off screen in background mode: Windows may replace the first ShowWindow with the caller's request.
-    handle_ = CreateWindowExW(0, kClass, title.c_str(), WS_OVERLAPPEDWINDOW, hidden ? re::kBackgroundPos : frame.left,
-                              hidden ? re::kBackgroundPos : frame.top, frame.right - frame.left,
-                              frame.bottom - frame.top, nullptr, nullptr, instance, nullptr);
+    handle_ = CreateWindowExW(0, kClass, stream_name(title).c_str(), WS_OVERLAPPEDWINDOW,
+                              hidden ? re::kBackgroundPos : frame.left, hidden ? re::kBackgroundPos : frame.top,
+                              frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, instance, nullptr);
     if (!handle_) throw std::runtime_error("cannot create the window");
     SetWindowLongPtrW(handle_, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
     if (hidden)
@@ -251,7 +252,8 @@ void show_pixels(HWND__* window, const Image& frame) {
 }
 
 void show_error(const std::string& what) {
-    MessageBoxA(nullptr, what.c_str(), "re-roborumble", MB_OK | MB_ICONERROR);
+    // what may name a file, so in UTF-8.
+    MessageBoxW(nullptr, stream_name(what).c_str(), L"re-roborumble", MB_OK | MB_ICONERROR);
 }
 
 }  // namespace rr

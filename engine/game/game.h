@@ -22,7 +22,7 @@ public:
     // Saved games lie in save_folder. With a folder of films they run before the menu and before a new campaign, as in
     // the original. last_side: see Menu; with one the doors open on the main menu. paks and renderer outlive the game.
     // Throws std::runtime_error.
-    Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std::wstring films_folder = {},
+    Game(const PakSet& paks, Renderer& renderer, std::string save_folder, std::string films_folder = {},
          int last_side = 0);
 
     // The size of the frame the game is shown in, and whether a mission fills it (wide) or keeps the 640x480 picture of
@@ -110,7 +110,7 @@ private:
     Renderer& renderer_;
     Menu menu_;
     Font big_;
-    std::wstring films_folder_;
+    std::string films_folder_;
     std::unique_ptr<Films> films_;
     std::optional<std::vector<uint8_t>> film_sound_;
     std::unique_ptr<Credits> credits_;

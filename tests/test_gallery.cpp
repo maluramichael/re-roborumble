@@ -22,7 +22,7 @@ namespace {
 struct Studio {
     const rr::PakSet& paks;
     rr::Renderer& renderer;
-    std::wstring folder;
+    std::string folder;
 
     // The picture of a game or a mission, twice the 640x480 of the original; width, height, left and top cut one out.
     template <class T>
@@ -31,7 +31,7 @@ struct Studio {
         renderer.begin_frame(width, height, 0);
         source.draw(static_cast<float>(-left), static_cast<float>(-top), 2);
         renderer.end_frame(&picture);
-        check(rr::write_png(folder + L"/" + rr::test::widen(name) + L".png", picture), name);
+        check(rr::write_png(folder + "/" + rr::test::path_of_argument(name) + ".png", picture), name);
     }
 };
 
@@ -76,9 +76,9 @@ void line_up(rr::World& world, rr::Tile centre) {
 RE_TEST_DATA(gallery_pictures) {
     const char* target = std::getenv("ROBORUMBLE_GALLERY");
     if (!target || !*target) return;
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    Studio studio{paks, *renderer, rr::test::widen(target)};
+    Studio studio{paks, *renderer, rr::test::path_of_argument(target)};
 
     {  // the cover, 16:9 and without the HUD: rockets between two lines of robots in mission 5
         rr::Mission mission(paks, 0, 5, *renderer);
@@ -133,7 +133,7 @@ RE_TEST_DATA(gallery_pictures) {
         studio.shot(mission, "build");
     }
     {  // the main menu
-        rr::Game game(paks, *renderer, rr::test::temp_folder(L"rr-gallery"), {}, 1);
+        rr::Game game(paks, *renderer, rr::test::temp_folder("rr-gallery"), {}, 1);
         game.input({rr::Event::Type::kMove, -1, -1, 0});
         for (int i = 0; i < 90; ++i) game.frame();
         studio.shot(game, "menu");

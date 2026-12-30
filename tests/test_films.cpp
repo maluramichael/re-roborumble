@@ -19,9 +19,9 @@ RE_TEST(films_subtitle_lines) {
 }
 
 RE_TEST_DATA(films_run_in_order_and_skip_by_group) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    const std::wstring folder = rr::find_pak_folder(rr::test::widen(game_dir)) + L"/../PAK2";
-    const std::wstring shots = rr::test::exe_folder() + L"/film-shots";
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    const std::string folder = rr::find_pak_folder(rr::test::path_of_argument(game_dir)) + "/../PAK2";
+    const std::string shots = rr::test::exe_folder() + "/film-shots";
     rr::test::make_folder(shots);
 
     rr::Films films(paks, folder);
@@ -51,27 +51,27 @@ RE_TEST_DATA(films_run_in_order_and_skip_by_group) {
         const auto black = [](uint32_t pixel) { return (pixel & 0xFFFFFF) == 0; };
         return !std::all_of(picture.pixels.begin() + from * 640, picture.pixels.begin() + to * 640, black);
     };
-    const auto shot = [&](rr::Films& at, int frame, const std::wstring& file) {
+    const auto shot = [&](rr::Films& at, int frame, const std::string& file) {
         for (int i = 0; i < frame * 4; ++i) at.tick();
         const rr::Image& picture = at.picture();
-        check(rr::write_png(shots + L"/" + file + L".png", picture), "picture written");
+        check(rr::write_png(shots + "/" + file + ".png", picture), "picture written");
         return picture;
     };
     rr::Films logos(paks, folder);
-    const rr::Image logo = shot(logos, 100, L"topware");
+    const rr::Image logo = shot(logos, 100, "topware");
     check(lit(logo, 80, 400) && !lit(logo, 0, 80) && !lit(logo, 400, 480), "topware from row 80 to 400");
 
     // intro0 is black: all there is to see is the narrator's line, from 0.5 s on.
     rr::Films intro(paks, folder);
     intro.skip();
     check(!lit(intro.picture(), 0, 480), "black before the first line");
-    const rr::Image line = shot(intro, 30, L"intro0");
+    const rr::Image line = shot(intro, 30, "intro0");
     check(lit(line, 385, 430) && !lit(line, 0, 385), "the subtitle at its place");
 
     rr::Films mars(paks, folder);
     mars.skip();
     while (mars.name() == "intro0") mars.tick();
-    const rr::Image scene = shot(mars, 300, L"intro");
+    const rr::Image scene = shot(mars, 300, "intro");
     check(lit(scene, 40, 400), "intro from row 40 on");
     check(std::all_of(scene.pixels.begin() + 41 * 640, scene.pixels.begin() + 42 * 640,
                       [](uint32_t pixel) { return (pixel & 0xFFFFFF) == 0; }),

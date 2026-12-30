@@ -32,7 +32,7 @@ public:
     // last_side is what the original keeps as LastSidePlayed: 0 on the first start, which begins with the talk of the
     // president, 1 (Red Star) or 2 (Terraflux) afterwards, which begins in the room with the main menu. Saved games lie
     // in save_folder; without one there are none. Throws if a file of the menu is missing.
-    explicit Menu(const PakSet& paks, std::wstring save_folder = {}, int last_side = 0);
+    explicit Menu(const PakSet& paks, std::string save_folder = {}, int last_side = 0);
 
     void move(int x, int y);
     void click(int x, int y);
@@ -194,7 +194,7 @@ private:
     int spy_price_ = -1;            // of the information, -1 while none is named
     std::vector<std::string> sounds_, unbuilt_;
     int start_ = 0, loaded_ = 0;
-    std::wstring save_folder_;
+    std::string save_folder_;
     std::optional<Report> report_;  // of the mission won last
     std::string said_;              // the label of the bubble on screen
     std::string name_;              // of the game being saved

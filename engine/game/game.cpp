@@ -65,7 +65,7 @@ void Game::enter_mission() {
     mission_->input(on_map({Event::Type::kMove, pointer_x_, pointer_y_, 0}), held_);
 }
 
-Game::Game(const PakSet& paks, Renderer& renderer, std::wstring save_folder, std::wstring films_folder, int last_side)
+Game::Game(const PakSet& paks, Renderer& renderer, std::string save_folder, std::string films_folder, int last_side)
     : paks_(paks),
       renderer_(renderer),
       menu_(paks, std::move(save_folder), last_side),

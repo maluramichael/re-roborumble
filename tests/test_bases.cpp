@@ -30,7 +30,7 @@ size_t alive(const rr::World& world, const std::vector<size_t>& robots) {
 }  // namespace
 
 RE_TEST_DATA(red_star_loads_all_missions_and_runs_them) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto renderer = rr::make_soft_renderer(nullptr);
     for (int level = 1; level <= 16; ++level) {
         const std::string name = "mission " + std::to_string(level);
@@ -60,7 +60,7 @@ RE_TEST_DATA(red_star_loads_all_missions_and_runs_them) {
 
 // The values of docs/spielwissen.md, as rr_soft.exe sets them: the funds of the four players and the parts offered.
 RE_TEST_DATA(red_star_gives_the_funds_and_parts_of_the_original) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const int funds[16][4] = {{1600, 1600},
                               {1500, 2300},
                               {1600, 3000},
@@ -98,7 +98,7 @@ RE_TEST_DATA(red_star_gives_the_funds_and_parts_of_the_original) {
 // Red Star 2: rocket robots are ordered onto the computer's base and shoot it through its three stages. Each stage
 // that blows up takes the robots about it that are not the base's own.
 RE_TEST_DATA(a_base_is_shot_through_its_stages) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 2);
     const rr::Tile base = world.base(1).at, own = world.base(0).at;
     check(world.base(1).standing && world.base(1).energy == 1200 && world.full_energy() == 1200, "a full base");
@@ -141,7 +141,7 @@ RE_TEST_DATA(a_base_is_shot_through_its_stages) {
 // Every hit on a base bursts where the shot lands (rr_soft.exe 0x41e34d), at the height of the shot; laying a mine on
 // it does not.
 RE_TEST_DATA(a_hit_on_a_base_bursts) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     using rr::kMines;
     for (const int weapon : {0, 1, 8, kMines}) {
         rr::World world(paks, 0, 2);
@@ -171,7 +171,7 @@ RE_TEST_DATA(a_hit_on_a_base_bursts) {
 
 // The other way round: the computer's chain guns on the own base, which has one stage in mission 6.
 RE_TEST_DATA(the_own_base_is_lost) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 6);
     const std::vector<size_t> enemies = gather(world, 1, 0, world.base(0).at, 16);
     for (const size_t i : enemies) world.move(i, world.base(0).at);
@@ -195,7 +195,7 @@ RE_TEST_DATA(the_own_base_is_lost) {
 // can_see_ground_skip: on its way to a base no head looks at the last 8 quarters of a cell. No mission has something in
 // that place, so the test puts a wall there: one beside the base does not stop a head, one two cells from it does.
 RE_TEST_DATA(every_head_shoots_at_a_base_past_a_wall_beside_it) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     // The other heads reach no further than what they leave out.
     for (const int weapon : {0, 1, 2, 4, 8, 9, 10})
         for (const int wall : {0, 1, 2}) {
@@ -221,7 +221,7 @@ RE_TEST_DATA(every_head_shoots_at_a_base_past_a_wall_beside_it) {
 
 // The status lines of the view (rr_soft.exe 0x41e23c, 0x4400a4, 0x492160), in mission 8, whose computer has no robots.
 RE_TEST_DATA(the_view_tells_what_happens_to_the_own_side) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto renderer = rr::make_soft_renderer(nullptr);
     const std::string attacked = "Basis wird angegriffen!", overloaded =
                                                                 "Basis ist \xFC"

@@ -35,10 +35,10 @@ const Watch kTest{[](bool ok, const std::string& what) { check(ok, what); },
                   [](const std::string& line) { std::printf("%s\n", line.c_str()); }};
 
 // A folder for saved games without any: the temp folder keeps what the last run left.
-std::wstring no_saves(const wchar_t* name) {
-    const std::wstring folder = rr::test::temp_folder(name);
+std::string no_saves(const char* name) {
+    const std::string folder = rr::test::temp_folder(name);
     for (int slot = 1; slot <= rr::kSaveSlots; ++slot)
-        rr::test::remove_file(folder + L"/rr-save" + std::to_wstring(slot) + L".txt");
+        rr::test::remove_file(folder + "/rr-save" + std::to_string(slot) + ".txt");
     return folder;
 }
 
@@ -59,7 +59,7 @@ RE_TEST(campaign_values_and_saved_games) {
     check(rr::fill_report("Spieldauer: \\playing_time", report, "\n") == "Spieldauer: \\1:02:05", "a value column");
     check(rr::fill_report("lebte |OWN_MOST_RESISTANT Minuten", report, "\n") == "lebte 3 Minuten", "minutes");
 
-    const std::wstring folder = no_saves(L"rr-saves");
+    const std::string folder = no_saves("rr-saves");
     check(!rr::read_save(folder, 1), "no game yet");
     check(rr::write_save(folder, 1, {"-ab", 1, 6500000, {{"CURRENT_LEVEL", 2}, {"SEEN", 1}}}), "written");
     const auto save = rr::read_save(folder, 1);
@@ -67,17 +67,17 @@ RE_TEST(campaign_values_and_saved_games) {
               save->variables.at("CURRENT_LEVEL") == 2 && save->variables.at("SEEN") == 1,
           "and read back");
     const std::string cut = "re-roborumble save 1\nname=x\nCURRENT_LEVEL=2\n";
-    rr::test::write_file(folder + L"/rr-save2.txt", {cut.begin(), cut.end()});
+    rr::test::write_file(folder + "/rr-save2.txt", {cut.begin(), cut.end()});
     check(!rr::read_save(folder, 2), "a file that stops early is no game");
-    check(!rr::write_save(L"", 1, {}), "without a folder nothing is saved");
+    check(!rr::write_save("", 1, {}), "without a folder nothing is saved");
 }
 
 // Victory, the doors, the question, saving, the report of the advisor, and loading the game again.
 RE_TEST_DATA(campaign_wins_reports_saves_and_loads) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring folder = no_saves(L"rr-campaign");
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string folder = no_saves("rr-campaign");
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
 
     rr::Game game(paks, *renderer, folder);
@@ -92,24 +92,24 @@ RE_TEST_DATA(campaign_wins_reports_saves_and_loads) {
     player.cheat('W', 'N');
     check(game.mission()->world()->outcome() == rr::Outcome::kWon, "Shift+W+N wins");
     player.frames(5 * rr::kFramesPerSecond);
-    player.shot(L"won");
+    player.shot("won");
     check(!game.doors() && game.mission(), "the message stays until Enter");
     player.press(kReturn);
     check(game.doors(), "the doors shut");
     player.frames(14);
-    player.shot(L"doors");
+    player.shot("doors");
     check(player.doors() == 30 - 1 - 14 + 15, "in 30 frames and open again in 15");
     check(!game.mission(), "back in the room");
     check(game.menu().level() == 2 && game.menu().money() == 6500000,
           "the next level; time and energy bonus on the account");
     check(player.says("speichern"), "the robot asks whether to save");
-    player.shot(L"prompt");
+    player.shot("prompt");
 
     player.click(200, 250);
     player.click(300, 142);  // yes
     player.click(200, 250);  // "where?"
     check(game.menu().talk().choices.size() == 9, "nine slots");
-    player.shot(L"slots");
+    player.shot("slots");
     player.click(300, 155);  // the third
     check(game.menu().typing(), "and a name is asked for");
     player.press(kReturn);
@@ -117,17 +117,17 @@ RE_TEST_DATA(campaign_wins_reports_saves_and_loads) {
     for (const char c : std::string("abc")) player.send(rr::Event::Type::kChar, 0, 0, c);
     player.press(0x08);
     check(player.says("ab_"), "backspace takes a letter away");
-    player.shot(L"name");
+    player.shot("name");
     player.press(kReturn);
 
     check(player.says("Spieldauer: \\0:00:14") && player.says("\\0:03:15"), "the report: time and record");
     check(player.says("Effizienz: \\0 %") && player.says("\\$3 000 000"), "efficiency and time bonus");
-    player.shot(L"report");
+    player.shot("report");
     player.click(200, 250);
     check(player.says("Info des Tages"), "one fact of the day");
-    player.shot(L"fact");
+    player.shot("fact");
     player.click(200, 250);
-    player.shot(L"tip");
+    player.shot("tip");
     check(game.menu().talk().shown, "a tip for the next mission");
     player.click(200, 250);
     check(!game.menu().talk().shown, "and the bubble closes");
@@ -145,23 +145,23 @@ RE_TEST_DATA(campaign_wins_reports_saves_and_loads) {
     check(loader.says("Spiel laden"), "the main menu");
     loader.click(300, 120);
     check(again.menu().talk().choices.size() == 1 && loader.says("ab"), "the one saved game is listed");
-    loader.shot(L"load");
+    loader.shot("load");
     loader.click(300, 165);
     check(again.doors(), "doors to the loaded game");
     loader.doors();
     check(again.menu().level() == 2 && again.menu().money() == 6500000 && !again.mission(), "as it was saved");
-    loader.shot(L"loaded");
+    loader.shot("loaded");
     check(again.menu().talk().choices.size() == 2 && loader.says("Mission"), "the briefing is offered");
 }
 
 // Defeat: no report and no saving, the mission starts over.
 RE_TEST_DATA(campaign_defeat_restarts_the_mission) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
 
-    rr::Game game(paks, *renderer, no_saves(L"rr-defeat"));
+    rr::Game game(paks, *renderer, no_saves("rr-defeat"));
     Player player{game, *renderer, shots, kTest};
     player.to_the_first_mission();
     if (!game.mission() || !game.mission()->world()) return check(false, "the first mission runs");
@@ -172,14 +172,14 @@ RE_TEST_DATA(campaign_defeat_restarts_the_mission) {
     player.frames(1);
     check(game.mission()->world()->outcome() == rr::Outcome::kLost && !game.mission()->building(),
           "Shift+L+S loses and closes the build screen");
-    player.shot(L"lost");
+    player.shot("lost");
     player.press(kReturn);
     player.doors();
     const rr::World* world = game.mission() ? game.mission()->world() : nullptr;
     check(
         world && world->outcome() == rr::Outcome::kRunning && world->funds(0) == 1600 && game.menu().money() == 2500000,
         "the mission starts over, the account is as before");
-    player.shot(L"restarted");
+    player.shot("restarted");
 
     // The second try is won; "no" to saving goes straight to the report.
     player.cheat('W', 'N');
@@ -192,91 +192,89 @@ RE_TEST_DATA(campaign_defeat_restarts_the_mission) {
 
 // From the start of the program to the debriefing of the first mission, won by fighting: no cheat, no state set.
 RE_TEST_DATA(autopilot_wins_the_first_mission) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
 
-    rr::Game game(paks, *renderer, no_saves(L"rr-autopilot"));
+    rr::Game game(paks, *renderer, no_saves("rr-autopilot"));
     Player player{game, *renderer, shots, kTest};
     check(win_first_mission(player), "won by fighting");
     if (!game.mission() || game.mission()->world()->outcome() != rr::Outcome::kWon) return;
-    player.shot(L"autopilot-won");
+    player.shot("autopilot-won");
     player.press(kEnterKey);
     player.doors();
     player.click(200, 250);
     player.click(300, 168);  // no saving
     check(player.says("Verlorene Robos") && game.menu().level() == 2, "the debriefing of the advisor");
-    player.shot(L"autopilot-report");
+    player.shot("autopilot-report");
 }
 
 RE_TEST_DATA(autopilot_wins_the_second_mission) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
-    check(save_after_the_second_mission(paks, *renderer, kTest, no_saves(L"rr-autopilot-2"), shots),
+    check(save_after_the_second_mission(paks, *renderer, kTest, no_saves("rr-autopilot-2"), shots),
           "mission 3 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_third_mission) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
-    check(save_after_the_third_mission(paks, *renderer, kTest, no_saves(L"rr-autopilot-3"), shots),
-          "mission 4 is next");
+    check(save_after_the_third_mission(paks, *renderer, kTest, no_saves("rr-autopilot-3"), shots), "mission 4 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_fourth_mission) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
-    check(save_after_the_fourth_mission(paks, *renderer, kTest, no_saves(L"rr-autopilot-4"), shots),
+    check(save_after_the_fourth_mission(paks, *renderer, kTest, no_saves("rr-autopilot-4"), shots),
           "mission 5 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_sixth_mission) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
-    check(save_after_the_sixth_mission(paks, *renderer, kTest, no_saves(L"rr-autopilot-6"), shots),
-          "mission 7 is next");
+    check(save_after_the_sixth_mission(paks, *renderer, kTest, no_saves("rr-autopilot-6"), shots), "mission 7 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_seventh_and_eighth_missions) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
-    check(save_after_the_eighth_mission(paks, *renderer, kTest, no_saves(L"rr-autopilot-7"), shots),
+    check(save_after_the_eighth_mission(paks, *renderer, kTest, no_saves("rr-autopilot-7"), shots),
           "mission 9 is next");
 }
 
 RE_TEST_DATA(autopilot_wins_the_ninth_to_sixteenth_missions_and_ends_the_campaign) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/autopilot-shots";
+    const std::string shots = rr::test::exe_folder() + "/autopilot-shots";
     rr::test::make_folder(shots);
-    const std::wstring folder = no_saves(L"rr-autopilot-9");
+    const std::string folder = no_saves("rr-autopilot-9");
     const bool saved = save_after_the_fifteenth_mission(paks, *renderer, kTest, folder, shots);
     check(saved, "mission 16 is next");
-    const std::wstring films = rr::find_pak_folder(rr::test::widen(game_dir)) + L"/../PAK2";
+    const std::string films = rr::find_pak_folder(rr::test::path_of_argument(game_dir)) + "/../PAK2";
     if (saved) finish_the_campaign(paks, *renderer, kTest, folder, shots, films);
 }
 
 RE_TEST_DATA(campaign_losing_the_last_mission_plays_its_film) {
-    const std::wstring data = rr::find_pak_folder(rr::test::widen(game_dir));
+    const std::string data = rr::find_pak_folder(rr::test::path_of_argument(game_dir));
     const rr::PakSet paks(data);
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
-    const std::wstring folder = no_saves(L"rr-lost-16");
+    const std::string folder = no_saves("rr-lost-16");
     check(rr::write_save(folder, 3, {"ef", 0, 100, {{"CURRENT_LEVEL", 16}}}), "written");
-    const std::wstring films = data + L"/../PAK2";
-    if (!rr::file_exists(films + L"/outro2.avi")) return;
+    const std::string films = data + "/../PAK2";
+    if (!rr::file_exists(films + "/outro2.avi")) return;
     rr::Game game(paks, *renderer, folder, films);
     Player player{game, *renderer, shots, kTest};
     for (int i = 0; i < 3 && game.films(); ++i) player.press(re::kVkEscape);
@@ -288,7 +286,7 @@ RE_TEST_DATA(campaign_losing_the_last_mission_plays_its_film) {
     for (int i = 0; i < 200 && !game.films(); ++i) player.frames(1);
     check(game.films() && game.films()->name() == "outro2", "the film of the lost war");
     player.frames(3 * rr::kFramesPerSecond);
-    player.shot(L"m16-film-outro2");
+    player.shot("m16-film-outro2");
     player.press(re::kVkEscape);
     player.doors();
     check(!game.films() && game.mission() && game.mission()->world()->outcome() == rr::Outcome::kRunning,
@@ -296,20 +294,19 @@ RE_TEST_DATA(campaign_losing_the_last_mission_plays_its_film) {
 }
 
 RE_TEST_DATA(autopilot_wins_the_fifth_mission) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring shots = rr::test::exe_folder() + L"/end-shots";
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
-    check(save_after_the_fifth_mission(paks, *renderer, kTest, no_saves(L"rr-autopilot-5"), shots),
-          "mission 6 is next");
+    check(save_after_the_fifth_mission(paks, *renderer, kTest, no_saves("rr-autopilot-5"), shots), "mission 6 is next");
 }
 
 // A booster is bought by input through the professor's talk, saved, loaded and built into a robot.
 RE_TEST_DATA(campaign_booster_is_bought_saved_loaded_and_built) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring folder = no_saves(L"rr-booster");
-    const std::wstring shots = rr::test::exe_folder() + L"/shop-shots";
+    const std::string folder = no_saves("rr-booster");
+    const std::string shots = rr::test::exe_folder() + "/shop-shots";
     rr::test::make_folder(shots);
     constexpr unsigned kBought = 1u << rr::kPowerBooster;
     {
@@ -325,21 +322,21 @@ RE_TEST_DATA(campaign_booster_is_bought_saved_loaded_and_built) {
         player.click(200, 100);
         check(choices().size() == 10 && !choices()[2].disabled, "nine boosters and the way back");
         check(choices()[6].disabled && choices()[7].disabled && player.says("???"), "three are not known yet");
-        player.shot(L"list");
+        player.shot("list");
         player.click(320, 222);  // "???"
         check(choices().size() == 10, "takes no click");
         player.click(320, 122);
         check(player.says("$1 000 000"), "he names his price");
-        player.shot(L"price");
+        player.shot("price");
         player.click(200, 100);
         player.click(320, 120);  // agreed
         check(game.menu().money() == 1500000 && game.menu().boosters() == kBought, "paid and owned");
-        player.shot(L"bought");
+        player.shot("bought");
         player.click(200, 100);  // "it is yours"
         player.click(320, 125);
         player.click(200, 100);
         check(choices().size() == 10 && choices()[2].disabled, "not sold twice");
-        player.shot(L"list-owned");
+        player.shot("list-owned");
         player.click(320, 296);  // "let it be"
         player.click(320, 190);  // and go
         check(!game.menu().talk().shown, "the professor is done");
@@ -348,7 +345,7 @@ RE_TEST_DATA(campaign_booster_is_bought_saved_loaded_and_built) {
         player.click(200, 100);
         player.click(320, 144);  // information
         check(player.says("000 ist cool"), "he names his price");
-        player.shot(L"spy-price");
+        player.shot("spy-price");
         player.click(200, 100);
         const int before = game.menu().money();
         player.click(320, 120);  // agreed
@@ -382,10 +379,10 @@ RE_TEST_DATA(campaign_booster_is_bought_saved_loaded_and_built) {
     player.frames(20);
     const std::vector<std::string> hover = game.mission()->description();
     check(!hover.empty() && hover.front() == "Feuerkraftbooster" && hover.back() == "Preis 50.", "its name and price");
-    player.shot(L"build-hover");
+    player.shot("build-hover");
     player.click(203, 427);
     check(game.mission()->chosen_booster() == rr::kPowerBooster, "chosen");
-    player.shot(L"build-chosen");
+    player.shot("build-chosen");
     const int funds = world.funds(0),
               cost = world.cost(game.mission()->chosen().first, game.mission()->chosen().second, rr::kPowerBooster);
     player.click(320, 130);
@@ -404,10 +401,10 @@ RE_TEST_DATA(campaign_booster_is_bought_saved_loaded_and_built) {
 
 // The camouflage, from the professor before mission 15 to a robot that is not seen: all by input.
 RE_TEST_DATA(campaign_camouflage_is_bought_built_and_hides_the_robot) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring folder = no_saves(L"rr-camouflage");
-    const std::wstring shots = rr::test::exe_folder() + L"/shop-shots";
+    const std::string folder = no_saves("rr-camouflage");
+    const std::string shots = rr::test::exe_folder() + "/shop-shots";
     rr::test::make_folder(shots);
     // The maximum defense booster and its three parts: the camouflage is sold to who has exactly one maximum.
     constexpr int kDefense = 1 << 0 | 1 << 1 | 1 << 5 | 1 << 8, kMoney = 20000000;
@@ -446,7 +443,7 @@ RE_TEST_DATA(campaign_camouflage_is_bought_built_and_hides_the_robot) {
     player.frames(20);
     player.click(524, 436);  // the camouflage
     check(game.mission()->chosen_booster() == rr::kCloakBooster, "chosen");
-    player.shot(L"camouflage-chosen");
+    player.shot("camouflage-chosen");
     player.click(320, 130);
     check(!world.orders(0).empty() && world.orders(0).back().booster == rr::kCloakBooster, "ordered with it");
     player.press(kSpaceKey);
@@ -463,25 +460,25 @@ RE_TEST_DATA(campaign_camouflage_is_bought_built_and_hides_the_robot) {
 // intro, the president and the choice of the side; later the doors open on the main menu. The pictures go to
 // start-shots.
 RE_TEST_DATA(startup_runs_as_the_original) {
-    const std::wstring data = rr::find_pak_folder(rr::test::widen(game_dir));
+    const std::string data = rr::find_pak_folder(rr::test::path_of_argument(game_dir));
     const rr::PakSet paks(data);
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring folder = no_saves(L"rr-start");
-    const std::wstring shots = rr::test::exe_folder() + L"/start-shots";
+    const std::string folder = no_saves("rr-start");
+    const std::string shots = rr::test::exe_folder() + "/start-shots";
     rr::test::make_folder(shots);
-    const std::wstring films = data + L"/../PAK2";
-    const bool filmed = rr::file_exists(films + L"/topware.avi");
+    const std::string films = data + "/../PAK2";
+    const bool filmed = rr::file_exists(films + "/topware.avi");
 
     rr::Game first(paks, *renderer, folder, films);
     Player player{first, *renderer, shots, kTest};
     check(first.menu().last_side() == 0 && !first.doors(), "the first start has no side and no doors");
     if (filmed) {
         // topware 3 s, logo 3 s, then the title film of 15 s.
-        const std::array<std::pair<const wchar_t*, const char*>, 3> logos = {
-            {{L"1-topware", "topware"}, {L"2-metropolis", "logo"}, {L"3-title", "rr-logo"}}};
+        const std::array<std::pair<const char*, const char*>, 3> logos = {
+            {{"1-topware", "topware"}, {"2-metropolis", "logo"}, {"3-title", "rr-logo"}}};
         for (const auto& [name, film] : logos) {
             while (first.films() && first.films()->name() != film) player.frames(1);
-            player.frames(name[0] == L'3' ? 11 * rr::kFramesPerSecond : 2 * rr::kFramesPerSecond);
+            player.frames(name[0] == '3' ? 11 * rr::kFramesPerSecond : 2 * rr::kFramesPerSecond);
             player.shot(name);
         }
         player.press(re::kVkEscape);
@@ -489,13 +486,13 @@ RE_TEST_DATA(startup_runs_as_the_original) {
         player.press(re::kVkEscape);
         check(!first.films(), "over");
     }
-    player.shot(L"4-president");
+    player.shot("4-president");
     for (int i = 0; i < 8; ++i) player.click(320, 440);
     check(first.menu().screen() == rr::Menu::Screen::kChoose && first.menu().last_side() == 0, "the choice");
-    player.shot(L"5-choose");
+    player.shot("5-choose");
     player.click(530, 370);  // Terraflux
     check(first.menu().last_side() == 2, "chosen and to be remembered");
-    player.shot(L"6-representative");
+    player.shot("6-representative");
 
     for (int side = 1; side <= 2; ++side) {
         rr::Game later(paks, *renderer, folder, {}, side);
@@ -503,11 +500,11 @@ RE_TEST_DATA(startup_runs_as_the_original) {
         check(later.doors() && later.menu().screen() == rr::Menu::Screen::kTalk && later.menu().side() == side - 1 &&
                   later.menu().talk().choices.size() == 5,
               "a later start: the main menu of the side behind the doors");
-        back.shot(L"7-doors-shut");
+        back.shot("7-doors-shut");
         back.frames(8);
-        back.shot(L"8-doors-opening");
+        back.shot("8-doors-opening");
         back.doors();
-        back.shot(side == 1 ? L"9-main-menu-red-star" : L"9-main-menu-terraflux");
+        back.shot(side == 1 ? "9-main-menu-red-star" : "9-main-menu-terraflux");
     }
 
     // "New campaign", "yes": the doors shut, darken, and the intro and the president follow.
@@ -525,13 +522,13 @@ RE_TEST_DATA(startup_runs_as_the_original) {
     restart.click(300, 145);
     check(again.doors() && again.menu().last_side() == 0, "the doors shut, the side is forgotten");
     restart.frames(70);
-    restart.shot(L"10-doors-darkening");
+    restart.shot("10-doors-darkening");
     check(again.doors() && !again.films(), "still dark doors");
     restart.doors();
     if (filmed) {
         check(again.films() && again.films()->name() == "intro0", "the intro, without the logos");
         restart.frames(5 * rr::kFramesPerSecond);
-        restart.shot(L"11-intro");
+        restart.shot("11-intro");
         restart.press(re::kVkEscape);
         check(!again.films(), "over");
     }

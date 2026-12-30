@@ -19,7 +19,7 @@ class Soundscape {
 public:
     // The music lies beside the archives in pak_folder. Without music the films, whose sound has music in it, are
     // silent too. paks and mixer outlive this.
-    Soundscape(const PakSet& paks, Mixer& mixer, std::wstring pak_folder, bool music = true);
+    Soundscape(const PakSet& paks, Mixer& mixer, std::string pak_folder, bool music = true);
 
     void set(const SoundSettings& settings);
     // Once a picture, after the frames of the game that lie in it. `starts` is what they have asked for.
@@ -46,7 +46,7 @@ private:
 
     const PakSet& paks_;
     Mixer& mixer_;
-    const std::wstring pak_folder_;
+    const std::string pak_folder_;
     const bool music_;
     SoundSettings settings_;
     std::map<std::string, std::shared_ptr<const std::vector<uint8_t>>> samples_;

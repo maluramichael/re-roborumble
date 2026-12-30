@@ -69,7 +69,7 @@ std::vector<uint8_t> encode_png(const Image& image) {
     return out;
 }
 
-bool write_png(const std::wstring& path, const Image& image) {
+bool write_png(const std::string& path, const Image& image) {
     const std::vector<uint8_t> data = encode_png(image);
     std::ofstream file(stream_name(path), std::ios::binary);
     file.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));

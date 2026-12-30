@@ -23,24 +23,10 @@ namespace ui = re::launcher::ui;
 
 namespace {
 
-// The launcher holds paths in UTF-8, the engine takes them wide.
-std::wstring wide(const std::string& utf8) {
-#ifdef _WIN32
-    const int size = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
-    if (size <= 1) return std::wstring();
-    std::wstring out(static_cast<size_t>(size), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, &out[0], size);
-    out.pop_back();  // the zero
-    return out;
-#else
-    return rr::widen(utf8);
-#endif
-}
-
 // GOG's version comes without films: there is nothing to skip.
 bool has_films(const std::string& folder) {
-    const std::wstring pak = find_pak_folder(wide(folder));
-    return pak.empty() || file_exists(pak + L"/../PAK2/topware.avi");
+    const std::string pak = find_pak_folder(folder);
+    return pak.empty() || file_exists(pak + "/../PAK2/topware.avi");
 }
 
 bool has_save(const std::string& folder) {
@@ -326,7 +312,7 @@ std::vector<std::string> Launcher::folder_candidates() {
 
 FolderState Launcher::check_folder(const std::string& folder) {
     FolderState base = re::launcher::Launcher::check_folder(folder);
-    if (base.ok && find_pak_folder(wide(folder)).empty())
+    if (base.ok && find_pak_folder(folder).empty())
         return {false, Severity::Error,
                 tr("No Robo Rumble data here: choose the folder with DATA or PAK in it (PAK\\BKG.PAK).")};
     return base;

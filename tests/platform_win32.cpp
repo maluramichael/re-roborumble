@@ -5,6 +5,7 @@
 
 #include <cstdio>
 
+#include "platform/files.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -18,15 +19,15 @@ constexpr DWORD kPatience = 5 * 60 * 1000;
 struct Child {
     PROCESS_INFORMATION process = {};
     HANDLE job = nullptr;
-    std::wstring name;
+    std::string name;
     DWORD started = 0;
 };
 
 // The game or another program next to the test with these arguments, each in quotes.
-bool start(const std::vector<std::wstring>& args, Child& child, const std::wstring& name = L"roborumble") {
-    const std::wstring exe = exe_folder() + L"\\" + name + L".exe";
+bool start(const std::vector<std::string>& args, Child& child, const std::string& name = "roborumble") {
+    const std::wstring exe = stream_name(exe_folder() + "\\" + name + ".exe");
     std::wstring command = L"\"" + exe + L"\"";
-    for (const std::wstring& arg : args) command += L" \"" + arg + L"\"";
+    for (const std::string& arg : args) command += L" \"" + stream_name(arg) + L"\"";
     STARTUPINFOW startup = {sizeof(startup)};
     child.name = name;
     child.started = GetTickCount();
@@ -51,7 +52,7 @@ int finish(const Child& child) {
         TerminateProcess(process, 1);  // our own child, if the job did not take it
         WaitForSingleObject(process, 5000);
     }
-    std::printf("     %ls (PID %lu): %s %d after %.1f s\n", child.name.c_str(), child.process.dwProcessId,
+    std::printf("     %s (PID %lu): %s %d after %.1f s\n", child.name.c_str(), child.process.dwProcessId,
                 ended ? "exit code" : "did not end, stopped by the test:", static_cast<int>(code),
                 (GetTickCount() - child.started) / 1000.0);
     CloseHandle(child.job);
@@ -78,7 +79,7 @@ HWND window_of(const Child& child) {
 bool logged(const Child& child, const std::string& line, int times) {
     const DWORD from = GetTickCount();
     for (;;) {
-        const std::vector<uint8_t> data = read_file(exe_folder() + L"\\roborumble.log");
+        const std::vector<uint8_t> data = read_file(exe_folder() + "\\roborumble.log");
         const std::string text(data.begin(), data.end());
         int found = 0;
         for (size_t at = text.find(line); at != std::string::npos; at = text.find(line, at + 1)) ++found;
@@ -90,20 +91,24 @@ bool logged(const Child& child, const std::string& line, int times) {
 
 }  // namespace
 
-std::wstring temp_folder(const wchar_t* name) {
+std::string path_of_argument(const std::string& argument) {
+    return path_name(widen(argument));
+}
+
+std::string temp_folder(const char* name) {
     wchar_t temp[MAX_PATH] = {};
     GetTempPathW(MAX_PATH, temp);
-    const std::wstring folder = std::wstring(temp) + name;
+    const std::string folder = path_name(temp) + name;
     make_folder(folder);
     return folder;
 }
 
-void make_folder(const std::wstring& folder) {
-    CreateDirectoryW(folder.c_str(), nullptr);
+void make_folder(const std::string& folder) {
+    CreateDirectoryW(stream_name(folder).c_str(), nullptr);
 }
 
-void remove_file(const std::wstring& path) {
-    DeleteFileW(path.c_str());
+void remove_file(const std::string& path) {
+    DeleteFileW(stream_name(path).c_str());
 }
 
 bool card_expected() {
@@ -129,21 +134,21 @@ std::unique_ptr<Renderer> other_renderer(HWND__* window) {
     return make_card_renderer(window);
 }
 
-int run_program(const std::wstring& name, const std::vector<std::wstring>& args) {
+int run_program(const std::string& name, const std::vector<std::string>& args) {
     Child child;
     return start(args, child, name) ? finish(child) : -1;
 }
 
-int run_game(const std::vector<std::wstring>& args) {
-    return run_program(L"roborumble", args);
+int run_game(const std::vector<std::string>& args) {
+    return run_program("roborumble", args);
 }
 
-int click_to_quit(const std::vector<std::wstring>& args, const std::vector<Click>& clicks, int wait) {
+int click_to_quit(const std::vector<std::string>& args, const std::vector<Click>& clicks, int wait) {
     // As aware of the DPI as the game: otherwise Windows rescales the positions on their way to it.
     if (const auto aware = GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware"))
         reinterpret_cast<BOOL(WINAPI*)()>(aware)();
-    std::vector<std::wstring> hidden = args;
-    hidden.insert(hidden.begin(), L"-background");
+    std::vector<std::string> hidden = args;
+    hidden.insert(hidden.begin(), "-background");
     Child child;
     if (!start(hidden, child)) {
         re::test::check(false, "the game starts");
@@ -157,9 +162,9 @@ int click_to_quit(const std::vector<std::wstring>& args, const std::vector<Click
     return finish(child);
 }
 
-int press_to_quit(const std::vector<std::wstring>& args, const std::vector<Stroke>& strokes) {
-    std::vector<std::wstring> hidden = args;
-    hidden.insert(hidden.begin(), L"-background");
+int press_to_quit(const std::vector<std::string>& args, const std::vector<Stroke>& strokes) {
+    std::vector<std::string> hidden = args;
+    hidden.insert(hidden.begin(), "-background");
     Child child;
     if (!start(hidden, child)) {
         re::test::check(false, "the game starts");

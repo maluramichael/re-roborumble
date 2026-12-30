@@ -43,9 +43,9 @@ Wav plain_wav(char count) {
 }
 
 // Without the tracks an earlier run has left in it.
-std::wstring music_folder(const wchar_t* name) {
-    const std::wstring folder = rr::test::temp_folder(name);
-    for (const wchar_t* place : {L"/MUSIC/Track02.ogg", L"/MUSIC/Track03.ogg", L"/DATA/MUSIC/Track04.ogg"})
+std::string music_folder(const char* name) {
+    const std::string folder = rr::test::temp_folder(name);
+    for (const char* place : {"/MUSIC/Track02.ogg", "/MUSIC/Track03.ogg", "/DATA/MUSIC/Track04.ogg"})
         rr::test::remove_file(folder + place);
     return folder;
 }
@@ -75,7 +75,7 @@ bool at(const rr::Cue& cue, float x, float y) {
 // A mission with rules, its camera over a cell.
 struct Field {
     explicit Field(const std::string& game_dir, int level)
-        : paks(rr::find_pak_folder(rr::test::widen(game_dir))),
+        : paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir))),
           renderer(rr::make_soft_renderer(nullptr)),
           mission(paks, 0, level, *renderer) {}
 
@@ -181,16 +181,16 @@ RE_TEST(sound_music_decodes_repeats_and_ends) {
 }
 
 RE_TEST(sound_music_file_is_found) {
-    const std::wstring folder = music_folder(L"rr-music-found");
-    for (const wchar_t* name : {L"/DATA", L"/DATA/PAK", L"/MUSIC"}) rr::test::make_folder(folder + name);
-    check(rr::find_music(folder + L"/DATA/PAK", 3).empty(), "none there");
-    rr::test::write_file(folder + L"/MUSIC/Track03.ogg", rr::test::tone_ogg());
-    check(!rr::find_music(folder + L"/DATA/PAK", 3).empty(), "beside DATA");
-    check(rr::find_music(folder + L"/DATA/PAK", 4).empty(), "another track is not");
-    check(rr::open_music(rr::find_music(folder + L"/DATA/PAK", 3))->rate() == 8000, "and it opens");
-    rr::test::make_folder(folder + L"/DATA/MUSIC");
-    rr::test::write_file(folder + L"/DATA/MUSIC/Track04.ogg", rr::test::tone_ogg());
-    check(!rr::find_music(folder + L"/DATA/PAK", 4).empty(), "in DATA, where the setup of GOG puts them");
+    const std::string folder = music_folder("rr-music-found");
+    for (const char* name : {"/DATA", "/DATA/PAK", "/MUSIC"}) rr::test::make_folder(folder + name);
+    check(rr::find_music(folder + "/DATA/PAK", 3).empty(), "none there");
+    rr::test::write_file(folder + "/MUSIC/Track03.ogg", rr::test::tone_ogg());
+    check(!rr::find_music(folder + "/DATA/PAK", 3).empty(), "beside DATA");
+    check(rr::find_music(folder + "/DATA/PAK", 4).empty(), "another track is not");
+    check(rr::open_music(rr::find_music(folder + "/DATA/PAK", 3))->rate() == 8000, "and it opens");
+    rr::test::make_folder(folder + "/DATA/MUSIC");
+    rr::test::write_file(folder + "/DATA/MUSIC/Track04.ogg", rr::test::tone_ogg());
+    check(!rr::find_music(folder + "/DATA/PAK", 4).empty(), "in DATA, where the setup of GOG puts them");
 }
 
 // The numbers follow from the formulas of rr_soft.exe 0x51b1cc in docs/exploration.md.
@@ -226,7 +226,7 @@ RE_TEST(sound_speakers_keep_their_time) {
 }
 
 RE_TEST_DATA(sound_obstacles_of_the_maps) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const auto speakers = [&](const char* map) { return rr::load_speakers(paks, rr::load_map(paks, map)); };
     check(speakers("a-01").empty(), "none in Red Star 1");
     std::map<std::string, rr::Speaker> kinds;
@@ -300,11 +300,11 @@ RE_TEST_DATA(sound_impacts_and_explosions) {
 
 // The way from the mission into the mixer: volume and panning of the voices, with an ear that is moved about.
 RE_TEST_DATA(sound_positions_reach_the_mixer) {
-    const std::wstring folder = rr::find_pak_folder(rr::test::widen(game_dir));
+    const std::string folder = rr::find_pak_folder(rr::test::path_of_argument(game_dir));
     const rr::PakSet paks(folder);
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
     std::map<std::string, std::string> ini;
-    rr::Game game(paks, *renderer, rr::test::temp_folder(L"rr-heard"), {}, 1);
+    rr::Game game(paks, *renderer, rr::test::temp_folder("rr-heard"), {}, 1);
     game.add_internal_menu({[](const char*, const char*) { return std::optional<std::string>(); },
                             [](const char*, const char*, const std::string&) {}},
                            true);
@@ -317,7 +317,7 @@ RE_TEST_DATA(sound_positions_reach_the_mixer) {
     check(game.mission() != nullptr, "in Red Star 1");
     if (!game.mission()) return;
     rr::Mixer mixer(44100);
-    rr::Soundscape scape(paks, mixer, rr::test::temp_folder(L"rr-heard-paks"));
+    rr::Soundscape scape(paks, mixer, rr::test::temp_folder("rr-heard-paks"));
     game.take_sounds();
     const rr::Camera ear = game.heard()->camera();
     const auto cue = [&](float dx, const char* name = "wav/nuke.wav") {
@@ -357,11 +357,11 @@ RE_TEST_DATA(sound_positions_reach_the_mixer) {
 
 // The track for what is on screen (rr_soft.exe 0x4e8740), in docs/exploration.md.
 RE_TEST_DATA(sound_track_of_every_screen_and_mission) {
-    const std::wstring folder = rr::find_pak_folder(rr::test::widen(game_dir));
+    const std::string folder = rr::find_pak_folder(rr::test::path_of_argument(game_dir));
     const rr::PakSet paks(folder);
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring saves = rr::test::temp_folder(L"rr-tracks");
-    for (int slot = 1; slot <= 9; ++slot) rr::test::remove_file(saves + L"/rr-save" + std::to_wstring(slot) + L".txt");
+    const std::string saves = rr::test::temp_folder("rr-tracks");
+    for (int slot = 1; slot <= 9; ++slot) rr::test::remove_file(saves + "/rr-save" + std::to_string(slot) + ".txt");
     rr::Game game(paks, *renderer, saves);
     game.add_internal_menu({[](const char*, const char*) { return std::optional<std::string>(); },
                             [](const char*, const char*, const std::string&) {}},
@@ -412,8 +412,8 @@ RE_TEST_DATA(sound_track_of_every_screen_and_mission) {
     frames(5);
     check(!game.credits() && game.music().track == 2 && game.music().repeats, "the hideout");
 
-    const std::wstring films = folder + L"/../PAK2";
-    if (!rr::file_exists(films + L"/topware.avi")) return;
+    const std::string films = folder + "/../PAK2";
+    if (!rr::file_exists(films + "/topware.avi")) return;
     rr::Game shown(paks, *renderer, saves, films, 1);
     check(shown.films() && shown.music().track == 0, "silent while a film runs");
     for (int i = 0; i < 5 && shown.films(); ++i) {
@@ -425,25 +425,25 @@ RE_TEST_DATA(sound_track_of_every_screen_and_mission) {
 
 // The files of the tracks on their way into the mixer, and a game folder without music.
 RE_TEST_DATA(sound_music_plays_from_the_game_folder) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
-    const std::wstring folder = music_folder(L"rr-music");
-    rr::test::make_folder(folder + L"/PAK");
-    rr::Game game(paks, *renderer, rr::test::temp_folder(L"rr-music-saves"), {}, 1);
+    const std::string folder = music_folder("rr-music");
+    rr::test::make_folder(folder + "/PAK");
+    rr::Game game(paks, *renderer, rr::test::temp_folder("rr-music-saves"), {}, 1);
     rr::Mixer mixer(8000);
     {
-        rr::Soundscape silent(paks, mixer, folder + L"/PAK");
+        rr::Soundscape silent(paks, mixer, folder + "/PAK");
         silent.update(game, {});
         check(silent.track() == 2 && !mixer.music_playing(), "silent without the files");
     }
-    rr::test::make_folder(folder + L"/MUSIC");
-    rr::test::write_file(folder + L"/MUSIC/Track02.ogg", rr::test::tone_ogg());
+    rr::test::make_folder(folder + "/MUSIC");
+    rr::test::write_file(folder + "/MUSIC/Track02.ogg", rr::test::tone_ogg());
     {
-        rr::Soundscape off(paks, mixer, folder + L"/PAK", false);
+        rr::Soundscape off(paks, mixer, folder + "/PAK", false);
         off.update(game, {});
         check(off.track() == 0 && !mixer.music_playing(), "and where nobody wants it");
     }
-    rr::Soundscape scape(paks, mixer, folder + L"/PAK");
+    rr::Soundscape scape(paks, mixer, folder + "/PAK");
     scape.update(game, {});
     check(scape.track() == 2 && mixer.music_playing(), "track 2 in the menu");
     std::vector<int16_t> out(2 * 8000);
@@ -460,7 +460,7 @@ RE_TEST_DATA(sound_music_plays_from_the_game_folder) {
 
 // The game has no recorded speech: its .wav files are effects, and no line of a talk names one.
 RE_TEST_DATA(sound_talks_have_no_voices) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     size_t waves = 0, talks = 0;
     double longest = 0;
     for (const std::string& name : paks.names()) {

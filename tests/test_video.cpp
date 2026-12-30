@@ -58,11 +58,12 @@ RE_TEST(video_rejects_broken_data) {
 }
 
 RE_TEST_DATA(video_films_as_ffmpeg_decodes_them) {
-    const std::wstring paks = rr::find_pak_folder(rr::test::widen(game_dir));
+    const std::string paks = rr::find_pak_folder(rr::test::path_of_argument(game_dir));
     long long matched = 0, total = 0;
     for (const VideoRef& film : kVideos) {
         const std::string name = film.name;
-        const std::vector<uint8_t> file = rr::test::read_file(paks + L"/../PAK2/" + rr::test::widen(name) + L".avi");
+        const std::vector<uint8_t> file =
+            rr::test::read_file(paks + "/../PAK2/" + rr::test::path_of_argument(name) + ".avi");
         total += film.frame_count;
         if (file.empty()) {
             check(false, name + ": the film is in PAK2");

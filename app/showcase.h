@@ -18,8 +18,8 @@
 namespace rr {
 
 struct Showcase {
-    std::wstring video;    // the .mp4 to write
-    std::wstring paks;     // the folder of the archives, the music lies beside it
+    std::string video;     // the .mp4 to write
+    std::string paks;      // the folder of the archives, the music lies beside it
     double speed = 1;      // 1 or more: how much faster the video runs than the game
     bool music = true;     // false: no background music; the films, whose sound has music in it, then run silently
     bool card = true;      // draw with the graphics card into a window nobody sees; else, or without one, in software
@@ -62,6 +62,6 @@ private:
 
 // The whole run with the data in `pak_folder`, on saved games of its own beside the video. 0 if the campaign was won
 // or the pictures asked for were taken.
-int record_showcase(const std::wstring& pak_folder, const Showcase& showcase);
+int record_showcase(const std::string& pak_folder, const Showcase& showcase);
 
 }  // namespace rr

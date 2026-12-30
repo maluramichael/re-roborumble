@@ -18,8 +18,8 @@ struct SaveGame {
 };
 
 // folder\rr-save<slot>.txt. Empty if there is none or it does not read.
-std::optional<SaveGame> read_save(const std::wstring& folder, int slot);
+std::optional<SaveGame> read_save(const std::string& folder, int slot);
 // Replaces the slot only once the new file is complete. False if it cannot be written.
-bool write_save(const std::wstring& folder, int slot, const SaveGame& save);
+bool write_save(const std::string& folder, int slot, const SaveGame& save);
 
 }  // namespace rr

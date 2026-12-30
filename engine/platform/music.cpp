@@ -73,28 +73,27 @@ void MusicStream::rewind() {
     stb_vorbis_seek_start(decoder_->vorbis);
 }
 
-std::wstring find_music(const std::wstring& pak_folder, int track) {
-    const std::wstring number = std::to_wstring(track);
-    const std::wstring name = L"MUSIC/Track" + std::wstring(number.size() < 2 ? L"0" : L"") + number + L".ogg";
+std::string find_music(const std::string& pak_folder, int track) {
+    const std::string number = std::to_string(track);
+    const std::string name = "MUSIC/Track" + std::string(number.size() < 2 ? "0" : "") + number + ".ogg";
     // PAK lies in DATA of the game or in the game itself, MUSIC beside it or beside DATA.
-    for (const wchar_t* up : {L"/../", L"/../../"}) {
-        std::wstring path = pak_folder + up + name;
+    for (const char* up : {"/../", "/../../"}) {
+        std::string path = pak_folder + up + name;
         if (file_exists(path)) return path;
     }
     return {};
 }
 
-std::unique_ptr<MusicStream> open_music(const std::wstring& path) {
-    const std::string name = narrow(path);
+std::unique_ptr<MusicStream> open_music(const std::string& path) {
     const std::unique_ptr<FILE, Close> file(open_for_reading(path));
-    if (!file) throw std::runtime_error(name + ": cannot be read");
+    if (!file) throw std::runtime_error(path + ": cannot be read");
     std::vector<uint8_t> data;
     std::vector<uint8_t> part(1 << 16);
     while (const size_t got = std::fread(part.data(), 1, part.size(), file.get())) {
         data.insert(data.end(), part.begin(), part.begin() + static_cast<std::ptrdiff_t>(got));
         if (data.size() > kMaxFile) break;
     }
-    return std::make_unique<MusicStream>(std::move(data), name);
+    return std::make_unique<MusicStream>(std::move(data), path);
 }
 
 }  // namespace rr

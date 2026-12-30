@@ -21,7 +21,7 @@ using rr::kPulse, rr::kBuzzer, rr::kCubeLegs, rr::kKangaroo, rr::kJetCar;
 }  // namespace
 
 RE_TEST_DATA(the_computers_of_red_star_11_send_cubes_by_their_switches_to_the_base) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 11);
     check(world.funds(0) == 2400 && world.funds(1) == 1600 && world.funds(3) == 1600, "funds");
     for (int i = 0; i < 4; ++i) check(world.base(i).standing, "base " + std::to_string(i));
@@ -55,7 +55,7 @@ RE_TEST_DATA(the_computers_of_red_star_11_send_cubes_by_their_switches_to_the_ba
 }
 
 RE_TEST_DATA(the_robots_of_red_star_12_flee_with_the_speed_bonus) {
-    const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::World world(paks, 0, 12);
     check((world.grid().at({6, 29}) & rr::kBonusMask) >> rr::kBonusShift == rr::kWeaponBonus,
           "a weapon bonus lies there");

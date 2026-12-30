@@ -56,20 +56,20 @@ RE_TEST_DATA(credits_show_every_page_and_end) {
 
 RE_TEST_DATA(credits_look_alike_in_both_renderers) {
     const rr::PakSet paks = paks_of(game_dir);
-    rr::Window window{L"test", 640, 480};
+    rr::Window window{"test", 640, 480};
     const auto soft = rr::make_soft_renderer(nullptr);
     const auto d3d9 = rr::test::other_renderer(window.handle());
     if (!d3d9) return check(false, "Direct3D 9 device");
     rr::Credits software(paks, *soft), hardware(paks, *d3d9);
-    const std::wstring folder = rr::test::exe_folder() + L"/mission-shots";
+    const std::string folder = rr::test::exe_folder() + "/mission-shots";
     rr::test::make_folder(folder);
     // A page at rest, then the fire about it.
     for (const int until : {180, 420}) {
         static int frames = 0;
         for (; frames < until; ++frames) software.frame(), hardware.frame();
         const rr::Image left = picture(software, *soft), right = picture(hardware, *d3d9);
-        const std::wstring name = folder + L"/credits-" + std::to_wstring(until);
-        rr::write_png(name + L".png", left);
+        const std::string name = folder + "/credits-" + std::to_string(until);
+        rr::write_png(name + ".png", left);
         size_t differ = 0;
         for (size_t i = 0; i < left.pixels.size() && i < right.pixels.size(); ++i)
             differ += left.pixels[i] != right.pixels[i];

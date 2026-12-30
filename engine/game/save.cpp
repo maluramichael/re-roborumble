@@ -11,13 +11,13 @@ namespace {
 constexpr int kMostMoney = 1000000000;  // far above what a campaign pays, and still safe to add to
 constexpr const char* kHead = "re-roborumble save 1";
 
-std::wstring path_of(const std::wstring& folder, int slot) {
-    return folder + L"/rr-save" + std::to_wstring(slot) + L".txt";
+std::string path_of(const std::string& folder, int slot) {
+    return folder + "/rr-save" + std::to_string(slot) + ".txt";
 }
 
 }  // namespace
 
-std::optional<SaveGame> read_save(const std::wstring& folder, int slot) {
+std::optional<SaveGame> read_save(const std::string& folder, int slot) {
     if (folder.empty()) return {};
     std::ifstream in(stream_name(path_of(folder, slot)), std::ios::binary);
     std::string line;
@@ -43,9 +43,9 @@ std::optional<SaveGame> read_save(const std::wstring& folder, int slot) {
     return save;
 }
 
-bool write_save(const std::wstring& folder, int slot, const SaveGame& save) {
+bool write_save(const std::string& folder, int slot, const SaveGame& save) {
     if (folder.empty()) return false;
-    const std::wstring path = path_of(folder, slot), next = path + L".new";
+    const std::string path = path_of(folder, slot), next = path + ".new";
     {
         std::ofstream out(stream_name(next), std::ios::binary);
         out << kHead << "\nname=" << save.name << "\nside=" << save.side << "\nmoney=" << save.money << "\n";
