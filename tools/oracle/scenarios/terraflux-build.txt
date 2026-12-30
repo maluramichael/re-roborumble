@@ -1,0 +1,151 @@
+# The build screen of Terraflux: mission 1 as terraflux-start.txt reaches it, then the screen as build.txt drives that of
+# Red Star, with the picture counter of the screen (a7d7c4) at every shot. After that all sixteen parts are offered and
+# the funds are those of mission 15, so the pictures are those of mission 15: every pair of legs with the weapon beside it.
+# The engine's side: the test case shop_shows_the_terraflux_parts. Needs --seconds 400 --fps 200.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+# What mission 1 offers.
+key 32
+frames 200
+peek a7d7c4 1
+shot b1-open
+move 80 60
+frames 30
+peek a7d7c4 1
+shot b1-hover-weapon
+move 505 65
+frames 30
+peek a7d7c4 1
+shot b1-hover-legs
+click 90 250
+frames 5
+move 600 300
+frames 30
+peek a7d7c4 1
+peek a7d720 6
+shot b1-eraser
+
+# An order: the line that climbs, then the robot being built on the view.
+click 320 130
+frames 4
+peek a7d7c4 1
+shot b1-ordering
+key 32
+frames 60
+shot b1-pending
+key 32
+frames 60
+
+# All parts, funds of mission 15.
+poke b99fbc 724249387
+poke b99fc0 724249387
+poke b99f9c 724249387
+poke b99fa0 724249387
+poke a7dabc*c 4200
+click 70 60
+frames 5
+click 505 65
+frames 5
+move 600 380
+frames 30
+peek a7d7c4 1
+shot b15-pair8
+click 80 150
+frames 5
+click 490 150
+frames 5
+move 600 380
+frames 30
+peek a7d7c4 1
+shot b15-pair9
+click 90 250
+frames 5
+click 480 250
+frames 5
+move 600 380
+frames 30
+peek a7d7c4 1
+shot b15-pair10
+click 105 330
+frames 5
+click 470 330
+frames 5
+move 600 380
+frames 30
+peek a7d7c4 1
+shot b15-pair11
+click 150 60
+frames 5
+click 580 65
+frames 5
+move 600 380
+frames 30
+peek a7d7c4 1
+shot b15-pair12
+click 160 150
+frames 5
+click 570 150
+frames 5
+move 600 380
+frames 30
+peek a7d7c4 1
+shot b15-pair13
+click 170 250
+frames 5
+click 560 250
+frames 5
+move 600 380
+frames 30
+peek a7d7c4 1
+shot b15-pair14
+click 185 330
+frames 5
+click 545 330
+frames 5
+move 600 380
+frames 30
+peek a7d7c4 1
+shot b15-pair15
+quit

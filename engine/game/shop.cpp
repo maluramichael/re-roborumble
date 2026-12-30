@@ -6,11 +6,13 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 
 #include "assets/picture.h"
 #include "assets/text.h"
 #include "assets/texture.h"
 #include "game/mission.h"
+#include "game/parts.h"
 
 namespace rr {
 namespace {
@@ -40,6 +42,7 @@ constexpr Slot kLegs[] = {
     {546, 30, 617, 98, 0, 0, -5, -373, -32},   {532, 117, 605, 185, 0, 0, 0, -274, -38},
     {524, 213, 599, 280, 0, 0, 0, -443, -36},  {514, 300, 581, 362, 0, 0, 39, -317, -33},
 };
+constexpr int kSlots = static_cast<int>(std::size(kWeapons));  // of the weapons, as many of the legs
 // The nine boosters along the lower edge, by their number (0x52bb50). The defense booster shares the place of the
 // attack booster; with both owned it moves to that of the camouflage, which can then not be bought (0x41aec0).
 constexpr Slot kBoosterSlots[] = {
@@ -53,7 +56,7 @@ constexpr Slot kMiddle{251, 31, 395, 207, 0, 0, 67, -438, -36};
 // The robot being built, in the lower left corner of the mission view.
 constexpr Slot kPending{10, 390, 70, 450, 0, 0, 40, -280, -54};
 constexpr float kPendingView = 246, kPendingHeading = 192;
-// The red brackets about a chosen part (0x52bd8c, 0x52beec) and a chosen booster (0x52c04c).
+// The brackets about a chosen part (0x52bd8c, 0x52beec) and a chosen booster (0x52c04c).
 constexpr Box kWeaponMarks[] = {{58, 42, 97, 83},   {69, 129, 108, 172},  {79, 224, 115, 268},  {84, 312, 120, 349},
                                 {132, 49, 171, 86}, {141, 131, 181, 171}, {150, 225, 191, 264}, {159, 309, 200, 347}};
 constexpr Box kLegsMarks[] = {{483, 43, 525, 85}, {470, 127, 511, 169}, {459, 224, 505, 264}, {450, 312, 493, 350},
@@ -68,6 +71,7 @@ constexpr const char* kBoosterModels[] = {"speed",    "turnspd", "firepwr",  "ra
 // The light the parts have before that from the side. The original leaves whatever the mission drew last; this grey
 // matches its pictures.
 constexpr uint32_t kShopLight = 0x646464;
+constexpr int kCubeStands = 29;  // the picture of the unfolding cube below its weapon
 constexpr int kNoticeFrames = 31;
 constexpr int kBlinkFrames = 30;
 constexpr int kLineStep = 8;                        // pixels a frame the red line of an order climbs
@@ -93,6 +97,13 @@ bool inside(const Slot& slot, int x, int y) {
 View view_of(const Slot& slot, float x, float y, float scale) {
     const int width = slot.x2 - slot.x1, height = slot.y2 - slot.y1;
     return {width, height, x + slot.x1 * scale, y + slot.y1 * scale, scale, 1.25f * height / width};
+}
+
+// Where the legs in the middle stand. The original takes the row of its table by the number of the part, not of the
+// slot (rr_soft.exe 0x41c287): those of Terraflux, 8 to 15, are beyond the eight of the legs in the boosters' table,
+// which follows it.
+const Slot& stand_of(int legs) {
+    return legs < kSlots ? kLegs[legs] : kBoosterSlots[legs - kSlots];
 }
 
 // The place of a booster among the slots and brackets.
@@ -227,21 +238,14 @@ void Mission::shop_input(World& world, const Event& event) {
             pointer_x_ = event.x;
             pointer_y_ = event.y;
             const int bx = event.x - inset_x(), by = event.y - inset_y();  // on the build screen
-            // ponytail: slot n holds part n, which is Red Star's side; Terraflux's parts are 8 to 15.
             // Mission 3: after the first order the choice stays (world.h).
-            for (int i = 0; i < 8 && world.fixed_choice().first < 0; ++i) {
-                if (inside(kWeapons[i], bx, by) && world.offers_weapon(i)) {
-                    chosen_weapon_ = i;
-                    sound("shop-on");
-                }
-                if (inside(kLegs[i], bx, by) && world.offers_legs(i)) {
-                    chosen_legs_ = i;
-                    sound("shop-on");
-                }
-            }
-            // A second click puts the booster back.
-            if (const int i = part_under(bx, by) - 2 * kParts; i >= 0) {
-                chosen_booster_ = chosen_booster_ == i ? -1 : i;
+            const int part = part_under(bx, by);
+            if (part >= 2 * kParts) {  // a second click puts the booster back
+                const int booster = part - 2 * kParts;
+                chosen_booster_ = chosen_booster_ == booster ? -1 : booster;
+                sound("shop-on");
+            } else if (part >= 0 && world.fixed_choice().first < 0) {
+                (part < kParts ? chosen_weapon_ : chosen_legs_) = part % kParts;
                 sound("shop-on");
             }
             if (inside(kMiddle, bx, by)) order(world);
@@ -395,15 +399,20 @@ void Mission::draw_shop(float x, float y, float scale) {
     const auto camera_of = [](const Slot& slot) { return Camera{0, slot.pitch, 0, 0, slot.distance}; };
     const auto middle = [&] {
         const Camera camera = camera_of(kMiddle);
-        const Slot& stand = kLegs[chosen_legs_ % 8];
+        const Slot& stand = stand_of(chosen_legs_);
         const float down = stand.z + kMiddle.z;
-        Part& legs = legs_.at(chosen_legs_);
         Part& weapon = weapons_.at(chosen_weapon_);
         const View view = view_of(kMiddle, x, y, scale);
-        const int frame = animation(legs);
-        const float top = legs.model.top[frame % legs.model.top.size()] + weapon.pivot_z + legs.pivot_z;
+        float top = 0;
         renderer_.clear_depth();
-        put(legs.model, frame, stand.x, stand.y, -down, turn, kShopLight, false, camera, view, &kBuildLight);
+        if (chosen_legs_ == kCubeLegs) {  // unfolded, the weapon at its own height (0x41c301)
+            put(cube_.model, kCubeStands, stand.x, stand.y, -down, turn, 0xFFFFFFFFu, false, camera, view);
+        } else {
+            Part& legs = legs_.at(chosen_legs_);
+            const int frame = animation(legs);
+            top = legs.model.top[frame % legs.model.top.size()] + weapon.pivot_z + legs.pivot_z;
+            put(legs.model, frame, stand.x, stand.y, -down, turn, kShopLight, false, camera, view, &kBuildLight);
+        }
         put(weapon.model, animation(weapon), stand.x, stand.y, top - down, turn, kShopLight, false, camera, view,
             &kBuildLight);
     };
@@ -412,9 +421,18 @@ void Mission::draw_shop(float x, float y, float scale) {
         put(shown.model, animation(shown), slot.x, slot.y, -slot.z, turn, kShopLight, false, camera_of(slot),
             view_of(slot, x, y, scale), &kBuildLight);
     };
-    for (int i = 0; i < 8; ++i) {
-        if (world.offers_weapon(i)) part(weapons_.at(i), kWeapons[i]);
-        if (world.offers_legs(i)) part(legs_.at(i), kLegs[i]);
+    const int first = world.first_part();
+    for (int i = 0; i < kSlots; ++i) {
+        if (world.offers_weapon(first + i)) part(weapons_.at(first + i), kWeapons[i]);
+        if (!world.offers_legs(first + i)) continue;
+        if (first + i != kCubeLegs) {
+            part(legs_.at(first + i), kLegs[i]);
+            continue;
+        }
+        // The folded cube, unlit and without its animation (0x41bf87).
+        renderer_.clear_depth();
+        put(cube_.model, 0, kLegs[i].x, kLegs[i].y, -kLegs[i].z, turn, 0xFFFFFFFFu, false, camera_of(kLegs[i]),
+            view_of(kLegs[i], x, y, scale));
     }
     // The boosters of the player stand still and only move in themselves.
     for (int i = 0; i < kBoosters; ++i) {
@@ -430,13 +448,14 @@ void Mission::draw_shop(float x, float y, float scale) {
     renderer_.clear_depth();
     renderer_.draw_quad(shop_picture_, x, y, 640 * scale, 480 * scale);
 
-    // Two brackets, one a pixel about the other (adjust.ini: double_sel_frame).
+    // Two brackets in the colour of the player, one a pixel about the other (adjust.ini: double_sel_frame).
+    const int colour = colours_[world.human()][0];
     const auto mark = [&](const Box& box) {
-        corners(line_red_, x, y, scale, box, 5);
-        corners(line_red_, x, y, scale, {box.x1 - 1, box.y1 - 1, box.x2 + 1, box.y2 + 1}, 5);
+        corners(colour, x, y, scale, box, 5);
+        corners(colour, x, y, scale, {box.x1 - 1, box.y1 - 1, box.x2 + 1, box.y2 + 1}, 5);
     };
-    mark(kWeaponMarks[chosen_weapon_ % 8]);
-    mark(kLegsMarks[chosen_legs_ % 8]);
+    mark(kWeaponMarks[chosen_weapon_ - first]);
+    mark(kLegsMarks[chosen_legs_ - first]);
     if (chosen_booster_ >= 0) mark(kBoosterMarks[place_of(chosen_booster_, owned_)]);
     const int line = kMiddle.y2 - (frames_ - line_at_) * kLineStep;
     if (line >= kMiddle.y1) fill(line_red_, x, y, scale, kMiddle.x1, line, kMiddle.x2, line);
@@ -463,11 +482,13 @@ void Mission::draw_shop(float x, float y, float scale) {
 }
 
 int Mission::part_under(int x, int y) const {
-    for (int i = 0; world_ && i < 8; ++i) {
-        if (inside(kWeapons[i], x, y) && world_->offers_weapon(i)) return i;
-        if (inside(kLegs[i], x, y) && world_->offers_legs(i)) return kParts + i;
+    if (!world_) return -1;
+    const int first = world_->first_part();
+    for (int i = 0; i < kSlots; ++i) {
+        if (inside(kWeapons[i], x, y) && world_->offers_weapon(first + i)) return first + i;
+        if (inside(kLegs[i], x, y) && world_->offers_legs(first + i)) return kParts + first + i;
     }
-    for (int i = 0; world_ && i < kBoosters; ++i)
+    for (int i = 0; i < kBoosters; ++i)
         if (owned_ >> i & 1 && inside(kBoosterSlots[place_of(i, owned_)], x, y)) return 2 * kParts + i;
     return -1;
 }

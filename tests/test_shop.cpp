@@ -3,15 +3,20 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "assets/pak.h"
 #include "game/bandit.h"
 #include "game/menu.h"
+#include "game/mission.h"
+#include "game/parts.h"
 #include "game/save.h"
 #include "game/world.h"
 #include "gfx/image.h"
+#include "platform/window.h"
 #include "player.h"
 #include "re/test.h"
 #include "re/vk.h"
@@ -445,4 +450,142 @@ RE_TEST_DATA(shop_slot_machine_changes_the_price) {
     std::sort(results.begin(), results.end());
     results.erase(std::unique(results.begin(), results.end()), results.end());
     check(results.size() > 3, "different outcomes");
+}
+
+namespace {
+
+// The build screen of a mission of Terraflux in one renderer, driven as tools/oracle/scenarios/terraflux-build.txt
+// drives the original.
+class BuildScreen {
+public:
+    BuildScreen(const rr::PakSet& paks, int level, rr::Renderer& renderer)
+        : renderer_(renderer), mission_(paks, 1, level, renderer) {
+        send(rr::Event::Type::kMove, 600, 300);
+        toggle();
+    }
+    rr::Mission& mission() { return mission_; }
+    void toggle() { mission_.input({rr::Event::Type::kKey, 0, 0, re::kVkSpace}, {}); }
+    void move(int x, int y) { send(rr::Event::Type::kMove, x, y); }
+    void click(int x, int y) {
+        for (const auto type : {rr::Event::Type::kMove, rr::Event::Type::kClick, rr::Event::Type::kRelease})
+            send(type, x, y);
+    }
+    void run(int frames) {
+        for (int i = 0; i < frames; ++i) mission_.frame({});
+        shown_ += frames;
+    }
+    // Until the screen has shown so many pictures, the counter the scenario writes down (0xa7d7c4).
+    void run_to(int shown) { run(shown - shown_); }
+    void shot(const char* name) {
+        rr::Image image;
+        check(renderer_.begin_frame(640, 480, 0xFF000000u), "a frame");
+        mission_.draw();
+        renderer_.end_frame(&image);
+        for (uint32_t& pixel : image.pixels) pixel = rr::rgb565(pixel);
+        pictures.emplace_back(name, std::move(image));
+    }
+    std::vector<std::pair<std::string, rr::Image>> pictures;
+
+private:
+    void send(rr::Event::Type type, int x, int y) { mission_.input({type, x, y, 0}, {}); }
+    rr::Renderer& renderer_;
+    rr::Mission mission_;
+    int shown_ = 0;
+};
+
+}  // namespace
+
+// Slot n holds part 8 + n, for a click, for the order and for the description. The values are those of the original.
+RE_TEST_DATA(shop_offers_the_terraflux_parts) {
+    const rr::PakSet paks = paks_of(game_dir);
+    const auto renderer = rr::make_soft_renderer(nullptr);
+    BuildScreen screen(paks, 1, *renderer);
+    rr::Mission& mission = screen.mission();
+    using Kinds = std::pair<int, int>;
+    using Lines = std::vector<std::string>;
+    check(mission.building() && mission.chosen() == Kinds{rr::kLaser, rr::kTwoLegsBrainpower}, "the first of each");
+    screen.move(80, 60);
+    screen.run(30);
+    check(mission.description() == Lines{"Laser", "Feuerkraft 100", "Nachladezeit 8", "Reichweite 10", "Preis 100"},
+          "the laser");
+    screen.move(505, 65);
+    screen.run(30);
+    check(mission.description() == Lines{"2-Bein", "Geschwindigkeit 100", "Panzerung 100", "Preis 100"}, "the legs");
+    screen.move(80, 150);  // the pulse gun, which mission 1 does not offer
+    screen.run(30);
+    check(mission.description().empty(), "an empty slot has no description");
+
+    screen.click(80, 150);
+    check(mission.chosen().first == rr::kLaser, "and takes nothing");
+    screen.click(90, 250);
+    check(mission.chosen() == Kinds{rr::kEraser, rr::kTwoLegsBrainpower}, "the third slot is the eraser");
+    screen.click(80, 60);
+    screen.click(505, 65);
+    screen.click(320, 130);
+    const auto& orders = mission.world()->orders(1);
+    check(orders.size() == 1 && orders.front().weapon == rr::kLaser && orders.front().legs == rr::kTwoLegsBrainpower,
+          "a click on the robot orders it for player 1");
+    check(mission.world()->orders(0).empty() && mission.world()->funds(1) == 2150, "who pays 200");
+}
+
+// All parts of Terraflux in both renderers. The pictures have the names of those of
+// tools/oracle/scenarios/terraflux-build.txt and the same picture of every animation.
+RE_TEST_DATA(shop_shows_the_terraflux_parts) {
+    const rr::PakSet paks = paks_of(game_dir);
+    rr::Window window("test", 640, 480);
+    const auto soft = rr::make_soft_renderer(nullptr);
+    const auto card = rr::test::other_renderer(&window);
+    if (!card) return check(false, "a graphics card");
+    std::vector<std::pair<std::string, rr::Image>> pictures[2];
+    for (int i = 0; i < 2; ++i) {
+        rr::Renderer& renderer = i == 0 ? *soft : *card;
+        BuildScreen first(paks, 1, renderer);
+        first.run_to(208);
+        first.shot("b1-open");
+        first.move(80, 60);
+        first.run_to(238);
+        first.shot("b1-hover-weapon");
+        first.move(505, 65);
+        first.run_to(268);
+        first.shot("b1-hover-legs");
+        first.click(90, 250);
+        first.move(600, 300);
+        first.run_to(313);
+        first.shot("b1-eraser");
+        first.run_to(316);
+        first.click(320, 130);
+        first.run_to(327);
+        first.shot("b1-ordering");
+
+        BuildScreen all(paks, 15, renderer);
+        all.toggle();
+        all.toggle();  // the tip of the second visit
+        constexpr int kWeapon[8][2] = {{70, 60},  {80, 150},  {90, 250},  {105, 330},
+                                       {150, 60}, {160, 150}, {170, 250}, {185, 330}};
+        constexpr int kLegs[8][2] = {{505, 65}, {490, 150}, {480, 250}, {470, 330},
+                                     {580, 65}, {570, 150}, {560, 250}, {545, 330}};
+        constexpr const char* kNames[] = {"b15-pair8",  "b15-pair9",  "b15-pair10", "b15-pair11",
+                                          "b15-pair12", "b15-pair13", "b15-pair14", "b15-pair15"};
+        for (int slot = 0; slot < 8; ++slot) {
+            all.click(kWeapon[slot][0], kWeapon[slot][1]);
+            all.click(kLegs[slot][0], kLegs[slot][1]);
+            check(all.mission().chosen() == std::pair{8 + slot, 8 + slot}, kNames[slot]);
+            all.move(600, 380);
+            all.run_to(456 + 60 * slot);
+            all.shot(kNames[slot]);
+        }
+        pictures[i] = std::move(first.pictures);
+        for (auto& picture : all.pictures) pictures[i].push_back(std::move(picture));
+    }
+    const std::string folder = rr::test::exe_folder() + "/shop-shots";
+    rr::test::make_folder(folder);
+    for (size_t i = 0; i < pictures[0].size(); ++i) {
+        const auto& [name, left] = pictures[0][i];
+        const std::vector<uint32_t>& right = pictures[1][i].second.pixels;
+        size_t differ = 0;
+        for (size_t k = 0; k < left.pixels.size(); ++k) differ += left.pixels[k] != right[k];
+        check(differ <= rr::test::renderer_slack(left.pixels.size()),
+              name + ": both renderers, " + std::to_string(differ) + " pixels differ");
+        check(rr::write_png(folder + "/" + name + ".png", left), "picture written");
+    }
 }

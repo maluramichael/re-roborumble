@@ -433,6 +433,9 @@ public:
 
     const ProductionRules& rules() const { return rules_; }
     int human() const { return human_; }  // the player number of the human
+    // The part in the first slot of either side of the build screen, the seven after it follow: level1.ini gives Red
+    // Star HeadA0 to HeadA7 and Terraflux HeadB0 to HeadB7 (rr_soft.exe 0x474f70).
+    int first_part() const { return side_ == 1 ? 8 : 0; }
     bool offers_weapon(int weapon) const;
     bool offers_legs(int legs) const;
     int funds(int player) const { return funds_.at(player); }

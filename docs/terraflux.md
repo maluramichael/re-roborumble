@@ -49,6 +49,17 @@ Players without a number get nothing from the function.
 
 Player 0 has robots of the `.ir` in missions 1 (8), 3 (44), 10 (13), 11 (11), 12 (26) and 13 (8), the human also in 14 (6). The other maps start without any.
 
+## The build screen
+
+Background, slots, texts and the red line of an order are those of Red Star (`0x41b640`, compared with pictures of the original, `tools/oracle/scenarios/terraflux-build.txt`). What differs:
+
+- **Parts.** Slot n takes its number from a table by the side of the human (`0xa7da58`): weapons `0xc2351c`, legs `0xc234d4`, eight numbers a side. For Terraflux that is part 8 + n, for a click (`0x41a134`), the first choice (`0x41aec0`) and the description.
+- **Brackets.** They have the colour of the player (`0xb9a098`), so the human of Terraflux, player 1, has green ones.
+- **The robot in the middle.** Its place is the row of the legs' slot table by the number of the *part* (`0x41c287`). The table has eight rows, so the legs 8 to 15 read the rows behind it, which are the slots of the boosters 0 to 7 (`0x52bb50`). An oddity of the original, kept: the teleporter stands off the middle.
+- **The cube** (type `0xd7`). Its slot shows the first picture of the unfolding cube, unlit (`0x41bf87`); in the middle it lies unfolded, picture 29, with the weapon at its own height (`0x41c301`).
+
+Known difference: some faces are darker than in the original, because the engine works the normals out of the faces (`exploration/bauen.md`, "Licht").
+
 ## What the view shows by mission number
 
 The two weather flags are cleared at the start of a mission (`0x410f61`, `0x410f66`), then the setup function may set one. Their only other references in `rr_soft.exe` are the loaders of `adjust.ini` (`0x4f2540`, `0x4f2d70`), and `rr_dx5.exe` sets them in the same missions.
