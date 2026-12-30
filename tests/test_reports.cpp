@@ -246,6 +246,7 @@ RE_TEST(report_folder_names_no_write_rights) {
     check(rr::write_save(folder, 1, save), "a saved game is written there");
     re::log_open(folder + "/roborumble.log");
     re::log_line("x");
+    re::log_open("");  // lets go of the file: a run that repeats the case removes the folder
     check(!content(folder + "/roborumble.log").empty(), "the log is written there");
     check(fs::directory_iterator(path_of(program)) == fs::directory_iterator(), "nothing beside the program");
 
