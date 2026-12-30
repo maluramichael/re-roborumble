@@ -52,7 +52,6 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/progress.py --record` | after a full test run: features done, from `progress/features.txt` |
 | `tools/guard.py` | hard memory and time limit (`guard.limit()`, `guard.run()`) |
 | `tools/check_family.py` | layout, root files, documents, issue forms and tools as in all our game rebuilds; exceptions with a reason in `tools/family.txt` |
-| `tools/sauber.py` | the text rules and layers against the baseline (`--gate`, `--update` writes it) |
 | `tools/anvil_first.py` | find code that anvil already offers, exceptions in `tools/anvil_first.txt` |
 | `cmake/Version.cmake` | the version of a build: the tag of HEAD, else `dev-<commit>` |
 | `tools/build_setup.py` | build the programs and `.local/bin/re-roborumble-setup.exe`; `--portable` also `.local/bin/re-roborumble-<version>-portable.zip`, Windows |
@@ -60,7 +59,7 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/release.py` | check and set the tag `v<version>` on the pushed master, GitHub then publishes the release with `tools/release-notes.md`; `--dry-run` only checks |
 | `tools/anvil_bump.py` | raise the anvil pin in `CMakeLists.txt`, build and test, put the old tag back if that fails |
 
-Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/test_anvil_bump.py`, `tools/test_release.py`, `tools/test_linux_package.py`, `tools/test_doc_check.py`, `tools/test_guard.py`, `tools/test_sauber.py`.
+Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/test_anvil_bump.py`, `tools/test_release.py`, `tools/test_linux_package.py`, `tools/test_doc_check.py`, `tools/test_guard.py`.
 
 ## Code quality
 
@@ -82,7 +81,6 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 - No unpacked archives, DLLs or memory dumps in the repo either.
 - Besides `docs/`, a disassembly you have tells how the original does something. A guess in a comment starts with `assumption:`.
 - A new reader of a game file gets its line in `tests/test_broken_files.cpp`. Numbers of text files go through `real_number` and `whole_number` (`engine/assets/text.h`).
-- `tools/sauber.py` keeps the text rules and the clang-tidy findings of today in `.sauber-basis.json` and lets no file get worse: remove a finding where you work.
 - The original behaviour is the default or stays selectable. An improvement is an option.
 - Every new switch or setting gets its control in `launcher/roborumble_launcher.cpp`, otherwise `tests/test_launcher.cpp` fails. The launcher itself is [anvil](https://github.com/maluramichael/anvil).
 - The launcher's title picture, lettering and spine in `launcher/art/` are composed from the game's own art, nothing drawn or generated; the raw art stays below `.local/`. `launcher/art/render.py` makes the icon.
