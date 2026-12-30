@@ -35,7 +35,7 @@ float apart(const std::array<float, 2>& a, const std::array<float, 2>& b) {
 }  // namespace
 
 void World::load_track(const Map& map, const std::vector<uint8_t>& adjust_ini) {
-    if (level_ != 13) return;
+    if (!red_star(13)) return;
     const std::map<std::string, std::string> adjust = ini_values(adjust_ini);
     const auto value = [&](const char* key) {
         const auto found = adjust.find(key);

@@ -139,7 +139,8 @@ ProductionRules parse_production_rules(const std::vector<uint8_t>& reflux_ini, c
     return rules;
 }
 
-World::World(const PakSet& paks, int side, int level, const Purchases& bought) : bought_(bought), level_(level) {
+World::World(const PakSet& paks, int side, int level, const Purchases& bought)
+    : bought_(bought), side_(side), level_(level) {
     // What a mission gives is set by code in the original, not by its data.
     // ponytail: Red Star only; Terraflux gets its own table once it is built.
     // Level 0 is the stage of the credits, maps/credits: no base and no rules.
@@ -175,7 +176,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     grid_ = load_grid(paks, map, bases);
     occupant_.assign(grid_.flags.size(), -1);
     load_gates(paks, map);
-    if (level == 3)
+    if (red_star(3))
         for (const Lying& b : kBonuses3) drop_bonus(b.bonus, b.at);
     load_combat(reflux, paks.read("adjust.ini"));
     load_hazards(reflux, paks.read("adjust.ini"));
@@ -194,11 +195,11 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
             throw std::runtime_error(name + ".lgd: base off the map");
         if (level == 0) bases_[i].standing = false;
         // The code of the last mission takes the computer's base away (0x5166b0), which lies where the own one does.
-        if (level == 16 && i == 1) bases_[i].standing = false;
+        if (red_star(16) && i == 1) bases_[i].standing = false;
     }
     // The code of two missions takes two stages: of the computer's base in 5, of both in 6.
-    if (level == 5 || level == 6) bases_[1].stages = 1;
-    if (level == 6) bases_[0].stages = 1;
+    if (red_star(5) || red_star(6)) bases_[1].stages = 1;
+    if (red_star(6)) bases_[0].stages = 1;
     // The ring of the wave is as wide as its model, which the original loads at a tenth.
     for (const MeshObject& part : load_model(paks, "effect/disturb.msh").objects)
         for (const MeshVertex& v : part.vertices) wave_unit_ = std::max(wave_unit_, v.x * 0.1f);
@@ -213,7 +214,7 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought) :
     // Only what a base builds has a price (0x4b1e90).
     for (Robot& r : robots_) r.unpaid = true;
     // 0x4f9d20: the computer of mission A6 lets its first 80 thinks pass.
-    if (level == 6) waits_ = 80;
+    if (red_star(6)) waits_ = 80;
 }
 
 bool World::offers_weapon(int weapon) const {
@@ -227,7 +228,7 @@ bool World::offers_legs(int legs) const {
 bool World::order(int player, int weapon, int legs, int booster) {
     if (!offers_weapon(weapon) || !offers_legs(legs)) return false;
     // Mission 3 allows one kind of robot: the first order fixes it, paid or not.
-    if (player == human_ && level_ == 3) {
+    if (player == human_ && red_star(3)) {
         const std::pair<int, int> kind{weapon, legs};
         if (choice_.first >= 0 && choice_ != kind) return false;
         choice_ = kind;
@@ -247,8 +248,8 @@ int World::cost(int weapon, int legs, int booster) const {
 int World::build_time(int player, int price) const {
     const int ticks = rules_.ticks(price);
     if (player == human_) return owns(kFasterProduction) ? ticks * 9 / 10 : ticks;
-    if (level_ == 10) return ticks / 3;
-    return level_ == 14 || level_ == 15 ? ticks * 6 / 10 : ticks;
+    if (red_star(10)) return ticks / 3;
+    return red_star(14) || red_star(15) ? ticks * 6 / 10 : ticks;
 }
 
 bool World::enqueue(int player, int weapon, int legs, int booster) {
@@ -287,7 +288,7 @@ void World::tick() {
         // With the speed bonus its whole tick runs four times (0x439f80).
         for (int n = robots_[i].has(kSpeedBonus) ? 4 : 1; n > 0 && !robots_[i].dead; --n) update(i);
     drive_cars();
-    if (level_ == 16) work_alien_switches();
+    if (red_star(16)) work_alien_switches();
     move_gates();
     fling();
     fly();
@@ -450,7 +451,7 @@ void World::spawn(int player) {
     if (!grid_.inside(at) || !grid_.free(at, legs_mask(order.legs))) return;
     const size_t built = place(player, order.weapon, order.legs, at, order.booster);
     // Mission A7 (0x47bdb0): what the third base builds joins the computer before the gate.
-    if (level_ == 7 && player == 2) robots_[built].player = 1;
+    if (red_star(7) && player == 2) robots_[built].player = 1;
     orders_[player].pop_front();
 }
 

@@ -362,7 +362,7 @@ void World::fight(int robot) {
     if (r.siege >= 0) {
         // The code of mission A7 calls a robot off the base for one it sees, so it keeps looking there.
         // So does that of A9 and A10.
-        if ((level_ == 7 || level_ == 9 || level_ == 10 || level_ == 13 || level_ == 14 || level_ == 15) &&
+        if ((red_star(7) || red_star(9) || red_star(10) || red_star(13) || red_star(14) || red_star(15)) &&
             r.player != human_)
             look(r);
         const Tile at = bases_[r.siege].at;
@@ -1142,7 +1142,7 @@ void World::hurt(int robot, int power, size_t by, bool mined) {
 // The player whose base the soul of a robot flies to and who gets its funds: in mission A7 those of the computer go
 // to the third base (0x47bcf0).
 int World::treasury(int player) const {
-    return level_ == 7 && player == 1 ? 2 : player;
+    return red_star(7) && player == 1 ? 2 : player;
 }
 
 // rr_soft.exe 0x41e23c: the base of another player within main_base_radius loses base_damage percent of the power. A
@@ -1180,7 +1180,7 @@ void World::blow(int player) {
         }
     }
     // Whose wave it is (0x47bd20): in mission 15 nobody's, so it spares none, in 7 the third base counts as player 1.
-    const int owner = level_ == 15 ? kPlayers : level_ == 7 && player == 2 ? 1 : player;
+    const int owner = red_star(15) ? kPlayers : red_star(7) && player == 2 ? 1 : player;
     const float x = b.at.x * kCell + 100, y = b.at.y * kCell + 100;
     const int waves = falls ? 4 : 3, hitting = falls ? 3 : 0;
     for (int i = 0; i < waves; ++i)
@@ -1358,7 +1358,7 @@ void World::tick_bases() {
             --b.mine;
             if (b.mine == 0 && b.standing) hit_base(b.at.x * kCell + 100, b.at.y * kCell + 100, -1, mine_damage_);
         }
-        const bool grows = i == human_ ? owns(kRegeneration) : level_ == 14;
+        const bool grows = i == human_ ? owns(kRegeneration) : red_star(14);
         if (grows && b.standing && b.hit + recharge_timeout_ < ticks_)
             b.energy = std::min(b.energy + recharge_speed_, b.full);
     }
@@ -1377,9 +1377,9 @@ void World::settle() {
     for (const Robot& r : robots_)
         if (!r.dead) (r.player == human_ ? own : others) = true;
     // Mission 1 is lost with the third robot of the player (0x47b980).
-    if (!own || (level_ == 1 && losses_ > 2))
+    if (!own || (red_star(1) && losses_ > 2))
         outcome_ = Outcome::kLost;
-    else if (!others && level_ != 16)  // there the way to the super weapon decides (0x479a20)
+    else if (!others && !red_star(16))  // there the way to the super weapon decides (0x479a20)
         outcome_ = Outcome::kWon;
 }
 

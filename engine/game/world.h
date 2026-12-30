@@ -459,6 +459,8 @@ public:
     void set_muzzle(int legs, float over) { muzzle_.at(static_cast<size_t>(legs)) = over; }
 
 private:
+    // A rule of one mission of Red Star, not of the Terraflux mission with the same number.
+    bool red_star(int level) const { return side_ == 0 && level_ == level; }
     bool owns(Upgrade upgrade) const { return (bought_.upgrades >> upgrade & 1) != 0; }
     bool invented(Invention invention) const { return (bought_.inventions >> invention & 1) != 0; }
     void add(const Robot& robot);
@@ -578,6 +580,7 @@ private:
     int release_timeout_ = 0;                            // adjust.ini: a11_release_timeout
     bool all_out_ = false;                               // mission A7: no robot holds the ground before the gate
     std::array<int, 8> squads_{0, 1, 2, 3, 4, 5, 6, 7};  // mission A8: the order its squads attack in
+    int side_ = 0;
     int level_;
     int human_ = 0;
     std::vector<Wave> waves_;

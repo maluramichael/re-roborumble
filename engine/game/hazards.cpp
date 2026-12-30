@@ -540,8 +540,8 @@ bool World::oiled(const Robot& robot, bool strong) const {
 }
 
 void World::set_the_stage() {
-    if (level_ == 16) set_alien_stage();
-    if (level_ == 5) {
+    if (red_star(16)) set_alien_stage();
+    if (red_star(5)) {
         fans_.assign(std::begin(kFans), std::end(kFans));
         // 0x4f8910, 0x4f8740: six spider buzzers with the range booster and the weapon bonus. They never move.
         for (const Tile at : {Tile{7, 10}, Tile{13, 11}, Tile{18, 11}, Tile{25, 11}, Tile{34, 11}, Tile{42, 11}}) {
@@ -549,11 +549,11 @@ void World::set_the_stage() {
             robots_.back().bonuses |= 1 << kWeaponBonus;
         }
     }
-    if (level_ == 6) {  // 0x4f9d20
+    if (red_star(6)) {  // 0x4f9d20
         drop_bonus(kDefenseBonus, {9, 3});
         drop_bonus(kWeaponBonus, {42, 30});
     }
-    if (level_ == 7) {  // 0x4fa790
+    if (red_star(7)) {  // 0x4fa790
         for (const Tile at : {Tile{25, 5}, Tile{24, 9}, Tile{33, 5}, Tile{32, 9}}) drop_bonus(kSpeedBonus, at);
         // The robots of the computer before the gate have the weapon and the defense bonus.
         for (Robot& r : robots_) {
@@ -562,7 +562,7 @@ void World::set_the_stage() {
                 r.bonuses |= 1 << kWeaponBonus | 1 << kDefenseBonus;
         }
     }
-    if (level_ == 8) {  // 0x4faa80: eight squads of the computer around the map, on the cells that are free
+    if (red_star(8)) {  // 0x4faa80: eight squads of the computer around the map, on the cells that are free
         struct Block {
             int left, right, top, bottom;
         };
@@ -591,21 +591,21 @@ void World::set_the_stage() {
             std::swap(squads_[a], squads_[b]);
         }
     }
-    if (level_ == 9) {  // 0x4fbc20
+    if (red_star(9)) {  // 0x4fbc20
         drop_bonus(kWeaponBonus, {37, 31});
         drop_bonus(kWeaponBonus, {21, 1});
         drop_bonus(kDefenseBonus, {22, 10});
         drop_bonus(kSpeedBonus, {6, 23});
         waits_ = 80;
     }
-    if (level_ == 10) {  // 0x4fc840
+    if (red_star(10)) {  // 0x4fc840
         drop_bonus(kWeaponBonus, {2, 12});
         drop_bonus(kWeaponBonus, {36, 37});
     }
-    if (level_ == 12) drop_bonus(kWeaponBonus, {6, 29});  // 0x4fd560
-    if (level_ == 14)                                     // 0x4ffef0
+    if (red_star(12)) drop_bonus(kWeaponBonus, {6, 29});  // 0x4fd560
+    if (red_star(14))                                     // 0x4ffef0
         for (const Tile at : {Tile{15, 10}, Tile{34, 10}, Tile{15, 13}, Tile{34, 13}}) drop_bonus(kSpeedBonus, at);
-    if (level_ == 15)  // 0x5013a0
+    if (red_star(15))  // 0x5013a0
         for (const Tile at :
              {Tile{10, 37}, Tile{46, 6}, Tile{47, 6}, Tile{46, 7}, Tile{47, 7}, Tile{46, 8}, Tile{47, 8}})
             drop_bonus(kWeaponBonus, at);

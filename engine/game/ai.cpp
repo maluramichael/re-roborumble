@@ -139,23 +139,23 @@ void World::think() {
     thought_ = 0;
     // What the mission's code chose the last time goes into the production once the funds reach.
     // In mission A7 it is the third base that builds.
-    const int builder = level_ == 7 ? kNobody : kComputer;
+    const int builder = red_star(7) ? kNobody : kComputer;
     if (next_.weapon != 0 && enqueue(builder, next_.weapon, next_.legs, next_.booster)) next_ = {};
-    if (level_ == 1) alarm();
-    if (level_ == 2) red_star_2();
-    if (level_ == 3) red_star_3();
-    if (level_ == 4) red_star_4();
-    if (level_ == 6) red_star_6();
-    if (level_ == 7) red_star_7();
-    if (level_ == 8) red_star_8();
-    if (level_ == 9) red_star_9();
-    if (level_ == 10) red_star_10();
-    if (level_ == 11) red_star_11();
-    if (level_ == 12) red_star_12();
-    if (level_ == 13) red_star_13();
-    if (level_ == 14) red_star_14();
-    if (level_ == 15) red_star_15();
-    if (level_ == 16) red_star_16();
+    if (red_star(1)) alarm();
+    if (red_star(2)) red_star_2();
+    if (red_star(3)) red_star_3();
+    if (red_star(4)) red_star_4();
+    if (red_star(6)) red_star_6();
+    if (red_star(7)) red_star_7();
+    if (red_star(8)) red_star_8();
+    if (red_star(9)) red_star_9();
+    if (red_star(10)) red_star_10();
+    if (red_star(11)) red_star_11();
+    if (red_star(12)) red_star_12();
+    if (red_star(13)) red_star_13();
+    if (red_star(14)) red_star_14();
+    if (red_star(15)) red_star_15();
+    if (red_star(16)) red_star_16();
 }
 
 // Order 5 (0x43c4a4): a standing robot with enemies within min_escape_dist walks to the cell up to three away that lies
