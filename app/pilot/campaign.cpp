@@ -11,7 +11,7 @@
 namespace rr::pilot {
 namespace {
 
-// The step shown over mission `level`: its number and what the pilot is up to.
+// The step shown over mission `level` of Red Star: its number and what the pilot is up to.
 std::string plan(int level) {
     constexpr const char* kPlans[] = {"Chain guns after the nearest enemy",
                                       "Rocket launchers, wave on wave",
@@ -30,11 +30,6 @@ std::string plan(int level) {
                                       "Snails strike the base first",
                                       "Aliens open the way to the super weapon"};
     return "Mission " + std::to_string(level) + "\nof 16\n" + kPlans[level - 1];
-}
-
-void tell(const Watch& watch, int level, const rr::World& world) {
-    watch.say("mission " + std::to_string(level) + ": " + std::to_string(world.ticks()) + " ticks, " +
-              std::to_string(world.losses()) + " lost, " + std::to_string(int(world.outcome())));
 }
 
 // Skips the film, or watches the rest of it.
@@ -59,6 +54,11 @@ bool worth_showing(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& 
 }
 
 }  // namespace
+
+void tell(const Watch& watch, int level, const rr::World& world) {
+    watch.say("mission " + std::to_string(level) + ": " + std::to_string(world.ticks()) + " ticks, " +
+              std::to_string(world.losses()) + " lost, " + std::to_string(int(world.outcome())));
+}
 
 // Saves into the third slot when the advisor asks, after a mission that is won.
 void save_won_mission(Player& player, const char* name) {
@@ -129,7 +129,7 @@ bool choose(Player& player, const char* words) {
 
 // A new start of the program: the saved game in the third slot, the briefing and the mission.
 bool load_and_start(Player& player, int level, const std::vector<const char*>& shopping, int side) {
-    player.watch.now(plan(level));
+    if (side == kRedStar) player.watch.now(plan(level));
     for (int i = 0; i < 8; ++i) player.click(320, 440);
     player.choose_side(side);
     player.click(360, 435);

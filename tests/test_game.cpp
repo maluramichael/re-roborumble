@@ -252,6 +252,14 @@ RE_TEST_DATA(autopilot_reaches_terraflux_1) {
 
 // The save between the missions holds the side: the loaded campaign goes on with Terraflux, although the program that
 // loads it has no side yet. The mission is won by the cheat of the original, the autopilot has no strategy for it.
+RE_TEST_DATA(autopilot_wins_terraflux_1) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
+    rr::test::make_folder(shots);
+    check(save_after_terraflux_1(paks, *renderer, kTest, no_saves("rr-autopilot-t1"), shots), "mission 2 is next");
+}
+
 RE_TEST_DATA(autopilot_saves_and_loads_terraflux) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);

@@ -4,8 +4,16 @@
 
 namespace rr::pilot {
 
+// The end of a mission as a line of the report.
+void tell(const Watch& watch, int level, const rr::World& world);
+
 // A new Terraflux campaign up to its running mission 1.
 bool start_terraflux(Player& player);
+// ... played, won and saved in `folder` (slot 3), pictures of it into `shots` unless empty: mission 2 is next.
+bool save_after_terraflux_1(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
+                            const std::string& folder, const std::string& shots);
+void lure_through_the_passage(Player& player);
+
 void overrun(Player& player, float reach, float guard = 0, int legs = 0, int wave = 1);
 void storm(Player& player);
 void hold_the_ring(Player& player);
