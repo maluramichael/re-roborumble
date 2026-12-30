@@ -156,4 +156,6 @@ Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle
 
 **Kampf (`scenarios/fight.txt`):** baut je drei Robos mit MG und Raketenwerfer, wählt alle mit einem Rahmen, schickt sie über die kleine Karte zu den Gegnern und nimmt alle 20 Bilder ein Bild auf (`f001` bis `f200`). Die Bilder vergleicht `exploration.md`, Abschnitt „Kämpfen im Bild“.
 
+**Terraflux 1 (`scenarios/terraflux1.txt`):** Start, Gehege und was der Rechner tut, wenn erst ein Laser und dann ein Eraser davor steht. Ergebnis in [terraflux.md](terraflux.md), „Mission 1“. Ein Rahmen wählt nur aus, wenn zwischen `ldown`, `move` und `lup` ein paar Bilder liegen (`sel` in `trace`).
+
 **Offen:** Die Regeln des Schießens und die Gegner-KI sind nicht gemessen, nur ihr Bild.

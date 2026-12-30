@@ -1,0 +1,115 @@
+# Terraflux 1: the start, the pen of the computer, and what its robots do (ROB-6645). A laser sent to the mouth of the pen
+# (cell 19, 17) draws them out; once it is gone they walk back to where they stood. An eraser in the same place draws
+# nobody, they only shoot at it. "trace" writes every robot to game.log.
+# The engine's side: tests/test_terraflux1.cpp, pictures t1-*.png. Needs --seconds 400 --fps 200.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+shot t1-start
+peek 535b30 1
+
+# A right click on the small map jumps there: the pen with its eight robots.
+trace
+rclick 584 67
+move 600 300
+frames 60
+shot t1-pen
+peek 535b30 1
+
+# Back to the base. The laser, which is chosen at first.
+rclick 604 75
+key 32
+frames 60
+click 320 130
+frames 30
+key 32
+frames 1200
+move 150 60
+frames 10
+ldown
+frames 8
+move 560 420
+frames 10
+lup
+frames 30
+move 600 300
+frames 10
+shot t1-laser
+click 585 61
+frames 3000
+peek c6c4c4 1
+# Losing the laser takes them home again.
+frames 2400
+rclick 584 67
+rclick 584 67
+move 600 300
+frames 60
+shot t1-back
+
+# The eraser.
+rclick 604 75
+key 32
+frames 60
+click 90 250
+frames 10
+click 320 130
+frames 30
+key 32
+frames 1500
+move 150 60
+frames 10
+ldown
+frames 8
+move 560 420
+frames 10
+lup
+frames 30
+move 600 300
+frames 10
+shot t1-eraser
+click 585 61
+frames 4000
+peek c6c4c4 1
+peek b9a490 1
+shot t1-end
+quit

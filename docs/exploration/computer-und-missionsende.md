@@ -36,7 +36,7 @@ Am Orakel gesehen: die beiden Wachen stehen nebeneinander in der Mitte, das Geld
 
 **Nur eine Sorte Robos.** Der Bauschirm nimmt in Mission 3 keine Klicks auf Teile mehr an, sobald der erste Robo bestellt ist (Spielerseite, Missionsnummer 2, Merker `0xa7d9bc`; gesetzt beim Bestellen `0x419ffc`, gelöscht beim Laden). Eine eigene Siegregel hat die Mission nicht (`0x47b980`).
 
-**Ende der Mission** (`0x479a20`, `0x47b980`): ein Spieler ist erst draußen, wenn er weder eine Basis noch einen lebenden Robo hat. Ist der Mensch draußen, ist die Mission verloren; sind alle anderen draußen, gewonnen. Mission 1 ist zusätzlich mit dem dritten verlorenen Robo verloren (`Spielwissen` bestätigt). Mission 4 entscheidet im Code ihres Computergegners (unten), die Sonderregeln der übrigen Missionen (`0x47b980`) sind **nicht gelesen**.
+**Ende der Mission** (`0x479a20`, `0x47b980`): ein Spieler ist erst draußen, wenn er weder eine Basis noch einen lebenden Robo hat. Ist der Mensch draußen, ist die Mission verloren; sind alle anderen draußen, gewonnen. Mission 1 ist zusätzlich mit dem dritten verlorenen Robo verloren (`Spielwissen` bestätigt), die der Terraflux mit dem zweiten ([terraflux.md](../terraflux.md)). Mission 4 entscheidet im Code ihres Computergegners (unten), die Sonderregeln der übrigen Missionen (`0x47b980`) sind **nicht gelesen**.
 
 **Vereinfacht:** Der Speed-Booster wirkt (zwei Schritte je Takt, siehe „Laufen“ (`laufen.md`); Jet Car geht damit 12 je Takt), wird wie im Original nicht gezeichnet. Ein Wachposten, auf dem ein Robo steht, wird nach dem nächsten Ziehen erneut angelaufen.
 

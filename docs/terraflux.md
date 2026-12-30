@@ -1,8 +1,8 @@
 # Terraflux, the second campaign
 
-What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, the view in `engine/game/mission.cpp`, the autopilot in `app/pilot/terraflux.cpp`, tests in `tests/test_terraflux.cpp`.
+What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, which mission runs which code in `engine/game/terraflux.cpp`, a mission in `engine/game/terraflux_<n>.cpp`, the view in `engine/game/mission.cpp`, the autopilot in `app/pilot/terraflux.cpp`, tests in `tests/test_terraflux.cpp` and `tests/test_terraflux<n>.cpp`.
 
-All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission and is **not built yet**, and the computers stand still.
+All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Mission 1 is built. Of the missions from 2 on it is **not built yet**, and their computers stand still.
 
 ## The human is player 1
 
@@ -105,7 +105,20 @@ Each section holds what the setup function does besides the table. Rules, the co
 
 ### Mission 1
 
-- Alien defense bonus on (9, 2).
+- **Setup** (`0x5015b0`): alien defense bonus on (9, 2). The eight robots of player 0 come from the `.ir`: Homing Missile on the 2-Legs of Red Star, no booster.
+- **Map:** they stand in a pen, x 15 to 23 and y 9 to 15. Its only way out is a passage one cell wide, from (19, 17) down to (19, 25). There is no base of the computer, so it builds nothing.
+- **The computer** (`0x5014a0`) looks at each of its robots that has no attack order, every third tick like all missions (`0x47baf0`):
+  - It goes for the nearest enemy it sees, but never for one that carries an Eraser (`0x440720`, head 10). Its head still fires at an Eraser by itself.
+  - Without such an enemy it walks back to the cell it appeared on, which every robot keeps from its start (`0x47bbc0`, `+0x444`). One still under way walks to its end first.
+  - None of them calls the others, unlike Red Star 1.
+  - The order holds until the enemy is gone, out of sight too: whoever has seen the bait follows it across the map.
+- **Lost** with the second robot of the human lost (`0x47b980`), Red Star 1 with the third. Won and lost otherwise as everywhere (`0x479a20`).
+- **Compared with the original** (`tools/oracle/scenarios/terraflux1.txt`, every robot traced):
+  - A Laser sent to (19, 17) draws all eight out. Once it is gone each walks back to its own cell and stands there again.
+  - An Eraser on the same way was shot from 500 to 38 energy and stood on (19, 17), and none of the eight took a step.
+  - The view at the start and the one of the pen (`terraflux_1_draws_its_views`, the same picture number): 1.7 % and 1.6 % of the pixels are more than 24 levels off, in the vortex and in the ground. Both renderers give the same picture.
+  - The end with the second robot lost is read, not seen in the original.
+- **Autopilot** (`app/pilot/terraflux_1.cpp`): seven Erasers west of the passage shoot through its wall and hit what walks. A Laser takes the defense bonus, shows itself on (19, 17) and runs.
 
 ### Mission 2
 
