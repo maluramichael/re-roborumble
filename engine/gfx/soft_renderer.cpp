@@ -387,8 +387,8 @@ private:
         float* const depths = depth_.data() + static_cast<size_t>(y) * frame_.width;
         for (int x = from; x < to;
              ++x, w0 += d0, w1 += d1, w2 += d2, u += du, v += dv, red += dred, green += dgreen, blue += dblue) {
-            const float z =
-                static_cast<float>(static_cast<int>((w0 * z0 + w1 * z1 + w2 * z2) / whole * 0xFFFFFF + 0.5));
+            const double step = (w0 * z0 + w1 * z1 + w2 * z2) / whole * 0xFFFFFF + 0.5;  // never below zero
+            const float z = static_cast<float>(static_cast<int>(step));
             if (z < depths[x]) continue;
             const int column = whole_below(texels_at(u / whole, wide)) & (wide - 1);
             const int line = whole_below(texels_at(v / whole - (x % 2 ? 0 : pair), high)) & (high - 1);
