@@ -22,7 +22,8 @@ constexpr rr::Tile kMouth{19, 17};
 
 constexpr int kStartFrame = 653, kPenFrame = 723;
 
-// Whether a robot of the computer saw the one put into the mouth of the pen, and whether one was ordered at it, until it died.
+// Whether a robot of the computer saw the one put into the mouth of the pen, and whether one was ordered at it, until
+// it died.
 struct Reaction {
     bool seen = false, hunted = false;
 };
@@ -74,8 +75,7 @@ RE_TEST_DATA(terraflux_1_computer_walks_back_to_where_it_stood) {
 
 RE_TEST_DATA(terraflux_1_is_lost_with_the_second_robot) {
     rr::World world(rr::test::paks_of(game_dir), 1, 1);
-    for (int i = 0; i < 2; ++i)
-        world.place(kHuman, rr::kLaser, rr::kTwoLegsBrainpower, {kMouth.x, kMouth.y + i});
+    for (int i = 0; i < 2; ++i) world.place(kHuman, rr::kLaser, rr::kTwoLegsBrainpower, {kMouth.x, kMouth.y + i});
     bool one_is_not_enough = false;
     for (int t = 0; t < 20000 && world.outcome() == rr::Outcome::kRunning; ++t) {
         world.tick();
