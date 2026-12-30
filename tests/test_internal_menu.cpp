@@ -9,6 +9,7 @@
 #include "game/game.h"
 #include "gfx/image.h"
 #include "player.h"
+#include "re/menu_standard.h"
 #include "re/test.h"
 #include "re/vk.h"
 #include "support.h"
@@ -31,14 +32,20 @@ RE_TEST_DATA(internal_menu_teleports) {
     game.add_internal_menu(store_in(ini), true);
     Player player{game};
 
+    const std::vector<re::menu::Entry> entries = game.internal_menu()->entries();
+    std::string problems;
+    for (const std::string& problem : re::menu::standard_problems(entries.data(), entries.size()))
+        problems += " " + problem;
+    check(problems.empty(), "the standard tabs:" + problems);
+
     // From the first screen of the program.
     player.press(re::kVkF10);
     if (!player.is("Game last_side ask")) return;
     player.press(re::kVkPrior);
-    if (!player.is("Teleporter level Red Star 1")) return;
+    if (!player.is("Cheats level Red Star 1")) return;
     player.press(re::kVkRight, 2);
     player.press(re::kVkDown);
-    player.is("Teleporter kit as carried");
+    player.is("Cheats kit as carried");
     rr::write_png(shots + "/teleporter-main-menu.png", picture(game, *renderer));
     player.press(re::kVkDown);
     player.down(re::kVkReturn);
@@ -70,10 +77,10 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkF10);
     player.press(re::kVkUp, 2);
     player.press(re::kVkLeft);
-    if (!player.is("Teleporter level Red Star 2")) return;
+    if (!player.is("Cheats level Red Star 2")) return;
     player.press(re::kVkDown);
     player.press(re::kVkRight, 2);
-    if (!player.is("Teleporter kit everything")) return;
+    if (!player.is("Cheats kit everything")) return;
     player.press(re::kVkDown);
     player.down(re::kVkSpace);
     player.down(re::kVkSpace);
@@ -89,7 +96,7 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkF10);
     player.press(re::kVkUp, 2);
     player.press(re::kVkRight, 15);
-    if (!player.is("Teleporter level Terraflux 1")) return;
+    if (!player.is("Cheats level Terraflux 1")) return;
     player.press(re::kVkDown, 2);
     player.press(re::kVkReturn);
     check(game.take_jumped() == "b-01" && game.mission() && game.mission()->world(), "into Terraflux 1");
@@ -105,7 +112,7 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkF10);
     player.press(re::kVkUp, 2);
     player.press(re::kVkRight, 16);
-    if (!player.is("Teleporter level " + levels[32].name)) return;
+    if (!player.is("Cheats level " + levels[32].name)) return;
     player.press(re::kVkDown, 2);
     player.press(re::kVkReturn);
     check(game.take_jumped() == levels[32].map && game.mission() && !game.mission()->world(), "a map alone");
@@ -115,7 +122,7 @@ RE_TEST_DATA(internal_menu_teleports) {
     // And back to the main menu.
     player.press(re::kVkF10);
     player.press(re::kVkDown);
-    if (!player.is("Teleporter home")) return;
+    if (!player.is("Cheats home")) return;
     player.press(re::kVkReturn);
     check(game.take_jumped() == "menu" && !game.mission(), "the main menu");
     check(game.menu().screen() == rr::Menu::Screen::kTalk && game.menu().talk().choices.size() > 1, "with its answers");
@@ -127,12 +134,12 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkNext);
     if (!player.is("Game last_side ask")) return;
     picture(game, *renderer);
-    player.click(365, 60);                                          // past the tab of the controls
-    if (!player.is("Teleporter level " + levels[32].name)) return;  // the choice is kept
-    player.click(320, 132);
-    player.is("Teleporter kit as carried");  // everything is the last: round to the first
-    player.click(320, 132, rr::Event::Type::kRightClick);
-    player.is("Teleporter kit everything");
+    player.click(413, 84);                                      // the tab of the cheats
+    if (!player.is("Cheats level " + levels[32].name)) return;  // the choice is kept
+    player.click(320, 156);
+    player.is("Cheats kit as carried");  // everything is the last: round to the first
+    player.click(320, 156, rr::Event::Type::kRightClick);
+    player.is("Cheats kit everything");
     player.press(re::kVkEscape);
 
     // A setting is written at once.
@@ -142,14 +149,15 @@ RE_TEST_DATA(internal_menu_teleports) {
     player.press(re::kVkRight);
     check(ini["skip_intro"] == "0", "skip_intro is off");
     // The key of the menu can be another one.
-    player.press(re::kVkDown, 2);
+    player.press(re::kVkNext, 3);
+    player.is("Controls menu_key F10");
     player.press(re::kVkReturn);
     player.press('W');  // no F key: the row keeps waiting
     player.press(re::kVkF9);
     check(ini["menu_key"] == "F9", "F9 from now on: " + ini["menu_key"]);
     // The volumes and the sides.
-    player.press(re::kVkDown);
-    player.is("Game music_volume 30");
+    player.press(re::kVkPrior);
+    player.is("Sound music_volume 30");
     player.press(re::kVkRight);
     player.press(re::kVkDown);
     player.press(re::kVkLeft);
@@ -180,7 +188,7 @@ RE_TEST_DATA(internal_menu_hides_the_teleporter_without_cheats) {
     check(!game.internal_menu()->is_open(), "the key is F5 here");
     player.press(re::kVkF5);
     player.press(re::kVkPrior);
-    player.is("Controls modern_controls off");
+    player.is("Controls menu_key F5");  // the last tab: no Cheats
     player.press(re::kVkNext);
     player.is("Game last_side ask");
 }

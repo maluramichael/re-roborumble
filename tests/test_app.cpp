@@ -303,11 +303,11 @@ RE_TEST_DATA(app_internal_menu_teleports) {
     const std::string screenshot = rr::test::exe_folder() + "/ref00000.tga";
     rr::test::remove_file(screenshot);
     _putenv_s("ROBORUMBLE_MENU_TEST", "1");
-    const std::string menu = "internal menu: ", go = menu + "Teleporter go";
+    const std::string menu = "internal menu: ", go = menu + "Cheats go";
     const int code = rr::test::press_to_quit({"-data", rr::test::path_of_argument(game_dir), "-ini", ini},
                                              {{VK_F10, menu + "Game last_side ask"},
-                                              {VK_PRIOR, menu + "Teleporter level Red Star 1"},
-                                              {VK_DOWN, menu + "Teleporter kit as carried"},
+                                              {VK_PRIOR, menu + "Cheats level Red Star 1"},
+                                              {VK_DOWN, menu + "Cheats kit as carried"},
                                               {VK_DOWN, go},
                                               {VK_RETURN, "teleport: a-01"},
                                               // In the mission from here on.
@@ -315,8 +315,8 @@ RE_TEST_DATA(app_internal_menu_teleports) {
                                               {VK_ESCAPE, menu + "closed", 2},
                                               {VK_F10, go, 3},
                                               {VK_UP, ""},
-                                              {VK_UP, menu + "Teleporter level Red Star 1", 2},
-                                              {VK_RIGHT, menu + "Teleporter level Red Star 2"},
+                                              {VK_UP, menu + "Cheats level Red Star 1", 2},
+                                              {VK_RIGHT, menu + "Cheats level Red Star 2"},
                                               {VK_DOWN, ""},
                                               {VK_DOWN, go, 4},
                                               {VK_RETURN, "teleport: a-02"},

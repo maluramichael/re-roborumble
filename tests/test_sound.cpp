@@ -381,8 +381,8 @@ RE_TEST_DATA(sound_track_of_every_screen_and_mission) {
     // Steps through the maps of the teleporter, then goes there.
     const auto teleport = [&](int steps, int key) {
         press(re::kVkF10);  // opens where it was left
-        for (int i = 0; i < 2 && !row("Teleporter"); ++i) press(re::kVkPrior);
-        for (int i = 0; i < 4 && !row("Teleporter level"); ++i) press(re::kVkUp);
+        for (int i = 0; i < 2 && !row("Cheats"); ++i) press(re::kVkPrior);
+        for (int i = 0; i < 4 && !row("Cheats level"); ++i) press(re::kVkUp);
         for (int i = 0; i < steps; ++i) press(key);
         press(re::kVkDown), press(re::kVkDown), press(re::kVkReturn);
     };

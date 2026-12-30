@@ -567,7 +567,8 @@ RE_TEST_DATA(ingame_modern_keys_in_the_menu_and_the_help) {
     if (!game.mission() || !game.mission()->world()) return check(false, "in mission A1");
     player.frames(600);
     player.press(re::kVkF10);
-    player.press(re::kVkPrior);  // it opens on the teleporter, left of it
+    player.press(re::kVkPrior);  // it opens on the cheats, left of them
+    player.press(re::kVkDown);   // past the key of the menu
     player.is("Controls modern_controls off");
     player.press(re::kVkReturn);
     check(at.ini["modern_controls"] == "1", "switched on in the file");

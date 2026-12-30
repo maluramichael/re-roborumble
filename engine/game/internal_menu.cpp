@@ -8,6 +8,7 @@
 #include "game/option_values.h"
 #include "gfx/renderer.h"
 #include "re/key_names.h"
+#include "re/menu_standard.h"
 #include "re/perf.h"
 #include "re/settings_keys.h"
 #include "re/vk.h"
@@ -20,8 +21,6 @@ using re::menu::Kind;
 using re::menu::Nav;
 namespace settings = re::settings;
 
-constexpr const char* kSfxKey = settings::kVolumeKeys[static_cast<int>(settings::Volume::Sfx)];
-constexpr const char* kMusicKey = settings::kVolumeKeys[static_cast<int>(settings::Volume::Music)];
 constexpr int kMissions = 16;
 constexpr re::menu::Style kStyle{{0, 0, 640, 480}, 460, 24, 14, 0};
 constexpr int kBaseline = 17;  // below the top of a line, for the font of the talks
@@ -43,20 +42,20 @@ std::string label_of(std::string_view id) {
         {kCardName, kCardLabel},
         {"gdi", "software"},
         {"auto", "automatic"},
-        {"last_side", "Side at the start"},
-        {"skip_intro", "Skip logos and intro"},
+        {"last_side", "Side"},
+        {"skip_intro", "Skip the intro"},
         {"renderer", "Renderer"},
         {"windowed", "window"},
         {"borderless", "full screen"},
-        {"window", "Show as"},
+        {"window", "Window mode"},
         {"size", "Window size"},
         {"wide_view", "Fill the screen in missions"},
         {"blur", "blurred picture"},
         {"black", "black"},
-        {"borders", "Borders of the menus"},
-        {"menu_key", "Key of this menu"},
-        {"music_volume", "Music volume"},
-        {"sfx_volume", "Sound volume"},
+        {"borders", "Borders"},
+        {"menu_key", "Menu key"},
+        {"music_volume", "Music"},
+        {"sfx_volume", "Effects"},
         {"reverse_stereo", "Swap left and right"},
         {"texture_filter", "Smooth textures"},
         {"mipmaps", "Mip-maps"},
@@ -163,42 +162,55 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
 }
 
 std::vector<Entry> InternalMenu::entries() const {
+    using re::menu::kTabControls, re::menu::kTabGame, re::menu::kTabPicture, re::menu::kTabSound;
     std::vector<Entry> out = {
-        {"last_side", "Game", Kind::Choice, "", "last_side", 0, 0, 2, 1, kSides},
-        {settings::kSkipIntroKey, "Game", Kind::Toggle, "", settings::kSkipIntroKey, settings::kSkipIntroDefault},
-        {settings::kRendererKey, "Game", Kind::Choice, "", settings::kRendererKey, 0, 0, 2, 1, kRenderers},
-        {settings::kMenuKeyKey, "Game", Kind::Key, "", settings::kMenuKeyKey, settings::kMenuKeyDefaultCode},
-        {kMusicKey, "Game", Kind::Number, "", kMusicKey, kSound.music, 0, 100, 5},
-        {kSfxKey, "Game", Kind::Number, "", kSfxKey, kSound.effects, 0, 100, 5},
-        {"reverse_stereo", "Game", Kind::Toggle, "", "reverse_stereo", kSound.reverse_stereo},
-        {"scroll_speed", "Game", Kind::Number, "", "scroll_speed", kCamera.scroll, 0, 100, 5},
-        {"rotate_speed", "Game", Kind::Number, "", "rotate_speed", kCamera.rotate, 0, 100, 5},
-        {"zoom_speed", "Game", Kind::Number, "", "zoom_speed", kCamera.zoom, 0, 100, 5},
-        // No exclusive full screen: the first two of the shared words.
-        {settings::kWindowKey, "Game", Kind::Choice, "", settings::kWindowKey, 0, 0, 1, 1, settings::kWindowValues},
-        {kSizeRow, "Game", Kind::Choice, "", kSizeRow, 0, 0, kLastSize, 1, kWindowSizes},
-        {"wide_view", "Game", Kind::Toggle, "", "wide_view", 1},
+        {"last_side", kTabGame, Kind::Choice, "", "last_side", 0, 0, 2, 1, kSides},
+        re::menu::skip_intro_entry(""),
+        {"scroll_speed", kTabGame, Kind::Number, "", "scroll_speed", kCamera.scroll, 0, 100, 5},
+        {"rotate_speed", kTabGame, Kind::Number, "", "rotate_speed", kCamera.rotate, 0, 100, 5},
+        {"zoom_speed", kTabGame, Kind::Number, "", "zoom_speed", kCamera.zoom, 0, 100, 5},
     };
+
+    // The shared rows without integer_scale, which this game has not.
+    const std::vector<Entry> shared = re::menu::window_entries("", false);
+    const auto shared_row = [&](std::string_view id) {
+        return *std::find_if(shared.begin(), shared.end(), [id](const Entry& entry) { return entry.id == id; });
+    };
+    Entry window = shared_row(settings::kWindowKey);
+    window.def = 0;  // a window, not borderless as in the other games
     const PictureOptions picture;
-    out.push_back({"texture_filter", "Picture", Kind::Toggle, "", "texture_filter", picture.filter});
-    out.push_back({"mipmaps", "Picture", Kind::Toggle, "", "mipmaps", picture.mipmaps});
-    out.push_back({"robot_shadows", "Picture", Kind::Toggle, "", "robot_shadows", picture.shadows});
-    out.push_back({settings::kBordersKey, "Picture", Kind::Choice, "", settings::kBordersKey, 0, 0, 1, 1,
-                   settings::kBordersValues});
-    out.push_back({"gamma", "Picture", Kind::Number, "", "gamma", picture.gamma, 0, 100, 5});
-    const std::vector<Entry> performance = re::perf::menu_entries("Picture", "");
+    out.push_back(
+        {settings::kRendererKey, kTabPicture, Kind::Choice, "", settings::kRendererKey, 0, 0, 2, 1, kRenderers});
+    out.push_back(window);
+    out.push_back({kSizeRow, kTabPicture, Kind::Choice, "", kSizeRow, 0, 0, kLastSize, 1, kWindowSizes});
+    out.push_back({"wide_view", kTabPicture, Kind::Toggle, "", "wide_view", 1});
+    out.push_back(shared_row(settings::kBordersKey));
+    out.push_back({"texture_filter", kTabPicture, Kind::Toggle, "", "texture_filter", picture.filter});
+    out.push_back({"mipmaps", kTabPicture, Kind::Toggle, "", "mipmaps", picture.mipmaps});
+    out.push_back({"robot_shadows", kTabPicture, Kind::Toggle, "", "robot_shadows", picture.shadows});
+    out.push_back({"gamma", kTabPicture, Kind::Number, "", "gamma", picture.gamma, 0, 100, 5});
+    const std::vector<Entry> performance = re::perf::menu_entries(kTabPicture, "");
     out.insert(out.end(), performance.begin(), performance.end());
+
+    std::vector<Entry> volumes = re::menu::volume_entries("", {"music", "sfx"});
+    volumes[0].def = kSound.music;
+    volumes[1].def = kSound.effects;
+    out.insert(out.end(), volumes.begin(), volumes.end());
+    out.push_back({"reverse_stereo", kTabSound, Kind::Toggle, "", "reverse_stereo", kSound.reverse_stereo});
+
     const ModernControls modern;
-    out.push_back({"modern_controls", "Controls", Kind::Toggle, "", "modern_controls", 0});
-    out.push_back({"key_up", "Controls", Kind::Key, "", "key_up", modern.up});
-    out.push_back({"key_left", "Controls", Kind::Key, "", "key_left", modern.left});
-    out.push_back({"key_down", "Controls", Kind::Key, "", "key_down", modern.down});
-    out.push_back({"key_right", "Controls", Kind::Key, "", "key_right", modern.right});
-    out.push_back({"key_attack_move", "Controls", Kind::Key, "", "key_attack_move", modern.attack_move});
-    out.push_back({"key_screenshot", "Controls", Kind::Key, "", "key_screenshot", modern.screenshot});
+    out.push_back(re::menu::menu_key_entry(""));
+    out.push_back({"modern_controls", kTabControls, Kind::Toggle, "", "modern_controls", 0});
+    out.push_back({"key_up", kTabControls, Kind::Key, "", "key_up", modern.up});
+    out.push_back({"key_left", kTabControls, Kind::Key, "", "key_left", modern.left});
+    out.push_back({"key_down", kTabControls, Kind::Key, "", "key_down", modern.down});
+    out.push_back({"key_right", kTabControls, Kind::Key, "", "key_right", modern.right});
+    out.push_back({"key_attack_move", kTabControls, Kind::Key, "", "key_attack_move", modern.attack_move});
+    out.push_back({"key_screenshot", kTabControls, Kind::Key, "", "key_screenshot", modern.screenshot});
+
     if (names_.empty()) return out;
     const auto cheat = [&](const char* id, Kind kind, int max, const char* const* names) {
-        Entry entry{id, "Teleporter", kind, nullptr, nullptr, 0, 0, max, 1, names};
+        Entry entry{id, re::menu::kTabCheats, kind, nullptr, nullptr, 0, 0, max, 1, names};
         entry.developer = true;
         out.push_back(entry);
     };

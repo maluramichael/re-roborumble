@@ -51,13 +51,14 @@ public:
     std::optional<Jump> take_jump() { return std::exchange(jump_, std::nullopt); }
     // The selected row and its value, for the log.
     std::string selected() const;
+    // The table of rows, for the check against the standard tabs.
+    std::vector<re::menu::Entry> entries() const;
 
 private:
     void open();
     // Whether the row that waits for its new key takes this one: the key of the menu is an F key.
     bool binds_here(int key) const;
     re::menu::Canvas canvas(Image* out) const;
-    std::vector<re::menu::Entry> entries() const;
 
     re::menu::Store store_;
     Font text_, bright_;

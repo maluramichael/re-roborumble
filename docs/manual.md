@@ -115,7 +115,7 @@ A key is `A` to `Z`, `0` to `9` or `F1` to `F12`; anything else counts as the de
 
 ## Settings menu and teleporter
 
-`F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab, `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`, `F10` by default). Side, films and renderer count from the next start, the window and the volumes at once.
+`F10` opens a small menu of its own, in the main menu, in the briefing room and in a mission, which stands still meanwhile. The original has no such menu. The arrow keys or the mouse change a value (the right button steps back), `Page Up` and `Page Down` change the tab (Game, Picture, Sound, Controls and, with cheats on, Cheats with the teleporter), `Esc` or `F10` close it. It does not open over the films, the credits or the sliding doors. Another F key can be chosen there or in the launcher (`menu_key` in `roborumble.ini`, `F10` by default). Side, films and renderer count from the next start, the window and the volumes at once.
 
 ### Performance display
 
