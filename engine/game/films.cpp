@@ -114,7 +114,10 @@ void Films::load(int show) {
         const std::string name = kShow[show_].name;
         try {
             std::vector<uint8_t> data = read_whole(folder_ + "/" + name + ".avi");
-            if (data.empty()) continue;  // GOG's version comes without films
+            if (data.empty()) {  // GOG's version comes without films
+                re::log_line("film %s: not in the game folder", name.c_str());
+                continue;
+            }
             film_ = read_avi(std::move(data));
             if (film_.frames.empty() || film_.rate <= 0 || film_.scale <= 0) throw std::runtime_error("no pictures");
         } catch (const std::exception& error) {

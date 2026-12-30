@@ -61,9 +61,12 @@ re::menu::Store settings_of(const std::string& ini, std::function<void()> change
 
 // The films, the menu and the missions; menus at the largest whole scale that fits, a mission over the whole window.
 int run(const rr::Options& options) {
-    const std::string folder = rr::find_pak_folder(options.data.empty() ? rr::program_folder() : options.data);
+    const std::string game_folder = options.data.empty() ? rr::program_folder() : options.data;
+    const std::string folder = rr::find_pak_folder(game_folder);
     if (folder.empty())
-        return fail(3, "Game data not found. Put the program into the Robo Rumble folder or pass -data <folder>.");
+        return fail(3, "Game data not found in " + game_folder +
+                           ": no PAK/BKG.PAK or DATA/PAK/BKG.PAK there. Put the program into the Robo Rumble folder "
+                           "or pass -data <folder>.");
     if (!options.record.empty()) {
         rr::Showcase showcase;
         showcase.video = options.record;
