@@ -105,14 +105,14 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
     check(rig.value("skip_intro") == "0" && rig.value("last_side") == "2" && rig.value("renderer") == "gdi",
           "read: " + rig.value("skip_intro") + " " + rig.value("last_side") + " " + rig.value("renderer"));
     check(rig.launcher.save() && content(rig.ini) == before, "nothing changed, nothing written");
-    rig.launcher.set("renderer", "d3d9");
+    rig.launcher.set("renderer", rr::kCardName);
     rig.launcher.set("last_side", "1");
     check(rig.launcher.save(), "save");
-    check(content(rig.ini) == "other=7\r\nskip_intro=0\r\nlast_side = 1\r\nrenderer = d3d9\r\n",
+    check(content(rig.ini) ==
+              std::string("other=7\r\nskip_intro=0\r\nlast_side = 1\r\nrenderer = ") + rr::kCardName + "\r\n",
           "only the changed lines: " + content(rig.ini));
     const std::wstring ini = rr::widen(rig.ini);
-    check(rr::renderer_setting(ini) == rr::Backend::kD3d9 && rr::ini_number(ini, "last_side") == 1,
-          "and the engine reads it");
+    check(rr::renderer_setting(ini) == rr::kCard && rr::ini_number(ini, "last_side") == 1, "and the engine reads it");
     Rig odd(
         "last_side = 9\nrenderer = glide\nskip_intro = 2\nmusic_volume = 200\nsound_volume = -5\nreverse_stereo = 3\n");
     check(odd.value("music_volume") == "100" && odd.value("sound_volume") == "0" && odd.value("reverse_stereo") == "1",

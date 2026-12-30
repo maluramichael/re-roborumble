@@ -1,5 +1,5 @@
-// One interface, two backends that produce the same pixels: Direct3D 9 and a software rasterizer (shown through
-// GDI, on macOS through SDL; there it is the only one).
+// One interface, two backends that produce the same pixels: the graphics card (Direct3D 9 on Windows, OpenGL 3.3 on
+// macOS and Linux) and a software rasterizer (shown through GDI or SDL).
 // Same pixel centres (x + 0.5, y + 0.5), top-left fill rule, point sampling, wrapping texture coordinates, a depth
 // buffer, perspective-correct textures and a light per corner.
 #pragma once
@@ -121,7 +121,14 @@ protected:
 
 // window may be null: frames are then only read back.
 std::unique_ptr<Renderer> make_soft_renderer(HWND__* window);
-// Null if d3d9.dll or a device is missing, always on macOS.
-std::unique_ptr<Renderer> make_d3d9_renderer(HWND__* window);
+// Draws with the graphics card. Null if that does not work here, the log says why: Direct3D 9 without its DLL or a
+// device, OpenGL without a context of version 3.3. The window has to outlive it.
+std::unique_ptr<Renderer> make_card_renderer(HWND__* window);
+// What make_card_renderer() draws with, as roborumble.ini and -renderer name it and as players read it.
+#ifdef _WIN32
+constexpr const char *kCardName = "d3d9", *kCardLabel = "Direct3D 9";
+#else
+constexpr const char *kCardName = "opengl", *kCardLabel = "OpenGL";
+#endif
 
 }  // namespace rr

@@ -1,7 +1,5 @@
 #ifdef _WIN32
 #include <windows.h>
-
-#include <d3d9.h>
 #else
 #include <SDL.h>
 #endif
@@ -20,8 +18,10 @@
 #include "game/preview.h"
 #include "gfx/png.h"
 #include "gfx/renderer.h"
+#include "options.h"
 #include "platform/window.h"
 #include "re/test.h"
+#include "support.h"
 
 using re::test::check;
 
@@ -83,7 +83,8 @@ rr::Image picture_of(rr::Renderer& renderer, int texture, const std::vector<rr::
     return out;
 }
 
-void check_rows(rr::Renderer& renderer) {
+// allowed: how many pixels of a picture may differ.
+void check_rows(rr::Renderer& renderer, size_t allowed) {
     const std::vector<rr::Row> rows = rows_of_all_kinds();
     for (const auto& [width, height] : {std::pair{64, 32}, {24, 10}}) {  // the second: no powers of two
         const int texture = renderer.add_texture(checker(width, height));
@@ -93,17 +94,12 @@ void check_rows(rr::Renderer& renderer) {
             size_t differ = quick.pixels.empty() || quick.pixels.size() != slow.pixels.size();
             for (size_t i = 0; i < std::min(quick.pixels.size(), slow.pixels.size()); ++i)
                 differ += quick.pixels[i] != slow.pixels[i];
-            check(differ == 0, std::string(renderer.name()) + ": rows as their triangles, texture " +
-                                   std::to_string(width) + (filtering ? " filtered" : "") + ", " +
-                                   std::to_string(differ) + " pixels differ");
+            check(differ <= allowed, std::string(renderer.name()) + ": rows as their triangles, texture " +
+                                         std::to_string(width) + (filtering ? " filtered" : "") + ", " +
+                                         std::to_string(differ) + " pixels differ");
         }
     }
 }
-
-}  // namespace
-
-#ifdef _WIN32  // macOS has only the software renderer
-namespace {
 
 // Quads at whole scales, one reaching outside the frame, and triangles with slanted edges mapped 1:1.
 rr::Image scene(rr::Renderer& renderer, int texture, int width, int height) {
@@ -160,34 +156,19 @@ rr::Image smooth_scene(rr::Renderer& renderer, int texture, int width, int heigh
     return out;
 }
 
-// Without a graphics card (the runners of the CI) Direct3D 9 draws with WARP, the software driver of Microsoft.
-bool drawn_by_warp() {
-    const HMODULE library = LoadLibraryW(L"d3d9.dll");
-    if (!library) return false;
-    const auto create = reinterpret_cast<IDirect3D9*(WINAPI*)(UINT)>(GetProcAddress(library, "Direct3DCreate9"));
-    IDirect3D9* d3d = create ? create(D3D_SDK_VERSION) : nullptr;
-    D3DADAPTER_IDENTIFIER9 adapter = {};
-    if (d3d) {
-        d3d->GetAdapterIdentifier(D3DADAPTER_DEFAULT, 0, &adapter);
-        d3d->Release();
-    }
-    FreeLibrary(library);
-    return adapter.VendorId == 0x1414;
-}
-
 }  // namespace
 
 RE_TEST(gfx_renderers_match) {
     rr::Window window(L"test", 100, 80);
     const auto soft = rr::make_soft_renderer(window.handle());
-    const auto d3d9 = rr::make_d3d9_renderer(window.handle());
-    check(d3d9 != nullptr, "Direct3D 9 device");
-    if (!d3d9) return;
+    const auto card = rr::make_card_renderer(window.handle());
+    check(card || !rr::test::card_expected(), rr::kCardLabel);
+    if (!card) return;
     const rr::Image picture = checker(16, 8);
-    const int a = soft->add_texture(picture), b = d3d9->add_texture(picture);
-    // The second size makes Direct3D reset its device.
+    const int a = soft->add_texture(picture), b = card->add_texture(picture);
+    // The second size makes Direct3D reset its device and OpenGL take a new frame.
     for (const int height : {80, 96}) {
-        const rr::Image left = scene(*soft, a, 100, height), right = scene(*d3d9, b, 100, height);
+        const rr::Image left = scene(*soft, a, 100, height), right = scene(*card, b, 100, height);
         check(left.height == height && right.width == 100 && right.height == height, "both read the frame back");
         size_t differ = 0;
         int most = 0;  // the largest step in one colour
@@ -205,12 +186,12 @@ RE_TEST(gfx_renderers_match) {
         }
         // WARP takes the neighbouring texel in 88 pixels on the border between two; a graphics card has to match
         // exactly.
-        const size_t allowed = drawn_by_warp() ? left.pixels.size() / 50 : 0;
+        const size_t allowed = rr::test::drawn_by_software_driver() ? left.pixels.size() / 50 : 0;
         check(differ <= allowed, "same picture, " + std::to_string(differ) + " pixels differ by up to " +
                                      std::to_string(most) + ":" + first);
     }
     // A graphics card blends with 8 bits of its own, so the steps may differ a little.
-    const rr::Image left = smooth_scene(*soft, a, 100, 96), right = smooth_scene(*d3d9, b, 100, 96);
+    const rr::Image left = smooth_scene(*soft, a, 100, 96), right = smooth_scene(*card, b, 100, 96);
     check(left.pixels.size() == 9600 && right.pixels.size() == 9600, "both read the smooth frame back");
     size_t apart = 0;
     int most = 0;
@@ -225,16 +206,15 @@ RE_TEST(gfx_renderers_match) {
     check(apart <= left.pixels.size() / 50,
           "same smooth picture, " + std::to_string(apart) + " pixels apart, by up to " + std::to_string(most));
 }
-#endif
 
 RE_TEST(gfx_rows_are_their_triangles) {
-    check_rows(*rr::make_soft_renderer(nullptr));
-#ifdef _WIN32
+    check_rows(*rr::make_soft_renderer(nullptr), 0);
     rr::Window window(L"test", 100, 80);
-    const auto card = rr::make_d3d9_renderer(window.handle());
-    check(card != nullptr, "Direct3D 9 device");
-    if (card) check_rows(*card);
-#endif
+    const auto card = rr::make_card_renderer(window.handle());
+    check(card || !rr::test::card_expected(), rr::kCardLabel);
+    // Direct3D 9 draws both alike. OpenGL counts rows in whole numbers and lets the card blend between the corners of
+    // triangles: 25 of 77000 pixels were one step apart on an Apple M5 Max.
+    if (card) check_rows(*card, rr::kCard == rr::Backend::kOpenGl ? size_t{kRowsWide} * kRowsHigh / 1000 : 0);
 }
 
 // The software renderer draws only when the frame is needed: what was drawn before a change keeps the old one.

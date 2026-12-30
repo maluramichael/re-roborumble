@@ -88,13 +88,16 @@ RE_TEST(performance_is_drawn_after_the_picture_is_read_back) {
         check(std::count(out.pixels.begin(), out.pixels.end(), blue) == 64 * 48,
               name + ": not in the picture read back");
     }
-    // The software renderer draws into its frame after that: reading it once more shows the overlay where it belongs,
-    // two pixels enlarged three times.
-    rr::Image shown;
-    soft->end_frame(&shown);
-    check(std::count(shown.pixels.begin(), shown.pixels.end(), red) == 36 && shown.pixels[20 * 64 + 10] == red &&
-              shown.pixels[25 * 64 + 15] == red,
-          "but on the window's picture");
+    // The software renderer and OpenGL draw into their frame after that: reading it once more shows the overlay where
+    // it belongs, two pixels enlarged three times.
+    for (rr::Renderer* renderer : {soft.get(), card.get()}) {
+        if (!renderer || std::string(renderer->name()) == "d3d9") continue;
+        rr::Image shown;
+        renderer->end_frame(&shown);
+        check(std::count(shown.pixels.begin(), shown.pixels.end(), red) == 36 && shown.pixels[20 * 64 + 10] == red &&
+                  shown.pixels[25 * 64 + 15] == red,
+              std::string(renderer->name()) + ": but on the window's picture");
+    }
     // The next frame draws as before: the overlay changes no state that stays.
     if (card && card->begin_frame(64, 48, blue)) {
         const int white = card->add_texture({1, 1, {0xFFFFFFFF}});
@@ -102,7 +105,8 @@ RE_TEST(performance_is_drawn_after_the_picture_is_read_back) {
         card->draw_quad(white, 0, 0, 32, 48);
         rr::Image out;
         card->end_frame(&out);
-        check(std::count(out.pixels.begin(), out.pixels.end(), 0xFFFFFFFFu) == 32 * 48, "Direct3D 9 draws as before");
+        check(std::count(out.pixels.begin(), out.pixels.end(), 0xFFFFFFFFu) == 32 * 48,
+              std::string(card->name()) + " draws as before");
     }
 }
 

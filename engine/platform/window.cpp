@@ -115,7 +115,7 @@ bool background_mode() {
     return re::background_mode("ROBORUMBLE_BACKGROUND");
 }
 
-Window::Window(const std::wstring& title, int width, int height) {
+Window::Window(const std::wstring& title, int width, int height, bool) {
     const HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSW type = {};
     type.lpfnWndProc = procedure;

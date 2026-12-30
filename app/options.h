@@ -8,7 +8,13 @@
 
 namespace rr {
 
-enum class Backend { kAuto, kD3d9, kGdi };
+enum class Backend { kAuto, kD3d9, kOpenGl, kGdi };
+// The one of make_card_renderer() (gfx/renderer.h) on this system.
+#ifdef _WIN32
+constexpr Backend kCard = Backend::kD3d9;
+#else
+constexpr Backend kCard = Backend::kOpenGl;
+#endif
 
 struct Options {
     std::wstring data;               // empty: the folder of the program
@@ -29,7 +35,7 @@ struct Options {
 // args without the program name. Returns an empty string or what is wrong with them.
 std::string parse_options(const std::vector<std::wstring>& args, Options& out);
 
-// auto, d3d9 or gdi.
+// auto, d3d9, opengl or gdi.
 std::optional<Backend> backend_named(const std::string& name);
 
 // "WxH" with at least 320x240 and at most 16384 a side, or "auto" (0, 0).
@@ -59,7 +65,7 @@ std::optional<int> ini_number(const std::wstring& path, const std::string& key);
 // Replaces that line or appends it; every other line stays. A folder that cannot be written keeps the old file.
 void set_ini_number(const std::wstring& path, const std::string& key, int value);
 
-// renderer = auto|d3d9|gdi in the ini file at path, auto if it says nothing else.
+// renderer = auto|d3d9|opengl|gdi in the ini file at path, auto if it says nothing else.
 Backend renderer_setting(const std::wstring& path);
 // skip_intro = 0|1 in the ini file at path, 1 if it says nothing; then that default is written into it.
 bool skip_intro_setting(const std::wstring& path);

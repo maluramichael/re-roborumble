@@ -15,7 +15,7 @@ Data | Read maps, triggers, lights and routes | map_reads_all_maps
 Data | Read the settings tables (robot parts, levels, texts) | red_star_gives_the_funds_and_parts_of_the_original,weapons_of_a1_do_the_damage_of_the_original,the_view_tells_what_happens_to_the_own_side
 
 Platform | Window without switches, clean exit | app_starts_and_quits
-Platform | Direct3D 9 and software renderer give the same picture | gfx_renderers_match,gfx_fill_rule,gfx_depth,app_shot_same_in_both_renderers
+Platform | Graphics card (Direct3D 9, OpenGL) and software renderer give the same picture | gfx_renderers_match,frame_time_of_a_mission,gfx_fill_rule,gfx_depth,app_shot_same_in_both_renderers
 Platform | Background mode for tests: hidden window, no dialogs | window_background_offscreen,app_reports_missing_data
 Platform | Fullscreen and any resolution | display_alt_enter_switches_and_stays_out_of_the_game,display_settings_and_switches,display_mission_in_other_sizes
 Platform | Mouse cursor and clicks | app_clicks_to_quit,menu_runs_and_renders

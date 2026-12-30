@@ -423,7 +423,7 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Renderer> make_d3d9_renderer(HWND__* window) {
+std::unique_ptr<Renderer> make_card_renderer(HWND__* window) {
     if (!window) return nullptr;
     auto renderer = std::make_unique<D3d9Renderer>(window);
     if (!renderer->create()) return nullptr;

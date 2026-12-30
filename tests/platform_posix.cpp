@@ -15,6 +15,8 @@
 #include <thread>
 
 #include "platform/files.h"
+#include "platform/window.h"
+#include "re/gl/api.h"
 #include "support.h"
 
 extern char** environ;
@@ -52,7 +54,27 @@ void remove_file(const std::wstring& path) {
     std::filesystem::remove(path, error);
 }
 
-std::unique_ptr<Renderer> other_renderer(HWND__*) {
+bool card_expected() {
+#ifdef __APPLE__
+    return true;
+#else
+    const char* asked = std::getenv("ROBORUMBLE_TEST_GL");
+    return asked && *asked == '1';
+#endif
+}
+
+bool drawn_by_software_driver() {
+    const Window window(L"test", 1, 1);
+    if (!make_card_renderer(window.handle())) return false;
+    const re::gl::Api gl;  // of the context that is current now
+    const std::string card = reinterpret_cast<const char*>(gl.glGetString(re::gl::GL_RENDERER));
+    return card.find("llvmpipe") != std::string::npos || card.find("softpipe") != std::string::npos;
+}
+
+std::unique_ptr<Renderer> other_renderer(HWND__* window) {
+    if (std::unique_ptr<Renderer> card = make_card_renderer(window)) return card;
+    if (card_expected()) return nullptr;
+    std::printf("     no OpenGL here: compared with a second software renderer\n");
     return make_soft_renderer(nullptr);
 }
 

@@ -53,7 +53,7 @@ if(WIN32)
     platform/window.cpp)
   target_link_libraries(rr_engine PUBLIC user32 gdi32 winmm)
 else()
-  target_sources(rr_engine PRIVATE gfx/d3d9_none.cpp platform/files_posix.cpp platform/sound_sdl.cpp
+  target_sources(rr_engine PRIVATE gfx/gl_overlay.cpp gfx/gl_renderer.cpp platform/files_posix.cpp platform/sound_sdl.cpp
     platform/window_sdl.cpp)
   target_link_libraries(rr_engine PUBLIC anvil::sdl)
 endif()

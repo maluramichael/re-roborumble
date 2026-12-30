@@ -143,12 +143,13 @@ void Recording::finish() {
 
 int record_showcase(const std::wstring& pak_folder, const Showcase& showcase) {
     const PakSet paks(pak_folder);
-    // Off screen in background mode: Direct3D draws far faster than the software renderer and gives the same picture.
+    // Off screen in background mode: the graphics card draws far faster than the software renderer and gives the same
+    // picture.
     std::optional<Window> window;
     std::unique_ptr<Renderer> renderer;
-    if (showcase.d3d9) {
-        window.emplace(L"Robo Rumble (re-roborumble)", Menu::kWidth, Menu::kHeight);
-        renderer = make_d3d9_renderer(window->handle());
+    if (showcase.card) {
+        window.emplace(L"Robo Rumble (re-roborumble)", Menu::kWidth, Menu::kHeight, true);
+        renderer = make_card_renderer(window->handle());
     }
     if (!renderer) renderer = make_soft_renderer(nullptr);
     re::log_line("showcase: renderer %s", renderer->name());

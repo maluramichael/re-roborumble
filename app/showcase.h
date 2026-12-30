@@ -22,7 +22,7 @@ struct Showcase {
     std::wstring paks;     // the folder of the archives, the music lies beside it
     double speed = 1;      // 1 or more: how much faster the video runs than the game
     bool music = true;     // false: no background music; the films, whose sound has music in it, then run silently
-    bool d3d9 = true;      // draw with Direct3D 9 into a window nobody sees; else, or without a device, in software
+    bool card = true;      // draw with the graphics card into a window nobody sees; else, or without one, in software
     int stop_after = 0;    // pictures of the video, 0: the whole campaign
     int read_frames = 90;  // of the game, that a dialog stays after a click
 };

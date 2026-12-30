@@ -25,8 +25,13 @@ void remove_file(const std::wstring& path);
 void write_file(const std::wstring& path, const std::vector<uint8_t>& data);
 std::vector<uint8_t> read_file(const std::wstring& path);
 
-// What the software renderer is compared with: Direct3D 9, null without a device. On macOS, where it is the only one, a
-// second software renderer: the pictures and the rules are checked there too, the comparison itself says nothing.
+// Whether this system has to have a graphics card, or a driver that stands in for one: a test fails without it. Linux
+// need not, unless ROBORUMBLE_TEST_GL=1 says so.
+bool card_expected();
+// Such a driver rounds texture coordinates in its own way, a card draws the pixels of the software renderer.
+bool drawn_by_software_driver();
+// What the software renderer is compared with: the graphics card, null without one. Where none is expected a second
+// software renderer: the pictures and the rules are checked there too, the comparison itself says nothing.
 std::unique_ptr<Renderer> other_renderer(HWND__* window);
 
 struct Click {

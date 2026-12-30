@@ -30,7 +30,7 @@ Bring your own copy of the game, the engine does the rest.
 - **The Red Star campaign from start to end**: 16 missions with their computer opponents, films and credits.
 - **The original's rules**: damage, range, reload times, prices and production times as in the original game.
 - **Your own robots**: weapons on legs, boosters, alien bonuses, the professor's shop and the slot machine.
-- **Two renderers**: Direct3D 9 and a software renderer that give the same picture but for a handful of pixels.
+- **On the graphics card or in software**: Direct3D 9 on Windows, OpenGL on macOS and Linux, and a software renderer, with the same picture but for a handful of pixels.
 - **Full screen at your resolution** (`Alt+Enter`): a mission fills the screen and shows more of the map; the original's 4:3 picture is one setting away.
 - **Modern controls** as an option: right click orders, wheel zoom, WASD and attack-move, with keys you choose.
 - **Frame rate display** with `Ctrl+F11`, off by default.

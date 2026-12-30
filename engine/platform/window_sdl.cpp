@@ -1,8 +1,9 @@
-// The window on SDL2 (macOS): re::sdl::Window of anvil opens it and shows the pixels, an event watch keeps the input
-// in the order it came. In background mode there is no window and SDL is not started at all: the size is the one asked
-// for, and the lines of the file ROBORUMBLE_INPUT names are the input ("wait 1500", "click 320 188"), as tests on
-// Windows post messages to the hidden window. Such a run ends with the program that started it: a test cut off at its
-// time limit would leave it running unseen for good.
+// The window on SDL2 (macOS, Linux): re::sdl::Window of anvil opens it and shows the pixels or has an OpenGL context,
+// an event watch keeps the input in the order it came. In background mode there is no window and SDL is not started,
+// unless OpenGL needs a hidden one for its context: the size is the one asked for, and the lines of the file
+// ROBORUMBLE_INPUT names are the input ("wait 1500", "click 320 188"), as tests on Windows post messages to the hidden
+// window. Such a run ends with the program that started it: a test cut off at its time limit would leave it running
+// unseen for good.
 #include "platform/window.h"
 
 #include <SDL.h>
@@ -19,23 +20,11 @@
 #include <vector>
 
 #include "platform/files.h"
+#include "platform/window_sdl.h"
 #include "re/background.h"
+#include "re/log.h"
 #include "re/sdl/keymap.h"
 #include "re/sdl/window.h"
-
-struct HWND__ {  // NOLINT(bugprone-reserved-identifier): what Window::handle() points to here
-    std::unique_ptr<re::sdl::Window> shown;  // null in background mode
-    rr::Window* window = nullptr;
-    int width = 0, height = 0;  // asked for, counts in background mode
-    struct Click {
-        int after, x, y;  // milliseconds after the start
-    };
-    std::vector<Click> script;
-    std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-    pid_t parent = 0;  // 0: no script
-
-    SDL_Window* sdl() const { return static_cast<SDL_Window*>(shown->native_handle()); }
-};
 
 namespace rr {
 namespace {
@@ -118,35 +107,58 @@ bool background_mode() {
     return re::background_mode("ROBORUMBLE_BACKGROUND");
 }
 
-Window::Window(const std::wstring& title, int width, int height) {
+}  // namespace rr
+
+void HWND__::open(bool opengl) {
+    close();
+    const char* const background = "ROBORUMBLE_BACKGROUND";
+    shown = opengl ? std::make_unique<re::sdl::Window>(title, width, height, re::sdl::GlConfig{}, nullptr, background)
+                   : std::make_unique<re::sdl::Window>(title, width, height, nullptr, background);
+    if (shown->background()) return;
+    shown->set_escape_closes(false);
+    shown->set_presentation(false, false);
+    SDL_StartTextInput();
+    SDL_AddEventWatch(rr::watch, this);
+    shown->set_client_size(width, height);  // the constructor of anvil takes points
+}
+
+void HWND__::close() {
+    if (shown && !shown->background()) SDL_DelEventWatch(rr::watch, this);
+    shown.reset();
+}
+
+namespace rr {
+
+Window::Window(const std::wstring& title, int width, int height, bool card) {
     auto window = std::make_unique<HWND__>();
     window->window = this;
+    window->title = narrow(title);
     window->width = width;
     window->height = height;
     if (background_mode()) {
         if (const char* script = std::getenv("ROBORUMBLE_INPUT")) read_script(*window, script);
     } else {
         SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
-        window->shown =
-            std::make_unique<re::sdl::Window>(narrow(title), width, height, nullptr, "ROBORUMBLE_BACKGROUND");
-        window->shown->set_escape_closes(false);
-        window->shown->set_presentation(false, false);
-        SDL_StartTextInput();
-        SDL_AddEventWatch(watch, window.get());
-        window->shown->set_client_size(width, height);  // the constructor of anvil takes points
+        try {
+            window->open(card);
+        } catch (const std::exception& error) {
+            if (!card) throw;
+            re::log_line("no window for OpenGL: %s", error.what());
+            window->open(false);
+        }
     }
     handle_ = window.release();
 }
 
 Window::~Window() {
-    if (handle_->shown) SDL_DelEventWatch(watch, handle_);
     delete handle_;
 }
 
 bool Window::pump() {
     if (handle_->shown) {
         handle_->shown->set_cursor_hidden(!pointer_);
-        return handle_->shown->pump_messages();
+        const bool open = handle_->shown->pump_messages();
+        if (!handle_->shown->background()) return open;
     }
     const auto passed = std::chrono::steady_clock::now() - handle_->start;
     auto& script = handle_->script;
@@ -165,8 +177,9 @@ void Window::wait(int milliseconds) {
 }
 
 void Window::size(int& width, int& height) const {
-    width = handle_->shown ? handle_->shown->width() : handle_->width;
-    height = handle_->shown ? handle_->shown->height() : handle_->height;
+    const bool seen = handle_->shown && !handle_->shown->background();
+    width = seen ? handle_->shown->width() : handle_->width;
+    height = seen ? handle_->shown->height() : handle_->height;
 }
 
 int Window::fitting_scale(int width, int height) {
@@ -204,7 +217,8 @@ void Window::confine_pointer(bool on) {
 }
 
 void show_pixels(HWND__* window, const Image& frame) {
-    if (window->shown) window->shown->present(frame.pixels.data(), frame.width, frame.height);
+    if (window->shown && !window->shown->background())
+        window->shown->present(frame.pixels.data(), frame.width, frame.height);
 }
 
 void show_error(const std::string& what) {

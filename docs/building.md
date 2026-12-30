@@ -11,11 +11,11 @@ uv run --no-project python -I tools/check.py     # format, lint, tests with Addr
 
 ## macOS
 
-On Apple Silicon the engine builds natively with clang and SDL2 and draws in software: `sh tools/build-mac.sh -t`, see [macos.md](macos.md).
+On Apple Silicon the engine builds natively with clang and SDL2 and draws with OpenGL: `sh tools/build-mac.sh -t`, see [macos.md](macos.md).
 
 ## Linux
 
-The game and its launcher build natively with gcc or clang and SDL2, draw in software and use the same POSIX and SDL2 parts as on macOS ([macos.md](macos.md)). There is no download yet. On Ubuntu 24.04:
+The game and its launcher build natively with gcc or clang and SDL2, draw with OpenGL 3.3 (or in software without it) and use the same POSIX and SDL2 parts as on macOS ([macos.md](macos.md)). There is no download yet. On Ubuntu 24.04:
 
 ```
 sudo apt-get install -y build-essential cmake git python3 libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev

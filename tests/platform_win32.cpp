@@ -1,6 +1,8 @@
 // The parts of support.h that need the system: Windows.
 #include <windows.h>
 
+#include <d3d9.h>
+
 #include <cstdio>
 
 #include "re/test.h"
@@ -104,8 +106,27 @@ void remove_file(const std::wstring& path) {
     DeleteFileW(path.c_str());
 }
 
+bool card_expected() {
+    return true;
+}
+
+// The runners of the CI draw with WARP, the software driver of Microsoft.
+bool drawn_by_software_driver() {
+    const HMODULE library = LoadLibraryW(L"d3d9.dll");
+    if (!library) return false;
+    const auto create = reinterpret_cast<IDirect3D9*(WINAPI*)(UINT)>(GetProcAddress(library, "Direct3DCreate9"));
+    IDirect3D9* d3d = create ? create(D3D_SDK_VERSION) : nullptr;
+    D3DADAPTER_IDENTIFIER9 adapter = {};
+    if (d3d) {
+        d3d->GetAdapterIdentifier(D3DADAPTER_DEFAULT, 0, &adapter);
+        d3d->Release();
+    }
+    FreeLibrary(library);
+    return adapter.VendorId == 0x1414;
+}
+
 std::unique_ptr<Renderer> other_renderer(HWND__* window) {
-    return make_d3d9_renderer(window);
+    return make_card_renderer(window);
 }
 
 int run_program(const std::wstring& name, const std::vector<std::wstring>& args) {

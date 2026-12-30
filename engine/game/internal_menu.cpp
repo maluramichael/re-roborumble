@@ -6,6 +6,7 @@
 
 #include "assets/picture.h"
 #include "game/option_values.h"
+#include "gfx/renderer.h"
 #include "re/perf.h"
 #include "re/vk.h"
 
@@ -22,7 +23,7 @@ constexpr int kBaseline = 17;  // below the top of a line, for the font of the t
 constexpr uint32_t kPanel = 0xFF101820, kBorder = 0xFF8C8C8C;
 
 constexpr const char* kSides[] = {"0", "1", "2"};  // last_side of roborumble.ini
-constexpr const char* kRenderers[] = {"auto", "d3d9", "gdi"};
+constexpr const char* kRenderers[] = {"auto", kCardName, "gdi"};
 constexpr int kLastMode = static_cast<int>(std::size(kWindowModes)) - 1;
 constexpr int kLastSize = static_cast<int>(std::size(kWindowSizes)) - 1;
 constexpr int kLastBorder = static_cast<int>(std::size(kBorders)) - 1;
@@ -36,7 +37,7 @@ std::string label_of(std::string_view id) {
         {"0", "ask"},
         {"1", "Red Star"},
         {"2", "Terraflux"},
-        {"d3d9", "Direct3D 9"},
+        {kCardName, kCardLabel},
         {"gdi", "software"},
         {"auto", "automatic"},
         {"last_side", "Side at the start"},

@@ -21,7 +21,7 @@ The first configuration loads anvil (shared code, fixed tag in `CMakeLists.txt`)
 
 ## Hidden runs
 
-In background mode (`ROBORUMBLE_BACKGROUND=1`, `-background`, `-shot`, `-quit`, every test) there is no window: SDL is not started, so nothing shows, takes the focus or makes a sound. The software renderer still draws every picture. A test clicks through a file that `ROBORUMBLE_INPUT` names (`wait 1500`, `click 320 188`), because there is no window to send messages to. A game started that way ends with the program that started it.
+In background mode (`ROBORUMBLE_BACKGROUND=1`, `-background`, `-shot`, `-quit`, every test) there is no window: nothing shows, takes the focus or makes a sound. The software renderer runs without SDL, OpenGL gets a hidden window for its context and draws into a frame of its own. A test clicks through a file that `ROBORUMBLE_INPUT` names (`wait 1500`, `click 320 188`), because there is no window to send messages to. A game started that way ends with the program that started it.
 
 ## One implementation per platform
 
@@ -32,17 +32,21 @@ CMake picks the file, the rest of the code knows only the header.
 | Window, mouse, keyboard (`platform/window.h`) | `window.cpp` (Win32, GDI) | `window_sdl.cpp` on `re::sdl::Window` of anvil |
 | Sound (`platform/sound.h`) | `sound_win32.cpp` (waveOut) | `sound_sdl.cpp` on `re::sdl::AudioOutput`; both only play what `mixer.cpp` mixes |
 | Files and folders (`platform/files.h`) | `files_win32.cpp` | `files_posix.cpp` |
-| Graphics card (`gfx/renderer.h`) | `d3d9_renderer.cpp` | none (`d3d9_none.cpp`): software |
+| Graphics card (`make_card_renderer()` in `gfx/renderer.h`) | `d3d9_renderer.cpp` | `gl_renderer.cpp`: OpenGL 3.3 on `re/gl` of anvil |
 | Tests (`tests/support.h`) | `platform_win32.cpp` | `platform_posix.cpp` |
 
 ## What only Windows checks
 
-- Direct3D 9 against the software renderer. `gfx_renderers_match` exists only there, like `app_internal_menu_teleports`, which sends window messages. The cases that run a mission in both renderers use a second software renderer on macOS: their pictures and rules count, their comparison says nothing.
-- That comparison is exact only on a graphics card: the CI runners draw with WARP, where up to 2 % of the pixels may differ.
+- Direct3D 9 against the software renderer. On macOS and Linux the same cases (`gfx_renderers_match`, `preview_renders_every_map`, the missions in both renderers) compare OpenGL with it.
+- That comparison is exact only on a graphics card: the CI runners draw with WARP on Windows and llvmpipe on Linux, where up to 2 % of the pixels may differ.
 - The leak check, the 32 bit build with v141_xp and the oracle (`tools/oracle`, runs the original).
 - The recorded progress (`tools/progress.py --record` reads `.local/bin`, which only `tools/build.py` on Windows fills).
 
-A change to `engine/gfx/d3d9_renderer.cpp`, `renderer.h` or the shaders therefore still needs Windows with game data. The CI on GitHub builds and tests both systems without game data.
+A change to `engine/gfx/d3d9_renderer.cpp`, `glow_runs.h`, `renderer.h` or the `.hlsl` shaders therefore still needs Windows with game data. The CI on GitHub builds and tests both systems without game data.
+
+## Renderer
+
+`renderer = auto` takes OpenGL and falls back to software, `opengl` insists on it, `gdi` is software. Without OpenGL 3.3 the reason stands in `roborumble.log`. On Linux the tests compare software with software when there is no OpenGL; `ROBORUMBLE_TEST_GL=1` makes that a failure. How fast it is: [architecture.md](architecture.md#where-the-time-of-a-picture-goes).
 
 ## What differs
 

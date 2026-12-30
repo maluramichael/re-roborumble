@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <tuple>
 #include "assets/pak.h"
+#include "gfx/renderer.h"
 #include "options.h"
 #include "platform/files.h"
 #include "re/launcher/performance.h"
@@ -124,7 +125,7 @@ void Launcher::declare() {
         .stored("game", "", "last_side");
     model.add("settings", Kind::Choice, "renderer", "Renderer")
         .in_group("Game")
-        .with_choices({{"auto", "Automatic"}, {"d3d9", "Direct3D 9"}, {"gdi", "Software"}})
+        .with_choices({{"auto", "Automatic"}, {kCardName, kCardLabel}, {"gdi", "Software"}})
         .with_default("auto")
         .with_help("Automatic falls back to software.")
         .stored("game", "", "renderer")
@@ -310,7 +311,9 @@ void Launcher::restyle() {
     ui::Theme& t = box_.theme();
     t.main = ui::rgb(side == "2" ? 0x3FC0AB : 0xFF9A3C);
     const std::string who = side == "1" ? "Red Star" : side == "2" ? "Terraflux" : "Side asked in the game";
-    const std::string how = renderer == "d3d9" ? ", Direct3D 9" : renderer == "gdi" ? ", software" : "";
+    const std::string how = renderer == kCardName ? std::string(", ") + kCardLabel
+                            : renderer == "gdi"   ? ", software"
+                                                  : "";
     t.piece_lines["settings"] = who + how;
     t.piece_lines["controls"] = model.value("modern_controls") == "1" ? "Modern mouse and keys" : "As in the original";
     t.piece_lines["workshop"] = "Teleporter, and tests for one start";

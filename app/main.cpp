@@ -1,5 +1,5 @@
-// roborumble [-data <folder>] [-renderer d3d9|gdi|auto] [-shot <png>] [-quit <frames>] [-background] [-skipintro]
-//            [-ini <file>] [-mode window|borderless] [-res <WxH>|auto] [-borders blur|black]
+// roborumble [-data <folder>] [-renderer d3d9|opengl|gdi|auto] [-shot <png>] [-quit <frames>]
+//            [-background] [-skipintro] [-ini <file>] [-mode window|borderless] [-res <WxH>|auto] [-borders blur|black]
 //            [-showcase-record <mp4> [-showcase-speed <n>] [-showcase-nomusic]]
 // F10 (menu_key in roborumble.ini) opens the settings, with cheats = 1 also a teleporter (game/internal_menu.h).
 // Ctrl+F11 goes through the performance display (performance.h).
@@ -70,7 +70,7 @@ int run(const rr::Options& options) {
         showcase.speed = options.speed;
         showcase.music = !options.no_music;
         showcase.stop_after = options.quit_after;
-        showcase.d3d9 = options.backend != rr::Backend::kGdi;
+        showcase.card = options.backend != rr::Backend::kGdi;
         return rr::record_showcase(folder, showcase);
     }
     const rr::PakSet paks(folder);
@@ -96,12 +96,14 @@ int run(const rr::Options& options) {
         const int times = rr::background_mode() ? 1 : rr::Window::fitting_scale(rr::Menu::kWidth, rr::Menu::kHeight);
         return std::array<int, 2>{rr::Menu::kWidth * times, rr::Menu::kHeight * times};
     };
-    rr::Window window(L"Robo Rumble (re-roborumble)", client(display)[0], client(display)[1]);
+    const bool card = backend == rr::Backend::kAuto || backend == rr::kCard;
+    rr::Window window(L"Robo Rumble (re-roborumble)", client(display)[0], client(display)[1], card);
     if (display.borderless) window.set_mode(re::WindowMode::Borderless);
     std::unique_ptr<rr::Renderer> renderer;
-    if (backend != rr::Backend::kGdi) renderer = rr::make_d3d9_renderer(window.handle());
+    if (card) renderer = rr::make_card_renderer(window.handle());
     if (!renderer) {
         if (backend == rr::Backend::kD3d9) return fail(1, "Direct3D 9 is not available.");
+        if (backend == rr::Backend::kOpenGl) return fail(1, "OpenGL is not available.");
         renderer = rr::make_soft_renderer(window.handle());
     }
     re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());

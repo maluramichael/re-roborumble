@@ -26,7 +26,8 @@ mkdir -p "$LOGS"
 rm -f "$LOGS"/*.log
 [ -f "$GAME/PAK/BKG.PAK" ] || echo "no game data: the cases that need it are skipped"
 # A process per case, so the cases must not share files. The ones only Windows has are not in the program.
-cases=$(grep -hE '^RE_TEST(_DATA|_NEEDS)?\(' tests/*.cpp | sed 's/^[A-Z_]*(\([a-z0-9_]*\).*/\1/' | grep -vxE "gfx_renderers_match|app_internal_menu_teleports|display_alt_enter_switches_and_stays_out_of_the_game")
+cases=$(awk 'FNR == 1 || /^#(else|endif)/ { windows = 0 } /^#ifdef _WIN32/ { windows = 1 } !windows' tests/*.cpp |
+  grep -E '^RE_TEST(_DATA|_NEEDS)?\(' | sed 's/^[A-Z_]*(\([a-z0-9_]*\).*/\1/')
 if printf '%s\n' "$cases" | nice -n 10 xargs -P 8 -n 1 sh -c 'log="$LOGS/$0.log"
     "$TEST" "$GAME" "$0" > "$log" 2>&1 < /dev/null && exit 0
     echo "FAILED $0"; grep -E "^FAIL" "$log" || tail -n 5 "$log"; exit 1'; then

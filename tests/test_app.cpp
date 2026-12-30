@@ -126,12 +126,10 @@ RE_TEST(app_reports_missing_data) {
 RE_TEST_DATA(app_shot_same_in_both_renderers) {
     const std::wstring folder = rr::test::temp_folder(L"shot");
     std::vector<uint8_t> first;
-#ifdef _WIN32
-    const std::vector<std::wstring> renderers = {L"d3d9", L"gdi"};
-#else
-    const std::vector<std::wstring> renderers = {L"auto", L"gdi"};  // both in software
-    check(run_game({L"-data", rr::test::widen(game_dir), L"-renderer", L"d3d9", L"-quit", L"1"}) == 1, "no Direct3D 9");
-#endif
+    const std::vector<std::wstring> renderers = {rr::test::widen(rr::kCardName), L"gdi"};
+    const std::wstring absent = rr::kCard == rr::Backend::kD3d9 ? L"opengl" : L"d3d9";
+    check(run_game({L"-data", rr::test::widen(game_dir), L"-renderer", absent, L"-quit", L"1"}) == 1,
+          "that of the other systems is refused");
     for (const std::wstring& renderer : renderers) {
         const std::wstring png = folder + L"/" + renderer + L".png";
         rr::test::remove_file(png);
@@ -223,9 +221,8 @@ RE_TEST_DATA(app_renderer_from_the_settings) {
         return at == std::string::npos ? std::string() : lines.substr(at, lines.find(',', at) - at);
     };
     check(used({}) == "renderer gdi", "the settings file");
-#ifdef _WIN32
-    check(used({L"-renderer", L"d3d9"}) == "renderer d3d9", "the switch before it");
-#endif
+    const std::string card = rr::kCardName;
+    check(used({L"-renderer", rr::test::widen(card)}) == "renderer " + card, "the switch before it");
 }
 
 #ifdef _WIN32

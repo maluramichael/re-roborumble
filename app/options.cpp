@@ -65,7 +65,7 @@ std::string parse_options(const std::vector<std::wstring>& args, Options& out) {
             out.background = true;
         } else {
             out.backend = backend_named(narrow(value));
-            if (!out.backend) return "-renderer is d3d9, gdi or auto";
+            if (!out.backend) return "-renderer is d3d9, opengl, gdi or auto";
         }
     }
     return {};
@@ -92,6 +92,7 @@ std::string text_of(const std::wstring& path) {
 std::optional<Backend> backend_named(const std::string& name) {
     if (name == "auto") return Backend::kAuto;
     if (name == "d3d9") return Backend::kD3d9;
+    if (name == "opengl") return Backend::kOpenGl;
     if (name == "gdi") return Backend::kGdi;
     return std::nullopt;
 }

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "gfx/renderer.h"
 #include "platform/files.h"
 #include "platform/window.h"
 #include "re/test.h"
@@ -123,5 +124,29 @@ RE_TEST(window_reports_scripted_clicks_in_order) {
     }
     const std::string got = listed(events);
     check(got == "kClick 320 188 0\nkClick 10 20 0\nkClick 600 400 0\n", "the clicks in order:\n" + got);
+}
+#endif
+
+#ifndef _WIN32
+// SDL's dummy driver shows windows nobody sees and has no OpenGL: the window for it becomes one that takes pixels.
+RE_TEST(window_without_opengl_takes_the_pixels_of_the_software_renderer) {
+    const auto before = [](const char* name) { return std::string(std::getenv(name) ? std::getenv(name) : ""); };
+    const std::string driver = before("SDL_VIDEODRIVER"), background = before("ROBORUMBLE_BACKGROUND");
+    setenv("SDL_VIDEODRIVER", "dummy", 1);
+    setenv("ROBORUMBLE_BACKGROUND", "0", 1);
+    {
+        rr::Window window{L"test", 64, 48, true};
+        check(rr::make_card_renderer(window.handle()) == nullptr, "no OpenGL");
+        const auto soft = rr::make_soft_renderer(window.handle());
+        int width = 0, height = 0;
+        window.size(width, height);
+        check(width == 64 && height == 48, "the size asked for");
+        check(soft->begin_frame(width, height, 0xFF102030) && soft->end_frame(nullptr) && window.pump(), "shown");
+    }
+    setenv("ROBORUMBLE_BACKGROUND", background.c_str(), 1);
+    if (driver.empty())
+        unsetenv("SDL_VIDEODRIVER");
+    else
+        setenv("SDL_VIDEODRIVER", driver.c_str(), 1);
 }
 #endif
