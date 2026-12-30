@@ -1376,8 +1376,8 @@ void World::settle() {
     for (int i = 0; i < kPlayers; ++i) others |= i != human_ && bases_[i].standing;
     for (const Robot& r : robots_)
         if (!r.dead) (r.player == human_ ? own : others) = true;
-    // Mission 1 is lost with the third robot of the player (0x47b980).
-    if (!own || (red_star(1) && losses_ > 2))
+    // Mission 1 is lost with the third robot of the player, that of Terraflux with the second (0x47b980).
+    if (!own || (red_star(1) && losses_ > 2) || (terraflux(1) && losses_ > 1))
         outcome_ = Outcome::kLost;
     else if (!others && !red_star(16))  // there the way to the super weapon decides (0x479a20)
         outcome_ = Outcome::kWon;

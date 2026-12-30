@@ -1,8 +1,8 @@
 // What the computer does in a mission: what it builds and where it sends its robots. Read from rr_soft.exe
 // (docs/exploration.md, "Der Computergegner"): the computer thinks every third tick (0x47baf0), then runs the code of
 // the mission.
-// ponytail: only Red Star 1 to 15; every mission has code of its own. That of 5 does nothing but what its setup does
-// once (hazards.cpp).
+// Red Star only, every mission has code of its own. That of 5 does nothing but what its setup does once (hazards.cpp).
+// Terraflux: terraflux.cpp.
 #include <algorithm>
 #include <array>
 #include <iterator>
@@ -108,13 +108,7 @@ constexpr Stop kStops[] = {
 }  // namespace
 
 int nearest_seen(const std::vector<Robot>& robots, const Robot& from) {
-    int nearest = -1;
-    float best = 0;
-    for (const int v : from.seen) {
-        const float dx = robots[v].x - from.x, dy = robots[v].y - from.y, far = dx * dx + dy * dy;
-        if (!robots[v].dead && (nearest < 0 || far < best)) nearest = v, best = far;
-    }
-    return nearest;
+    return nearest_seen(robots, from, [](const Robot&) { return true; });
 }
 
 int seen_alive(const std::vector<Robot>& robots, const Robot& from) {
@@ -134,13 +128,13 @@ int nearest_enemy(const std::vector<Robot>& robots, const Robot& from, int weapo
 }
 
 void World::think() {
-    if (side_ == 1) return;  // what follows lets player 1 build, who is the human here
     if (++thought_ < kThinkEvery) return;
     thought_ = 0;
     // What the mission's code chose the last time goes into the production once the funds reach.
     // In mission A7 it is the third base that builds.
-    const int builder = red_star(7) ? kNobody : kComputer;
+    const int builder = red_star(7) ? kNobody : 1 - human_;
     if (next_.weapon != 0 && enqueue(builder, next_.weapon, next_.legs, next_.booster)) next_ = {};
+    if (side_ == 1) return think_terraflux();
     if (red_star(1)) alarm(kComputer);
     if (red_star(2)) red_star_2();
     if (red_star(3)) red_star_3();

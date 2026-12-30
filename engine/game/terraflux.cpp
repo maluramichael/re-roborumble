@@ -1,0 +1,16 @@
+// Which code a mission of Terraflux, the second campaign, runs (docs/terraflux.md). Each mission has a file of its own.
+#include "game/world.h"
+
+namespace rr {
+
+// What the code of the mission lays and places besides the table of world.cpp.
+void World::set_terraflux_stage() {
+    if (terraflux(1)) terraflux_stage_1();
+}
+
+// Its computers. The human is player 1.
+void World::think_terraflux() {
+    if (terraflux(1)) terraflux_1();
+}
+
+}  // namespace rr

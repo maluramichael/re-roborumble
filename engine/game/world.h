@@ -116,6 +116,7 @@ struct Robot {
     int waited = 0, steps = 0;  // ticks behind a walking robot, steps since the way was searched
     Tile target{};              // the cell asked for, which may be taken
     int rethink = 0;            // ticks until the way of a player's order is searched once more
+    Tile start{};               // the cell it appeared on (0x47bbc0)
     Tile home{};                // the cell it was asked to leave
     int back = -1;              // ticks until it walks back there, -1 if it was not asked
 
@@ -370,8 +371,8 @@ struct Order {
 class World {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). 1 to 16; 0 of Red Star is the stage of the credits.
-    // ponytail: the Terraflux missions load, but have no rules of their own and their computers stand still, until each
-    // gets its code. Throws std::runtime_error.
+    // ponytail: from Terraflux 2 on the missions load, but have no rules of their own and their computers stand still,
+    // until each gets its code. Throws std::runtime_error.
     World(const PakSet& paks, int side, int level, const Purchases& bought = {});
 
     // Pays for a robot and puts it into the production of the player. False if the mission does not offer a part or
@@ -398,8 +399,8 @@ public:
     // The scripted shot of the credits (level 0): the head turns to the point and fires.
     void salute(size_t robot, float x, float y);
 
-    // Lost with neither a base nor a robot of the human left, won with neither left of all the others. In Red Star 1
-    // also lost with more than two robots of the human destroyed.
+    // Lost with neither a base nor a robot of the human left, won with neither left of all the others. Mission 1 is
+    // also lost with more than two robots of the human destroyed, that of Terraflux with more than one.
     Outcome outcome() const { return outcome_; }
     // Ends a mission still running, as the cheats of the original do.
     void decide(Outcome outcome) {
@@ -573,6 +574,11 @@ private:
     void set_alien_stage();
     void work_alien_switches();
     void red_star_16();
+    // engine/game/terraflux.cpp, the missions in terraflux_<n>.cpp
+    void set_terraflux_stage();
+    void think_terraflux();
+    void terraflux_stage_1();
+    void terraflux_1();
 
     ProductionRules rules_;
     Purchases bought_;

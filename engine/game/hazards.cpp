@@ -540,6 +540,7 @@ bool World::oiled(const Robot& robot, bool strong) const {
 }
 
 void World::set_the_stage() {
+    if (side_ == 1) return set_terraflux_stage();
     if (red_star(16)) set_alien_stage();
     if (red_star(5)) {
         fans_.assign(std::begin(kFans), std::end(kFans));

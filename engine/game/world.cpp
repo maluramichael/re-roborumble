@@ -428,6 +428,7 @@ void World::add(const Robot& robot) {
     robots_.push_back(robot);
     robots_.back().hp = robots_.back().max_hp = energy_.at(robot.legs);
     robots_.back().born = ticks_;
+    robots_.back().start = tile_of(robot.x, robot.y);
     robots_.back().hover = 10 - depth(robot.x, robot.y);
     // 0x439b6a: what the player gets built is invulnerable at first.
     if (robot.player == human_ && invented(kShieldedStart)) robots_.back().shield = 300;
