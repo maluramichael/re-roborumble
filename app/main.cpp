@@ -10,6 +10,8 @@
 
 #include <mmsystem.h>
 #include <shellapi.h>
+#else
+#include <sys/utsname.h>
 #endif
 
 #include <algorithm>
@@ -41,6 +43,28 @@
 
 namespace {
 
+// For the first line of the log, so that a report says on what the game ran.
+std::string system_name() {
+#ifdef _WIN32
+    // GetVersionEx tells a program that does not name Windows 10 in a manifest that it is 6.2.
+    OSVERSIONINFOW version = {};
+    version.dwOSVersionInfoSize = sizeof(version);
+    if (const auto get = GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"))
+        reinterpret_cast<LONG(WINAPI*)(OSVERSIONINFOW*)>(get)(&version);
+    return "Windows " + std::to_string(version.dwMajorVersion) + "." + std::to_string(version.dwMinorVersion) +
+           " build " + std::to_string(version.dwBuildNumber);
+#else
+    utsname name = {};
+    uname(&name);
+    return std::string(name.sysname) + " " + name.release;
+#endif
+}
+
+// What the program does next: the last such line before an error says where it stopped.
+void step(const char* what) {
+    re::log_line("step: %s", what);
+}
+
 int fail(int code, const std::string& what) {
     re::log_line("error: %s", what.c_str());
     if (!rr::background_mode()) rr::show_error(what);
@@ -63,6 +87,8 @@ re::menu::Store settings_of(const std::string& ini, std::function<void()> change
 int run(const rr::Options& options) {
     const std::string game_folder = options.data.empty() ? rr::program_folder() : options.data;
     const std::string folder = rr::find_pak_folder(game_folder);
+    re::log_line("game folder %s, layout %s", game_folder.c_str(),
+                 folder.empty() ? "none" : folder.c_str() + game_folder.size() + 1);
     if (folder.empty())
         return fail(3, "Game data not found in " + game_folder +
                            ": no PAK/BKG.PAK or DATA/PAK/BKG.PAK there. Put the program into the Robo Rumble folder "
@@ -77,6 +103,7 @@ int run(const rr::Options& options) {
         showcase.card = options.backend != rr::Backend::kGdi;
         return rr::record_showcase(folder, showcase);
     }
+    step("reading the archives");
     const rr::PakSet paks(folder);
 
     const std::string ini = rr::settings_file(options, rr::background_mode(), rr::program_folder());
@@ -97,6 +124,7 @@ int run(const rr::Options& options) {
         return std::array<int, 2>{rr::Menu::kWidth * times, rr::Menu::kHeight * times};
     };
     const bool card = backend == rr::Backend::kAuto || backend == rr::kCard;
+    step("opening the window");
     rr::Window window("Robo Rumble (re-roborumble)", client(display)[0], client(display)[1], card);
     if (display.borderless) window.set_mode(re::WindowMode::Borderless);
     std::unique_ptr<rr::Renderer> renderer;
@@ -111,8 +139,10 @@ int run(const rr::Options& options) {
     std::srand(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
     const bool skip = options.skip_intro || (!ini.empty() && rr::skip_intro_setting(ini));
     int last_side = ini.empty() ? 0 : rr::ini_number(ini, "last_side").value_or(0);
+    step("loading the game");
     rr::Game game(paks, *renderer, rr::program_folder(), skip ? std::string() : folder + "/../PAK2", last_side);
     const bool shot = !options.shot.empty();
+    step("loading the sound");
     constexpr int kSoundRate = 44100;
     rr::Mixer mixer(kSoundRate);
     rr::Soundscape soundscape(paks, mixer, folder);
@@ -149,6 +179,7 @@ int run(const rr::Options& options) {
         ~Period() { timeEndPeriod(1); }
     } period;
 #endif
+    step("running");
     rr::Pacer pacer(std::chrono::steady_clock::now(), rr::kFramesPerSecond);
     for (int frame = 1; window.pump() && !game.quit(); ++frame) {
         int width = 0, height = 0;
@@ -224,6 +255,7 @@ int run_program(const std::vector<std::string>& args) {
 #else
     re::log_open(log);
 #endif
+    re::log_line("re-roborumble %s, %s", ROBORUMBLE_VERSION, system_name().c_str());
     rr::Options options;
     const std::string bad = rr::parse_options(args, options);
 #ifdef _WIN32

@@ -76,7 +76,9 @@ int run_copy(const std::string& folder, std::vector<std::string> args) {
 }
 
 std::string log_in(const std::string& folder) {
-    return content(folder + "/roborumble.log");
+    std::string log = content(folder + "/roborumble.log");
+    log.erase(std::remove(log.begin(), log.end(), '\r'), log.end());
+    return log;
 }
 
 // The data of the game in a folder of its own, without music and films.
