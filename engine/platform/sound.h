@@ -1,9 +1,7 @@
-// The .wav files of the game and the way of what is mixed (mixer.h) to the ear.
+// The .wav files of the game. What is mixed (mixer.h) reaches the ear through re::AudioOutput (anvil).
 #pragma once
 #include <cstddef>
 #include <cstdint>
-#include <functional>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -21,21 +19,5 @@ struct Sample {
 Sample parse_wav(const std::vector<uint8_t>& file);
 // Loudest sample of 16 bit sound, 0 to 32768.
 int peak_of(const Sample& sample);
-
-// The sound device: it pulls 16 bit stereo pairs at `rate` from `render`, which runs on a thread of its own. In
-// background mode or without a device nothing is heard, but the samples are pulled all the same, at the pace of the
-// clock.
-class SoundOutput {
-public:
-    using Render = std::function<void(int16_t* out, size_t pairs)>;
-    SoundOutput(int rate, Render render);
-    ~SoundOutput();  // render does not run any more
-    SoundOutput(const SoundOutput&) = delete;
-    SoundOutput& operator=(const SoundOutput&) = delete;
-
-private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
-};
 
 }  // namespace rr

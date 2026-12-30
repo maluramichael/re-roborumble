@@ -34,8 +34,8 @@
 #include "pacing.h"
 #include "performance.h"
 #include "platform/mixer.h"
-#include "platform/sound.h"
 #include "platform/window.h"
+#include "re/audio_output.h"
 #include "re/file.h"
 #include "re/log.h"
 #include "re/os.h"
@@ -175,7 +175,10 @@ int run(const rr::Options& options) {
         performance.load(ini);
     };
     apply_settings();
-    const rr::SoundOutput output(kSoundRate, [&mixer](int16_t* out, size_t pairs) { mixer.render(out, pairs); });
+    re::AudioOutputOptions audio;
+    audio.background_env = "ROBORUMBLE_BACKGROUND";
+    audio.ahead_ms = 93;  // four buffers of 1024 pairs, as the game had before anvil
+    const re::AudioOutput output(kSoundRate, [&mixer](int16_t* out, size_t pairs) { mixer.render(out, pairs); }, audio);
     // Unseen the menu behind F10 stays shut, as nobody could close it; a test may ask for it.
     if (!rr::background_mode() || std::getenv("ROBORUMBLE_MENU_TEST"))
         game.add_internal_menu(settings_of(ini, apply_settings),

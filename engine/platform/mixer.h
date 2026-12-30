@@ -1,5 +1,6 @@
 // All that sounds, mixed into one stream: the sounds of the game with a volume and a panning each, the music and the
-// sound of a film. It opens no device: a SoundOutput or a recording asks it for samples, so the tests hear all of it.
+// sound of a film. It opens no device: the sound output (anvil) or a recording asks it for samples, so the tests hear
+// all of it.
 #pragma once
 #include <cstddef>
 #include <cstdint>
