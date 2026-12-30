@@ -401,17 +401,17 @@ bool save_after_the_eighth_mission(const rr::PakSet& paks, rr::Renderer& rendere
     return game.menu().level() == 9;
 }
 
-// ... and missions 9 and 10, saved: mission 11 is next. Before mission 9 the professor's money goes into the base: four
-// more upgrades make it last longer and build faster, and one booster arms the first robot.
+// ... and missions 9 and 10, saved: mission 11 is next. Before mission 9 the professor's money goes into the base:
+// three more upgrades make it last longer and build faster, and one booster arms the first robot. A fourth upgrade
+// would leave too little for the inventions before mission 15.
 bool save_after_the_tenth_mission(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
                                   const std::string& folder, const std::string& shots) {
     if (!save_after_the_eighth_mission(paks, renderer, watch, folder, shots)) return false;
     {
         rr::Game game(paks, renderer, folder);
         Player player{game, renderer, shots, watch};
-        if (!load_and_start(
-                player, 9,
-                {"Produktionszeit", "Basisenergie", "Automatische Regeneration", "laden Spieler", "B:Feuerkraft"}))
+        if (!load_and_start(player, 9,
+                            {"Produktionszeit", "Basisenergie", "Automatische Regeneration", "B:Feuerkraft"}))
             return false;
         player.shot("m9-start");
         hold_the_ring(player);
