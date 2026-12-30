@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "assets/pak.h"
+#include "platform/files.h"
 #include "re/test.h"
 #include "support.h"
 
@@ -73,4 +74,29 @@ RE_TEST_DATA(pak_reads_all) {
     for (const std::string& name : names) total += paks.read(name).size();
     check(total > 0, "every entry reads, " + std::to_string(total) + " bytes");
     re::test::progress("pak_entries", static_cast<long long>(names.size()), 2108);
+}
+
+RE_TEST(files_work_in_a_folder_outside_ascii) {
+    const std::wstring folder = temp_folder(L"files-\u00fc-\u0416");
+    const std::wstring inner = folder + L"/inner-\u00fc-\u0416";
+    const std::wstring fresh = inner + L"/new-\u0416.txt", old = inner + L"/old-\u00fc.txt";
+    check(rr::make_folder(inner), "makes the folder");
+    check(rr::make_folder(inner), "and finds it there the second time");
+    write_file(fresh, bytes("hi"));
+    write_file(old, bytes("before"));
+    check(rr::file_exists(fresh), "the file written through stream_name is there");
+    char read[3] = {};
+    if (FILE* file = rr::open_for_reading(fresh)) {
+        check(std::fread(read, 1, 2, file) == 2, "two bytes");
+        std::fclose(file);
+    }
+    check(std::string(read) == "hi", "opens it for reading");
+    check(rr::replace_file(fresh, old), "renames it over another file");
+    check(!rr::file_exists(fresh) && rr::test::read_file(old) == bytes("hi"), "which then holds it");
+    write_file(inner + L"/b.pak", {});
+    write_file(inner + L"/A.pak", {});
+    check(rr::pak_files(inner) == std::vector<std::wstring>{inner + L"/A.pak", inner + L"/b.pak"},
+          "lists the archives in the order of their names");
+    for (const std::wstring& path : {inner + L"/b.pak", inner + L"/A.pak", old, inner, folder}) rr::remove_path(path);
+    check(!rr::file_exists(folder), "removes files and empty folders");
 }
