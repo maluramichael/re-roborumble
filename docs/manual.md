@@ -170,4 +170,4 @@ The whole run is several hours of game time, lost tries included, so give it `-s
 
 ## When something goes wrong
 
-Errors are written to `roborumble.log` next to the program. A [report](https://github.com/maluramichael/re-roborumble/issues/new/choose) with that file helps.
+`roborumble.log` next to the program starts with the version, the system and the game folder, and names the step before an error. A [report](https://github.com/maluramichael/re-roborumble/issues/new/choose) with that file helps.

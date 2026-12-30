@@ -92,7 +92,15 @@ Drawn by the engine from the data of the German release, with its software rende
 2. Start `re-roborumble-launcher.exe` and choose your Robo Rumble folder: CD layout, installed or GOG.
 3. Press Play.
 
-It is made for Windows XP and later and developed against the German releases. The game and the launcher also build on Linux ([notes](docs/building.md#linux), not yet played on a desktop there) and on a Mac ([notes](docs/macos.md)). Everything else is in the [manual](docs/manual.md).
+Everything else is in the [manual](docs/manual.md).
+
+## Systems, editions and help
+
+- **Windows**: XP and later, including 64 bit Windows 10 and 11 (the programs are 32 bit).
+- **Linux and macOS**: the game and the launcher build from source, there is no download yet. Linux: [notes](docs/building.md#linux), not yet played on a desktop there. macOS (Apple Silicon): [notes](docs/macos.md).
+- **Editions**: the engine is developed and tested with the German CD release. The German GOG version 1.08 holds the same data apart from one setting and comes without films. English, Polish and other editions have not been tried. A file that not every edition has (films, music) is left out and the log names it.
+- **The log**: `roborumble.log` beside the program, in the launcher the button "Open the log". It starts with the version, your system and the game folder.
+- **Report a problem**: [open an issue](https://github.com/maluramichael/re-roborumble/issues/new/choose) and attach that file.
 
 ## Documentation
 

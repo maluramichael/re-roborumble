@@ -17,7 +17,14 @@ re-roborumble 0.1.0 is a new engine for Robo Rumble (1998), written from scratch
 **Extras**
 - A launcher with a control for every setting. No admin rights needed.
 - Direct3D 9 or a software renderer, full screen at your resolution (`Alt+Enter`), modern controls as an option.
-- Made for Windows XP to 11, developed against the German releases.
+- Made for Windows XP and later, including 64 bit Windows 10 and 11.
+
+## Systems, editions and help
+
+- Linux and macOS: no download in this release, build from source ([Linux](https://github.com/maluramichael/re-roborumble/blob/master/docs/building.md#linux), [macOS](https://github.com/maluramichael/re-roborumble/blob/master/docs/macos.md)).
+- Editions: developed and tested with the German CD release. The German GOG version 1.08 holds the same data apart from one setting and comes without films. English, Polish and other editions have not been tried.
+- The log is `roborumble.log` beside the program, in the launcher the button "Open the log".
+- Something is off? [Open an issue](https://github.com/maluramichael/re-roborumble/issues/new/choose) and attach the log.
 
 ## Not there yet
 

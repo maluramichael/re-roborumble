@@ -57,3 +57,20 @@ Keine gemeinsame Engine belegt. Codesuche in den Gorky-17-Projekten nach `VFSD`,
 recomp.fyi (https://recomp.fyi/data/projects.json), osgameclones (https://github.com/opengaming/osgameclones, `games/r.yaml`), GitHub (Repos und Code), Websuche nach XeNTaX, ZenHAX, ResHax, QuickBMS und `VFSD`, GameFAQs.
 
 Nicht aufgerufen: tcrf.net, web.archive.org.
+
+## Bilder im Repo
+
+Jedes Bild unter `launcher/art/` und `docs/` steht hier mit seiner Herkunft, `tests/test_reports.cpp` prüft das.
+
+**Eigene Kompositionen dieses Projekts**, von Hand aus der Grafik des Spiels zusammengesetzt, nichts gezeichnet oder generiert; die Rohgrafik bleibt in `.local/`:
+
+- `launcher/art/title.png`, `launcher/art/lettering.png`, `launcher/art/spine.png`: Titelbild, Schriftzug und Rücken des Launchers
+- `launcher/art/icon.png`: aus `app/roborumble.ico` erzeugt (`launcher/art/render.py`)
+- `docs/images/banner.jpg`: Kopfbild der README
+
+**Bilder unserer Engine** aus den Daten der deutschen Fassung, teils für das Bild gestellt (`tools/shots.py`, Liste in `docs/images/shots.txt`, `tests/test_gallery.cpp`):
+
+- `docs/images/battle.jpg`, `docs/images/army.jpg`, `docs/images/build.jpg`, `docs/images/crossfire.jpg`, `docs/images/water.jpg`, `docs/images/menu.jpg`
+- `docs/images/launcher.png`: Bild unseres Launchers
+
+**Erzeugt** von `tools/progress.py`: `docs/progress.svg`, `docs/progress-dark.svg`.
