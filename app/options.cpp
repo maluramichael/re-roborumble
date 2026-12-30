@@ -6,6 +6,7 @@
 #include <iterator>
 
 #include "re/file.h"
+#include "re/key_names.h"
 
 namespace rr {
 
@@ -128,8 +129,8 @@ SoundSettings sound_of(const re::IniFile& ini) {
 ModernControls modern_of(const re::IniFile& ini) {
     ModernControls out;
     const auto bound = [](const std::optional<std::string>& name, int otherwise) {
-        const int vk = key_code(name.value_or(""));
-        return vk < 0 ? otherwise : vk;
+        const int vk = re::key_from_name(name.value_or(""));
+        return bindable(vk) ? vk : otherwise;
     };
     out.on = ini.get_int("", "modern_controls", 0) != 0;
     out.up = bound(ini.get("", "key_up"), out.up);

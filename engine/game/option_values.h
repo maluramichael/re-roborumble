@@ -1,9 +1,7 @@
 // What the pages under "Einstellungen vornehmen" change (rr_soft.exe 0x4d1e40), with the defaults of the original.
 #pragma once
-#include <string>
-#include <string_view>
-
 #include "game/sound_settings.h"
+#include "re/vk.h"
 
 namespace rr {
 
@@ -29,21 +27,9 @@ struct ModernControls {
     int screenshot = 0x7B;  // F12: D, the key of the original, moves the view here
 };
 
-// The name of a key that can be bound ("A", "7", "F12"), empty for every other one.
-inline std::string key_name(int vk) {
-    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, static_cast<char>(vk));
-    if (vk >= 0x70 && vk <= 0x7B) return "F" + std::to_string(vk - 0x6F);
-    return {};
-}
-
-// The key of such a name, in small letters too, -1 if it names none.
-inline int key_code(std::string_view name) {
-    std::string wanted(name);
-    for (char& c : wanted)
-        if (c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
-    for (int vk = '0'; vk <= 0x7B; ++vk)
-        if (!wanted.empty() && key_name(vk) == wanted) return vk;
-    return -1;
+// This game binds only A to Z, 0 to 9 and F1 to F12, not every key re/key_names.h has a name for.
+inline bool bindable(int vk) {
+    return (vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9') || (vk >= re::kVkF1 && vk <= re::kVkF12);
 }
 
 // The page of the picture. rr_dx5.exe starts with the three switches on; the software renderer, which the engine draws

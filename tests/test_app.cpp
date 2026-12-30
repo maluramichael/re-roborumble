@@ -15,6 +15,7 @@
 #include "platform/mixer.h"
 #include "platform/sound.h"
 #include "re/file.h"
+#include "re/key_names.h"
 #include "re/launcher/canvas.h"
 #include "re/test.h"
 #include "support.h"
@@ -61,15 +62,11 @@ RE_TEST(key_names_of_the_settings_file) {
 
     const std::string path = "key-names.ini";
     const auto read_up = [&path](const std::string& name) {
-        const std::string text = "key_up=" + name + "\n";
-        std::FILE* file = std::fopen(path.c_str(), "wb");
-        check(file != nullptr, "the settings file can be written");
-        std::fwrite(text.data(), 1, text.size(), file);
-        std::fclose(file);
+        check(re::write_file(path, "key_up=" + name + "\n"), "the settings file can be written");
         return rr::modern_setting(path).up;
     };
     for (const auto& [vk, name] : keys) {
-        check(rr::key_name(vk) == name, "the name of the key: " + name);
+        check(re::key_name(vk) == name, "the name of the key: " + name);
         check(read_up(name) == vk, "the name is read back: " + name);
     }
     check(read_up("f10") == 0x79 && read_up("w") == 'W', "small letters are read too");

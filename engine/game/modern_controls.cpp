@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "game/mission.h"
+#include "re/key_names.h"
 #include "re/vk.h"
 
 namespace rr {
@@ -132,22 +133,22 @@ void Mission::march(World& world) {
 }
 
 void Mission::draw_modern_help(float x, float y, float scale) {
-    const auto keys = key_name(modern_.up) + " " + key_name(modern_.left) + " " + key_name(modern_.down) + " " +
-                      key_name(modern_.right);
-    const std::pair<std::string, std::string> rows[] = {
-        {keys, "move the view"},
-        {"Wheel", "zoom"},
-        {"Middle button", "turn and tilt"},
-        {"Left button", "select"},
-        {"Right button", "move or attack"},
-        {key_name(modern_.attack_move) + ", left button", "attack-move"},
-        {"Ctrl+1 to 6", "keep a group"},
-        {"1 to 6", "the group"},
-        {"Space", "build"},
-        {"P", "pause"},
-        {key_name(modern_.screenshot), "screenshot"},
-        {"F, M", "smooth textures, mip-maps"},
-        {"Esc", "menu"}};
+    const auto name = [](int vk) { return std::string(re::key_name(vk)); };
+    const auto keys =
+        name(modern_.up) + " " + name(modern_.left) + " " + name(modern_.down) + " " + name(modern_.right);
+    const std::pair<std::string, std::string> rows[] = {{keys, "move the view"},
+                                                        {"Wheel", "zoom"},
+                                                        {"Middle button", "turn and tilt"},
+                                                        {"Left button", "select"},
+                                                        {"Right button", "move or attack"},
+                                                        {name(modern_.attack_move) + ", left button", "attack-move"},
+                                                        {"Ctrl+1 to 6", "keep a group"},
+                                                        {"1 to 6", "the group"},
+                                                        {"Space", "build"},
+                                                        {"P", "pause"},
+                                                        {name(modern_.screenshot), "screenshot"},
+                                                        {"F, M", "smooth textures, mip-maps"},
+                                                        {"Esc", "menu"}};
     int row = 40;
     for (const auto& [key, does] : rows) {
         write(red_, x, y, scale, 180 - red_.font->width(key), row, key);

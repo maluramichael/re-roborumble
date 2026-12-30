@@ -12,6 +12,7 @@
 #include "gfx/renderer.h"
 #include "options.h"
 #include "re/file.h"
+#include "re/key_names.h"
 #include "re/launcher/performance.h"
 
 extern const unsigned char roborumble_title[], roborumble_lettering[], roborumble_icon[], roborumble_spine[];
@@ -42,8 +43,8 @@ std::optional<std::string> as_the_engine_reads(const IniFile& ini, const std::st
     const std::string value = ini.get("", key).value_or("");
     // A key the engine does not know stays its default.
     if (key.rfind("key_", 0) == 0) {
-        const int code = key_code(value);
-        return code < 0 ? std::nullopt : std::optional<std::string>(key_name(code));
+        const int code = re::key_from_name(value);
+        return bindable(code) ? std::optional<std::string>(re::key_name(code)) : std::nullopt;
     }
     if (key == "window_mode") return value == "borderless" ? value : "window";
     if (key == "resolution") return size_named(value) ? value : "auto";
@@ -241,10 +242,10 @@ void Launcher::declare() {
           {"key_screenshot", "Screenshot", modern.screenshot}}) {
         Control& bound = model.add("controls", Kind::Choice, key, label)
                              .in_group("Keys of the modern controls")
-                             .with_default(key_name(vk))
+                             .with_default(re::key_name(vk))
                              .stored("game", "", key);
-        for (int code = '0'; code <= 0x7B; ++code)
-            if (const std::string name = key_name(code); !name.empty()) bound.choices.push_back({name, name});
+        for (int code = '0'; code <= re::kVkF12; ++code)
+            if (bindable(code)) bound.choices.push_back({re::key_name(code), re::key_name(code)});
     }
 
     model.add_page("workshop", "Workshop", true);

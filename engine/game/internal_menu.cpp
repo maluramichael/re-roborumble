@@ -7,6 +7,7 @@
 #include "assets/picture.h"
 #include "game/option_values.h"
 #include "gfx/renderer.h"
+#include "re/key_names.h"
 #include "re/perf.h"
 #include "re/vk.h"
 
@@ -126,8 +127,11 @@ InternalMenu::InternalMenu(const PakSet& paks, re::menu::Store store, bool cheat
     re::menu::Hooks hooks;
     hooks.label = label_of;
     hooks.changed = [this](const char*, int) { menu_.save(store_); };
-    hooks.key_name = key_name;
-    hooks.key_code = key_code;
+    hooks.key_name = [](int vk) { return std::string(re::key_name(vk)); };
+    hooks.key_code = [](std::string_view name) {
+        const int vk = re::key_from_name(name);
+        return bindable(vk) ? vk : -1;
+    };
     hooks.act = [this](const char* id) {
         Jump jump;
         jump.kit = static_cast<Kit>(menu_.value("kit"));
@@ -242,7 +246,7 @@ bool InternalMenu::input(const Event& event) {
             if (is_open() && menu_.capturing()) {
                 if (event.key == re::kVkEscape || toggles)
                     menu_.nav(Nav::Back);
-                else if (!key_name(event.key).empty())
+                else if (bindable(event.key))
                     menu_.capture(event.key);
                 held_ = event.key;
                 dirty_ = true;
