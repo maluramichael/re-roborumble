@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-#include "gfx/com_ptr.h"
+#include <re/com_ptr.h>
 #include "gfx/d3d9_overlay.h"
 #include "gfx/gamma.h"
 #include "gfx/glow_lit_ps.h"
@@ -109,7 +109,7 @@ public:
     const char* name() const override { return "d3d9"; }
 
     int add_texture(const Image& image) override {
-        ComPtr<IDirect3DTexture9> texture;
+        re::ComPtr<IDirect3DTexture9> texture;
         // Managed pool: survives Reset.
         // A failed one stays null and is skipped by update_texture.
         device_->CreateTexture(image.width, image.height, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, texture.put(),
@@ -240,7 +240,7 @@ public:
         if (!below_.get() && FAILED(device_->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_X8R8G8B8,
                                                            D3DPOOL_DEFAULT, below_.put(), nullptr)))
             return;
-        ComPtr<IDirect3DSurface9> back, copy;
+        re::ComPtr<IDirect3DSurface9> back, copy;
         if (FAILED(device_->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, back.put())) ||
             FAILED(below_->GetSurfaceLevel(0, copy.put())))
             return;
@@ -380,7 +380,7 @@ private:
     }
 
     bool read(Image& out) {
-        ComPtr<IDirect3DSurface9> back, copy;
+        re::ComPtr<IDirect3DSurface9> back, copy;
         D3DLOCKED_RECT lock;
         const int width = static_cast<int>(params_.BackBufferWidth);
         const int height = static_cast<int>(params_.BackBufferHeight);
@@ -403,14 +403,14 @@ private:
 
     // Declaration order is release order backwards: textures, device, d3d, then the DLL.
     Library library_;
-    ComPtr<IDirect3D9> d3d_;
-    ComPtr<IDirect3DDevice9> device_;
-    ComPtr<IDirect3DPixelShader9> shader_, glow_, glow_lit_;
-    ComPtr<IDirect3DTexture9> bits_, below_;  // below_: a copy of the frame, for the glow
-    ComPtr<IDirect3DIndexBuffer9> corners_;
-    ComPtr<IDirect3DVertexBuffer9> rows_;
+    re::ComPtr<IDirect3D9> d3d_;
+    re::ComPtr<IDirect3DDevice9> device_;
+    re::ComPtr<IDirect3DPixelShader9> shader_, glow_, glow_lit_;
+    re::ComPtr<IDirect3DTexture9> bits_, below_;  // below_: a copy of the frame, for the glow
+    re::ComPtr<IDirect3DIndexBuffer9> corners_;
+    re::ComPtr<IDirect3DVertexBuffer9> rows_;
     int rows_used_ = 0;  // of rows_, by what was drawn since it began anew
-    std::vector<ComPtr<IDirect3DTexture9>> textures_;
+    std::vector<re::ComPtr<IDirect3DTexture9>> textures_;
     D3d9Overlay over_;
     std::vector<Image> images_;  // as they came, for another gamma
     Gamma gamma_;

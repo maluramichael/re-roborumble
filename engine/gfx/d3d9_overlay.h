@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-#include "gfx/com_ptr.h"
+#include <re/com_ptr.h>
 
 namespace re::perf {
 struct Image;
@@ -21,7 +21,7 @@ public:
 private:
     bool upload(IDirect3DDevice9* device, const re::perf::Image& image);
 
-    ComPtr<IDirect3DTexture9> texture_;  // managed pool: survives Reset
+    re::ComPtr<IDirect3DTexture9> texture_;  // managed pool: survives Reset
     int width_ = 0, height_ = 0;
     std::uint32_t revision_ = 0;
 };
