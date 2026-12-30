@@ -28,7 +28,7 @@
 #include "game/game.h"
 #include "game/screenshot.h"
 #include "game/soundscape.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "gfx/renderer.h"
 #include "options.h"
 #include "pacing.h"

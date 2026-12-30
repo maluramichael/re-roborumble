@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-#include "gfx/png.h"
+#include "gfx/image.h"
 
 namespace {
 

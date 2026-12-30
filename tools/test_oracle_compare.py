@@ -41,4 +41,7 @@ with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parent.parent) as 
     (b / "shot.png").unlink()
     assert oc.main([str(a), str(b), "--masks", str(none)]) == 1
     assert oc.main([str(b), str(a), "--masks", str(none)]) == 1  # an empty reference proves nothing
+# the line filters re::write_png picks: one row of each kind gives back the pixels
+filtered = bytes([1, 1, 2, 3, 3, 3, 3,  2, 1, 1, 1, 1, 1, 1,  3, 1, 1, 1, 1, 1, 1,  4, 1, 1, 1, 1, 1, 1,  0, 9, 9, 9, 9, 9, 9])
+assert oc.unfilter("x", filtered, 7) == bytes([1, 2, 3, 4, 5, 6,  2, 3, 4, 5, 6, 7,  2, 2, 3, 4, 5, 6,  3, 3, 4, 5, 6, 7,  9, 9, 9, 9, 9, 9])
 print("ok")

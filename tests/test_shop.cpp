@@ -11,7 +11,7 @@
 #include "game/menu.h"
 #include "game/save.h"
 #include "game/world.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "player.h"
 #include "re/test.h"
 #include "re/vk.h"

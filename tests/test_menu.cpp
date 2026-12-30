@@ -13,7 +13,7 @@
 #include "game/light.h"
 #include "game/menu.h"
 #include "game/preview.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "platform/window.h"
 #include "re/test.h"
 #include "re/vk.h"

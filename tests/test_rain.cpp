@@ -7,7 +7,7 @@
 
 #include "assets/pak.h"
 #include "game/mission.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "platform/window.h"
 #include "re/test.h"
 #include "support.h"

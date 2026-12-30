@@ -5,7 +5,7 @@
 
 #include "assets/pak.h"
 #include "game/credits.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "platform/window.h"
 #include "re/test.h"
 #include "re/vk.h"

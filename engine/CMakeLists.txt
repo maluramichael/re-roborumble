@@ -43,7 +43,6 @@ add_library(rr_engine STATIC
   game/shop.cpp
   game/taran.cpp
   game/world.cpp
-  gfx/png.cpp
   gfx/soft_renderer.cpp
   platform/mixer.cpp
   platform/music.cpp

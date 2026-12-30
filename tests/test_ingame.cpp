@@ -13,7 +13,7 @@
 #include "game/game.h"
 #include "game/save.h"
 #include "game/screenshot.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "options.h"
 #include "player.h"
 #include "re/file.h"

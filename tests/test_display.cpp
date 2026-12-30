@@ -16,7 +16,7 @@
 #include "assets/pak.h"
 #include "game/game.h"
 #include "game/layout.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "options.h"
 #include "platform/window.h"
 #include "player.h"

@@ -16,7 +16,7 @@
 #include <vector>
 
 #include "game/preview.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "gfx/renderer.h"
 #include "options.h"
 #include "platform/window.h"
@@ -322,15 +322,6 @@ RE_TEST(gfx_depth) {
     check(out.pixels[0] == 0xFF0000FF, "after clear_depth what is drawn covers what is there");
 }
 
-RE_TEST(gfx_png) {
-    const std::vector<uint8_t> png = rr::encode_png({1, 1, {0xFF102030}});
-    const std::string bytes(png.begin(), png.end());
-    check(bytes.compare(0, 8, "\x89PNG\r\n\x1a\n") == 0, "signature");
-    check(bytes.compare(12, 4, "IHDR") == 0, "IHDR comes first");
-    check(bytes.compare(16, 8, std::string("\0\0\0\1\0\0\0\1", 8)) == 0, "width and height 1");
-    check(bytes.compare(bytes.size() - 8, 4, "IEND") == 0, "IEND comes last");
-}
-
 RE_TEST(gfx_png_keeps_the_pixels) {
     const std::string path = rr::test::temp_folder("png") + "/picture.png";
     for (const auto& [width, height] : {std::pair{1, 1}, std::pair{3, 2}, std::pair{640, 480}}) {
@@ -341,8 +332,8 @@ RE_TEST(gfx_png_keeps_the_pixels) {
                                        static_cast<uint32_t>((x % 256) << 16 | (y % 256) << 8 | (x + y + 7) % 256));
         check(rr::write_png(path, image), "written");
         const std::vector<uint8_t> data = rr::test::read_file(path);
-        re::launcher::Picture back;
-        check(re::launcher::ui::decode_png(data.data(), data.size(), &back), "reads back");
+        re::Pixels back;
+        check(re::decode_png({data.data(), data.size()}, &back), "reads back");
         check(back.width == width && back.height == height, "same size");
         check(std::equal(image.pixels.begin(), image.pixels.end(), back.argb.begin(), back.argb.end()), "same pixels");
     }

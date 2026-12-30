@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "game/films.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "re/test.h"
 #include "support.h"
 

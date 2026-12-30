@@ -13,7 +13,7 @@
 #include "assets/pak.h"
 #include "game/game.h"
 #include "game/preview.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "gfx/renderer.h"
 #include "platform/window.h"
 #include "re/vk.h"

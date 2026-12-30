@@ -2,7 +2,7 @@
 
 Compares two pictures, or all pictures of two run folders by name. Exit 1 when a picture is missing or more
 than 1 % of its pixels differ (a channel more than 24 apart) outside the masks. Reads the PNGs that
-rr::write_png writes (8 bit RGB, no line filter).
+re::write_png writes (8 bit RGB, a line filter per row).
 """
 
 import struct
@@ -34,9 +34,30 @@ def read_png(path):
         raise ValueError(f"{path}: no header")
     raw = zlib.decompress(packed)
     row = size[0] * 3 + 1
-    if len(raw) != row * size[1] or any(raw[y * row] for y in range(size[1])):
-        raise ValueError(f"{path}: line filters are not supported")
-    return size, b"".join(raw[y * row + 1 : (y + 1) * row] for y in range(size[1]))
+    if len(raw) != row * size[1]:
+        raise ValueError(f"{path}: wrong amount of pixel data")
+    return size, unfilter(path, raw, row)
+
+
+def unfilter(path, raw, row):
+    """The pixel bytes of filtered rows of 3 byte pixels, PNG filters 0 to 4."""
+    out, up = bytearray(), bytes(row - 1)
+    for at in range(0, len(raw), row):
+        kind, line = raw[at], bytearray(raw[at + 1 : at + row])
+        if kind > 4:
+            raise ValueError(f"{path}: unknown line filter {kind}")
+        if kind:
+            for i in range(row - 1):
+                a, b, c = line[i - 3] if i >= 3 else 0, up[i], up[i - 3] if i >= 3 else 0
+                if kind == 4:
+                    p = a + b - c
+                    near = min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))[2]
+                else:
+                    near = (a, b, (a + b) // 2)[kind - 1]
+                line[i] = (line[i] + near) & 255
+        out += line
+        up = line
+    return bytes(out)
 
 
 def read_masks(path):

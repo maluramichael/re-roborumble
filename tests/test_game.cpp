@@ -15,7 +15,7 @@
 #include "game/game.h"
 #include "game/preview.h"
 #include "game/save.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "gfx/renderer.h"
 #include "pilot/pilot.h"
 #include "platform/window.h"
