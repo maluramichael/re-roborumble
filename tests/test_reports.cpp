@@ -357,7 +357,7 @@ RE_TEST_DATA(report_folder_names_the_game_starts_and_saves_outside_ascii) {
 }
 
 // The first lines tell a helper what he is looking at: version, system, game folder, last step before an error.
-RE_TEST(report_start_failure_log_has_version_system_folder_and_last_step) {
+RE_TEST(report_failed_start_log_has_version_system_folder_and_last_step) {
     const std::string program = fresh("failure-program"), game = fresh("failure-game");
     check(run_copy(program, {"-data", game}) == kNoData, "no data: exit code 3");
     std::string log = log_in(program);
