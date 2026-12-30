@@ -37,8 +37,10 @@ struct InMission {
     std::unique_ptr<rr::Game> game;
     std::unique_ptr<Player> player;
 
-    explicit InMission(const std::string& data) : paks(rr::find_pak_folder(rr::test::path_of_argument(data))) {
-        saves = rr::test::temp_folder("rr-ingame");
+    // folder: the cases run side by side and empty their slots, so one that saves takes its own.
+    explicit InMission(const std::string& data, const char* folder = "rr-ingame")
+        : paks(rr::find_pak_folder(rr::test::path_of_argument(data))) {
+        saves = rr::test::temp_folder(folder);
         for (int slot = 1; slot <= rr::kSaveSlots; ++slot)
             rr::test::remove_file(saves + "/rr-save" + std::to_string(slot) + ".txt");
         shots = rr::test::exe_folder() + "/ingame-shots";
@@ -91,7 +93,7 @@ struct InMission {
 }  // namespace
 
 RE_TEST_DATA(ingame_esc_opens_the_room_and_the_mission_stands_still) {
-    InMission at(game_dir);
+    InMission at(game_dir, "rr-ingame-room");
     rr::Game& game = *at.game;
     Player& player = *at.player;
     if (!game.mission() || !game.mission()->world()) return check(false, "in mission A1");
