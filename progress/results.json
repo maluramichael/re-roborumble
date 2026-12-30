@@ -143,7 +143,6 @@
   "gfx_depth",
   "gfx_display_options",
   "gfx_fill_rule",
-  "gfx_png",
   "gfx_png_keeps_the_pixels",
   "gfx_renderers_match",
   "gfx_rows_are_their_triangles",
