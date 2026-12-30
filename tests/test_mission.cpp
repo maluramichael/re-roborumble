@@ -828,7 +828,7 @@ RE_TEST_DATA(mission_a6_runs_the_tracks_of_a_caterpillar) {
     Pair pair(game_dir, 6);
     if (!pair.d3d9) return check(false, "Direct3D 9 device");
     pair.run({}, 600);
-    constexpr int kCaterpillar = 3;
+    using rr::kCaterpillar;
     size_t tracks = 0;
     rr::Tile spot{-1, -1};
     for (rr::Mission* m : {pair.software.get(), pair.hardware.get()}) {
@@ -887,7 +887,7 @@ RE_TEST_DATA(mission_a14_draws_the_flame_of_the_jet_pack) {
     Pair pair(game_dir, 14);
     if (!pair.d3d9) return check(false, "Direct3D 9 device");
     pair.run({}, 600);
-    constexpr int kTires = 4;
+    using rr::kFourTires;
     // Open ground of 5 x 5 cells for each, the nearest to the base.
     const auto put = [&](int legs) {
         rr::Tile spot{-1, -1};
@@ -899,7 +899,7 @@ RE_TEST_DATA(mission_a14_draws_the_flame_of_the_jet_pack) {
                 for (int dx = -2; dx <= 2; ++dx)
                     for (int dy = -2; dy <= 2; ++dy)
                         all = all && world.grid().inside({x + dx, y + dy}) &&
-                              world.grid().free({x + dx, y + dy}, rr::legs_mask(kTires));
+                              world.grid().free({x + dx, y + dy}, rr::legs_mask(kFourTires));
                 return all;
             };
             const rr::Tile at = world.base(0).at;
@@ -941,7 +941,7 @@ RE_TEST_DATA(mission_a14_draws_the_flame_of_the_jet_pack) {
     pair.run({}, 100);
     const size_t flame = flicker(pack, "jet-flame");
     check(flame > 30, "a flame in the air, " + std::to_string(flame) + " pixels");
-    const size_t tires = put(kTires);
+    const size_t tires = put(kFourTires);
     pair.run({}, 100);
     check(flicker(tires, "jet-tires") == 0, "none below other legs");
 }
@@ -1649,12 +1649,13 @@ RE_TEST_DATA(fire_balls_and_rockets_are_as_high_as_in_the_original) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     const auto renderer = rr::make_soft_renderer(nullptr);
     constexpr rr::Tile kHere{17, 12};
-    constexpr int kChain = 0, kRocket = 1, kHeat = 2, kComputer = 2;
+    constexpr int kComputer = 2;
+    using rr::kChainGun, rr::kRockets, rr::kHoming;
 
     rr::Mission mission(paks, 0, 1, *renderer);
     rr::World& world = *mission.world();
-    const size_t shooter = world.place(0, kRocket, 0, kHere);
-    const size_t prey = world.place(kComputer, kChain, 0, {kHere.x + 3, kHere.y});
+    const size_t shooter = world.place(0, kRockets, 0, kHere);
+    const size_t prey = world.place(kComputer, kChainGun, 0, {kHere.x + 3, kHere.y});
     world.attack(shooter, prey);
     float low = 1000, high = -1000;
     int down = 0;  // fire balls of a destroyed robot
@@ -1670,13 +1671,13 @@ RE_TEST_DATA(fire_balls_and_rockets_are_as_high_as_in_the_original) {
     }
     check(low > 95 && high < 115, "a rocket flies at " + std::to_string(low) + " to " + std::to_string(high));
     check(down >= 10, "a robot goes up 170 over its feet, balls there: " + std::to_string(down));
-    const float cruise = mission.flight(world.robots()[shooter], kHeat, 100);
+    const float cruise = mission.flight(world.robots()[shooter], kHoming, 100);
     check(cruise > 50 && cruise < 75, "a heat guided rocket cruises at " + std::to_string(cruise));
 
     rr::Mission siege(paks, 0, 2, *renderer);
     rr::World& town = *siege.world();
     const rr::Tile base = town.base(1).at;
-    for (const size_t i : rr::test::gather(town, 0, kChain, base, 4)) town.move(i, {base.x + 1, base.y});
+    for (const size_t i : rr::test::gather(town, 0, kChainGun, base, 4)) town.move(i, {base.x + 1, base.y});
     float ball = -1000;
     for (int frame = 0; frame < 3000 && ball < -999; ++frame) {
         siege.frame({});

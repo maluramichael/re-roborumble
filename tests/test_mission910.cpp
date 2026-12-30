@@ -17,14 +17,15 @@ using re::test::check;
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1, kOther = 2;  // no code of a mission moves the robots of the third player
-constexpr int kChainGun = 0, kLaser = 8, kPulse = 9, kEraser = 10, kBuzzer = 11, kSilent = 14;
-constexpr int kTwoLegsB = 0, kCaterpillar = 3, kAmphibian = 5, kTwoLegsA = 8, kSpider = 11, kJetCar = 12,
-              kHovercraft = 13;
+constexpr int kSilent = 14;
+using rr::kChainGun, rr::kLaser, rr::kPulse, rr::kEraser, rr::kBuzzer;
+using rr::kTwoLegsFirepower, rr::kCaterpillar, rr::kAmphibian, rr::kTwoLegsBrainpower, rr::kSpider, rr::kJetCar,
+    rr::kHovercraft;
 
 // The first run of `length` free cells in a row with a free row above and below, from row `top` on.
 rr::Tile open_ground(const rr::World& world, int length, int top) {
     const rr::Grid& grid = world.grid();
-    const uint32_t mask = rr::legs_mask(kTwoLegsB);
+    const uint32_t mask = rr::legs_mask(kTwoLegsFirepower);
     for (int y = top; y < grid.height - 2; ++y)
         for (int x = 2; x < grid.width - length - 2; ++x) {
             bool open = true;
@@ -42,10 +43,10 @@ RE_TEST_DATA(two_standing_force_fields_hold_a_beam_that_burns_what_stands_in_it)
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     rr::World world(paks, 0, 5);
     const rr::Tile at = open_ground(world, 6, 36);
-    const size_t left = world.place(kHuman, rr::kForceField, kTwoLegsB, at);
+    const size_t left = world.place(kHuman, rr::kForceField, kTwoLegsFirepower, at);
     ticks(world, 20);
     check(world.fields().empty(), "one head alone holds nothing");
-    world.place(kHuman, rr::kForceField, kTwoLegsB, {at.x + 4, at.y});
+    world.place(kHuman, rr::kForceField, kTwoLegsFirepower, {at.x + 4, at.y});
     ticks(world, 20);
     check(world.fields().size() == 1, std::to_string(world.fields().size()) + " beams between the two");
     const size_t friendly = world.place(kHuman, kSilent, kCaterpillar, {at.x + 1, at.y});
@@ -65,8 +66,8 @@ RE_TEST_DATA(a_longer_force_field_is_weaker) {
     for (const int apart : {2, 5}) {
         rr::World world(paks, 0, 5);
         const rr::Tile at = open_ground(world, 6, 36);
-        world.place(kHuman, rr::kForceField, kTwoLegsB, at);
-        world.place(kHuman, rr::kForceField, kTwoLegsB, {at.x + apart, at.y});
+        world.place(kHuman, rr::kForceField, kTwoLegsFirepower, at);
+        world.place(kHuman, rr::kForceField, kTwoLegsFirepower, {at.x + apart, at.y});
         ticks(world, 20);
         const size_t enemy = world.place(kOther, kSilent, kCaterpillar, {at.x + 1, at.y});
         ticks(world, 1);
@@ -97,8 +98,8 @@ RE_TEST_DATA(a_force_field_with_the_weapon_bonus_holds_on_the_walk) {
     rr::World world(paks, 0, 5);
     const rr::Tile at = open_ground(world, 6, 36);
     world.drop_bonus(rr::kWeaponBonus, at);
-    const size_t left = world.place(kHuman, rr::kForceField, kTwoLegsB, at);
-    world.place(kHuman, rr::kForceField, kTwoLegsB, {at.x + 4, at.y});
+    const size_t left = world.place(kHuman, rr::kForceField, kTwoLegsFirepower, at);
+    world.place(kHuman, rr::kForceField, kTwoLegsFirepower, {at.x + 4, at.y});
     ticks(world, 20);
     check(world.robots()[left].has(rr::kWeaponBonus) && world.fields().size() == 1, "a beam from a stronger head");
     check(world.move(left, {at.x, at.y + 1}), "it walks away");
@@ -125,7 +126,7 @@ RE_TEST_DATA(the_computer_of_red_star_9_builds_robots_with_alien_bonuses) {
         for (const rr::Robot& r : world.robots()) {
             if (r.dead || r.player != kComputer || r.patrol < 0) continue;
             parts &= r.weapon == kLaser || r.weapon == kPulse || r.weapon == kEraser || r.weapon == kBuzzer;
-            parts &= r.legs == kTwoLegsA || r.legs == kSpider || r.legs == kJetCar || r.legs == kHovercraft;
+            parts &= r.legs == kTwoLegsBrainpower || r.legs == kSpider || r.legs == kJetCar || r.legs == kHovercraft;
             bonuses &= r.has(rr::kSpeedBonus) && r.has(rr::kDefenseBonus);
             if (r.patrol >= 100) {
                 ++collectors;

@@ -16,7 +16,7 @@ using re::test::check;
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1;
-constexpr int kPulse = 9, kBuzzer = 11, kCube = 15, kKangaroo = 2, kJetCar = 12;
+using rr::kPulse, rr::kBuzzer, rr::kCubeLegs, rr::kKangaroo, rr::kJetCar;
 
 }  // namespace
 
@@ -32,7 +32,7 @@ RE_TEST_DATA(the_computers_of_red_star_11_send_cubes_by_their_switches_to_the_ba
         check(world.orders(p).size() == 1, "an order of player " + std::to_string(p));
         if (world.orders(p).empty()) return;
         const rr::Order& order = world.orders(p).front();
-        check((order.weapon == kPulse || order.weapon == kBuzzer) && order.legs == kCube &&
+        check((order.weapon == kPulse || order.weapon == kBuzzer) && order.legs == kCubeLegs &&
                   order.booster == rr::kRangeBooster,
               "a cube with a pulse gun or a buzzer");
     }

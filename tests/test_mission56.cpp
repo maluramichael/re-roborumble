@@ -17,7 +17,7 @@ using re::test::check;
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1, kOther = 2;  // no code of a mission moves the robots of the third player
-constexpr int kMagneton = 5, kBuzzer = 11, kFourLegs = 1, kAmphibian = 5;
+using rr::kMagneton, rr::kBuzzer, rr::kFourLegs, rr::kAmphibian;
 // Where mission A5 has its switch.
 constexpr rr::Tile kSwitch{22, 33};
 

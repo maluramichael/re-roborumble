@@ -19,7 +19,7 @@ using re::test::check;
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1;
-constexpr int kChainGun = 0, kRockets = 1, kPulse = 9, kEraser = 10, kLegs2B = 0, kLegs2A = 8;
+using rr::kChainGun, rr::kRockets, rr::kPulse, rr::kEraser, rr::kTwoLegsFirepower, rr::kTwoLegsBrainpower;
 // Open ground of mission 1, to the east of it too.
 constexpr rr::Tile kHere{17, 12};
 
@@ -48,7 +48,7 @@ RE_TEST_DATA(red_star_15_starts_with_two_bases_two_doors_and_seven_alien_weapons
 RE_TEST_DATA(red_star_15_is_not_lost_with_nobody_on_a_switch) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 15);
-    world.place(kHuman, kChainGun, kLegs2B, {44, 31});
+    world.place(kHuman, kChainGun, kTwoLegsFirepower, {44, 31});
     ticks(world, 2000);
     check(world.outcome() == rr::Outcome::kRunning, "still running");
 }
@@ -57,7 +57,7 @@ RE_TEST_DATA(a_whirlwind_takes_a_robot_along_and_drops_it) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 1);
     world.place(kComputer, rr::kHolo, rr::kSnailLegs, kHere);
-    const size_t prey = world.place(kHuman, rr::kForceField, kLegs2B, east(3));
+    const size_t prey = world.place(kHuman, rr::kForceField, kTwoLegsFirepower, east(3));
     const float x = world.robots()[prey].x, y = world.robots()[prey].y;
     int held = 0;
     for (int i = 0; i < 600 && !(held > 0 && !world.robots()[prey].carried); ++i) {
@@ -92,8 +92,8 @@ RE_TEST_DATA(an_infected_robot_loses_energy_until_it_is_gone) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 1);
     world.place(kComputer, rr::kInfector, rr::kSnailLegs, kHere);
-    const size_t prey = world.place(kHuman, rr::kForceField, kLegs2B, east(1));
-    const size_t beside = world.place(kHuman, rr::kForceField, kLegs2B, east(8));
+    const size_t prey = world.place(kHuman, rr::kForceField, kTwoLegsFirepower, east(1));
+    const size_t beside = world.place(kHuman, rr::kForceField, kTwoLegsFirepower, east(8));
     for (int i = 0; i < 600 && world.robots()[prey].infected == 0; ++i) world.tick();
     check(world.robots()[prey].infected == 1, "ill, without the bonus not catching");
     const int hp = world.robots()[prey].hp;
@@ -109,8 +109,8 @@ RE_TEST_DATA(an_infector_with_the_weapon_bonus_makes_the_neighbours_ill_too) {
     rr::World world(paks, 0, 15);
     // On one of the alien weapon bonuses of the map.
     const size_t head = world.place(kComputer, rr::kInfector, rr::kSnailLegs, {46, 7});
-    const size_t first = world.place(kHuman, rr::kForceField, kLegs2B, {45, 7});
-    const size_t second = world.place(kHuman, rr::kForceField, kLegs2B, {44, 8});
+    const size_t first = world.place(kHuman, rr::kForceField, kTwoLegsFirepower, {45, 7});
+    const size_t second = world.place(kHuman, rr::kForceField, kTwoLegsFirepower, {44, 8});
     for (int i = 0; i < 600 && world.robots()[first].infected == 0 && world.robots()[second].infected == 0; ++i)
         world.tick();
     ticks(world, 3);
@@ -143,7 +143,7 @@ RE_TEST_DATA(the_computer_of_red_star_15_builds_alien_weapons_and_holds_the_swit
     check(world.orders(kComputer).size() == 1, "an order");
     if (world.orders(kComputer).empty()) return;
     const rr::Order first = world.orders(kComputer).front();
-    check(first.weapon == kPulse && first.legs == kLegs2A, "a pulse gun first");
+    check(first.weapon == kPulse && first.legs == kTwoLegsBrainpower, "a pulse gun first");
     bool switched = false;
     int holos = 0, infectors = 0, erasers = 0, most = 0;
     for (int i = 0; i < 60000 && world.outcome() == rr::Outcome::kRunning; ++i) {

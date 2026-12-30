@@ -13,7 +13,7 @@ using re::test::check;
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1;
-constexpr int kChainGun = 0, kLegs2B = 0;
+using rr::kChainGun, rr::kTwoLegsFirepower;
 
 // Ticks until the robot is frozen, at most 200.
 bool frozen_soon(rr::World& world, size_t robot) {
@@ -27,7 +27,7 @@ RE_TEST_DATA(a_nitrogrenade_freezes_a_robot_until_it_thaws) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 1);
     const size_t thrower = world.place(kHuman, rr::kNitro, rr::kSnailLegs, {17, 12});
-    const size_t prey = world.place(kComputer, rr::kForceField, kLegs2B, {20, 12});
+    const size_t prey = world.place(kComputer, rr::kForceField, kTwoLegsFirepower, {20, 12});
     const size_t flies = world.place(kComputer, rr::kForceField, rr::kAntigravLegs, {20, 13});
     world.salute(thrower, 20 * 200 + 100, 12 * 200 + 100);
     check(frozen_soon(world, prey), "frozen by the burst");
@@ -48,7 +48,7 @@ RE_TEST_DATA(a_frozen_robot_dies_from_any_hit) {
     const size_t prey = world.place(kComputer, rr::kForceField, rr::kSnailLegs, {20, 12});
     world.salute(thrower, 20 * 200 + 100, 12 * 200 + 100);
     check(frozen_soon(world, prey), "frozen");
-    const size_t gun = world.place(kHuman, kChainGun, kLegs2B, {20, 14});
+    const size_t gun = world.place(kHuman, kChainGun, kTwoLegsFirepower, {20, 14});
     world.attack(gun, prey);
     for (int i = 0; i < 100 && !world.robots()[prey].dead; ++i) world.tick();
     const rr::Robot& r = world.robots()[prey];

@@ -38,9 +38,9 @@
 #include "tone_ogg.h"
 
 using re::test::check;
+using rr::test::paks_of;
 using rr::test::temp_folder;
 using rr::test::write_file;
-using rr::test::paks_of;
 
 namespace {
 

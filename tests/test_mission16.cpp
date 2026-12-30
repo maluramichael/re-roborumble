@@ -21,7 +21,7 @@ using re::test::check;
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1, kAliens = 3;
-constexpr int kRockets = 1, kLegs2B = 0;
+using rr::kRockets, rr::kTwoLegsFirepower;
 // The middle of the last group of switch cells.
 constexpr rr::Tile kLast{40, 74};
 constexpr rr::Tile kPlus[5] = {{0, -1}, {-1, 0}, {0, 0}, {1, 0}, {0, 1}};
@@ -74,7 +74,7 @@ RE_TEST_DATA(the_alien_head_fires_two_rockets_and_a_fan_of_seventeen_bolts) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 1);
     const size_t alien = world.place(kComputer, rr::kAlienHead, rr::kAlienLegs, {17, 12});
-    world.place(kHuman, rr::kForceField, kLegs2B, {21, 12});
+    world.place(kHuman, rr::kForceField, kTwoLegsFirepower, {21, 12});
     for (int i = 0; i < 300 && world.shots().empty(); ++i) world.tick();
     check(world.robots()[alien].shot_at >= 0, "it fired");
     size_t rockets = 0, bolts = 0;

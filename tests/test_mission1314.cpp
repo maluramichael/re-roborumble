@@ -22,7 +22,7 @@ using re::test::check;
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1;
-constexpr int kChainGun = 0, kPulse = 9, kEraser = 10, kLegs2B = 0, kKangaroo = 2, kLegs2A = 8, kSpider = 11;
+using rr::kChainGun, rr::kPulse, rr::kEraser, rr::kTwoLegsFirepower, rr::kKangaroo, rr::kTwoLegsBrainpower, rr::kSpider;
 
 }  // namespace
 
@@ -75,7 +75,7 @@ RE_TEST_DATA(the_rail_cars_of_red_star_13_circle_and_run_over_robots) {
     check(left < 4000 && right > 6500 && top < 2500 && bottom > 5000,
           "the whole circle: " + std::to_string(left) + " " + std::to_string(right) + " " + std::to_string(top) + " " +
               std::to_string(bottom));
-    const size_t victim = world.place(kHuman, kChainGun, kLegs2B, {22, 10});
+    const size_t victim = world.place(kHuman, kChainGun, kTwoLegsFirepower, {22, 10});
     ticks(world, 400);
     check(world.robots()[victim].dead, "run over");
 }
@@ -87,7 +87,7 @@ RE_TEST_DATA(a_nuke_goes_off_after_its_fuse_and_takes_what_is_near) {
     rr::World world(paks, 0, 13);
     const rr::Tile base = world.base(1).at;
     const auto nuke = [&](int player, int dx, int dy) {
-        return world.place(player, rr::kNukeHead, kLegs2B, {base.x + dx, base.y + dy});
+        return world.place(player, rr::kNukeHead, kTwoLegsFirepower, {base.x + dx, base.y + dy});
     };
     const size_t bomb = nuke(kHuman, -1, -1), friendly = nuke(kHuman, -2, -1);
     const size_t near = nuke(kComputer, -1, -4), far = nuke(kComputer, -10, 0);
@@ -111,9 +111,9 @@ RE_TEST_DATA(a_nuke_goes_off_after_its_fuse_and_takes_what_is_near) {
 RE_TEST_DATA(a_disturber_holds_the_robots_around_it) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 13);
-    const size_t head = world.place(kComputer, rr::kDisturberHead, kLegs2A, {14, 31});
-    const size_t held = world.place(kHuman, kChainGun, kLegs2B, {16, 31});
-    const size_t out = world.place(kHuman, kChainGun, kLegs2B, {19, 31});
+    const size_t head = world.place(kComputer, rr::kDisturberHead, kTwoLegsBrainpower, {14, 31});
+    const size_t held = world.place(kHuman, kChainGun, kTwoLegsFirepower, {16, 31});
+    const size_t out = world.place(kHuman, kChainGun, kTwoLegsFirepower, {19, 31});
     bool rings = false;
     for (int i = 0; i < 300 && world.robots()[held].dazed == 0; ++i) {
         world.tick();
@@ -135,7 +135,7 @@ RE_TEST_DATA(a_nuke_takes_a_folded_cube_but_not_the_alien_chassis) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::World world(paks, 0, 13);
     const rr::Tile base = world.base(1).at;
-    const size_t bomb = world.place(kHuman, rr::kNukeHead, kLegs2B, {base.x - 1, base.y - 1});
+    const size_t bomb = world.place(kHuman, rr::kNukeHead, kTwoLegsFirepower, {base.x - 1, base.y - 1});
     check(world.move(bomb, base), "at the base");
     for (int i = 0; i < 600 && world.robots()[bomb].fuse != 1; ++i) world.tick();
     const size_t cube = world.place(kComputer, kChainGun, rr::kCubeLegs, {base.x - 1, base.y - 4});
@@ -167,7 +167,7 @@ RE_TEST_DATA(a_snail_gets_on_only_in_a_part_of_its_step) {
     check(still > 500 && longest > 1.9f, std::to_string(still) + " ticks still, " + std::to_string(longest));
     // 2 a tick in 23 of 87: a quarter of what a walk of speed 2 would be.
     check(gone > 250 && gone < 500, std::to_string(gone));
-    check(world.robots()[snail].max_hp > 5 * world.robots()[world.place(kHuman, 0, kLegs2B, {6, 42})].max_hp,
+    check(world.robots()[snail].max_hp > 5 * world.robots()[world.place(kHuman, 0, kTwoLegsFirepower, {6, 42})].max_hp,
           "hard to destroy");
 }
 
@@ -199,7 +199,7 @@ RE_TEST_DATA(the_computer_of_red_star_13_keeps_disturbers_on_their_rounds) {
     check(world.orders(kComputer).size() == 1, "an order");
     if (world.orders(kComputer).empty()) return;
     const rr::Order first = world.orders(kComputer).front();
-    check(first.weapon == rr::kDisturberHead && first.legs == kLegs2A && first.booster == rr::kSpeedBooster,
+    check(first.weapon == rr::kDisturberHead && first.legs == kTwoLegsBrainpower && first.booster == rr::kSpeedBooster,
           "a disturber first");
     bool turned = false;
     for (int i = 0; i < 40000 && !turned; ++i) {
@@ -218,7 +218,7 @@ RE_TEST_DATA(the_computer_of_red_star_14_guards_its_edge_and_attacks_in_two_wave
         check((world.grid().at(at) & rr::kBonusMask) >> rr::kBonusShift == rr::kSpeedBonus, "speed bonuses");
     ticks(world, 6);
     check(world.orders(kComputer).size() == 1 && world.orders(kComputer).front().weapon == kPulse &&
-              world.orders(kComputer).front().legs == kLegs2B,
+              world.orders(kComputer).front().legs == kTwoLegsFirepower,
           "a pulse gun first");
     bool attacked = false;
     for (int i = 0; i < 90000 && world.outcome() == rr::Outcome::kRunning; ++i) {
@@ -363,10 +363,10 @@ RE_TEST_DATA(a_nuke_with_the_weapon_bonus_throws_four_bombs) {
         for (int x = 0; x < world.grid().width; ++x)
             if ((world.grid().at({x, y}) & rr::kBonusMask) >> rr::kBonusShift == rr::kWeaponBonus) bonus = {x, y};
     check(bonus.x > 0, "a weapon bonus to take");
-    const size_t bomb = world.place(kHuman, rr::kNukeHead, kLegs2B, bonus);
+    const size_t bomb = world.place(kHuman, rr::kNukeHead, kTwoLegsFirepower, bonus);
     ticks(world, 2);  // picked up
     // An enemy that fires nothing beside it sets it off.
-    world.place(kComputer, rr::kForceField, kLegs2B, {bonus.x + 1, bonus.y});
+    world.place(kComputer, rr::kForceField, kTwoLegsFirepower, {bonus.x + 1, bonus.y});
     for (int i = 0; i < 600 && world.bombs().empty(); ++i) world.tick();
     check(world.bombs().size() == 4, std::to_string(world.bombs().size()) + " bombs");
     const float x = world.robots()[bomb].x, y = world.robots()[bomb].y;

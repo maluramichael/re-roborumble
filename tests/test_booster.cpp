@@ -12,7 +12,8 @@ using re::test::check;
 
 namespace {
 
-constexpr int kOther = 1, kPulse = 9, kHover = 8;
+constexpr int kOther = 1, kHover = 8;
+using rr::kPulse;
 constexpr rr::Tile kHere{17, 12};  // open ground to the east
 
 rr::Tile east(int cells) {

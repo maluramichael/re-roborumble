@@ -17,13 +17,13 @@ using re::test::check;
 namespace {
 
 constexpr int kHuman = 0, kComputer = 1, kOther = 2;  // no code of a mission moves the robots of the third player
-constexpr int kChainGun = 0, kOiler = 4, kLaser = 8, kPulse = 9, kEraser = 10, kBuzzer = 11;
-constexpr int kTwoLegsB = 0, kCaterpillar = 3, kFourTires = 4, kTwoLegsA = 8, kSpider = 11, kJetCar = 12;
+using rr::kChainGun, rr::kOiler, rr::kLaser, rr::kPulse, rr::kEraser, rr::kBuzzer;
+using rr::kTwoLegsFirepower, rr::kCaterpillar, rr::kFourTires, rr::kTwoLegsBrainpower, rr::kSpider, rr::kJetCar;
 
 // The first run of `length` free cells in a row with a free row above and below, from row `top` on.
 rr::Tile open_ground(const rr::World& world, int length, int top) {
     const rr::Grid& grid = world.grid();
-    const uint32_t mask = rr::legs_mask(kTwoLegsB);
+    const uint32_t mask = rr::legs_mask(kTwoLegsFirepower);
     for (int y = top; y < grid.height - 2; ++y)
         for (int x = 2; x < grid.width - length - 2; ++x) {
             bool open = true;
@@ -45,7 +45,7 @@ struct Spill {
         at = open_ground(world, 6, 36);
         if (boosted) world.drop_bonus(rr::kWeaponBonus, at);
         oiler = world.place(kHuman, kOiler, kFourTires, at);
-        victim = world.place(kOther, kChainGun, kTwoLegsB, {at.x + 3, at.y});
+        victim = world.place(kOther, kChainGun, kTwoLegsFirepower, {at.x + 3, at.y});
         for (int i = 0; i < 300 && world.puddles().empty(); ++i) world.tick();
         check(world.puddles().size() == 1, "the oiler has spilled its oil");
     }
@@ -77,7 +77,7 @@ RE_TEST_DATA(own_oil_takes_the_effect_away) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
     Spill s(paks, false);
     const rr::Tile middle = tile_of(s.enemy());
-    const size_t own = s.world.place(kHuman, kChainGun, kTwoLegsB, {middle.x, middle.y + 1});
+    const size_t own = s.world.place(kHuman, kChainGun, kTwoLegsFirepower, {middle.x, middle.y + 1});
     const float x = s.world.robots()[own].x;
     check(s.world.move(own, {middle.x + 2, middle.y + 1}), "it walks on in the oil");
     ticks(s.world, 80);
@@ -103,7 +103,7 @@ RE_TEST_DATA(four_tires_walk_as_fast_as_two_legs_and_faster_than_a_caterpillar) 
     const rr::Tile at = open_ground(world, 6, 36);
     const size_t tires = world.place(kOther, kChainGun, kFourTires, at);
     const size_t tracks = world.place(kOther, kChainGun, kCaterpillar, {at.x, at.y + 1});
-    const size_t legs = world.place(kOther, kChainGun, kTwoLegsA, {at.x, at.y - 1});  // the Brainpower chassis
+    const size_t legs = world.place(kOther, kChainGun, kTwoLegsBrainpower, {at.x, at.y - 1});  // the Brainpower chassis
     const float x = world.robots()[tires].x;
     world.move(legs, {at.x + 5, at.y - 1});
     world.move(tires, {at.x + 5, at.y});
@@ -137,7 +137,7 @@ RE_TEST_DATA(the_third_base_builds_for_the_computer_and_gets_its_souls) {
     for (int i = 0; i < 3000 && world.robots().size() == 8; ++i) world.tick();
     check(world.robots().size() > 8, "a robot is built");
     const rr::Robot built = world.robots()[8];
-    check(built.player == kComputer && built.weapon == kLaser && built.legs == kTwoLegsA &&
+    check(built.player == kComputer && built.weapon == kLaser && built.legs == kTwoLegsBrainpower &&
               built.booster == rr::kSpeedBooster && !built.unpaid,
           "a laser with the speed booster, of the computer");
     check(std::abs(tile_of(built).x - 42) <= 3 && std::abs(tile_of(built).y - 7) <= 3, "beside the third base");
@@ -145,8 +145,8 @@ RE_TEST_DATA(the_third_base_builds_for_the_computer_and_gets_its_souls) {
     // Pulse guns of the human around it until it falls.
     const rr::Tile at = tile_of(built);
     for (int dx = -2; dx <= 2; ++dx)
-        if (dx != 0 && world.grid().free({at.x + dx, at.y}, rr::legs_mask(kTwoLegsA)))
-            world.place(kHuman, kPulse, kTwoLegsA, {at.x + dx, at.y});
+        if (dx != 0 && world.grid().free({at.x + dx, at.y}, rr::legs_mask(kTwoLegsBrainpower)))
+            world.place(kHuman, kPulse, kTwoLegsBrainpower, {at.x + dx, at.y});
     for (int i = 0; i < 3000 && !world.robots()[8].dead; ++i) world.tick();
     check(world.robots()[8].dead, "it falls");
     bool flies = false;
@@ -186,7 +186,7 @@ RE_TEST_DATA(red_star_8_is_attacked_squad_by_squad_and_lost_with_the_base) {
     for (const rr::Robot& r : world.robots()) {
         check(r.player == kComputer && r.unpaid && r.patrol >= 0 && r.patrol < 8, "of the computer, in a squad");
         check(r.weapon == kEraser || r.weapon == kBuzzer || r.weapon == kPulse, "its head");
-        check(r.legs == kTwoLegsA || r.legs == kSpider || r.legs == kJetCar, "its legs");
+        check(r.legs == kTwoLegsBrainpower || r.legs == kSpider || r.legs == kJetCar, "its legs");
         if (r.weapon == kPulse) ++pulses[r.patrol];
     }
     for (const int n : pulses) check(n <= 1, "one pulse gun a squad at most");

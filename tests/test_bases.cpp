@@ -142,7 +142,7 @@ RE_TEST_DATA(a_base_is_shot_through_its_stages) {
 // it does not.
 RE_TEST_DATA(a_hit_on_a_base_bursts) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::widen(game_dir)));
-    constexpr int kMines = 3;
+    using rr::kMines;
     for (const int weapon : {0, 1, 8, kMines}) {
         rr::World world(paks, 0, 2);
         const rr::Tile base = world.base(1).at;
