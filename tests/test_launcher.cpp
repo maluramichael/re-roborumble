@@ -59,7 +59,7 @@ struct Rig {
 }  // namespace
 
 RE_TEST(launcher_every_switch_and_setting_has_a_control) {
-    std::set<std::string> switches = in_source("app/options.cpp", "L\"(-[a-z-]+)\"");
+    std::set<std::string> switches = in_source("app/options.cpp", "\"(-[a-z-]+)\"");
     check(switches.size() >= 7, "the switches of the engine were read");
     // -background: the launcher hands it on by itself, a control would start a game nobody can see.
     check(switches.erase("-background") == 1, "-background is a switch");
