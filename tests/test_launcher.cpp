@@ -63,8 +63,7 @@ RE_TEST(launcher_every_switch_and_setting_has_a_control) {
     check(switches.size() >= 7, "the switches of the engine were read");
     // -background: the launcher hands it on by itself, a control would start a game nobody can see.
     check(switches.erase("-background") == 1, "-background is a switch");
-    std::set<std::string> keys =
-        in_source("app/options.cpp", "get(?:_int)?\\(\"\", \"([a-z_]+)\"");
+    std::set<std::string> keys = in_source("app/options.cpp", "get(?:_int)?\\(\"\", \"([a-z_]+)\"");
     const std::set<std::string> of_main = in_source("app/main.cpp", "get(?:_int)?\\(\"\", \"([a-z_]+)\"");
     keys.insert(of_main.begin(), of_main.end());
     // And what the menu behind F10 reads and writes.
@@ -112,7 +111,8 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
               std::string("other=7\r\nskip_intro=0\r\n  last_side = 1\r\nrenderer = ") + rr::kCardName + "\r\n",
           "only the changed lines: " + content(rig.ini));
     const std::string ini = rig.ini;
-    check(rr::renderer_setting(ini) == rr::kCard && rr::load_ini(ini).get_int("", "last_side", 0) == 1, "and the engine reads it");
+    check(rr::renderer_setting(ini) == rr::kCard && rr::load_ini(ini).get_int("", "last_side", 0) == 1,
+          "and the engine reads it");
     Rig odd(
         "last_side = 9\nrenderer = glide\nskip_intro = 2\nmusic_volume = 200\nsound_volume = -5\nreverse_stereo = 3\n");
     check(odd.value("music_volume") == "100" && odd.value("sound_volume") == "0" && odd.value("reverse_stereo") == "1",
