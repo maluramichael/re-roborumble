@@ -145,6 +145,23 @@ RE_TEST(launcher_keeps_ini_files_of_players) {
           "and the engine reads what the launcher wrote");
 }
 
+// A file as an older version wrote it: what the player chose must stay, for the launcher and for the engine.
+RE_TEST(launcher_reads_the_settings_of_an_older_version) {
+    const Rig rig(
+        "window_mode = borderless\r\nresolution = 1600x900\r\nmusic_volume = 40\r\nsound_volume = 70\r\n"
+        "menu_key = 5\r\nborders = black\r\nrenderer = gdi\r\nskip_intro = 0\r\ncheats = 1\r\n");
+    check(rig.value("window_mode") == "borderless" && rig.value("resolution") == "1600x900" &&
+              rig.value("music_volume") == "40" && rig.value("sound_volume") == "70" && rig.value("menu_key") == "5" &&
+              rig.value("borders") == "black" && rig.value("renderer") == "gdi" && rig.value("skip_intro") == "0" &&
+              rig.value("cheats") == "1",
+          "the launcher shows what was chosen");
+    const rr::Display display = rr::display_setting(rig.ini);
+    check(display.borderless && display.size == std::array<int, 2>{1600, 900} && !display.blur, "the window");
+    const rr::SoundSettings sound = rr::sound_setting(rig.ini);
+    check(sound.music == 40 && sound.effects == 70, "the volumes");
+    check(rr::renderer_setting(rig.ini) == rr::Backend::kGdi && !rr::skip_intro_setting(rig.ini), "renderer and films");
+}
+
 RE_TEST(launcher_checks_the_game_folder) {
     Rig rig;
     check(rig.launcher.folder_state().ok, "a folder with PAK/BKG.PAK");
