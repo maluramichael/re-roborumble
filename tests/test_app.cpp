@@ -120,6 +120,28 @@ RE_TEST(app_setting_skip_intro) {
     check(!rr::ini_number(ini, "last"), "half a key is no key");
 }
 
+// What a player's own file means: the first line of a key counts, keys have their case, quotes belong to the value.
+RE_TEST(app_settings_file_is_read_and_written_as_before) {
+    const std::string ini = rr::test::temp_folder("ini-pin") + "/roborumble.ini";
+    const std::string before =
+        "# mine\r\n; also mine\r\nunknown = keep me\r\nWindow_Mode = borderless\r\nrenderer = \"gdi\"\r\n"
+        "music_volume = 11\r\nsound_volume = 22\r\nreverse_stereo = 1\r\nscroll_speed = 33\r\nrotate_speed = 44\r\n"
+        "zoom_speed = 55\r\ntexture_filter = 0\r\nmipmaps = 0\r\nrobot_shadows = 0\r\ngamma = 30\r\ngamma = 70\r\n"
+        "skip_intro = 0\r\n";
+    rr::test::write_file(ini, {before.begin(), before.end()});
+    check(!rr::display_setting(ini).borderless, "a key in other case is another key");
+    check(rr::renderer_setting(ini) == rr::Backend::kAuto, "quotes belong to the value");
+    check(!rr::skip_intro_setting(ini), "0 is off");
+    rr::OptionValues values = rr::option_values(ini, {});
+    check(values.picture.gamma == 30, "of two equal keys the first counts");
+    values.picture.gamma = 40;
+    rr::set_option_values(ini, values);
+    std::string after = before;
+    after.replace(after.find("gamma = 30"), 10, "gamma = 40");
+    const std::vector<uint8_t> data = rr::test::read_file(ini);
+    check(std::string(data.begin(), data.end()) == after, "only the changed line");
+}
+
 RE_TEST(app_reports_missing_data) {
     check(run_game({"-background", "-data", rr::test::temp_folder("no-data")}) == 3, "exit code 3");
 }
