@@ -161,8 +161,8 @@ rr::Image smooth_scene(rr::Renderer& renderer, int texture, int width, int heigh
 
 RE_TEST(gfx_renderers_match) {
     rr::Window window("test", 100, 80);
-    const auto soft = rr::make_soft_renderer(window.handle());
-    const auto card = rr::make_card_renderer(window.handle());
+    const auto soft = rr::make_soft_renderer(&window);
+    const auto card = rr::make_card_renderer(&window);
     check(card || !rr::test::card_expected(), rr::kCardLabel);
     if (!card) return;
     const rr::Image picture = checker(16, 8);
@@ -211,7 +211,7 @@ RE_TEST(gfx_renderers_match) {
 RE_TEST(gfx_rows_are_their_triangles) {
     check_rows(*rr::make_soft_renderer(nullptr), 0);
     rr::Window window("test", 100, 80);
-    const auto card = rr::make_card_renderer(window.handle());
+    const auto card = rr::make_card_renderer(&window);
     check(card || !rr::test::card_expected(), rr::kCardLabel);
     // Direct3D 9 draws both alike. OpenGL counts rows in whole numbers and lets the card blend between the corners of
     // triangles: 25 of 77000 pixels were one step apart on an Apple M5 Max.

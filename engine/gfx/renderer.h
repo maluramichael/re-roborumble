@@ -9,12 +9,13 @@
 
 #include "gfx/image.h"
 
-struct HWND__;  // NOLINT(bugprone-reserved-identifier): the name windows.h gives it
 namespace re::perf {
 struct Image;
 }
 
 namespace rr {
+
+class Window;
 
 // The nearest depth a vertex may have; the caller clips what is closer.
 constexpr float kNearDepth = 10;
@@ -120,12 +121,12 @@ protected:
 };
 
 // window may be null: frames are then only read back.
-std::unique_ptr<Renderer> make_soft_renderer(HWND__* window);
+std::unique_ptr<Renderer> make_soft_renderer(Window* window);
 // Draws with the graphics card. Null if that does not work here, the log says why: Direct3D 9 without its DLL or a
 // device, OpenGL without a context of version 3.3. The window has to outlive it.
 // emulated: also with an OpenGL driver that draws on the processor, many times slower than the software renderer.
 // Direct3D takes what there is.
-std::unique_ptr<Renderer> make_card_renderer(HWND__* window, bool emulated = true);
+std::unique_ptr<Renderer> make_card_renderer(Window* window, bool emulated = true);
 // What make_card_renderer() draws with, as roborumble.ini and -renderer name it and as players read it.
 #ifdef _WIN32
 constexpr const char *kCardName = "d3d9", *kCardLabel = "Direct3D 9";

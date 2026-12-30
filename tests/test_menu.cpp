@@ -189,7 +189,7 @@ RE_TEST_DATA(preview_renders_every_map) {
     for (const std::string& name : rr::map_names(paks)) {
         try {
             const auto soft = rr::make_soft_renderer(nullptr);
-            const auto d3d9 = rr::test::other_renderer(window.handle());
+            const auto d3d9 = rr::test::other_renderer(&window);
             if (!d3d9) {
                 check(false, "Direct3D 9 device");
                 return;

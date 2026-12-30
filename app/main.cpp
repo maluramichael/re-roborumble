@@ -139,11 +139,11 @@ int run(const rr::Options& options) {
     rr::Window window("Robo Rumble (re-roborumble)", client(display)[0], client(display)[1], card);
     if (display.borderless) window.set_mode(re::WindowMode::Borderless);
     std::unique_ptr<rr::Renderer> renderer;
-    if (card) renderer = rr::make_card_renderer(window.handle(), backend != rr::Backend::kAuto);
+    if (card) renderer = rr::make_card_renderer(&window, backend != rr::Backend::kAuto);
     if (!renderer) {
         if (backend == rr::Backend::kD3d9) return fail(1, "Direct3D 9 is not available.");
         if (backend == rr::Backend::kOpenGl) return fail(1, "OpenGL is not available.");
-        renderer = rr::make_soft_renderer(window.handle());
+        renderer = rr::make_soft_renderer(&window);
     }
     re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
     // The fact the advisor tells.

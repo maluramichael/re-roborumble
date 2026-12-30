@@ -239,7 +239,7 @@ RE_TEST_DATA(red_star_14_has_snow_and_red_star_13_none) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::Window window("test", 640, 480);
     const auto soft = rr::make_soft_renderer(nullptr);
-    const auto d3d9 = rr::test::other_renderer(window.handle());
+    const auto d3d9 = rr::test::other_renderer(&window);
     if (!d3d9) {
         check(false, "Direct3D 9 device");
         return;
@@ -327,7 +327,7 @@ RE_TEST_DATA(the_rail_cars_look_alike_in_both_renderers) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::Window window("test", 640, 480);
     const auto soft = rr::make_soft_renderer(nullptr);
-    const auto d3d9 = rr::test::other_renderer(window.handle());
+    const auto d3d9 = rr::test::other_renderer(&window);
     if (!d3d9) {
         check(false, "Direct3D 9 device");
         return;

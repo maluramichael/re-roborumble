@@ -14,7 +14,7 @@
 #include "gfx/gl_overlay.h"
 #include "gfx/glow_runs.h"
 #include "gfx/renderer.h"
-#include "platform/window_sdl.h"
+#include "platform/window.h"
 #include "re/gl/api.h"
 #include "re/gl/frame.h"
 #include "re/gl/program.h"
@@ -453,18 +453,18 @@ void refuse_emulation(re::sdl::Window& window) {
 
 }  // namespace
 
-std::unique_ptr<Renderer> make_card_renderer(HWND__* window, bool emulated) {
+std::unique_ptr<Renderer> make_card_renderer(Window* window, bool emulated) {
     if (!window) return nullptr;
     try {
-        if (!window->shown) window->open(true);  // background mode
-        if (!window->shown->gl_context()) return nullptr;
-        if (!emulated) refuse_emulation(*window->shown);
-        return std::make_unique<GlRenderer>(*window->shown);
+        if (!window->shown()) window->open(true);  // background mode
+        if (!window->shown()->gl_context()) return nullptr;
+        if (!emulated) refuse_emulation(*window->shown());
+        return std::make_unique<GlRenderer>(*window->shown());
     } catch (const std::exception& error) {
         re::log_line("OpenGL cannot be used: %s", error.what());
     }
     // The software renderer needs a window that takes its pixels.
-    if (window->shown && !window->shown->background()) window->open(false);
+    if (window->shown() && !window->shown()->background()) window->open(false);
     return nullptr;
 }
 

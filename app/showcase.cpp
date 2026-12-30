@@ -149,7 +149,7 @@ int record_showcase(const std::string& pak_folder, const Showcase& showcase) {
     std::unique_ptr<Renderer> renderer;
     if (showcase.card) {
         window.emplace("Robo Rumble (re-roborumble)", Menu::kWidth, Menu::kHeight, true);
-        renderer = make_card_renderer(window->handle(), false);
+        renderer = make_card_renderer(&*window, false);
     }
     if (!renderer) renderer = make_soft_renderer(nullptr);
     re::log_line("showcase: renderer %s", renderer->name());

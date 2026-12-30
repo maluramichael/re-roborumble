@@ -34,7 +34,7 @@ bool card_expected();
 bool drawn_by_software_driver();
 // What the software renderer is compared with: the graphics card, null without one. Where none is expected a second
 // software renderer: the pictures and the rules are checked there too, the comparison itself says nothing.
-std::unique_ptr<Renderer> other_renderer(HWND__* window);
+std::unique_ptr<Renderer> other_renderer(Window* window);
 
 struct Click {
     int x, y;

@@ -20,6 +20,7 @@
 #include "gfx/glow_runs.h"
 #include "gfx/light_ps.h"
 #include "gfx/renderer.h"
+#include "platform/window.h"
 
 namespace rr {
 namespace {
@@ -423,9 +424,9 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Renderer> make_card_renderer(HWND__* window, bool) {
+std::unique_ptr<Renderer> make_card_renderer(Window* window, bool) {
     if (!window) return nullptr;
-    auto renderer = std::make_unique<D3d9Renderer>(window);
+    auto renderer = std::make_unique<D3d9Renderer>(window->handle());
     if (!renderer->create()) return nullptr;
     return renderer;
 }

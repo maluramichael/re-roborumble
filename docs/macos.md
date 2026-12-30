@@ -29,7 +29,7 @@ CMake picks the file, the rest of the code knows only the header.
 
 | Part | Windows | macOS |
 | --- | --- | --- |
-| Window, mouse, keyboard (`platform/window.h`) | `window.cpp` (Win32, GDI) | `window_sdl.cpp` on `re::sdl::Window` of anvil |
+| Window, mouse, keyboard (`re/window.h` of anvil) | `re::win32::Window` | `re::sdl::Window`; `game_window.cpp` is the thin class of the game over both |
 | Sound | `re::win32::AudioOutput` (anvil, DirectSound) | `re::sdl::AudioOutput` (anvil); both only play what `mixer.cpp` mixes |
 | Files and folders (`re/file.h` of anvil) | anvil | anvil |
 | Graphics card (`make_card_renderer()` in `gfx/renderer.h`) | `d3d9_renderer.cpp` | `gl_renderer.cpp`: OpenGL 3.3 on `re/gl` of anvil |

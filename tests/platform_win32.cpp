@@ -71,7 +71,7 @@ HWND window_of(const Child& child) {
     HWND window = nullptr;
     while (!window && GetTickCount() - child.started < kPatience &&
            WaitForSingleObject(child.process.hProcess, 10) == WAIT_TIMEOUT) {
-        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"re-roborumble", nullptr)) != nullptr;) {
+        for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"anvil_window", nullptr)) != nullptr;) {
             DWORD owner = 0;
             GetWindowThreadProcessId(w, &owner);
             if (owner == child.process.dwProcessId) window = w;
@@ -127,7 +127,7 @@ bool drawn_by_software_driver() {
     return adapter.VendorId == 0x1414;
 }
 
-std::unique_ptr<Renderer> other_renderer(HWND__* window) {
+std::unique_ptr<Renderer> other_renderer(Window* window) {
     return make_card_renderer(window);
 }
 

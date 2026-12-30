@@ -20,7 +20,7 @@ RE_TEST_DATA(red_star_5_has_rain_and_storms_and_red_star_4_none) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     rr::Window window("test", 640, 480);
     const auto soft = rr::make_soft_renderer(nullptr);
-    const auto d3d9 = rr::test::other_renderer(window.handle());
+    const auto d3d9 = rr::test::other_renderer(&window);
     if (!d3d9) {
         check(false, "Direct3D 9 device");
         return;

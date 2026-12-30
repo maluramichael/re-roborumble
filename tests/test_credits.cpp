@@ -58,7 +58,7 @@ RE_TEST_DATA(credits_look_alike_in_both_renderers) {
     const rr::PakSet paks = paks_of(game_dir);
     rr::Window window{"test", 640, 480};
     const auto soft = rr::make_soft_renderer(nullptr);
-    const auto d3d9 = rr::test::other_renderer(window.handle());
+    const auto d3d9 = rr::test::other_renderer(&window);
     if (!d3d9) return check(false, "Direct3D 9 device");
     rr::Credits software(paks, *soft), hardware(paks, *d3d9);
     const std::string folder = rr::test::exe_folder() + "/mission-shots";

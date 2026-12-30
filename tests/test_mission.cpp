@@ -103,7 +103,7 @@ struct Pair {
     rr::PakSet paks;
     rr::Window window{"test", 640, 480};
     std::unique_ptr<rr::Renderer> soft = rr::make_soft_renderer(nullptr);
-    std::unique_ptr<rr::Renderer> d3d9 = rr::test::other_renderer(window.handle());
+    std::unique_ptr<rr::Renderer> d3d9 = rr::test::other_renderer(&window);
     std::unique_ptr<rr::Mission> software, hardware;
     const std::string folder = rr::test::exe_folder() + "/mission-shots";
 

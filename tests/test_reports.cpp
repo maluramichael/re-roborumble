@@ -295,8 +295,8 @@ RE_TEST(report_wide_screen_the_corners_map_into_the_picture_and_back) {
         check(rr::in_picture({rr::Event::Type::kClick, 0, 0, 0}, layout.page).x < 0, name + ": the border");
     }
     // The window at the start: as large a factor as the work area takes, never below 1.
-    check(rr::whole_scale(3424, 1361, 640, 480) == 2 && rr::whole_scale(5104, 1361, 640, 480) == 2, "start size");
-    check(rr::whole_scale(600, 400, 640, 480) == 1, "at least 1");
+    const int wide = rr::Window::fitting_scale(640, 480), narrow = rr::Window::fitting_scale(320, 480);
+    check(wide >= 1 && narrow >= wide && rr::Window::fitting_scale(100000, 480) == 1, "start size");
 }
 
 // A machine that runs for weeks: only differences of the clock count.

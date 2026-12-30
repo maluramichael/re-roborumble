@@ -77,7 +77,7 @@ RE_TEST(performance_is_drawn_after_the_picture_is_read_back) {
     const re::perf::Image overlay{square.data(), 2, 2, 10, 20, 3, 1};
     rr::Window window{"test", 64, 48};
     const auto soft = rr::make_soft_renderer(nullptr);
-    const auto card = rr::test::other_renderer(window.handle());
+    const auto card = rr::test::other_renderer(&window);
     for (rr::Renderer* renderer : {soft.get(), card.get()}) {
         if (!renderer) continue;
         const std::string name = renderer->name();

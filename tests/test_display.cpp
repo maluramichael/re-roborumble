@@ -162,8 +162,8 @@ size_t own_robot(Screen& wide, Screen& original) {
     return found;
 }
 
-void check_borders(const rr::PakSet& paks, const rr::Window& window, const std::string& shots, int width, int height) {
-    const auto soft = rr::make_soft_renderer(nullptr), card = rr::test::other_renderer(window.handle());
+void check_borders(const rr::PakSet& paks, rr::Window& window, const std::string& shots, int width, int height) {
+    const auto soft = rr::make_soft_renderer(nullptr), card = rr::test::other_renderer(&window);
     check(card != nullptr, "Direct3D 9");
     if (!card) return;
     Screen game(paks, *soft, width, height), hardware(paks, *card, width, height);
@@ -291,7 +291,7 @@ RE_TEST(display_alt_enter_switches_and_stays_out_of_the_game) {
 
 RE_TEST_DATA(display_borders_are_blurred_or_black) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
-    const rr::Window window{"test", 800, 600};
+    rr::Window window{"test", 800, 600};
     const std::string shots = rr::test::exe_folder() + "/display-shots";
     rr::test::make_folder(shots);
     // 1280x1024 has its borders above and below, 640x480 none.
@@ -335,14 +335,14 @@ RE_TEST_DATA(display_mission_in_other_sizes) {
     const std::string shots = rr::test::exe_folder() + "/display-shots";
     rr::test::make_folder(shots);
     // The first device on a hidden window presents slowly as long as it lives: it is not one of those measured.
-    if (const auto first = rr::test::other_renderer(window.handle()); first && first->begin_frame(640, 480, 0))
+    if (const auto first = rr::test::other_renderer(&window); first && first->begin_frame(640, 480, 0))
         first->end_frame(nullptr);
     for (const auto& [width, height] : kSizes) {
         const std::string name = std::to_string(width) + "x" + std::to_string(height);
         const rr::Layout layout = rr::layout_of(width, height, true);
         const float scale = layout.view.scale;
         const auto soft = rr::make_soft_renderer(nullptr), of_original = rr::make_soft_renderer(nullptr);
-        const auto card = rr::test::other_renderer(window.handle());
+        const auto card = rr::test::other_renderer(&window);
         check(card != nullptr, "Direct3D 9");
         if (!card) return;
         Screen wide(paks, *soft, width, height), hardware(paks, *card, width, height);

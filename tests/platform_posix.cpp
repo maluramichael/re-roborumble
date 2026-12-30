@@ -56,11 +56,11 @@ bool card_expected() {
 }
 
 bool drawn_by_software_driver() {
-    const Window window("test", 1, 1);
-    return make_card_renderer(window.handle()) && !make_card_renderer(window.handle(), false);
+    Window window("test", 1, 1);
+    return make_card_renderer(&window) && !make_card_renderer(&window, false);
 }
 
-std::unique_ptr<Renderer> other_renderer(HWND__* window) {
+std::unique_ptr<Renderer> other_renderer(Window* window) {
     if (std::unique_ptr<Renderer> card = make_card_renderer(window)) return card;
     if (card_expected()) return nullptr;
     std::printf("     no OpenGL here: compared with a second software renderer\n");
@@ -107,7 +107,7 @@ int run_game(const std::vector<std::string>& args) {
     return run_program("roborumble", args);
 }
 
-// The hidden game has no window to send anything to: it reads its input from a file (window_sdl.cpp).
+// The hidden game has no window to send anything to: it reads its input from a file (game_window.cpp).
 int click_to_quit(const std::vector<std::string>& args, const std::vector<Click>& clicks, int wait) {
     const std::string script = temp_folder("input") + "/" + std::to_string(getpid()) + ".txt";
     {

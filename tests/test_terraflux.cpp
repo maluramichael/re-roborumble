@@ -140,7 +140,7 @@ RE_TEST_DATA(terraflux_view_shows_the_own_side) {
     const rr::PakSet paks = rr::test::paks_of(game_dir);
     rr::Window window("test", 640, 480);
     const auto soft = rr::make_soft_renderer(nullptr);
-    const auto card = rr::test::other_renderer(window.handle());
+    const auto card = rr::test::other_renderer(&window);
     if (!card) return check(false, "a graphics card");
     const std::string folder = rr::test::exe_folder() + "/mission-shots";
     rr::test::make_folder(folder);

@@ -151,7 +151,7 @@ int64_t fixed(float v) {
 
 class SoftRenderer final : public Renderer {
 public:
-    explicit SoftRenderer(HWND__* window) : window_(window) {}
+    explicit SoftRenderer(Window* window) : window_(window) {}
 
     const char* name() const override { return "gdi"; }
 
@@ -222,7 +222,7 @@ public:
         if (readback) *readback = frame_;
         // Into the frame itself: it is read back above and begun anew by the next begin_frame().
         if (overlay_) re::perf::blend(*overlay_, frame_.pixels.data(), frame_.width, frame_.height, frame_.width);
-        if (window_) show_pixels(window_, frame_);
+        if (window_) window_->show(frame_);
         return true;
     }
 
@@ -479,7 +479,7 @@ private:
         return out;
     }
 
-    HWND__* window_;
+    Window* window_;
     Blend blend_ = Blend::kCover;
     bool filtering_ = false;
     Gamma gamma_;
@@ -494,7 +494,7 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Renderer> make_soft_renderer(HWND__* window) {
+std::unique_ptr<Renderer> make_soft_renderer(Window* window) {
     return std::make_unique<SoftRenderer>(window);
 }
 

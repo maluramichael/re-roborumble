@@ -7,7 +7,9 @@
 #include <fstream>
 #endif
 
+#include <exception>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "gfx/renderer.h"
@@ -83,6 +85,35 @@ RE_TEST(window_reports_mouse_keys_and_focus_in_order) {
     check(got == expected, "the events in order:\n" + got);
 }
 
+// What the window of anvil would tell and this game never got: keys together with Alt, and Alt itself.
+RE_TEST(window_keeps_keys_with_alt_to_itself) {
+    rr::Window window{"test", 640, 480};
+    const LPARAM alt = 1 << 29;
+    for (const WPARAM key : {WPARAM{VK_MENU}, WPARAM{'X'}}) {
+        SendMessageW(window.handle(), WM_SYSKEYDOWN, key, alt);
+        SendMessageW(window.handle(), WM_SYSKEYUP, key, alt);
+    }
+    const std::string got = listed(window.take_events());
+    check(got.empty(), "no key:\n" + got);
+}
+
+RE_TEST(window_takes_a_size_set_while_borderless_when_it_is_back) {
+    rr::Window window{"test", 640, 480};
+    int width = 0, height = 0;
+    for (const bool by_key : {false, true}) {
+        window.set_mode(re::WindowMode::Borderless);
+        window.set_client_size(by_key ? 800 : 1280, by_key ? 600 : 720);
+        if (by_key)
+            SendMessageW(window.handle(), WM_SYSKEYDOWN, VK_RETURN, 1 << 29);
+        else
+            window.set_mode(re::WindowMode::Windowed);
+        window.pump();
+        window.size(width, height);
+        check(width == (by_key ? 800 : 1280) && height == (by_key ? 600 : 720),
+              std::to_string(width) + "x" + std::to_string(height));
+    }
+}
+
 // Alt+Enter itself: display_alt_enter_switches_and_stays_out_of_the_game.
 RE_TEST(window_reports_nothing_for_a_new_mode_or_size) {
     check(rr::background_mode(), "unattended");
@@ -135,8 +166,8 @@ RE_TEST(window_without_opengl_takes_the_pixels_of_the_software_renderer) {
     setenv("ROBORUMBLE_BACKGROUND", "0", 1);
     {
         rr::Window window{"test", 64, 48, true};
-        check(rr::make_card_renderer(window.handle()) == nullptr, "no OpenGL");
-        const auto soft = rr::make_soft_renderer(window.handle());
+        check(rr::make_card_renderer(&window) == nullptr, "no OpenGL");
+        const auto soft = rr::make_soft_renderer(&window);
         int width = 0, height = 0;
         window.size(width, height);
         check(width == 64 && height == 48, "the size asked for");
@@ -147,5 +178,104 @@ RE_TEST(window_without_opengl_takes_the_pixels_of_the_software_renderer) {
         unsetenv("SDL_VIDEODRIVER");
     else
         setenv("SDL_VIDEODRIVER", driver.c_str(), 1);
+}
+#endif
+#ifdef _WIN32
+namespace {
+
+// Runs it with a window that is on a screen, but on a desktop of its own that nobody sees and that gets no input.
+template <class Work>
+void on_unseen_desktop(const Work& work) {
+    const HDESK desktop = CreateDesktopW(L"re-roborumble-test", nullptr, nullptr, 0, GENERIC_ALL, nullptr);
+    check(desktop != nullptr, "a desktop of its own");
+    if (!desktop) return;
+    std::exception_ptr error;
+    std::thread([&] {
+        // First of all: without it the window would appear before the user.
+        if (!SetThreadDesktop(desktop)) return check(false, "on that desktop");
+        _putenv_s("ROBORUMBLE_BACKGROUND", "0");
+        try {
+            work();
+        } catch (...) {
+            error = std::current_exception();
+        }
+        _putenv_s("ROBORUMBLE_BACKGROUND", "1");
+    }).join();
+    CloseDesktop(desktop);
+    if (error) std::rethrow_exception(error);
+}
+
+// The pixels of the client area that are not those of the frame.
+size_t wrong_pixels(const rr::Window& window, const rr::Image& frame) {
+    const HDC dc = GetDC(window.handle());
+    const HDC memory = CreateCompatibleDC(dc);
+    const HBITMAP bitmap = CreateCompatibleBitmap(dc, frame.width, frame.height);
+    const HGDIOBJ before = SelectObject(memory, bitmap);
+    BitBlt(memory, 0, 0, frame.width, frame.height, dc, 0, 0, SRCCOPY);
+    SelectObject(memory, before);
+    BITMAPINFO info = {};
+    info.bmiHeader = {sizeof(info.bmiHeader), frame.width, -frame.height, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    std::vector<uint32_t> shown(frame.pixels.size());
+    GetDIBits(memory, bitmap, 0, static_cast<UINT>(frame.height), shown.data(), &info, DIB_RGB_COLORS);
+    DeleteObject(bitmap);
+    DeleteDC(memory);
+    ReleaseDC(window.handle(), dc);
+    size_t wrong = 0;
+    for (size_t i = 0; i < shown.size(); ++i) wrong += (shown[i] & 0xFFFFFF) != (frame.pixels[i] & 0xFFFFFF);
+    return wrong;
+}
+
+}  // namespace
+
+RE_TEST(window_on_a_screen_shows_the_software_picture_in_every_mode) {
+    on_unseen_desktop([] {
+        rr::Window window{"test", 320, 200};
+        const auto shows = [&window](const std::string& what) {
+            check(window.pump(), what + ": open");
+            rr::Image frame;
+            window.size(frame.width, frame.height);
+            for (int i = 0; i < frame.width * frame.height; ++i)
+                frame.pixels.push_back(0xFF000000u | static_cast<uint32_t>(i) * 2654435761u >> 8);
+            window.show(frame);
+            const size_t wrong = wrong_pixels(window, frame);
+            check(!frame.pixels.empty() && wrong == 0, what + ": " + std::to_string(wrong) + " wrong pixels");
+            return std::to_string(frame.width) + "x" + std::to_string(frame.height);
+        };
+        check(shows("window") == "320x200", "the size asked for");
+        RECT at = {}, screen = {}, back = {};
+        GetWindowRect(window.handle(), &at);
+
+        SendMessageW(window.handle(), WM_SYSKEYDOWN, VK_RETURN, 1 << 29);
+        shows("borderless");
+        MONITORINFO monitor = {sizeof(monitor)};
+        GetMonitorInfoW(MonitorFromWindow(window.handle(), MONITOR_DEFAULTTONEAREST), &monitor);
+        GetWindowRect(window.handle(), &screen);
+        check(EqualRect(&screen, &monitor.rcMonitor) && window.take_mode_changed(), "over the whole screen");
+
+        SendMessageW(window.handle(), WM_SYSKEYDOWN, VK_RETURN, 1 << 29);
+        check(shows("back") == "320x200", "the size it had");
+        GetWindowRect(window.handle(), &back);
+        check(EqualRect(&at, &back) != FALSE, "and the place");
+
+        window.set_mode(re::WindowMode::Borderless);
+        window.set_client_size(400, 300);
+        check(shows("borderless with a new size") != "400x300", "not yet");
+        window.set_mode(re::WindowMode::Windowed);
+        check(shows("window with the new size") == "400x300", "the size set meanwhile");
+
+        SetWindowPos(window.handle(), nullptr, 0, 0, 500, 400, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        shows("resized by the frame");
+
+        int width = 1, height = 1;
+        ShowWindow(window.handle(), SW_MINIMIZE);
+        window.pump();
+        window.size(width, height);
+        check(width == 0 && height == 0, "minimised there is nothing to draw");
+        ShowWindow(window.handle(), SW_RESTORE);
+        shows("restored");
+
+        SendMessageW(window.handle(), WM_CLOSE, 0, 0);
+        check(!window.pump(), "closed");
+    });
 }
 #endif

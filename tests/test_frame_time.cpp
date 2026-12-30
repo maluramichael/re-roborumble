@@ -71,11 +71,11 @@ Drawn drawn_by(rr::Renderer& renderer, const rr::PakSet& paks, int level, int wi
 
 RE_TEST_DATA(frame_time_of_a_mission) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
-    const rr::Window window{"test", 640, 480};
+    rr::Window window{"test", 640, 480};
     for (const int level : {1, 16})
         for (const std::array<int, 2>& size : {std::array{640, 480}, {1920, 1080}, {3840, 2160}}) {
             NoRenderer none;
-            const auto soft = rr::make_soft_renderer(nullptr), card = rr::test::other_renderer(window.handle());
+            const auto soft = rr::make_soft_renderer(nullptr), card = rr::test::other_renderer(&window);
             check(card != nullptr, rr::kCardLabel);
             if (!card) return;
             const Drawn prepared = drawn_by(none, paks, level, size[0], size[1]);
