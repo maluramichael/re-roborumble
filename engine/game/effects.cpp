@@ -132,11 +132,6 @@ constexpr int kBurstFrameTicks = 3;
 constexpr int kBoomTicks = 32;      // the light of an explosion: up to a half turn, explosion_speed 4 a tick
 constexpr float kBoomRange = 1000;  // explosion_light_range
 constexpr int kShardTicks = 48;
-constexpr int kRockets = 1, kHoming = 2;  // the rocket launcher and the heat guided head
-constexpr int kPulse = 9;                 // the weapon that shoots the pulsar
-constexpr int kEraser = 10;               // three projectiles that leave a ribbon each and no smoke
-constexpr int kBuzzer = 11;               // a discharge from the head to the spot it was aimed at
-constexpr int kOiler = 4;                 // its grenade and the puddles
 // The nitrogrenade (rr_soft.exe 0x4932d0; adjust.ini): nitrogrenade_load_scale, and of its cloud
 // nitro_cloud_timeout, nitro_cloud_level (up), cloud_start_scale, cloud_scale_add, cloud_max_scale and
 // cloud_alpha_scale.

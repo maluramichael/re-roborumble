@@ -236,11 +236,10 @@ bool save_after_the_fourth_mission(const rr::PakSet& paks, rr::Renderer& rendere
 void ride_the_wind(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kRocketLauncher = 1, kFourLegs = 1;
     constexpr rr::Tile kSwitch{22, 33}, kLane[] = {{6, 28}, {5, 28}};
     int keeper = -1;
     for (int round = 0; round < 30000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        const int cost = pilot.world().rules().cost(kRocketLauncher, kFourLegs);
+        const int cost = pilot.world().rules().cost(rr::kRockets, rr::kFourLegs);
         if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
             player.press(kSpaceKey);
             player.click(80, 160);   // the rocket launcher

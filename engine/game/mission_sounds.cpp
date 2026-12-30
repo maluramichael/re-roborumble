@@ -14,7 +14,6 @@ namespace {
 constexpr const char* kShotSounds[] = {"wa-chain", "wa-rockt", "wa-heat",  "wa-mine2", "wa-oiler", "magnetic",
                                        nullptr,    "nuke",     "wb-laser", "wb-pulse", "wb-erasr", "buzzer",
                                        "nitrogen", "disturb",  "whirlsta", "infector"};
-constexpr int kRockets = 1, kHoming = 2;
 constexpr int kRainVolume = -300;     // adjust.ini: rain_volume
 constexpr int kRicochetTicks = 35;    // adjust.ini: shooting_frames_no, how long a victim of the chain gun rings
 constexpr uint32_t kRicochetIn = 20;  // adjust.ini: chaingun_ricochet_time, one tick in so many

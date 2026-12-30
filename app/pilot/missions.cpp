@@ -42,13 +42,12 @@ bool win_first_mission(Player& player) {
 void overrun(Player& player, float reach, float guard, int legs, int wave) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kRocketLauncher = 1, kAmphibian = 5;
     for (int round = 0; round < 6000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        const int cost = pilot.world().rules().cost(kRocketLauncher, legs);
+        const int cost = pilot.world().rules().cost(rr::kRockets, legs);
         if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
             player.press(kSpaceKey);
             player.click(80, 160);  // the rocket launcher
-            if (legs == kAmphibian) player.click(568, 150);
+            if (legs == rr::kAmphibian) player.click(568, 150);
             while (pilot.world().funds(0) >= cost && pilot.world().base(0).standing) player.press(kEnterKey);
             player.press(kSpaceKey);
         }
@@ -124,15 +123,14 @@ std::vector<size_t> leave_the_base(Autopilot& pilot) {
 void ambush(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kChainGun = 0, kMines = 3, kMagneton = 5, kPulse = 9;
     for (int round = 0; round < 9000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         int guns = 0;
-        for (const rr::Robot& r : pilot.world().robots()) guns += !r.dead && r.player == 1 && r.weapon == kPulse;
-        const int weapon = guns > 2 ? kMines : kChainGun;
+        for (const rr::Robot& r : pilot.world().robots()) guns += !r.dead && r.player == 1 && r.weapon == rr::kPulse;
+        const int weapon = guns > 2 ? rr::kMines : rr::kChainGun;
         const int cost = pilot.world().rules().cost(weapon, 0);
         if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
             player.press(kSpaceKey);
-            weapon == kMines ? player.click(104, 334) : player.click(72, 64);
+            weapon == rr::kMines ? player.click(104, 334) : player.click(72, 64);
             while (pilot.world().funds(0) >= cost && pilot.world().base(0).standing) player.press(kEnterKey);
             player.press(kSpaceKey);
         }
@@ -146,8 +144,9 @@ void ambush(Player& player) {
             float best = 1e12f;
             for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
                 const rr::Robot& other = pilot.world().robots()[e];
-                if (other.dead || other.player == 0 || other.weapon == kMagneton) continue;
-                if (r.weapon == kMines && (other.mine > 0 || (weapon == kMines && other.weapon != kPulse))) continue;
+                if (other.dead || other.player == 0 || other.weapon == rr::kMagneton) continue;
+                if (r.weapon == rr::kMines && (other.mine > 0 || (weapon == rr::kMines && other.weapon != rr::kPulse)))
+                    continue;
                 const float apart = (other.x - r.x) * (other.x - r.x) + (other.y - r.y) * (other.y - r.y);
                 if (apart < best) best = apart, enemy = static_cast<int>(e);
             }
@@ -169,7 +168,6 @@ void ambush(Player& player) {
 void storm(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kRocketLauncher = 1;
     constexpr rr::Tile kSwitch{11, 40};
     const auto tile = [](const rr::Robot& r) {
         return rr::Tile{static_cast<int>(r.x) / 200, static_cast<int>(r.y) / 200};
@@ -179,7 +177,7 @@ void storm(Player& player) {
         return std::abs(tile(r).x - kSwitch.x) + std::abs(tile(r).y - kSwitch.y);
     };
     for (int round = 0; round < 20000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        const int cost = pilot.world().rules().cost(kRocketLauncher, 0);
+        const int cost = pilot.world().rules().cost(rr::kRockets, 0);
         if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
             player.press(kSpaceKey);
             player.click(80, 160);  // the rocket launcher
@@ -245,8 +243,8 @@ void storm(Player& player) {
 void hold_the_ring(Player& player) {
     Autopilot pilot{player, true};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kRocketLauncher = 1, kHoming = 2, kTwoLegs = 0, kSpider = 1, kBase = -1, kParty = -50, kRally = -60;
-    static constexpr int kOiler = 4, kFirstOilers = 9, kMostOilers = 12;
+    constexpr int kBase = -1, kParty = -50, kRally = -60;
+    static constexpr int kFirstOilers = 9, kMostOilers = 12;
     static constexpr float kLeash = 2400;                          // of an oiler's enemy from the own base
     constexpr rr::Tile kBonuses[] = {{22, 10}, {6, 23}, {21, 1}};  // defense, speed, weapon
     constexpr rr::Tile kBooster{203, 427};                         // the power booster on the build screen
@@ -260,17 +258,18 @@ void hold_the_ring(Player& player) {
     std::set<size_t> marching;
     for (int round = 0; round < 30000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         const auto next = [&] {
-            if (built == 0) return kHoming;
+            if (built == 0) return rr::kHoming;
             int oilers = 0;
-            for (const size_t i : pilot.own()) oilers += pilot.world().robots()[i].weapon == kOiler;
-            for (const rr::Order& order : pilot.world().orders(0)) oilers += order.weapon == kOiler;
+            for (const size_t i : pilot.own()) oilers += pilot.world().robots()[i].weapon == rr::kOiler;
+            for (const rr::Order& order : pilot.world().orders(0)) oilers += order.weapon == rr::kOiler;
             const bool oiler = oilers < kMostOilers && pilot.world().base(1).standing &&
                                (built < kFirstOilers || (built - kFirstOilers) % 4 != 3);
-            return oiler ? kOiler : kRocketLauncher;
+            return oiler ? rr::kOiler : rr::kRockets;
         };
         const auto affordable = [&] {
             return pilot.world().base(0).standing && pilot.world().orders(0).size() < 3 &&
-                   pilot.world().funds(0) >= pilot.world().rules().cost(next(), next() == kOiler ? kTwoLegs : kSpider);
+                   pilot.world().funds(0) >=
+                       pilot.world().rules().cost(next(), next() == rr::kOiler ? rr::kTwoLegsFirepower : rr::kFourLegs);
         };
         if (affordable()) {
             player.press(kSpaceKey);
@@ -281,13 +280,13 @@ void hold_the_ring(Player& player) {
                     player.click(kBooster.x, kBooster.y);
                     boosted = !boosted;
                 }
-                if (weapon == kOiler)
+                if (weapon == rr::kOiler)
                     player.click(153, 63);
-                else if (weapon == kHoming)
+                else if (weapon == rr::kHoming)
                     player.click(94, 245);
                 else
                     player.click(80, 160);
-                if (weapon == kOiler)
+                if (weapon == rr::kOiler)
                     player.click(502, 62);
                 else
                     player.click(491, 150);
@@ -344,7 +343,7 @@ void hold_the_ring(Player& player) {
             }
         }
         std::vector<size_t> oil, shooters;
-        for (const size_t i : mine) (pilot.world().robots()[i].weapon == kOiler ? oil : shooters).push_back(i);
+        for (const size_t i : mine) (pilot.world().robots()[i].weapon == rr::kOiler ? oil : shooters).push_back(i);
         // The rocket launchers march in parties of three or more.
         std::vector<size_t> waiting;
         for (const size_t i : shooters)
@@ -437,7 +436,7 @@ void hold_the_ring(Player& player) {
 void shut_the_cubes(Player& player) {
     Autopilot pilot{player, true};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kChainGun = 0, kRocketLauncher = 1, kBlockers = 6, kAway = 11000, kStuck = 5000, kRest = 1500;
+    constexpr int kBlockers = 6, kAway = 11000, kStuck = 5000, kRest = 1500;
     constexpr rr::Tile kSwitch[4] = {{0, 0}, {23, 5}, {17, 15}, {20, 15}};
     constexpr rr::Tile kPosts[kBlockers] = {{18, 32}, {22, 32}, {23, 32}, {18, 34}, {22, 34}, {17, 32}};
     constexpr int kOrder[3] = {3, 2, 1};  // of the bases of the computers
@@ -452,11 +451,11 @@ void shut_the_cubes(Player& player) {
     std::vector<size_t> block;
     for (int round = 0; round < 8000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         for (;;) {
-            const int weapon = built < kBlockers ? kChainGun : kRocketLauncher;
+            const int weapon = built < kBlockers ? rr::kChainGun : rr::kRockets;
             if (!pilot.world().base(0).standing || pilot.world().funds(0) < pilot.world().rules().cost(weapon, 0))
                 break;
             player.press(kSpaceKey);
-            if (weapon == kChainGun)
+            if (weapon == rr::kChainGun)
                 player.click(70, 70);
             else
                 player.click(80, 160);
@@ -735,7 +734,7 @@ void corner_the_jets(Player& player) {
 void slip_past_the_cars(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kHeatGuided = 2, kTwoLegs = 0, kWave = 3;
+    constexpr int kWave = 3;
     constexpr rr::Tile kWait[] = {{26, 30}, {25, 30}, {27, 30}, {24, 30}, {28, 30}, {26, 31},
                                   {25, 31}, {27, 31}, {24, 31}, {28, 31}, {23, 30}, {29, 30}};
     std::set<size_t> sent;
@@ -746,7 +745,7 @@ void slip_past_the_cars(Player& player) {
         return best;
     };
     for (int round = 0; round < 16000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        const int cost = pilot.world().rules().cost(kHeatGuided, kTwoLegs);
+        const int cost = pilot.world().rules().cost(rr::kHoming, rr::kTwoLegsFirepower);
         if (pilot.world().base(0).standing && pilot.world().funds(0) >= cost) {
             player.press(kSpaceKey);
             player.click(97, 246);  // the heat guided launcher
@@ -824,27 +823,26 @@ void slip_past_the_cars(Player& player) {
 void bomb_the_far_base(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kNuke = 7, kKangaroo = 2;
     std::set<size_t> sent;
     for (int round = 0; round < 8000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         const bool far_base = pilot.world().base(1).standing;
         std::vector<size_t> home, fresh, idle;
         int guards = 0;
-        for (const auto& order : pilot.world().orders(0)) guards += order.weapon == kForceField;
+        for (const auto& order : pilot.world().orders(0)) guards += order.weapon == rr::kForceField;
         for (const size_t i : pilot.own()) {
             const rr::Robot& r = pilot.world().robots()[i];
-            if (r.weapon != kNuke || !far_base) home.push_back(i);
-            if (r.weapon != kNuke)
+            if (r.weapon != rr::kNukeHead || !far_base) home.push_back(i);
+            if (r.weapon != rr::kNukeHead)
                 ++guards;
             else if (!sent.count(i))
                 fresh.push_back(i);
             else if (r.siege != 1 && r.fuse <= 0)
                 idle.push_back(i);
         }
-        const int weapon = guards < 2 ? kForceField : kNuke, legs = guards < 2 ? 0 : kKangaroo;
+        const int weapon = guards < 2 ? rr::kForceField : rr::kNukeHead, legs = guards < 2 ? 0 : rr::kKangaroo;
         if (pilot.world().base(0).standing && pilot.world().funds(0) >= pilot.world().rules().cost(weapon, legs)) {
             player.press(kSpaceKey);
-            if (weapon == kNuke) {
+            if (weapon == rr::kNukeHead) {
                 player.click(184, 329);  // the nuke
                 player.click(480, 247);  // the kangaroo legs
             } else {
@@ -893,14 +891,13 @@ void bomb_the_far_base(Player& player) {
 void strike_first(Player& player) {
     Autopilot pilot{player};
     for (int i = 0; i < 1200 && pilot.mission().flying(); ++i) player.frames(1);
-    constexpr int kHeatRocket = 2, kSnail = 7;
     const rr::Tile way{18, 5};
     const auto gap = [](const rr::Robot& r, float x, float y) { return std::hypot(r.x - x, r.y - y); };
     std::set<size_t> passed;  // who has been over the way
     for (int round = 0; round < 12000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         const bool own_base = pilot.world().base(0).standing, far_base = pilot.world().base(1).standing;
         if (own_base && pilot.world().orders(0).empty() &&
-            pilot.world().funds(0) >= pilot.world().cost(kHeatRocket, kSnail, -1)) {
+            pilot.world().funds(0) >= pilot.world().cost(rr::kHoming, rr::kSnailLegs, -1)) {
             player.press(kSpaceKey);
             player.click(94, 245);   // the heat guided rocket
             player.click(547, 331);  // the snail

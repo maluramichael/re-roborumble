@@ -18,8 +18,6 @@ namespace rr {
 namespace {
 
 constexpr double kHalfTurn = 3.14159265358979323846;
-constexpr int kChainGun = 0, kRockets = 1, kHoming = 2, kMines = 3, kOiler = 4, kMagnet = 5, kLaser = 8, kPulse = 9,
-              kEraser = 10, kBuzzer = 11;
 // The nuke (rr_soft.exe 0x4467e0, 0x49c3c0; adjust.ini): the ticks from the shot to the blast, nuke_range,
 // nuke_base_damage and its ring of nuke_start_scale to nuke_end_scale.
 constexpr int kFuse = 90;
@@ -490,9 +488,9 @@ void World::salute(size_t robot, float x, float y) {
 void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
     if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
-        r.weapon != kOiler && r.weapon != kMagnet && r.weapon != kLaser && r.weapon != kPulse && r.weapon != kEraser &&
-        r.weapon != kBuzzer && r.weapon != kNukeHead && r.weapon != kDisturberHead && r.weapon != kHolo &&
-        r.weapon != kInfector && r.weapon != kAlienHead && r.weapon != kNitro)
+        r.weapon != kOiler && r.weapon != kMagneton && r.weapon != kLaser && r.weapon != kPulse &&
+        r.weapon != kEraser && r.weapon != kBuzzer && r.weapon != kNukeHead && r.weapon != kDisturberHead &&
+        r.weapon != kHolo && r.weapon != kInfector && r.weapon != kAlienHead && r.weapon != kNitro)
         return;
     if (oiled(r, false) || r.shut()) return;  // in oil of others no head fires, nor on a shut cube (0x444690)
     // The nuke only sets its fuse; it goes off in detonate().
@@ -536,7 +534,7 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     const size_t self = static_cast<size_t>(robot);
     // The magnetic head hits at once and throws what is left of the robot away from it (0x446a20); a base only takes
     // magnetic_damage (0x446980).
-    if (r.weapon == kMagnet) {
+    if (r.weapon == kMagneton) {
         if (victim < 0) {
             hit_base(to_x, to_y, r.player, magnet_base_);
             return;

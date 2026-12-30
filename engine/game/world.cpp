@@ -121,7 +121,6 @@ uint32_t legs_mask(int legs) {
 }
 
 Reach reach_of(int legs) {
-    constexpr int kKangaroo = 2, kTeleporter = 9;
     return legs == kKangaroo ? Reach::kHop : legs == kTeleporter ? Reach::kTeleport : Reach::kWalk;
 }
 

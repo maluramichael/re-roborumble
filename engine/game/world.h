@@ -11,6 +11,7 @@
 #include "assets/map.h"
 #include "assets/pak.h"
 #include "game/grid.h"
+#include "game/parts.h"
 
 namespace rr {
 
@@ -69,16 +70,7 @@ struct Purchases {
     unsigned boosters = 0, upgrades = 0, inventions = 0;
 };
 
-constexpr int kForceField = 6;  // the head that fires nothing but puts up beams
-constexpr int kJetPack = 10;    // the chassis that flies over low obstacles on a flame
-constexpr int kCubeLegs = 15;   // the chassis that rolls as a cube and unfolds where it stands (type 0xd7)
-constexpr int kFolded = 30;     // its counter as a cube (rr_soft.exe robot+0x3a5), 0 unfolded
-constexpr int kNukeHead = 7;    // blows itself up with everything around it
-constexpr int kNitro = 12;      // the nitrogrenade: it freezes robots and water
-constexpr int kDisturberHead = 13;
-constexpr int kHolo = 14;      // the whirlwind (PartFile tornado): it takes a robot along and drops it
-constexpr int kInfector = 15;  // its two projectiles make a robot ill until it is gone
-constexpr int kPropellerLegs = 6, kSnailLegs = 7, kHovercraft = 13, kAntigravLegs = 14, kAlienLegs = 16;
+constexpr int kFolded = 30;  // the counter of a cube (rr_soft.exe robot+0x3a5), 0 unfolded
 // The chassis that keeps a height of its own.
 constexpr bool flies(int legs) {
     return legs == kJetPack || legs == kPropellerLegs || legs == kAntigravLegs;
@@ -87,7 +79,6 @@ constexpr bool flies(int legs) {
 constexpr bool off_the_ground(int legs) {
     return flies(legs) || legs == kHovercraft || legs == kCubeLegs;
 }
-constexpr int kAlienHead = 16;
 
 // The cells a class of legs stays off, the walk mask of the original (Legs0 to Legs16 of reflux.ini).
 uint32_t legs_mask(int legs);

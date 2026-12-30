@@ -14,8 +14,6 @@ namespace {
 
 constexpr int kThinkEvery = 3;  // computer_ai_every
 constexpr int kHuman = 0, kComputer = 1, kNobody = 2;
-constexpr int kMagneton = 5, kLaser = 8, kPulse = 9, kEraser = 10, kBuzzer = 11;
-constexpr int kLegs2B = 0, kLegs2A = 8, kTeleport = 9, kSpider = 11, kJetCar = 12;
 
 // The flight of a robot of mission A9, of adjust.ini: min_escape_dist, check_penalty_radius,
 // available_penalty_threshold and available_penalty.
@@ -210,7 +208,7 @@ void World::red_star_9() {
     }
     if (next_.weapon == 0) {
         constexpr int kWeapons[4] = {kLaser, kPulse, kEraser, kBuzzer};
-        constexpr int kChassis[4] = {kLegs2A, kSpider, kJetCar, kHovercraft};
+        constexpr int kChassis[4] = {kTwoLegsBrainpower, kSpider, kJetCar, kHovercraft};
         const int weapon = kWeapons[draw(4)];
         next_ = {weapon, kChassis[draw(4)], 0};
     }
@@ -405,7 +403,7 @@ bool World::march(int robot, Tile to) {
 void World::red_star_7() {
     constexpr Tile kBonuses[2] = {{33, 5}, {32, 9}}, kSwitch{11, 40}, kDoor{28, 40};
     constexpr Tile kPostsOfThird[4] = {{-2, -2}, {-4, -4}, {-4, 4}, {-2, 2}};  // from its base
-    next_ = {kLaser, kLegs2A, 0, kSpeedBooster};
+    next_ = {kLaser, kTwoLegsBrainpower, 0, kSpeedBooster};
     int guards = 0, grabbers = 0;
     std::array<bool, 4> manned{};
     bool held = false;  // one of them is still on the ground before the gate
@@ -687,7 +685,7 @@ void World::red_star_2() {
     int guards = 0;
     for (const Robot& r : robots_) guards += !r.dead && r.player == kComputer && r.weapon == kPulse;
     for (const Order& order : orders_[kComputer]) guards += order.weapon == kPulse;
-    next_ = guards < 2 ? Order{kPulse, kLegs2A, 0} : Order{kLaser, kJetCar, 0, kSpeedBooster};
+    next_ = guards < 2 ? Order{kPulse, kTwoLegsBrainpower, 0} : Order{kLaser, kJetCar, 0, kSpeedBooster};
     for (int i = count - 1; i >= 0; --i) {
         if (robots_[i].dead || robots_[i].player != kComputer) continue;
         if (robots_[i].weapon == kPulse)
@@ -725,11 +723,11 @@ void World::red_star_3() {
         if (r.patrol >= 10) held[r.patrol / 10 - 1] = true;
     }
     if (erasers < 4) {
-        next_ = {kEraser, kLegs2A, 0};
+        next_ = {kEraser, kTwoLegsBrainpower, 0};
     } else {
         const int weapon = kLaser + draw(2);
         const int booster = draw(2) - 1;  // none or the speed booster
-        next_ = {weapon, kLegs2A, 0, booster};
+        next_ = {weapon, kTwoLegsBrainpower, 0, booster};
     }
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
         Robot& r = robots_[i];
@@ -810,7 +808,7 @@ void World::red_star_13() {
         return found;
     };
     const bool few = count(kDisturberHead) < 4;
-    if (few && next_.weapon == 0) next_ = {kDisturberHead, kLegs2A, 0, kSpeedBooster};
+    if (few && next_.weapon == 0) next_ = {kDisturberHead, kTwoLegsBrainpower, 0, kSpeedBooster};
     if (count(kEraser) < 4) {
         if (next_.weapon == 0) {
             if (eraser_wait_ == 0) {
@@ -823,17 +821,17 @@ void World::red_star_13() {
     } else if (!few) {
         auto robots = orders_[kComputer].size();
         for (const Robot& r : robots_) robots += !r.dead && r.player == kComputer;
-        if (robots < 12 && next_.weapon == 0) next_ = {kLaser + draw(4), kTeleport, 0, draw(4)};
+        if (robots < 12 && next_.weapon == 0) next_ = {kLaser + draw(4), kTeleporter, 0, draw(4)};
     }
 
     // The walks of the teleporters, one robot on each.
     std::array<bool, 4> walked{};
     for (const Robot& r : robots_)
-        if (!r.dead && r.player == kComputer && r.legs == kTeleport && r.patrol >= 1000 && r.patrol < 2000)
+        if (!r.dead && r.player == kComputer && r.legs == kTeleporter && r.patrol >= 1000 && r.patrol < 2000)
             walked[(r.patrol - 1000) / 10] = true;
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
         Robot& r = robots_[i];
-        if (r.dead || r.player != kComputer || r.legs != kTeleport) continue;
+        if (r.dead || r.player != kComputer || r.legs != kTeleporter) continue;
         if (r.patrol < 0) {
             for (int k = 0; r.patrol < 0 && k < 4; ++k)
                 if (!walked[k]) r.patrol = 1000 + 10 * k, walked[k] = true;
@@ -918,9 +916,9 @@ void World::red_star_14() {
     if (next_.weapon == 0) {
         // assumption: a guard is ordered with the booster left over from the last order, the speed booster at first.
         if (pulses < 4) {
-            next_ = {kPulse, kLegs2B, 0, booster_};
+            next_ = {kPulse, kTwoLegsFirepower, 0, booster_};
         } else if (erasers < 2) {
-            next_ = {kEraser, kLegs2B, 0, booster_};
+            next_ = {kEraser, kTwoLegsFirepower, 0, booster_};
         } else if (total < 14) {
             constexpr int kHeads[3] = {kLaser, kBuzzer, kDisturberHead};
             const int weapon = kHeads[draw(3)];
@@ -1015,16 +1013,16 @@ void World::red_star_15() {
         if (!r.dead && r.player == kComputer) count(r.weapon);
     if (next_.weapon == 0) {
         if (pulses < 1) {
-            next_ = {kPulse, kLegs2A, 0, draw(4)};
+            next_ = {kPulse, kTwoLegsBrainpower, 0, draw(4)};
         } else if (erasers < 1) {
-            next_ = {kEraser, kLegs2A, 0, draw(4)};
+            next_ = {kEraser, kTwoLegsBrainpower, 0, draw(4)};
         } else if (infectors < 1) {
-            next_ = {kInfector, kLegs2A, 0, kRangeBooster};
+            next_ = {kInfector, kTwoLegsBrainpower, 0, kRangeBooster};
         } else if (holos < 2) {
-            next_ = {kHolo, kLegs2A, 0, kSpeedBooster};
+            next_ = {kHolo, kTwoLegsBrainpower, 0, kSpeedBooster};
         } else if (total < 16) {
             constexpr int kHeads[5] = {kLaser, kPulse, kEraser, kBuzzer, kInfector};
-            constexpr int kChassis[4] = {kLegs2A, kSpider, kJetCar, kHovercraft};
+            constexpr int kChassis[4] = {kTwoLegsBrainpower, kSpider, kJetCar, kHovercraft};
             const int weapon = kHeads[draw(5)];
             next_ = {weapon, kChassis[draw(4)], 0, kSpeedBooster};
         }
