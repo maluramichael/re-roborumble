@@ -22,20 +22,6 @@ constexpr Purchases kAllBought{(1u << kBoosters) - 1, (1u << kUpgrades) - 1, (1u
 // Before the intro of a new campaign the original darkens the shut doors in 22 steps of at least 60 ms.
 constexpr int kFadeFrames = 80;
 
-bool points(Event::Type type) {
-    return type != Event::Type::kKey && type != Event::Type::kKeyUp && type != Event::Type::kChar &&
-           type != Event::Type::kBlur && type != Event::Type::kWheel;
-}
-
-// The event with its pointer in pixels of the picture that `fit` places, through the middle of the pixel of the frame
-// as it was drawn. -1, -1, a pointer that left, stays.
-Event in_picture(Event event, const re::Fit& fit) {
-    if (!points(event.type) || (event.type == Event::Type::kMove && event.x < 0)) return event;
-    event.x = static_cast<int>(std::floor(fit.to_virtual_x(static_cast<float>(event.x) + 0.5f)));
-    event.y = static_cast<int>(std::floor(fit.to_virtual_y(static_cast<float>(event.y) + 0.5f)));
-    return event;
-}
-
 }  // namespace
 
 void Game::show_in(int width, int height, bool wide, bool blur) {
@@ -47,16 +33,8 @@ Event Game::on_page(Event event) const {
     return in_picture(event, layout_.page);
 }
 
-// A pointer moved beyond the picture of the mission stays at its edge and scrolls there; a click beside it keeps its
-// place, to hit nothing.
 Event Game::on_map(Event event) const {
-    const Event at = in_picture(event, layout_.view);
-    const bool left = event.type == Event::Type::kMove && event.x < 0;
-    if (left || !points(at.type) || at.type == Event::Type::kClick || at.type == Event::Type::kRightClick) return at;
-    Event kept = at;
-    kept.x = std::clamp(at.x, 0, layout_.width - 1);
-    kept.y = std::clamp(at.y, 0, layout_.height - 1);
-    return kept;
+    return in_view(event, layout_);
 }
 
 void Game::enter_mission() {

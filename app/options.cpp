@@ -84,6 +84,11 @@ std::string text_of(const std::string& path) {
 
 }  // namespace
 
+std::string settings_file(const Options& options, bool background, const std::string& program_folder) {
+    if (!options.ini.empty()) return options.ini;
+    return background ? std::string() : program_folder + "/roborumble.ini";
+}
+
 std::optional<Backend> backend_named(const std::string& name) {
     if (name == "auto") return Backend::kAuto;
     if (name == "d3d9") return Backend::kD3d9;

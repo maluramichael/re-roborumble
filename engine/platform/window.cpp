@@ -151,9 +151,8 @@ int Window::fitting_scale(int width, int height) {
     RECT work = {}, frame = {0, 0, 0, 0};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
     AdjustWindowRect(&frame, WS_OVERLAPPEDWINDOW, FALSE);
-    const long across = (work.right - work.left - (frame.right - frame.left)) / width;
-    const long down = (work.bottom - work.top - (frame.bottom - frame.top)) / height;
-    return static_cast<int>(std::max(1L, std::min(across, down)));
+    return whole_scale(work.right - work.left - (frame.right - frame.left),
+                       work.bottom - work.top - (frame.bottom - frame.top), width, height);
 }
 
 re::WindowMode Window::mode() const {

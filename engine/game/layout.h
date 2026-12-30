@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "platform/window.h"
 #include "re/scale.h"
 
 namespace rr {
@@ -32,6 +33,32 @@ inline Layout layout_of(int frame_width, int frame_height, bool wide, bool blur 
     out.view.x = std::floor((static_cast<float>(frame_width) - static_cast<float>(out.width) * scale) / 2);
     out.view.y = std::floor((static_cast<float>(frame_height) - static_cast<float>(out.height) * scale) / 2);
     return out;
+}
+
+inline bool points(Event::Type type) {
+    return type != Event::Type::kKey && type != Event::Type::kKeyUp && type != Event::Type::kChar &&
+           type != Event::Type::kBlur && type != Event::Type::kWheel;
+}
+
+// The event with its pointer in pixels of the picture that `fit` places, through the middle of the pixel of the frame
+// as it was drawn. -1, -1, a pointer that left, stays.
+inline Event in_picture(Event event, const re::Fit& fit) {
+    if (!points(event.type) || (event.type == Event::Type::kMove && event.x < 0)) return event;
+    event.x = static_cast<int>(std::floor(fit.to_virtual_x(static_cast<float>(event.x) + 0.5f)));
+    event.y = static_cast<int>(std::floor(fit.to_virtual_y(static_cast<float>(event.y) + 0.5f)));
+    return event;
+}
+
+// A pointer moved beyond the picture of the mission stays at its edge and scrolls there; a click beside it keeps its
+// place, to hit nothing.
+inline Event in_view(Event event, const Layout& layout) {
+    const Event at = in_picture(event, layout.view);
+    const bool left = event.type == Event::Type::kMove && event.x < 0;
+    if (left || !points(at.type) || at.type == Event::Type::kClick || at.type == Event::Type::kRightClick) return at;
+    Event kept = at;
+    kept.x = std::clamp(at.x, 0, layout.width - 1);
+    kept.y = std::clamp(at.y, 0, layout.height - 1);
+    return kept;
 }
 
 }  // namespace rr

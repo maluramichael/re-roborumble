@@ -35,6 +35,10 @@ struct Options {
 // args without the program name. Returns an empty string or what is wrong with them.
 std::string parse_options(const std::vector<std::string>& args, Options& out);
 
+// The roborumble.ini of a run: the file of -ini, else the one beside the program. Unattended runs take the films as
+// the original does, start as the first time and read no settings, unless -ini names a file: empty then.
+std::string settings_file(const Options& options, bool background, const std::string& program_folder);
+
 // auto, d3d9, opengl or gdi.
 std::optional<Backend> backend_named(const std::string& name);
 

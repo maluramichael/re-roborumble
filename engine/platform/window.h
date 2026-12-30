@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,6 +37,11 @@ struct Event {
     Type type;
     int x, y, key;
 };
+
+// The largest whole factor with which a picture of width x height fits into the room, at least 1.
+inline int whole_scale(long across, long down, int width, int height) {
+    return static_cast<int>(std::max(1L, std::min(across / width, down / height)));
+}
 
 // A window with a client area of the given size. The close button ends it. The system pointer is hidden over the
 // client area unless asked for: the menu draws its own. Alt+Enter switches between window and borderless.

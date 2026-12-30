@@ -30,6 +30,7 @@
 #include "gfx/png.h"
 #include "gfx/renderer.h"
 #include "options.h"
+#include "pacing.h"
 #include "performance.h"
 #include "platform/files.h"
 #include "platform/mixer.h"
@@ -75,11 +76,7 @@ int run(const rr::Options& options) {
     }
     const rr::PakSet paks(folder);
 
-    // Unattended runs take the films as the original does, start as the first time and read no settings, unless
-    // -ini names a file.
-    const std::string ini = !options.ini.empty()    ? options.ini
-                            : rr::background_mode() ? std::string()
-                                                    : rr::program_folder() + "/roborumble.ini";
+    const std::string ini = rr::settings_file(options, rr::background_mode(), rr::program_folder());
     const rr::Backend backend = options.backend ? *options.backend
                                 : ini.empty()   ? rr::Backend::kAuto
                                                 : rr::renderer_setting(ini);
@@ -140,7 +137,6 @@ int run(const rr::Options& options) {
         game.add_internal_menu(settings_of(ini, apply_settings),
                                !ini.empty() && rr::ini_number(ini, "cheats").value_or(0) != 0);
     std::string internal_row = "closed";  // of that menu, for the log
-    double due = 0;                       // frames not run yet
 
 #ifdef _WIN32
     // One millisecond for the waits below and a clock that does not tick in steps of 15.6 ms (that made the camera
@@ -150,7 +146,7 @@ int run(const rr::Options& options) {
         ~Period() { timeEndPeriod(1); }
     } period;
 #endif
-    auto before = std::chrono::steady_clock::now();
+    rr::Pacer pacer(std::chrono::steady_clock::now(), rr::kFramesPerSecond);
     for (int frame = 1; window.pump() && !game.quit(); ++frame) {
         int width = 0, height = 0;
         window.size(width, height);
@@ -169,14 +165,8 @@ int run(const rr::Options& options) {
             if (const std::string to = game.take_jumped(); !to.empty()) re::log_line("teleport: %s", to.c_str());
         }
         const auto started = std::chrono::steady_clock::now();
-        // A stall does not make the camera jump: at most a quarter of a second is caught up.
-        due = std::min(due + std::chrono::duration<double>(started - before).count() * rr::kFramesPerSecond,
-                       rr::kFramesPerSecond / 4.0);
-        before = started;
-        while (due >= 1) {
+        for (int due = pacer.take(started); due > 0; --due)
             if (!shot) game.frame();  // a screenshot shows the first picture
-            due -= 1;
-        }
         if (!ini.empty() && game.menu().last_side() != last_side) {
             last_side = game.menu().last_side();
             rr::set_ini_number(ini, "last_side", last_side);
