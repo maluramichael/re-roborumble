@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 import zlib
 from pathlib import Path
 from unittest import mock
@@ -17,6 +18,7 @@ from unittest import mock
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 import build
+import build_setup
 import check
 import check_names
 import check_recomp
@@ -83,6 +85,15 @@ class Build(unittest.TestCase):
             build.limited("bad", 60, sys.executable, "-c", "raise SystemExit(3)")
         with self.assertRaisesRegex(SystemExit, "hung stopped after 1 s"):
             build.limited("hung", 1, sys.executable, "-c", "import time; time.sleep(60)")
+
+    @unittest.skipUnless(all((build_setup.REPO / source).is_file() for source, _ in build_setup.PORTABLE), "no build")
+    def test_the_portable_zip_holds_seven_files_in_one_folder(self):
+        with zipfile.ZipFile(build_setup.portable("test")) as archive:
+            names = archive.namelist()
+        build_setup.REPO.joinpath(archive.filename).unlink()
+        self.assertEqual(names, ["re-roborumble/" + name for name in (
+            "roborumble.exe", "re-roborumble-launcher.exe", "LICENSE.txt", "NOTICE.txt", "THIRD_PARTY.txt",
+            "OFL-Archivo.txt", "README.txt")])
 
 
 class Oracle(unittest.TestCase):
