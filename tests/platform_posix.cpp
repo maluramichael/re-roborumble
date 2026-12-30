@@ -109,7 +109,7 @@ int run_program(const std::string& name, const std::vector<std::string>& args) {
     }
     const int code = ended && WIFEXITED(status) ? WEXITSTATUS(status) : -1;
     const std::chrono::duration<double> took = std::chrono::steady_clock::now() - started;
-    std::printf("     %ls (PID %d): %s %d after %.1f s\n", name.c_str(), static_cast<int>(process),
+    std::printf("     %s (PID %d): %s %d after %.1f s\n", name.c_str(), static_cast<int>(process),
                 ended ? "exit code" : "did not end, stopped by the test:", code, took.count());
     return code;
 }
