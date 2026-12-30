@@ -17,7 +17,7 @@ from pathlib import Path
 
 # Project
 # Artifacts of build.yml that a release must have, e.g. ["re-x-setup", "re-x-portable", "re-x-linux"]; empty: not asked.
-RELEASE_FILES: list[str] = ["re-roborumble-portable"]
+RELEASE_FILES: list[str] = ["re-roborumble-portable", "re-roborumble-linux"]
 
 REPO = Path(__file__).resolve().parent.parent
 

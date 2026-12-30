@@ -18,3 +18,7 @@ else()
 endif()
 set_target_properties(roborumble_launcher PROPERTIES OUTPUT_NAME re-roborumble-launcher)
 target_link_libraries(roborumble_launcher PRIVATE rr_launcher_model)
+if(NOT WIN32)
+  # The licence of the launcher's fonts, for the archive of tools/linux_package.py (tools/build.py copies it on Windows).
+  configure_file(${anvil_SOURCE_DIR}/third_party/archivo/OFL.txt ${CMAKE_BINARY_DIR}/OFL-Archivo.txt COPYONLY)
+endif()

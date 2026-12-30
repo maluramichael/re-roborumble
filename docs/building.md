@@ -15,7 +15,9 @@ On Apple Silicon the engine builds natively with clang and SDL2 and draws with O
 
 ## Linux
 
-The game and its launcher build natively with gcc or clang and SDL2, draw with OpenGL 3.3 (or in software without it) and use the same POSIX and SDL2 parts as on macOS ([macos.md](macos.md)). There is no download yet. On Ubuntu 24.04:
+The game and its launcher build natively with gcc or clang and SDL2, draw with OpenGL 3.3 (or in software without it) and use the same POSIX and SDL2 parts as on macOS ([macos.md](macos.md)). Releases carry `re-roborumble-linux-x86_64.tar.gz` for players: unpack it, start `./re-roborumble-launcher` and choose the folder of the game; on a Steam Deck in Desktop Mode, without Proton. SDL2 is built into the programs, and `README.txt` in the archive says what the system needs. `tools/linux_package.py build` makes the archive in a container with an old glibc (needs Docker), `try` starts it on another distribution; the job `linux` of `.github/workflows/build.yml` runs both.
+
+To build from source on Ubuntu 24.04:
 
 ```
 sudo apt-get install -y build-essential cmake git python3 libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev

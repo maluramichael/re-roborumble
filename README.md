@@ -88,7 +88,7 @@ Drawn by the engine from the data of the German release, with its software rende
 
 ## Get started
 
-1. [Build the engine](docs/building.md): there is no release to download yet. Releases will be on the [releases page](https://github.com/maluramichael/re-roborumble/releases) as `re-roborumble-<version>-portable.zip`, to extract anywhere you can write to.
+1. [Build the engine](docs/building.md): there is no release to download yet. Releases will be on the [releases page](https://github.com/maluramichael/re-roborumble/releases) as `re-roborumble-<version>-portable.zip` for Windows and `re-roborumble-linux-x86_64.tar.gz` for Linux, to extract anywhere you can write to.
 2. Start `re-roborumble-launcher.exe` and choose your Robo Rumble folder: CD layout, installed or GOG.
 3. Press Play.
 
@@ -97,7 +97,8 @@ Everything else is in the [manual](docs/manual.md).
 ## Systems, editions and help
 
 - **Windows**: XP and later, including 64 bit Windows 10 and 11 (the programs are 32 bit).
-- **Linux and macOS**: the game and the launcher build from source, there is no download yet. Linux: [notes](docs/building.md#linux), not yet played on a desktop there. macOS (Apple Silicon): [notes](docs/macos.md).
+- **Linux and Steam Deck** (x86_64, from the first release on): unpack `re-roborumble-linux-x86_64.tar.gz` into a folder you may write to, start `./re-roborumble-launcher`, choose the folder of your copy of the game and press Play. No Wine or Proton: on a Steam Deck do this in Desktop Mode. It needs glibc 2.28 or newer and OpenGL 3.3 (or draws in software), SDL is built in. Not yet played on a desktop or a Deck. Building it yourself: [notes](docs/building.md#linux).
+- **macOS** (Apple Silicon): no download yet, [build it from source](docs/macos.md).
 - **Editions**: the engine is developed and tested with the German CD release. The German GOG version 1.08 holds the same data apart from one setting and comes without films. English, Polish and other editions have not been tried. A file that not every edition has (films, music) is left out and the log names it.
 - **The log**: `roborumble.log` beside the program, in the launcher the button "Open the log". It starts with the version, your system and the game folder.
 - **Report a problem**: [open an issue](https://github.com/maluramichael/re-roborumble/issues/new/choose) and attach that file.

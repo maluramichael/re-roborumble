@@ -51,10 +51,11 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/progress.py --record` | after a full test run: features done, from `progress/features.txt` |
 | `tools/guard.py` | hard memory limit for Python scripts (`guard.limit()`) |
 | `tools/build_setup.py` | `--portable`: build the programs and `.local/bin/re-roborumble-<version>-portable.zip`, Windows |
+| `tools/linux_package.py` | `build`: the Linux archive in a container, `try`: start it on another distribution; needs Docker |
 | `tools/release.py` | check and set the tag `v<version>` on the pushed master, GitHub then publishes the release with `tools/release-notes.md`; `--dry-run` only checks |
 | `tools/anvil_bump.py` | raise the anvil pin in `CMakeLists.txt`, build and test, put the old tag back if that fails |
 
-Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/test_anvil_bump.py`, `tools/test_release.py`, `tools/guard.py`.
+Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/test_anvil_bump.py`, `tools/test_release.py`, `tools/test_linux_package.py`, `tools/guard.py`.
 
 ## Code quality
 
