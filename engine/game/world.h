@@ -364,14 +364,14 @@ struct Field {
 };
 
 struct Order {
-    int weapon, legs, ticks_left;
+    int weapon = -1, legs = -1, ticks_left = 0;  // weapon -1: no order
     int booster = -1;
 };
 
 class World {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). 1 to 16; 0 of Red Star is the stage of the credits.
-    // ponytail: from Terraflux 2 on the missions load, but have no rules of their own and their computers stand still,
+    // ponytail: from Terraflux 3 on the missions load, but have no rules of their own and their computers stand still,
     // until each gets its code. Throws std::runtime_error.
     World(const PakSet& paks, int side, int level, const Purchases& bought = {});
 
@@ -579,13 +579,14 @@ private:
     void think_terraflux();
     void terraflux_stage_1();
     void terraflux_1();
+    void terraflux_2();
 
     ProductionRules rules_;
     Purchases bought_;
     std::array<int, kPlayers> funds_{};
     std::array<std::deque<Order>, kPlayers> orders_;
     std::array<MainBase, kPlayers> bases_{};
-    Order next_{};                                       // what the computer builds next, weapon 0 for nothing
+    Order next_{};                                       // what the computer builds next
     int waits_ = 0;                                      // thinks the computer of mission A6 or A8 still lets pass
     std::array<Order, kPlayers> cubes_{};                // mission A11: what each computer player builds next
     std::array<int, kPlayers> release_{};                // and the thinks until it chooses again

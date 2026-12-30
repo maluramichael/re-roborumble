@@ -1376,6 +1376,8 @@ void World::settle() {
     for (int i = 0; i < kPlayers; ++i) others |= i != human_ && bases_[i].standing;
     for (const Robot& r : robots_)
         if (!r.dead) (r.player == human_ ? own : others) = true;
+    // The first question of the original. The robots left do not count (0x47b980).
+    if (terraflux(2) && !bases_[0].standing) return decide(Outcome::kWon);
     // Mission 1 is lost with the third robot of the player, that of Terraflux with the second (0x47b980).
     if (!own || (red_star(1) && losses_ > 2) || (terraflux(1) && losses_ > 1))
         outcome_ = Outcome::kLost;

@@ -11,6 +11,7 @@ void World::set_terraflux_stage() {
 // Its computers. The human is player 1.
 void World::think_terraflux() {
     if (terraflux(1)) terraflux_1();
+    if (terraflux(2)) terraflux_2();
 }
 
 }  // namespace rr

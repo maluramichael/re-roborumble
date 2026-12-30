@@ -109,6 +109,11 @@ void red_star_parts(int level, std::set<int>& weapons, std::set<int>& legs) {
     weapons.insert(kNitro);  // Red Star never offers it, but the tests place it there
 }
 
+// The same for Terraflux (terraflux_<n>.cpp).
+void terraflux_parts(int level, std::set<int>& weapons, std::set<int>& legs) {
+    if (level == 2) weapons.insert({kChainGun, kHoming}), legs.insert(kTwoLegsFirepower);
+}
+
 }  // namespace
 
 Controls controls_of(const std::set<int>& keys, int x, int y, int width, int height, const ModernControls& modern) {
@@ -333,7 +338,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         const std::vector<uint8_t> reflux = paks.read("reflux.ini");
         std::set<int> weapons, legs;
         for (const Robot& robot : world_->robots()) weapons.insert(robot.weapon), legs.insert(robot.legs);
-        if (side == 0) red_star_parts(level, weapons, legs);
+        (side == 0 ? red_star_parts : terraflux_parts)(level, weapons, legs);
         for (int i = 0; i < kParts; ++i) {
             if (world_->offers_weapon(i)) weapons.insert(i);
             if (world_->offers_legs(i)) legs.insert(i);

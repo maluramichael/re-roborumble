@@ -133,7 +133,7 @@ void World::think() {
     // What the mission's code chose the last time goes into the production once the funds reach.
     // In mission A7 it is the third base that builds.
     const int builder = red_star(7) ? kNobody : 1 - human_;
-    if (next_.weapon != 0 && enqueue(builder, next_.weapon, next_.legs, next_.booster)) next_ = {};
+    if (next_.weapon >= 0 && enqueue(builder, next_.weapon, next_.legs, next_.booster)) next_ = {};
     if (side_ == 1) return think_terraflux();
     if (red_star(1)) alarm(kComputer);
     if (red_star(2)) red_star_2();
@@ -200,7 +200,7 @@ void World::red_star_9() {
         --waits_;
         return;
     }
-    if (next_.weapon == 0) {
+    if (next_.weapon < 0) {
         constexpr int kWeapons[4] = {kLaser, kPulse, kEraser, kBuzzer};
         constexpr int kChassis[4] = {kTwoLegsBrainpower, kSpider, kJetCar, kHovercraft};
         const int weapon = kWeapons[draw(4)];
@@ -264,7 +264,7 @@ void World::red_star_10() {
         if (r.patrol >= 10 && r.patrol < 90) taken[r.patrol / 10 - 1] = true;
     }
     for (const Order& order : orders_[kComputer]) spiders += order.weapon == kPulse && order.legs == kSpider;
-    if (next_.weapon == 0) {
+    if (next_.weapon < 0) {
         constexpr int kWeapons[4] = {kLaser, kPulse, kEraser, kBuzzer};
         next_ = spiders < 5 ? Order{kPulse, kSpider, 0, kAttackBooster}
                             : Order{kWeapons[draw(4)], kHovercraft, 0, kAttackBooster};
@@ -326,8 +326,8 @@ void World::red_star_11() {
     if (!bases_[kHuman].standing) return decide(Outcome::kLost);
     for (int player = 1; player < kPlayers; ++player) {
         Order& next = cubes_[player];
-        if (next.weapon != 0 && enqueue(player, next.weapon, next.legs, next.booster)) next = {};
-        if (next.weapon == 0) {
+        if (next.weapon >= 0 && enqueue(player, next.weapon, next.legs, next.booster)) next = {};
+        if (next.weapon < 0) {
             if (release_[player] > 0) {
                 --release_[player];
             } else {
@@ -802,9 +802,9 @@ void World::red_star_13() {
         return found;
     };
     const bool few = count(kDisturberHead) < 4;
-    if (few && next_.weapon == 0) next_ = {kDisturberHead, kTwoLegsBrainpower, 0, kSpeedBooster};
+    if (few && next_.weapon < 0) next_ = {kDisturberHead, kTwoLegsBrainpower, 0, kSpeedBooster};
     if (count(kEraser) < 4) {
-        if (next_.weapon == 0) {
+        if (next_.weapon < 0) {
             if (eraser_wait_ == 0) {
                 next_ = {kEraser, kSpider, 0, kRangeBooster};
                 eraser_wait_ = 50;
@@ -815,7 +815,7 @@ void World::red_star_13() {
     } else if (!few) {
         auto robots = orders_[kComputer].size();
         for (const Robot& r : robots_) robots += !r.dead && r.player == kComputer;
-        if (robots < 12 && next_.weapon == 0) next_ = {kLaser + draw(4), kTeleporter, 0, draw(4)};
+        if (robots < 12 && next_.weapon < 0) next_ = {kLaser + draw(4), kTeleporter, 0, draw(4)};
     }
 
     // The walks of the teleporters, one robot on each.
@@ -907,7 +907,7 @@ void World::red_star_14() {
         erasers += r.weapon == kEraser;
         ++total;
     }
-    if (next_.weapon == 0) {
+    if (next_.weapon < 0) {
         // assumption: a guard is ordered with the booster left over from the last order, the speed booster at first.
         if (pulses < 4) {
             next_ = {kPulse, kTwoLegsFirepower, 0, booster_};
@@ -1005,7 +1005,7 @@ void World::red_star_15() {
     for (const Order& order : orders_[kComputer]) count(order.weapon);
     for (const Robot& r : robots_)
         if (!r.dead && r.player == kComputer) count(r.weapon);
-    if (next_.weapon == 0) {
+    if (next_.weapon < 0) {
         if (pulses < 1) {
             next_ = {kPulse, kTwoLegsBrainpower, 0, draw(4)};
         } else if (erasers < 1) {

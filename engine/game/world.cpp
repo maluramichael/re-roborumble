@@ -318,7 +318,16 @@ void World::tick() {
     burn_fields();
     tick_bases();
     surge();
-    think();
+    // The original thinks once in a turn of five ticks and draws a number after it (0x479a20, 0x478d94).
+    // ponytail: only Terraflux 2 has these turns, its choice of weapons depends on them. The missions built before
+    // think in every tick and draw nothing, which their tests hold on to.
+    constexpr int kTurn = 5;
+    if (!terraflux(2)) {
+        think();
+    } else if (ticks_ % kTurn == 0) {
+        think();
+        draw(1);
+    }
     settle();
 }
 
