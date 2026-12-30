@@ -178,7 +178,6 @@ public:
     std::vector<std::string> description() const;
     // Frames the build screen was open so far: its models turn and walk with them.
     int spin() const { return spin_; }
-    void set_spin(int spin) { spin_ = spin; }
     // The messages on the mission view, the oldest first.
     const std::deque<std::string>& messages() const { return messages_; }
     // Sounds to start since the last call.
