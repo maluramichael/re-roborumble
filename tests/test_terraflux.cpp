@@ -12,7 +12,7 @@
 #include "game/mission.h"
 #include "game/parts.h"
 #include "game/world.h"
-#include "gfx/png.h"
+#include "gfx/image.h"
 #include "platform/window.h"
 #include "re/test.h"
 #include "support.h"
