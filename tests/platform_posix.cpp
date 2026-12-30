@@ -16,7 +16,6 @@
 
 #include "platform/files.h"
 #include "platform/window.h"
-#include "re/gl/api.h"
 #include "support.h"
 
 extern char** environ;
@@ -65,10 +64,7 @@ bool card_expected() {
 
 bool drawn_by_software_driver() {
     const Window window(L"test", 1, 1);
-    if (!make_card_renderer(window.handle())) return false;
-    const re::gl::Api gl;  // of the context that is current now
-    const std::string card = reinterpret_cast<const char*>(gl.glGetString(re::gl::GL_RENDERER));
-    return card.find("llvmpipe") != std::string::npos || card.find("softpipe") != std::string::npos;
+    return make_card_renderer(window.handle()) && !make_card_renderer(window.handle(), false);
 }
 
 std::unique_ptr<Renderer> other_renderer(HWND__* window) {

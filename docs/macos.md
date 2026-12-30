@@ -46,7 +46,7 @@ A change to `engine/gfx/d3d9_renderer.cpp`, `glow_runs.h`, `renderer.h` or the `
 
 ## Renderer
 
-`renderer = auto` takes OpenGL and falls back to software, `opengl` insists on it, `gdi` is software. Without OpenGL 3.3 the reason stands in `roborumble.log`. On Linux the tests compare software with software when there is no OpenGL; `ROBORUMBLE_TEST_GL=1` makes that a failure. How fast it is: [architecture.md](architecture.md#where-the-time-of-a-picture-goes).
+`renderer = auto` takes OpenGL and falls back to software, also where OpenGL has no graphics card and draws on the processor (llvmpipe: 45 ms for a picture at 1920x1080 that the software renderer draws in 3 ms), `opengl` insists on it, `gdi` is software. Without OpenGL 3.3 the reason stands in `roborumble.log`. On Linux the tests compare software with software when there is no OpenGL; `ROBORUMBLE_TEST_GL=1` makes that a failure. How fast it is: [architecture.md](architecture.md#where-the-time-of-a-picture-goes).
 
 ## What differs
 

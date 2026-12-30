@@ -6,6 +6,7 @@
 #include <cstring>
 #include <exception>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -441,13 +442,23 @@ private:
     bool filtering_ = false;
 };
 
+// The drivers of Mesa that draw on the processor. Throws std::runtime_error for one of them.
+void refuse_emulation(re::sdl::Window& window) {
+    window.make_current();
+    const Api gl;
+    const std::string card = reinterpret_cast<const char*>(gl.glGetString(GL_RENDERER));
+    for (const char* name : {"llvmpipe", "softpipe"})
+        if (card.find(name) != std::string::npos) throw std::runtime_error("no graphics card, only " + card);
+}
+
 }  // namespace
 
-std::unique_ptr<Renderer> make_card_renderer(HWND__* window) {
+std::unique_ptr<Renderer> make_card_renderer(HWND__* window, bool emulated) {
     if (!window) return nullptr;
     try {
         if (!window->shown) window->open(true);  // background mode
         if (!window->shown->gl_context()) return nullptr;
+        if (!emulated) refuse_emulation(*window->shown);
         return std::make_unique<GlRenderer>(*window->shown);
     } catch (const std::exception& error) {
         re::log_line("OpenGL cannot be used: %s", error.what());

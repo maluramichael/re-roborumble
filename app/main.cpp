@@ -100,7 +100,7 @@ int run(const rr::Options& options) {
     rr::Window window(L"Robo Rumble (re-roborumble)", client(display)[0], client(display)[1], card);
     if (display.borderless) window.set_mode(re::WindowMode::Borderless);
     std::unique_ptr<rr::Renderer> renderer;
-    if (card) renderer = rr::make_card_renderer(window.handle());
+    if (card) renderer = rr::make_card_renderer(window.handle(), backend != rr::Backend::kAuto);
     if (!renderer) {
         if (backend == rr::Backend::kD3d9) return fail(1, "Direct3D 9 is not available.");
         if (backend == rr::Backend::kOpenGl) return fail(1, "OpenGL is not available.");
