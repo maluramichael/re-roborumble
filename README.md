@@ -100,7 +100,7 @@ Everything else is in the [manual](docs/manual.md).
 - **Linux and Steam Deck** (x86_64, from the first release on): unpack `re-roborumble-linux-x86_64.tar.gz` into a folder you may write to, start `./re-roborumble-launcher`, choose the folder of your copy of the game and press Play. No Wine or Proton: on a Steam Deck do this in Desktop Mode. It needs glibc 2.28 or newer and OpenGL 3.3 (or draws in software), SDL is built in. Not yet played on a desktop or a Deck. Building it yourself: [notes](docs/building.md#linux).
 - **macOS** (Apple Silicon): no download yet, [build it from source](docs/macos.md).
 - **Editions**: the engine is developed and tested with the German CD release. The German GOG version 1.08 holds the same data apart from one setting and comes without films. English, Polish and other editions have not been tried. A file that not every edition has (films, music) is left out and the log names it.
-- **The log**: `roborumble.log` beside the program, in the launcher the button "Open the log". It starts with the version, your system and the game folder.
+- **The log**: `roborumble.log` beside the program, in the launcher the button "Open the log". Settings and saved games lie there too; if that folder cannot be written, all of them are in your user folder (`%APPDATA%\re-roborumble` on Windows). It starts with the version, your system and the game folder.
 - **Report a problem**: [open an issue](https://github.com/maluramichael/re-roborumble/issues/new/choose) and attach that file.
 
 ## Documentation

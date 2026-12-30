@@ -71,7 +71,7 @@ std::optional<std::string> as_the_engine_reads(const IniFile& ini, const std::st
 }  // namespace
 
 Info info() {
-    return {"re-roborumble", "Robo Rumble", ROBORUMBLE_VERSION, "ROBORUMBLE", {"roborumble"}};
+    return {kAppId, "Robo Rumble", ROBORUMBLE_VERSION, "ROBORUMBLE", {"roborumble"}};
 }
 
 ui::Theme theme() {
@@ -97,9 +97,7 @@ Launcher::Launcher(ui::BoxView& view) : re::launcher::Launcher(rr::launcher::inf
 
 void Launcher::declare() {
     texts.language = "en";  // the labels of this game have no other language yet, a mix of two reads badly
-    IniSpec game{"game", "roborumble.ini"};
-    game.beside_only = true;  // the engine reads no other place
-    add_ini(game);            // first: the one -ini names
+    add_ini({"game", "roborumble.ini"});  // first: the one -ini names
     add_ini({"own", "launcher.ini"});
 
     model.add("", Kind::Path, "game_dir", "Game folder").stored("own", "launcher", "data").as_switch("-data");
@@ -215,13 +213,13 @@ void Launcher::declare() {
     model.add("settings", Kind::Button, "log", "Open the log")
         .in_group("Folders")
         .disabled_when([this](const re::launcher::Model&) {
-            return re::launcher::file_exists(join_path(dir(), "roborumble.log")) ? std::string()
+            return re::launcher::file_exists(join_path(files(), "roborumble.log")) ? std::string()
                                                                                  : tr("There is no log yet.");
         });
     model.add("settings", Kind::Button, "saves", "Open the saved games")
         .in_group("Folders")
         .disabled_when([this](const re::launcher::Model&) {
-            return has_save(dir()) ? std::string() : tr("No game has been saved yet.");
+            return has_save(files()) ? std::string() : tr("No game has been saved yet.");
         });
 
     model.add_page("controls", "Controls");
@@ -294,7 +292,18 @@ void Launcher::declare() {
     other.filter = "Settings|*.ini";
 }
 
+// The folder the game writes to, so that both mean the same files.
+const std::string& Launcher::files() const {
+    if (files_.empty()) files_ = data_folder(dir(), re::dir_writable(dir()));
+    return files_;
+}
+
+std::string Launcher::ini_path(const IniSpec& spec) const {
+    return join_path(files(), spec.file);
+}
+
 void Launcher::loaded() {
+    info.log_file = join_path(files(), "roborumble.log");  // for "The game ended right after the start"
     restyle();
 }
 
@@ -352,7 +361,7 @@ std::vector<std::string> Launcher::arguments() {
 }
 
 void Launcher::pressed(const std::string& id, Progress&) {
-    opened = id == "log" ? join_path(dir(), "roborumble.log") : dir();
+    opened = id == "log" ? join_path(files(), "roborumble.log") : files();
     if (!background()) open_path(opened);
 }
 

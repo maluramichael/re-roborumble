@@ -43,7 +43,7 @@ inline constexpr const char* kAppId = "re-roborumble";
 // folder, which is made then.
 std::string data_folder(const std::string& program_dir, bool program_dir_writable);
 
-// The roborumble.ini of a run: the file of -ini, else the one beside the program. Unattended runs take the films as
+// The roborumble.ini of a run: the file of -ini, else the one in data_folder(). Unattended runs take the films as
 // the original does, start as the first time and read no settings, unless -ini names a file: empty then.
 std::string settings_file(const Options& options, bool background, const std::string& program_dir);
 

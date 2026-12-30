@@ -1,8 +1,8 @@
 // re-roborumble-launcher [-data <game folder>] [-ini <file>] [-set <id>=<value>]... [-save] [-play] [-tab <page>]
 //                        [-shot <png>] [-quit] [-background] [-size WxH] [-scale N]
 // The launcher of anvil ("Big Box", docs/launcher.md there) with the controls of roborumble_launcher.h. Play writes
-// what was changed to roborumble.ini beside the program and starts roborumble; the game folder is remembered in
-// launcher.ini.
+// what was changed to roborumble.ini beside the program (in the user folder if that cannot be written) and starts
+// roborumble; the game folder is remembered in launcher.ini.
 #ifdef _WIN32
 #include <windows.h>
 

@@ -4,7 +4,8 @@
 // F10 (menu_key in roborumble.ini) opens the settings, with cheats = 1 also a teleporter (game/internal_menu.h).
 // Ctrl+F11 goes through the performance display (performance.h).
 // Without switches: a window, game data from the folder of the program. Exit codes: 1 error, 2 bad switches,
-// 3 no game data. Errors also go to roborumble.log next to the program.
+// 3 no game data. Errors also go to roborumble.log next to the program, or, if that folder cannot be written, into the
+// user folder, where the settings, saves and screenshots go then too.
 #ifdef _WIN32
 #include <windows.h>
 
@@ -39,6 +40,7 @@
 #include "re/file.h"
 #include "re/log.h"
 #include "re/os.h"
+#include "re/user_dir.h"
 #include "showcase.h"
 
 namespace {
@@ -89,14 +91,23 @@ re::menu::Store settings_of(const std::string& ini, std::function<void()> change
             }};
 }
 
-// Where the game data, the settings and the saves are looked for.
-std::string own_folder() {
+// The folder of the program: the game data is looked for there.
+std::string program_folder() {
     return re::program_dir("roborumble", "PAK/BKG.PAK");  // the marker only counts inside a macOS app
+}
+
+// Where the settings, the saves, the screenshots and the log go: asked once, so that all of a run lies together.
+const std::string& own_folder() {
+    static const std::string folder = [] {
+        const std::string program = program_folder();
+        return rr::data_folder(program, re::dir_writable(program));
+    }();
+    return folder;
 }
 
 // The films, the menu and the missions; menus at the largest whole scale that fits, a mission over the whole window.
 int run(const rr::Options& options) {
-    const std::string game_folder = options.data.empty() ? own_folder() : options.data;
+    const std::string game_folder = options.data.empty() ? program_folder() : options.data;
     const std::string folder = rr::find_pak_folder(game_folder);
     re::log_line("game folder %s, layout %s", game_folder.c_str(),
                  folder.empty() ? "none" : folder.c_str() + game_folder.size() + 1);

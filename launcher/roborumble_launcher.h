@@ -21,6 +21,7 @@ public:
 
 protected:
     void declare() override;
+    std::string ini_path(const re::launcher::IniSpec& spec) const override;
     void loaded() override;
     void changed(const std::string& id) override;
     std::vector<std::string> folder_candidates() override;
@@ -33,6 +34,8 @@ protected:
     void pressed(const std::string& id, re::launcher::Progress& progress) override;
 
 private:
+    const std::string& files() const;  // settings, saves and log
+    mutable std::string files_;
     void restyle();  // the colour and the line on the piece follow the settings
     re::launcher::ui::BoxView& box_;
 };

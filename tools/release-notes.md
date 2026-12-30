@@ -24,7 +24,7 @@ re-roborumble 0.1.0 is a new engine for Robo Rumble (1998), written from scratch
 - Linux and Steam Deck (x86_64): `re-roborumble-linux-x86_64.tar.gz`. Unpack it into a folder you may write to, start `./re-roborumble-launcher`, choose the folder of your copy of the game and press Play. No Wine or Proton (Steam Deck: Desktop Mode). Needs glibc 2.28 or newer, SDL is built in. Not yet played on a desktop or a Deck.
 - macOS: no download in this release, [build from source](https://github.com/maluramichael/re-roborumble/blob/master/docs/macos.md).
 - Editions: developed and tested with the German CD release. The German GOG version 1.08 holds the same data apart from one setting and comes without films. English, Polish and other editions have not been tried.
-- The log is `roborumble.log` beside the program, in the launcher the button "Open the log".
+- The log is `roborumble.log` beside the program, in the launcher the button "Open the log". In a folder that cannot be written, settings, saved games and the log are in your user folder instead. When the game ends right after Play, the launcher says where the log is.
 - Something is off? [Open an issue](https://github.com/maluramichael/re-roborumble/issues/new/choose) and attach the log.
 
 ## Not there yet

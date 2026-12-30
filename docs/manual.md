@@ -14,6 +14,8 @@ You need your own copy of Robo Rumble: the CD layout, an installed copy or the G
 
 The launcher finds the game, keeps the settings in `roborumble.ini` and starts the game. It also finds the GOG version when it stands somewhere else, and remembers another folder you choose.
 
+Settings, saved games, screenshots and `roborumble.log` lie beside the program. If that folder cannot be written (installed under Program Files, a read-only medium), they lie in your user folder instead: `%APPDATA%\re-roborumble` on Windows, `~/Library/Application Support/re-roborumble` on macOS, `~/.config/re-roborumble` (or `$XDG_CONFIG_HOME/re-roborumble`) on Linux. Nothing is moved or copied between the two. "Open the log" and "Open the saved games" in the launcher open the right one.
+
 | Page | Settings |
 |---|---|
 | Settings, Game | skip logos and intro, side, renderer, key of the settings menu |
@@ -144,7 +146,7 @@ With "Teleporter for testers" turned on (launcher, Workshop, or `cheats = 1` in 
 
 ## Saves
 
-A victory brings the report of your advisor, pays the bonuses into your account and lets you save the campaign. The saved games are the engine's own files, `rr-save1.txt` to `rr-save9.txt` next to the program. Those of the original are not read.
+A victory brings the report of your advisor, pays the bonuses into your account and lets you save the campaign. The saved games are the engine's own files, `rr-save1.txt` to `rr-save9.txt` next to the program (or in your user folder, see above). Those of the original are not read.
 
 ## Command line
 
@@ -172,4 +174,4 @@ The whole run is several hours of game time, lost tries included, so give it `-s
 
 ## When something goes wrong
 
-`roborumble.log` next to the program starts with the version, the system and the game folder, and names the step before an error. A [report](https://github.com/maluramichael/re-roborumble/issues/new/choose) with that file helps.
+`roborumble.log` (next to the program, or in your user folder, see above) starts with the version, the system and the game folder, and names the step before an error. A [report](https://github.com/maluramichael/re-roborumble/issues/new/choose) with that file helps.

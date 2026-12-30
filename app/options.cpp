@@ -7,6 +7,7 @@
 
 #include "re/file.h"
 #include "re/key_names.h"
+#include "re/user_dir.h"
 
 namespace rr {
 
@@ -65,8 +66,10 @@ std::string parse_options(const std::vector<std::string>& args, Options& out) {
     return {};
 }
 
-std::string data_folder(const std::string& program_dir, bool /*program_dir_writable*/) {
-    return program_dir;
+std::string data_folder(const std::string& program_dir, bool program_dir_writable) {
+    const std::string folder = re::choose_data_dir(program_dir, re::user_dir(kAppId), program_dir_writable);
+    if (!program_dir_writable) re::make_dirs(folder);
+    return folder;
 }
 
 std::string settings_file(const Options& options, bool background, const std::string& program_dir) {
