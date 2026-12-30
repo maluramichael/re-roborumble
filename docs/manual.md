@@ -2,9 +2,11 @@
 
 ## Setup
 
-You need your own copy of Robo Rumble: the CD layout, an installed copy or the GOG version. There is no release of the engine to download yet, so [build it](building.md) first. Releases will carry a zip for Windows and `re-roborumble-linux-x86_64.tar.gz` for Linux.
+You need your own copy of Robo Rumble: the CD layout, an installed copy or the GOG version. There is no release of the engine to download yet, so [build it](building.md) first. Releases will carry `re-roborumble-setup.exe` and a portable zip for Windows and `re-roborumble-linux-x86_64.tar.gz` for Linux.
 
-Put `re-roborumble-launcher.exe` and `roborumble.exe` into your Robo Rumble folder and start the launcher. On Linux the programs have no `.exe`, see [building.md](building.md#linux).
+**Windows, setup:** run `re-roborumble-setup.exe`, choose your Robo Rumble folder and press Install. It installs for you only, without administrator rights, adds links to the Start menu and, if you want, the desktop, and the launcher starts with that folder. Uninstall it in the Windows list of installed apps: your saved games and settings stay in the install folder. The setup and its programs are not signed, so Windows SmartScreen may warn: "More info", then "Run anyway". Silent installation: `/S /game <folder>`.
+
+**Windows, portable:** extract the zip anywhere you can write to, start `re-roborumble-launcher.exe` and choose your Robo Rumble folder. Putting the two programs into the folder of the game works too. On Linux the programs have no `.exe`, see [building.md](building.md#linux).
 
 ## Launcher
 

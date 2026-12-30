@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <tuple>
 #include "assets/pak.h"
+#include "game_folder.h"
 #include "gfx/renderer.h"
 #include "options.h"
 #include "re/file.h"
@@ -315,14 +316,13 @@ void Launcher::restyle() {
 }
 
 std::vector<std::string> Launcher::folder_candidates() {
-    return {gog_path("1947156754")};  // Robo Rumble at GOG
+    return game_folder_candidates();
 }
 
 FolderState Launcher::check_folder(const std::string& folder) {
     FolderState base = re::launcher::Launcher::check_folder(folder);
-    if (base.ok && find_pak_folder(folder).empty())
-        return {false, Severity::Error,
-                tr("No Robo Rumble data here: choose the folder with DATA or PAK in it (PAK\\BKG.PAK).")};
+    const std::string error = base.ok ? game_folder_error(folder) : std::string();
+    if (!error.empty()) return {false, Severity::Error, tr(error)};
     return base;
 }
 

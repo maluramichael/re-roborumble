@@ -1,5 +1,6 @@
 # Checks and builds the engine at every push on Windows (check.py, build.py), without
-# game data. A tag v* (tools/release.py sets it) publishes the portable zip and the Linux archive as a GitHub release. Template: re-playbook/templates/.github/workflows/build.yml.
+# game data. A tag v* (tools/release.py sets it) publishes the setup, the portable zip and the Linux archive as a
+# GitHub release. Template: re-playbook/templates/.github/workflows/build.yml.
 name: build
 
 on:
@@ -93,7 +94,7 @@ jobs:
 
       - name: Runs on Windows XP
         if: matrix.part == 'build'
-        run: python -I tools/xp_check.py .local/bin/roborumble.exe .local/bin/re-roborumble-launcher.exe
+        run: python -I tools/xp_check.py .local/bin/roborumble.exe .local/bin/re-roborumble-launcher.exe .local/bin/re-roborumble-setup.exe
 
       - uses: actions/upload-artifact@v7
         if: matrix.part == 'build'
@@ -110,6 +111,13 @@ jobs:
         with:
           name: re-roborumble-portable
           path: .local/bin/re-roborumble-*-portable.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        if: matrix.part == 'build'
+        with:
+          name: re-roborumble-setup
+          path: .local/bin/re-roborumble-setup.exe
           if-no-files-found: error
 
 
@@ -153,6 +161,6 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}
           # LICENSE and NOTICE as assets of their own: Apache-2.0 asks for both with every copy.
-          gh release create "$GITHUB_REF_NAME" ".local/bin/re-roborumble-$version-portable.zip" \
+          gh release create "$GITHUB_REF_NAME" .local/bin/re-roborumble-setup.exe ".local/bin/re-roborumble-$version-portable.zip" \
             .local/bin/re-roborumble-linux-x86_64.tar.gz LICENSE NOTICE \
             --title "re-roborumble $version" --notes-file tools/release-notes.md

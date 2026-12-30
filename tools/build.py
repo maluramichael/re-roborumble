@@ -1,4 +1,5 @@
-"""Builds roborumble.exe, re-roborumble-launcher.exe and roborumble_test.exe into .local/bin and runs the test.
+"""Builds roborumble.exe, re-roborumble-launcher.exe, re-roborumble-setup.exe and roborumble_test.exe into .local/bin
+and runs the test.
 
     uv run --no-project python -I tools/build.py [--no-test] [--game <folder>] [--build-timeout 900] [--test-timeout 3600]
 
@@ -20,7 +21,8 @@ import check_names
 import machine
 from machine import REPO, run
 
-BUILT = ("app/Release/roborumble.exe", "launcher/Release/re-roborumble-launcher.exe", "tests/Release/roborumble_test.exe")
+BUILT = ("app/Release/roborumble.exe", "launcher/Release/re-roborumble-launcher.exe", "tests/Release/roborumble_test.exe",
+         "setup/Release/re-roborumble-setup.exe")
 
 
 def limited(what: str, seconds: float, *command: str | Path) -> None:

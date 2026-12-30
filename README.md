@@ -40,19 +40,19 @@ Bring your own copy of the game, the engine does the rest.
 ## Status
 
 <!-- status:start -->
-**163 of 185 known features tested.** As of 29 Dec 2026, details in [docs/progress.md](docs/progress.md).
+**164 of 185 known features tested.** As of 30 Dec 2026, details in [docs/progress.md](docs/progress.md).
 
 <p align="center">
 <picture>
 <source media="(prefers-color-scheme: dark)" srcset="docs/progress-dark.svg">
-<img src="docs/progress.svg" alt="163 of 185 known features tested" width="100%">
+<img src="docs/progress.svg" alt="164 of 185 known features tested" width="100%">
 </picture>
 </p>
 <!-- status:end -->
 
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-Still missing: the Terraflux campaign with its computer opponents, multiplayer, the map editor and an installer.
+Still missing: the Terraflux campaign with its computer opponents, multiplayer and the map editor.
 
 ## Your ideas wanted
 
@@ -88,9 +88,9 @@ Drawn by the engine from the data of the German release, with its software rende
 
 ## Get started
 
-1. [Build the engine](docs/building.md): there is no release to download yet. Releases will be on the [releases page](https://github.com/maluramichael/re-roborumble/releases) as `re-roborumble-<version>-portable.zip` for Windows and `re-roborumble-linux-x86_64.tar.gz` for Linux, to extract anywhere you can write to.
-2. Start `re-roborumble-launcher.exe` and choose your Robo Rumble folder: CD layout, installed or GOG.
-3. Press Play.
+1. [Build the engine](docs/building.md): there is no release to download yet. Releases will be on the [releases page](https://github.com/maluramichael/re-roborumble/releases). On Windows run `re-roborumble-setup.exe` (for you only, no administrator rights) or extract `re-roborumble-<version>-portable.zip` anywhere you can write to; on Linux extract `re-roborumble-linux-x86_64.tar.gz`.
+2. Choose your Robo Rumble folder (CD layout, installed or GOG) in the setup, or in the launcher `re-roborumble-launcher.exe`.
+3. Press Play in the launcher.
 
 Everything else is in the [manual](docs/manual.md).
 

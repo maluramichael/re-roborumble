@@ -48,6 +48,9 @@ include(cmake/ReWarnings.cmake)
 add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(launcher)
+if(WIN32)
+  add_subdirectory(setup)
+endif()
 add_subdirectory(tests)
 
 # The oracle tool (runs the original), not part of the engine.

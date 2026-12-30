@@ -43,6 +43,8 @@ struct Click {
 // not ended after 5 minutes (the test then ends it). Prints exit code and duration.
 int run_game(const std::vector<std::string>& args);
 int run_program(const std::string& name, const std::vector<std::string>& args);
+// The same for a program anywhere, path with ".exe". Windows only.
+int run_exe(const std::string& path, const std::vector<std::string>& args);
 // Starts it hidden, sends it the clicks once its window has been up for wait milliseconds, and returns its exit code.
 int click_to_quit(const std::vector<std::string>& args, const std::vector<Click>& clicks, int wait);
 

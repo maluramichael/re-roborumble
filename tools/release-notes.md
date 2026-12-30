@@ -29,10 +29,16 @@ re-roborumble 0.1.0 is a new engine for Robo Rumble (1998), written from scratch
 
 ## Not there yet
 
-The Terraflux campaign, multiplayer, the map editor and an installer.
+The Terraflux campaign, multiplayer and the map editor.
+
+## Install on Windows
+
+Run `re-roborumble-setup.exe`, choose the folder of your copy of the game and press Install: for you only, no administrator rights. Uninstalling keeps your saved games and settings. Or take the portable version below.
+
+The files are not signed, so Windows SmartScreen may warn: "More info", then "Run anyway".
 
 ## Portable
 
-Extract `re-roborumble-0.1.0-portable.zip` anywhere you can write to. Start `re-roborumble-launcher.exe`, choose the folder of your copy of the game there and press Play. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway".
+Extract `re-roborumble-0.1.0-portable.zip` anywhere you can write to. Start `re-roborumble-launcher.exe`, choose the folder of your copy of the game there and press Play.
 
 All the classics we are rebuilding are on [games.devnetik.de](https://games.devnetik.de).

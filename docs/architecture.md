@@ -25,6 +25,7 @@ app        command line, wiring, main loop, sound
 | `engine/platform` | `mixer.cpp`: everything that sounds in one stream, `music.cpp`: the Ogg Vorbis files; `game_window.cpp` (header `window.h`): the game's thin class over anvil's `re::Window`, with the input events of the game and the scripted ones of unattended runs; files and the sound device (`re::AudioOutput`) are anvil's (`docs/macos.md`) | anvil |
 | `app` | switches and `roborumble.ini` (`options.cpp`), main loop (`main.cpp`), the performance display of anvil and `Ctrl+F11` (`performance.cpp`), the autopilot of the campaign (`pilot/`, events of a player only; the tests drive the same one) and the recording of its run (`showcase.cpp`) | everything above |
 | `launcher` | `re-roborumble-launcher`: the launcher of anvil (`anvil::launcher`, `anvil::launcher_ui`) with the settings, switches, game folder check and box of this game; title picture, lettering, spine and icon in `art/` | app (`options.cpp`), assets, anvil |
+| `setup` | `re-roborumble-setup.exe`, the Windows installer: a description for `anvil::setup`, no installer code of its own; the rule for the game folder is `launcher/game_folder.cpp`, shared with the launcher | launcher (`game_folder.cpp`), anvil |
 | `tests` | one program; cases with game data are skipped without it | everything |
 
 `tools/oracle` is not part of the engine: it runs the original with a stand-in `DDRAW.dll` that records its pictures (`docs/oracle.md`, German). Only there is anything hooked.

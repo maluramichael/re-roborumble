@@ -28,9 +28,14 @@ struct Child {
     DWORD started = 0;
 };
 
-// The game or another program next to the test with these arguments, each in quotes.
-bool start(const std::vector<std::string>& args, Child& child, const std::string& name = "roborumble") {
-    const std::wstring exe = wide(exe_folder() + "\\" + name + ".exe");
+std::string beside_test(const std::string& name) {
+    return exe_folder() + "\\" + name + ".exe";
+}
+
+// A program with these arguments, each in quotes; name is what the output calls it.
+bool start(const std::vector<std::string>& args, Child& child, const std::string& name = "roborumble",
+           const std::string& path = {}) {
+    const std::wstring exe = wide(path.empty() ? beside_test(name) : path);
     std::wstring command = L"\"" + exe + L"\"";
     for (const std::string& arg : args) command += L" \"" + wide(arg) + L"\"";
     STARTUPINFOW startup = {sizeof(startup)};
@@ -134,6 +139,11 @@ std::unique_ptr<Renderer> other_renderer(Window* window) {
 int run_program(const std::string& name, const std::vector<std::string>& args) {
     Child child;
     return start(args, child, name) ? finish(child) : -1;
+}
+
+int run_exe(const std::string& path, const std::vector<std::string>& args) {
+    Child child;
+    return start(args, child, std::filesystem::u8path(path).filename().u8string(), path) ? finish(child) : -1;
 }
 
 int run_game(const std::vector<std::string>& args) {

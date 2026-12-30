@@ -36,6 +36,7 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `engine/game/` | menu, mission, rules, computer opponents |
 | `engine/gfx/`, `engine/platform/` | renderers; window, files, sound |
 | `app/`, `launcher/` | command line, autopilot (`app/pilot/`), recording; launcher |
+| `setup/` | the Windows installer, a description for `anvil::setup` |
 | `tests/` | `test_<area>.cpp` |
 
 [docs/architecture.md](docs/architecture.md) has the layers and a table "I want to ... look at ...". The pages [docs/exploration.md](docs/exploration.md) (formats, versions, the original executable), [docs/spielwissen.md](docs/spielwissen.md) (missions, parts, rules), [docs/plan.md](docs/plan.md), [docs/slice.md](docs/slice.md) (check points and picture comparison), [docs/oracle.md](docs/oracle.md) and [docs/quellen.md](docs/quellen.md) (other projects and licenses) are in German. What works and what is missing: [docs/progress.md](docs/progress.md).
@@ -50,7 +51,7 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/shots.py` | take the gallery of the README again, list in `docs/images/shots.txt`, scenes in `tests/test_gallery.cpp`; needs `uv run --no-project --with pillow` |
 | `tools/progress.py --record` | after a full test run: features done, from `progress/features.txt` |
 | `tools/guard.py` | hard memory limit for Python scripts (`guard.limit()`) |
-| `tools/build_setup.py` | `--portable`: build the programs and `.local/bin/re-roborumble-<version>-portable.zip`, Windows |
+| `tools/build_setup.py` | build the programs and `.local/bin/re-roborumble-setup.exe`; `--portable` also `.local/bin/re-roborumble-<version>-portable.zip`, Windows |
 | `tools/linux_package.py` | `build`: the Linux archive in a container, `try`: start it on another distribution; needs Docker |
 | `tools/release.py` | check and set the tag `v<version>` on the pushed master, GitHub then publishes the release with `tools/release-notes.md`; `--dry-run` only checks |
 | `tools/anvil_bump.py` | raise the anvil pin in `CMakeLists.txt`, build and test, put the old tag back if that fails |
