@@ -134,6 +134,11 @@ void Launcher::declare() {
         .in_group("Game")
         .with_help("In the game F10 then has a tab that takes you into every mission and map.");
     add_close_on_play(model, "own", "launcher").in_group("Game");
+    model.add("game", Kind::Check, "storm_drain", "Play Storm Drain")
+        .in_group("Bonus mission")
+        .with_default("0")
+        .with_help("Take the pumping station in a standalone battle across flooded tunnels.")
+        .as_flag({"-storm-drain"});
     const CameraSpeeds camera;
     for (const auto& [key, label, speed] :
          {std::tuple<const char*, const char*, int>{"scroll_speed", "Scroll speed", camera.scroll},

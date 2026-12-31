@@ -232,7 +232,7 @@ void Mission::input(const Event& event, const std::set<int>& held) {
             ended_ = true;
         return;
     }
-    if (event.type == Event::Type::kKey && held.count(kShift) != 0) {
+    if (!world.storm_drain() && event.type == Event::Type::kKey && held.count(kShift) != 0) {
         const bool win = held.count('W') != 0 && held.count('N') != 0;
         if (win || (held.count('L') != 0 && held.count('S') != 0))
             return world.decide(win ? Outcome::kWon : Outcome::kLost);

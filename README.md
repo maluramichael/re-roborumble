@@ -28,6 +28,8 @@ Bring your own copy of the game, the engine does the rest.
 ## What you get
 
 - **The Red Star campaign from start to end**: 16 missions with their computer opponents, films and credits.
+- **Storm Drain** is a bonus mission across flooded service tunnels. Tick **Play Storm Drain** in the launcher or run
+  `roborumble -storm-drain`. Destroy the pumping station and its guards.
 - **The original's rules**: damage, range, reload times, prices and production times as in the original game.
 - **Your own robots**: weapons on legs, boosters, alien bonuses, the professor's shop and the slot machine.
 - **On the graphics card or in software**: Direct3D 9 on Windows, OpenGL on macOS and Linux, and a software renderer, with the same picture but for a handful of pixels.

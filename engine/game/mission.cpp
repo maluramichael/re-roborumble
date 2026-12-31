@@ -10,6 +10,7 @@
 #include "assets/mesh.h"
 #include "assets/text.h"
 #include "assets/texture.h"
+#include "game/storm_drain.h"
 
 namespace rr {
 namespace {
@@ -287,6 +288,7 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
                  int* since_warning, const std::string& view)
     : renderer_(renderer), names_(material_table(paks)), owned_(bought.boosters) {
     if (since_warning) since_warning_ = since_warning;
+    const bool storm_drain = level == kStormDrainLevel && side == kStormDrainSide && view.empty();
     const std::string letter = side == 0 ? "a" : "b";
     const std::string name = !view.empty() ? view
                              : level == 0  ? "credits"
@@ -294,11 +296,11 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
     const std::map<std::string, std::string> v = ini_values(paks.read("adjust.ini"));
     rules_ = parse_camera_rules(paks.read("adjust.ini"));
 
-    const Map map = load_map(paks, name);
+    const Map map = storm_drain ? storm_drain_map() : load_map(paks, name);
     width_ = map.field.width;
     height_ = map.field.height;
-    bases_ = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
-    scene_ = load_scene(paks, name, renderer, true);
+    bases_ = storm_drain ? storm_drain_bases() : parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
+    scene_ = load_scene(paks, map, renderer, true);
     speakers_ = load_speakers(paks, map);
     if (side < 0 || side >= kBases) throw std::runtime_error(name + ": no such side");
     if (level == 16) {
@@ -372,7 +374,8 @@ Mission::Mission(const PakSet& paks, int side, int level, Renderer& renderer, co
         // enable_snow, set by the setups of Red Star 14 (rr_soft.exe 0x4ffef0) and Terraflux 10 (0x50ac70).
         if (level == (side == 0 ? 14 : 10)) snow_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1));
         // enable_rain, set by the setups of Red Star 5 (rr_soft.exe 0x4f8910) and Terraflux 8 (0x508cc0).
-        if (level == (side == 0 ? 5 : 8)) rain_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1), world_->fans());
+        if (storm_drain || level == (side == 0 ? 5 : 8))
+            rain_.emplace(paks.read("adjust.ini"), game_view(0, 0, 1), world_->fans());
         // rr_soft.exe 0x40dfxx loads the mesh at switch_load_scale, 0x4eb760 reads the rest.
         switch_glow_ = load_part(paks, "effect/sw-glow", "effect/sw-glow.msa", value(v, "switch_load_scale"));
         switch_ = {value(v, "switch_dx"), value(v, "switch_dy"), value(v, "switch_glow_level"),

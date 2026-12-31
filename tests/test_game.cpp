@@ -16,6 +16,7 @@
 #include "game/game.h"
 #include "game/preview.h"
 #include "game/save.h"
+#include "game/storm_drain.h"
 #include "gfx/image.h"
 #include "gfx/renderer.h"
 #include "pilot/pilot.h"
@@ -306,6 +307,36 @@ RE_TEST_DATA(autopilot_wins_terraflux_7) {
     const std::string shots = rr::test::exe_folder() + "/end-shots";
     rr::test::make_folder(shots);
     check(save_after_terraflux_7({paks, *renderer, kTest, no_saves("rr-autopilot-t7"), shots}), "mission 8 is next");
+}
+
+RE_TEST_DATA(autopilot_wins_storm_drain) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::string folder = no_saves("rr-storm-drain");
+    rr::Game game(paks, *renderer, folder);
+    game.start_storm_drain();
+    rr::Mission& mission = *game.mission();
+    const rr::World& world = *mission.world();
+    check(world.storm_drain() && mission.rain(), "the standalone mission starts in the rain");
+    check((world.grid().at({15, 14}) & rr::kWater) != 0 && (world.grid().at({20, 14}) & rr::kPit) == 0,
+          "the flooded basin has a dry cross passage");
+
+    Player player{game, *renderer, {}, kTest};
+    overrun(player, 1600, 0, 0, 3);
+    std::printf("Storm Drain: %d ticks, %d robots lost, %d enemy shots\n", world.ticks(), world.losses(),
+                world.shots_fired(0));
+    check(world.shots_fired(0) > 0, "the defenders engage");
+    check(world.outcome() == rr::Outcome::kWon, "the pumping station and its guards fall");
+    if (world.outcome() != rr::Outcome::kWon) return;
+    player.press(kReturn);
+    check(!game.mission() && game.menu().level() == 1 && !rr::read_save(folder, 1),
+          "returns to the menu without advancing a campaign or saving");
+    const auto wet = [](rr::Mission& view) {
+        check(view.rain() && !view.rain()->drops().empty(), "rain fills the view");
+    };
+    rr::test::compare_views(
+        paks, rr::kStormDrainSide, rr::kStormDrainLevel,
+        {{"storm-drain-intake", 260, {}, wet}, {"storm-drain-tunnels", 800, rr::test::Click{589, 70}, wet}});
 }
 
 RE_TEST_DATA(autopilot_saves_and_loads_terraflux) {

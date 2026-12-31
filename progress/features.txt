@@ -196,6 +196,8 @@ Brainpower campaign | Mission 14 with its enemy behaviour | -
 Brainpower campaign | Mission 15 with its enemy behaviour | -
 Brainpower campaign | Mission 16, the aliens | -
 
+Bonus missions | Storm Drain with rain, tunnel routes and a defending team | autopilot_wins_storm_drain
+
 Multiplayer | Deathmatch for up to four players over TCP/IP | -
 Multiplayer | Match settings | -
 Multiplayer | Chat | -

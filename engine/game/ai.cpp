@@ -130,6 +130,7 @@ int nearest_enemy(const std::vector<Robot>& robots, const Robot& from, int weapo
 void World::think() {
     if (++thought_ < kThinkEvery) return;
     thought_ = 0;
+    if (storm_drain()) return think_storm_drain();
     // What the mission's code chose the last time goes into the production once the funds reach.
     // In mission A7 it is the third base that builds.
     const int builder = red_star(7) ? kNobody : 1 - human_;

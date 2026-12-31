@@ -639,7 +639,10 @@ void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
 }
 
 Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer, bool gates_move) {
-    const Map map = load_map(paks, name);
+    return load_scene(paks, load_map(paks, name), renderer, gates_move);
+}
+
+Scene load_scene(const PakSet& paks, const Map& map, Renderer& renderer, bool gates_move) {
     Ground ground;
     ground.width = map.field.width;
     ground.height = map.field.height;
