@@ -282,9 +282,9 @@ The base of the computer (player 0) is at (2, 2), that of the human at (42, 42),
 
 ### Mission 8
 
-- **Setup** (`rr_soft.exe 0x508cc0`): offers Eraser, Buzzer and Disrupter, and Spider and Jet-Car. Funds for players 0 to 3 are 9999, 2000, 3000 and 3000 (the offers and funds are also recorded in the table at `0x52f4f0`). Places three Oiler robots of player 0 on 4-Tires with speed boosters at (28, 11), (28, 12) and (28, 13), sets each patrol state to 7, and enables rain. The map starts player 0 with three Homing Missiles on 4-Tires with speed boosters on those same cells, and an alien weapon bonus is at (17, 15).
-- **The computer** (`rr_soft.exe 0x507ea0`): reads each computer robot's patrol state and selects its build order from counted groups of patrol states. It has state-specific branches for Oiler and Homing Missile robots, five guard states, multiple tunnel waypoints and switch waits. Exact route coordinates and switch transitions have not yet been measured against mission 8 in the original.
-- **Not checked:** the complete patrol-state table, build composition and cap, view comparison, and a campaign autopilot win. The walkthrough in `spielwissen.md` describes Homing Missiles on 4-Tires, two attackers, and one alien weapon bonus; these hints are not treated as executable rules.
+- **Setup** (`rr_soft.exe 0x508cc0`): offers Eraser, Buzzer and Disrupter, and Spider and Jet-Car. Funds for players 0 to 3 are 9999, 2000, 3000 and 3000 (the offers and funds are also recorded in the table at `0x52f4f0`). Places three Oiler robots of player 0 on 4-Tires with speed boosters at (28, 11), (28, 12) and (28, 13), sets each patrol state to 7, and enables rain. The map's `b-08.ir` contains `0`, so the setup adds the only three starting robots. An alien weapon bonus is at (17, 15).
+- **The computer** (`rr_soft.exe 0x507ea0`): counts existing and ordered robots by patrol role and caps its patrol population at 15. States 100, 200, 300, 400, 500, 600, 650, 700, 800 and 900 send their robots to (1,12), (7,12), (16,15), (18,15), (16,16), (18,16), (21,5), (20,8), (17,4) and (26,7). States 1100, 1200, 1300, 1400 and 1500 send a convoy through (28,9) to (28,13); the following states wait on switch bits at `0x8a314c`, `0x8a394c`, `0x8a414c` and `0x8a494c`. State 2000 sends its robot to the human base.
+- **Not checked:** the complete build composition and switch timings in a live original run, the view comparison, and a campaign autopilot win. The walkthrough in `spielwissen.md` describes Homing Missiles on 4-Tires, two attackers, and one alien weapon bonus; these hints are not treated as executable rules.
 
 ### Mission 7
 
@@ -314,10 +314,9 @@ The base of the computer (player 0) is at (22, 20), that of the human at (21, 24
 
 ### Mission 8
 
-- The wave of a lost stage reaches half as far (`0x49e654`).
-- Alien weapon bonus on (17, 15).
-- Robots of player 0, Homing Missile on 4-Tires, speed booster, on (28, 11), (28, 12), (28, 13).
-- It rains, by the flag Red Star 5 sets as well (`0xd1db0c`).
+- The wave of a lost stage reaches half as far (`0x49e654`), the same rule as Terraflux 6 (`0x507230`).
+- The map starts without robots (`b-08.ir` contains `0`); the setup places three Oilers on 4-Tires with speed boosters.
+- Rain is enabled by `0x508cc0` through the same flag as Red Star 5 (`0xd1db0c`).
 
 ### Mission 9
 
