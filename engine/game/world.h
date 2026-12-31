@@ -18,6 +18,8 @@ namespace rr {
 // Heads 0 to 16 and legs 0 to 16 of reflux.ini: 0 to 7 are Red Star's, 8 to 15 Terraflux's.
 constexpr int kParts = 17;
 constexpr int kPlayers = 4;  // of a mission of the campaign: 0 the human, 1 to 3 the computer
+// Ticks at most from one look of a robot whether the base it attacks is in reach to the next (0x439f80, state 9).
+constexpr int kAskForBase = 60;
 
 // One step of the game logic is a tick. The original runs 5 ticks in 8 pictures at 60 pictures a second.
 struct ProductionRules {
@@ -140,6 +142,7 @@ struct Robot {
 
     int patrol = -1;       // of a robot of the computer: how far the mission's code has led it (engine/game/ai.cpp)
     Tile offset{};         // from the carrier, in the formation of a convoy
+    Tile guarded{};        // the cell it goes back to and stays on
     bool passive = false;  // its head aims at nobody (the carrier of a convoy)
     bool cloaked = false;  // camouflage booster, until its first shot
     int infected = 0;      // above 1 it passes it on to its own side, one less
@@ -371,7 +374,7 @@ struct Order {
 class World {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). 1 to 16; 0 of Red Star is the stage of the credits.
-    // ponytail: from Terraflux 4 on the missions load, but have no rules of their own and their computers stand still,
+    // ponytail: from Terraflux 5 on the missions load, but have no rules of their own and their computers stand still,
     // until each gets its code. Throws std::runtime_error.
     World(const PakSet& paks, int side, int level, const Purchases& bought = {});
 
@@ -498,7 +501,15 @@ private:
     bool reaches(const Robot& from, Tile to) const;
     bool targets(const Robot& from, const Robot& enemy) const;
     bool base_cell(Tile t) const;
+    struct Choice {
+        int nearest = -1;
+        bool ordered = false;
+    };
+    Choice choose(const Robot& robot) const;
     void fight(int robot);
+    void aim_and_fire(int robot);
+    // ponytail: every robot of the original does, the missions built before were compared and are won without it.
+    bool fires_in_passing() const { return side_ == 1 && level_ >= 4; }
     void shoot(int robot, float x, float y, int victim);
     bool launch_homing(int robot, float x, float y, int victim);
     bool home_in(Shot& shot);  // true where it ran out past the end of its way
@@ -587,6 +598,8 @@ private:
     void terraflux_2();
     void terraflux_stage_3();
     void terraflux_3();
+    void terraflux_stage_4();
+    void terraflux_4();
 
     ProductionRules rules_;
     Purchases bought_;

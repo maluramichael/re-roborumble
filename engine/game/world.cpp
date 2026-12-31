@@ -550,6 +550,7 @@ bool World::move(size_t robot, Tile to) {
     // The search of the player's order takes no notice of robots; the walk goes round them. A second later the
     // original searches the way once more.
     robots_[robot].rethink = 60;
+    if (robots_[robot].siege >= 0 && fires_in_passing()) robots_[robot].search = kAskForBase, robots_[robot].aim = -1;
     if (plan(static_cast<int>(robot), goal, false)) return true;
     stop(static_cast<int>(robot));
     return robots_[robot].siege >= 0;  // it may be in range already
@@ -562,6 +563,7 @@ void World::besiege(int robot, int player) {
     r.order = -1;
     r.siege = player;
     r.rethink = 0;
+    if (fires_in_passing()) r.search = kAskForBase, r.aim = -1;
     if (!plan(robot, bases_[player].at, false)) stop(robot);
 }
 

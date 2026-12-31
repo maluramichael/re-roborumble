@@ -346,6 +346,27 @@ void World::look(Robot& r) {
     r.look = 20 + draw(20);
 }
 
+// The nearest enemy its head can fire at, -1 without one, and whether it could fire at that of its order.
+World::Choice World::choose(const Robot& r) const {
+    Choice choice;
+    float best = range_of(r) * range_of(r);
+    const float range = best;
+    // ponytail: no code of rr_soft.exe reads this invention either. With it the weakest enemy in range comes first,
+    // as the professor says, among equals the nearest.
+    const bool weakest = r.player == human_ && invented(kWeakestFirst);
+    int lowest = INT_MAX;
+    for (const int i : r.seen) {
+        if (robots_[i].dead || robots_[i].shut() || !targets(r, robots_[i])) continue;
+        const float far = square(r, robots_[i]);
+        if (far >= range) continue;
+        choice.ordered |= i == r.order;
+        const int hp = weakest ? robots_[i].hp : 0;
+        if (choice.nearest < 0 || hp < lowest || (hp == lowest && far < best))
+            lowest = hp, best = far, choice.nearest = i;
+    }
+    return choice;
+}
+
 // The head of one robot for one tick.
 void World::fight(int robot) {
     Robot& r = robots_[robot];
@@ -367,8 +388,22 @@ void World::fight(int robot) {
             look(r);
         const Tile at = bases_[r.siege].at;
         const float x = at.x * kCell + 100, y = at.y * kCell + 100;
+        const bool reached = square(r.x, r.y, x, y) < range && sees_ground(r, x, y);
+        // State 9 of 0x439f80: on its way it fires at whom it passes. It asks for the base only every 1 to 60 ticks.
+        if (fires_in_passing() && (r.next >= 0 || !reached)) {
+            look(r);
+            if (++r.search > kAskForBase) {
+                r.search = draw(kAskForBase);
+                r.aim = reached ? -1 : choose(r).nearest;
+                if (reached)
+                    stop(robot);
+                else if (r.next < 0)
+                    plan(robot, at, false);
+            }
+            return aim_and_fire(robot);
+        }
         r.aim = -1;
-        if (square(r.x, r.y, x, y) < range && sees_ground(r, x, y)) {
+        if (reached) {
             if (r.next >= 0) stop(robot);
             const int facing = (r.heading + r.turret) & 255, want = direction(x - r.x, y - r.y);
             if (apart(facing, want) >= kAimed)
@@ -383,22 +418,7 @@ void World::fight(int robot) {
     }
 
     look(r);
-    int nearest = -1;
-    bool ordered = false;
-    float best = range;
-    // ponytail: no code of rr_soft.exe reads this invention either. With it the weakest enemy in range comes first,
-    // as the professor says, among equals the nearest.
-    const bool weakest = r.player == human_ && invented(kWeakestFirst);
-    int lowest = INT_MAX;
-    for (const int i : r.seen) {
-        if (robots_[i].dead || robots_[i].shut() || !targets(r, robots_[i])) continue;
-        const float far = square(r, robots_[i]);
-        if (far >= range) continue;
-        ordered |= i == r.order;
-        const int hp = weakest ? robots_[i].hp : 0;
-        if (nearest < 0 || hp < lowest || (hp == lowest && far < best)) lowest = hp, best = far, nearest = i;
-    }
-
+    const auto [nearest, ordered] = choose(r);
     if (r.order < 0) {
         if (++r.search > 29) {
             r.search = draw(30);
@@ -420,10 +440,17 @@ void World::fight(int robot) {
             plan(robot, goal, false);
     }
 
+    aim_and_fire(robot);
+}
+
+// Turns the head to the robot it aims at and fires, back to the front without one.
+void World::aim_and_fire(int robot) {
+    Robot& r = robots_[robot];
     // Camouflaged it opens fire only on the enemy it was sent after (0x439f80).
     if (r.cloaked && r.aim != r.order) r.aim = -1;
 
-    const int turns = head.turn * (r.boosted(kTurnBooster) ? 3 : 1);
+    const float range = range_of(r) * range_of(r);
+    const int turns = heads_[r.weapon].turn * (r.boosted(kTurnBooster) ? 3 : 1);
     const int facing = (r.heading + r.turret) & 255;
     if (r.aim >= 0) {
         const Robot& v = robots_[r.aim];

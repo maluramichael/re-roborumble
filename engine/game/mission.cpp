@@ -112,6 +112,7 @@ void red_star_parts(int level, std::set<int>& weapons, std::set<int>& legs) {
 // The same for Terraflux (terraflux_<n>.cpp).
 void terraflux_parts(int level, std::set<int>& weapons, std::set<int>& legs) {
     if (level == 2) weapons.insert({kChainGun, kHoming}), legs.insert(kTwoLegsFirepower);
+    if (level == 4) weapons.insert({kRockets, kHoming}), legs.insert({kTwoLegsFirepower, kFourLegs, kKangaroo});
 }
 
 }  // namespace
