@@ -101,8 +101,7 @@ private:
         if (enemy < 0) {
             if (standing(base)) pilot_.click_base(base);
         } else if (!robots()[enemy].dead) {
-            pilot_.scroll_to(robots()[enemy]);
-            if (const auto on = pilot_.point_on(static_cast<size_t>(enemy))) player_.click(on->first, on->second);
+            pilot_.click_robot(static_cast<size_t>(enemy));
         }
     }
 

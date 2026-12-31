@@ -210,6 +210,11 @@ struct Autopilot {
             }
         return std::nullopt;
     }
+    // A click on a robot, wherever it is: the selection attacks it.
+    void click_robot(size_t robot) {
+        scroll_to(world().robots()[robot]);
+        if (const auto at = point_on(robot)) player.click(at->first, at->second);
+    }
     // A click on the base of the computer, or beside it, where no robot is in the way.
     void click_base(int owner) {
         const rr::Tile base = world().base(owner).at;
