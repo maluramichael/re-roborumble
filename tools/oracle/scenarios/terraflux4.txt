@@ -2,8 +2,8 @@
 # on its switch (ROB-6647). Terraflux 1 to 3 are won with the cheat (Shift+W+N), without saving. The picture counter
 # (0x535b30) runs on from mission to mission; it is set to what a first mission has at this place, so that the waves
 # match. The random number of the game logic (0x537a4c) is set to 0 before the mission, where the engine starts with it,
-# so both build the same robots. "trace" writes every robot to game.log. The engine's side: tests/test_terraflux4.cpp,
-# pictures t4-start, t4-yard and t4-gate. Needs --seconds 900 --fps 600.
+# so both build the same first robot. "trace" writes every robot to game.log. The engine's side: tests/test_terraflux4.cpp,
+# pictures t4-start and t4-yard. Needs --seconds 900 --fps 600.
 
 frames 300
 # Seven lines of the president, then the choice of the leader.
