@@ -98,4 +98,9 @@ bool save_after_terraflux_7(const Campaign& campaign) {
            win_and_save(campaign, {7, "Drive past them to their base", drive_past_them, {}, 3});
 }
 
+bool save_after_terraflux_8(const Campaign& campaign) {
+    return save_after_terraflux_7(campaign) &&
+           win_and_save(campaign, {8, "Rush the computer base through the tunnels", rush_the_computer_base, {}, 3});
+}
+
 }  // namespace rr::pilot

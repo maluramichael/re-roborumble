@@ -1,0 +1,334 @@
+# Terraflux 7: the start, the robots of the computer at their gathering place and every robot from the start on
+# (ROB-7725). Terraflux 1 to 6 are won with the cheat (Shift+W+N), without saving. The picture counter (0x535b30) and
+# the random number of the game logic (0x537a4c) are set as in terraflux4.txt. "trace" writes every robot to game.log.
+# Nobody plays. The engine's side: tests/test_terraflux7.cpp, pictures t7-start and t7-gathering. Needs --seconds 900
+# --fps 2000.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+frames 60
+
+# Terraflux 2, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 3, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 4, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 5, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 6, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+poke 537a4c 0
+click 200 250
+frames 600
+move 600 300
+frames 59
+poke 535b30 652
+frames 1
+shot t7-start
+peek 535b30 1
+peek 537a4c 1
+# The cells of the setup: the four bonuses, then the two that are blocked.
+peek 89efac 1
+peek 89ea2c 1
+peek 8ab88c 1
+peek 8ab90c 1
+peek 8a88dc 1
+peek 8a98ec 1
+trace
+# The gathering place on the small map, while the first three wait there.
+rclick 563 51
+move 600 300
+frames 6680
+shot t7-gathering
+peek 535b30 1
+frames 7300
+shot t7-later
+peek 535b30 1
+peek 537a4c 1
+# Win mission 7 with its cheat, then launch mission 8 through the campaign menu.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+frames 60
+poke 537a4c 0
+click 200 250
+frames 600
+move 600 300
+frames 59
+poke 535b30 652
+frames 1
+shot t8-start
+peek 535b30 1
+peek 537a4c 1
+trace
+frames 5200
+shot t8-middle
+peek 535b30 1
+peek 537a4c 1
+quit

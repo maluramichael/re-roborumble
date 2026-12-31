@@ -314,9 +314,12 @@ The base of the computer (player 0) is at (22, 20), that of the human at (21, 24
 
 ### Mission 8
 
-- The wave of a lost stage reaches half as far (`0x49e654`), the same rule as Terraflux 6 (`0x507230`).
-- The map starts without robots (`b-08.ir` contains `0`); the setup places three Oilers on 4-Tires with speed boosters.
-- Rain is enabled by `0x508cc0` through the same flag as Red Star 5 (`0xd1db0c`).
+- **Setup** (`rr_soft.exe 0x508cc0`): offers Eraser, Buzzer and Disrupter, plus Spider and Jet-Car. Funds for players 0 to 3 are 9999, 2000, 3000 and 3000. The map has no starting robots (`b-08.ir` contains `0`); setup adds three player 0 Oilers on 4-Tires with speed boosters at (28, 11), (28, 12) and (28, 13), each with patrol state 7. The alien weapon bonus is at (17, 15). Rain is enabled through the same flag as Red Star 5.
+- **Computer** (`rr_soft.exe 0x507ea0`): counts queued and existing robots and stops at 15. It fills patrol roles with Homing Missiles on 4-Tires and the attack booster (states 100, 200 and 700), Chain Guns on 2-Legs with speed (300, 400, 500, 600 and 650), and Mine Spreaders on Caterpillars with range (800 and 900). The remaining orders are Oilers on 2-Legs with the power booster. The patrol destinations for states 100 through 900 are (1, 12), (7, 12), (16, 15), (18, 15), (16, 16), (18, 16), (21, 5), (20, 8), (17, 4) and (26, 7). States 101, 301, 801 and 901 select an enemy they see.
+- States 1100, 1200, 1300, 1400 and 1500 walk through (28, 9) to (28, 13). At the next state after each cell, the computer waits for the low bit at `0x8a314c`, `0x8a394c`, `0x8a414c` or `0x8a494c` to clear. Once five robots wait after the last switch, they go for the human base in state 2000. If the human base is gone, idle computer robots choose an enemy they see.
+- **Base waves** (`rr_soft.exe 0x49e654`, `0x49e870`): a lost base's wave reaches half its usual radius and does half damage. The same rule applies in Terraflux 6.
+- **Compared with the original** (`tools/oracle/scenarios/terraflux8.txt`): the start and a later frame were captured with `rr_soft.exe`; the engine picture comparison and switch timing still need to be recorded.
+- **Autopilot** (`app/pilot/terraflux_8.cpp`): Erasers on Jet-Cars with speed, one car takes the weapon bonus and the group drives through the tunnels toward the computer base. The campaign test measures whether this plan wins from the saved campaign after mission 7.
 
 ### Mission 9
 
