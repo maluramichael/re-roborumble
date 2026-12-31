@@ -105,6 +105,16 @@ constexpr Stop kStops[] = {
     {120, {10, 34}, false}, {130, {10, 38}, false}, {200, {46, 37}, false}, {210, {45, 33}, false},
     {220, {42, 36}, false}, {410, {16, 29}, false}, {420, {19, 34}, false}, {430, {23, 21}, false}};
 
+// The first of the four that nobody has yet, from now on taken; -1 when all are.
+int take_first_free(std::array<bool, 4>& taken) {
+    for (int k = 0; k < 4; ++k)
+        if (!taken[k]) {
+            taken[k] = true;
+            return k;
+        }
+    return -1;
+}
+
 }  // namespace
 
 int nearest_seen(const std::vector<Robot>& robots, const Robot& from) {
@@ -861,26 +871,29 @@ void World::send_teleporters_13() {
         if (!r.dead && r.player == kComputer && r.legs == kTeleporter && r.patrol >= 1000 && r.patrol < 2000)
             walked[(r.patrol - 1000) / 10] = true;
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
-        Robot& r = robots_[i];
-        if (r.dead || r.player != kComputer || r.legs != kTeleporter) continue;
-        if (r.patrol < 0) {
-            for (int k = 0; r.patrol < 0 && k < 4; ++k)
-                if (!walked[k]) r.patrol = 1000 + 10 * k, walked[k] = true;
-        } else if (r.patrol >= 1000 && r.patrol < 2000) {
-            const Walk& walk = kWalks13[(r.patrol - 1000) / 10];
-            const int reached = r.patrol % 10;
-            if (reached < walk.length) {
-                make_for(i, walk.cells[reached]);
-            } else if (r.next < 0) {
-                r.patrol = 2000;
-            }
-        } else if (r.patrol == 2000) {
-            // With an enemy in sight it stands and fires, else it goes on to the base of the human.
-            if (nearest_seen(robots_, r) >= 0) {
-                if (r.next >= 0) r.order = r.siege = -1, stop(i);
-            } else if (r.order < 0 && r.siege < 0) {
-                move(i, bases_[kHuman].at);
-            }
+        const Robot& r = robots_[i];
+        if (!r.dead && r.player == kComputer && r.legs == kTeleporter) send_teleporter_13(i, walked);
+    }
+}
+
+void World::send_teleporter_13(int robot, std::array<bool, 4>& walked) {
+    Robot& r = robots_[robot];
+    if (r.patrol < 0) {
+        if (const int k = take_first_free(walked); k >= 0) r.patrol = 1000 + 10 * k;
+    } else if (r.patrol >= 1000 && r.patrol < 2000) {
+        const Walk& walk = kWalks13[(r.patrol - 1000) / 10];
+        const int reached = r.patrol % 10;
+        if (reached < walk.length) {
+            make_for(robot, walk.cells[reached]);
+        } else if (r.next < 0) {
+            r.patrol = 2000;
+        }
+    } else if (r.patrol == 2000) {
+        // With an enemy in sight it stands and fires, else it goes on to the base of the human.
+        if (nearest_seen(robots_, r) >= 0) {
+            if (r.next >= 0) r.order = r.siege = -1, stop(robot);
+        } else if (r.order < 0 && r.siege < 0) {
+            move(robot, bases_[kHuman].at);
         }
     }
 }
@@ -900,8 +913,7 @@ void World::man_switches_13() {
             for (int k = 0; k < 4; ++k)
                 if (tile_of(r.x, r.y) == kSwitches13[k]) r.patrol = 10 * (k + 1);
         } else if (r.patrol == 0) {
-            for (int k = 0; r.patrol == 0 && k < 4; ++k)
-                if (!manned[k]) r.patrol = 10 * (k + 1), manned[k] = true;
+            if (const int k = take_first_free(manned); k >= 0) r.patrol = 10 * (k + 1);
         } else if (r.patrol < 50 && r.patrol % 10 == 0) {
             make_for(i, kSwitches13[r.patrol / 10 - 1]);
         }
@@ -920,8 +932,7 @@ void World::go_rounds_13() {
         if (r.patrol < 0) {
             r.patrol = 0;
         } else if (r.patrol == 0) {
-            for (int k = 0; r.patrol == 0 && k < 4; ++k)
-                if (!round[k]) r.patrol = 10 * (k + 1), round[k] = true;
+            if (const int k = take_first_free(round); k >= 0) r.patrol = 10 * (k + 1);
         } else if (r.patrol < 50) {
             const Tile to = kRounds13[r.patrol / 10 - 1][r.patrol % 10];
             if (r.next < 0) move(i, to);
@@ -1128,37 +1139,60 @@ void World::take_task_15(Robot& r, Tasks15& tasks) {
     }
 }
 
+// To a cell of the rectangle; the next state once it is in it.
+void World::walk_15(int robot, Tile from, Tile to) {
+    Robot& r = robots_[robot];
+    if (r.next < 0) move(robot, {from.x + draw(to.x - from.x + 1), from.y + draw(to.y - from.y + 1)});
+    const Tile at = tile_of(r.x, r.y);
+    if (at.x >= from.x && at.x <= to.x && at.y >= from.y && at.y <= to.y) ++r.patrol;
+}
+
+void World::fight_on_the_way_15(int robot, Tile to) {
+    const int enemy = foe(robots_[robot]);
+    if (enemy < 0)
+        walk_15(robot, to, to);
+    else if (enemy != robots_[robot].order)
+        attack(robot, enemy);
+}
+
+// The state after one of those that wait for the others or for the door.
+int World::waited_15(int patrol, const Tasks15& tasks) {
+    if (patrol == 42 || patrol == 52) {
+        if (tasks.ready != 0 && tasks.second != 0) ++patrol;
+        return tasks.open ? 1002 : patrol;
+    }
+    if (patrol == 1001) return tasks.gathered > 3 ? 1002 : patrol;
+    return tasks.open ? 1002 : patrol;  // 63, 73 and 83
+}
+
+// 2000 makes for the switch, 2001 stands on it.
+void World::keep_switch_15(int robot) {
+    Robot& r = robots_[robot];
+    if (r.patrol == 2000) {
+        if ((grid_.at(kSwitch15) & kTaken) == 0)
+            fight_on_the_way_15(robot, kSwitch15);
+        else
+            walk_15(robot, {kSwitch15.x - 1, kSwitch15.y - 1}, {kSwitch15.x + 1, kSwitch15.y + 1});
+        return;
+    }
+    stop(robot);
+    if ((grid_.at(kSwitch15) & kTaken) == 0) r.patrol = 2000;
+}
+
 void World::do_task_15(int robot, const Tasks15& tasks) {
     Robot& r = robots_[robot];
-    // To a cell of the rectangle; the next state once it is in it.
-    const auto walk = [&](Tile from, Tile to) {
-        if (r.next < 0) move(robot, {from.x + draw(to.x - from.x + 1), from.y + draw(to.y - from.y + 1)});
-        const Tile at = tile_of(r.x, r.y);
-        if (at.x >= from.x && at.x <= to.x && at.y >= from.y && at.y <= to.y) ++r.patrol;
-    };
-    const auto fight_on_the_way = [&](Tile to) {
-        const int enemy = foe(r);
-        if (enemy < 0)
-            walk(to, to);
-        else if (enemy != r.order)
-            attack(robot, enemy);
-    };
     const auto leg =
         std::find_if(std::begin(kLegs15), std::end(kLegs15), [&](const Leg& l) { return l.state == r.patrol; });
     if (leg != std::end(kLegs15)) {
-        fight_on_the_way(leg->to);
+        fight_on_the_way_15(robot, leg->to);
     } else if (std::find(std::begin(kHalt15), std::end(kHalt15), r.patrol) != std::end(kHalt15)) {
         stop(robot);
         if (++r.patrol == 83 && tasks.open) r.patrol = 1002;
-    } else if (r.patrol == 42 || r.patrol == 52) {
-        if (tasks.ready != 0 && tasks.second != 0) ++r.patrol;
-        if (tasks.open) r.patrol = 1002;
-    } else if (r.patrol == 63 || r.patrol == 73 || r.patrol == 83) {
-        if (tasks.open) r.patrol = 1002;
+    } else if (r.patrol == 42 || r.patrol == 52 || r.patrol == 63 || r.patrol == 73 || r.patrol == 83 ||
+               r.patrol == 1001) {
+        r.patrol = waited_15(r.patrol, tasks);
     } else if (r.patrol == 1000) {
-        walk({7, 4}, {9, 6});
-    } else if (r.patrol == 1001) {
-        if (tasks.gathered > 3) r.patrol = 1002;
+        walk_15(robot, {7, 4}, {9, 6});
     } else if (r.patrol == 43 || r.patrol == 53 || r.patrol == 1002) {
         // To the base of the human; at it, on whoever it sees.
         if (r.order >= 0) {
@@ -1168,14 +1202,8 @@ void World::do_task_15(int robot, const Tasks15& tasks) {
         } else if (const int enemy = foe(r); enemy >= 0) {
             attack(robot, enemy);
         }
-    } else if (r.patrol == 2000) {
-        if ((grid_.at(kSwitch15) & kTaken) == 0)
-            fight_on_the_way(kSwitch15);
-        else
-            walk({kSwitch15.x - 1, kSwitch15.y - 1}, {kSwitch15.x + 1, kSwitch15.y + 1});
-    } else if (r.patrol == 2001) {
-        stop(robot);
-        if ((grid_.at(kSwitch15) & kTaken) == 0) r.patrol = 2000;
+    } else if (r.patrol == 2000 || r.patrol == 2001) {
+        keep_switch_15(robot);
     }
 }
 

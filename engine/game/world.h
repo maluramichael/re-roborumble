@@ -562,6 +562,7 @@ private:
     void red_star_13();
     void order_13();
     void send_teleporters_13();
+    void send_teleporter_13(int robot, std::array<bool, 4>& walked);
     void man_switches_13();
     void go_rounds_13();
     void red_star_14();
@@ -572,7 +573,11 @@ private:
     void red_star_15();
     void order_15();
     struct Tasks15;
-    void take_task_15(Robot& r, Tasks15& tasks);
+    static void take_task_15(Robot& r, Tasks15& tasks);
+    void walk_15(int robot, Tile from, Tile to);
+    void fight_on_the_way_15(int robot, Tile to);
+    static int waited_15(int patrol, const Tasks15& tasks);
+    void keep_switch_15(int robot);
     void do_task_15(int robot, const Tasks15& tasks);
     void hurt(int robot, int power, size_t by, bool mined = false);
     bool mine_base(float x, float y, int by);
