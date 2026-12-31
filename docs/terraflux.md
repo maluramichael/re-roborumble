@@ -2,7 +2,7 @@
 
 What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, which mission runs which code in `engine/game/terraflux.cpp`, a mission in `engine/game/terraflux_<n>.cpp`, the view in `engine/game/mission.cpp`, the autopilot in `app/pilot/terraflux.cpp`, tests in `tests/test_terraflux.cpp` and `tests/test_terraflux<n>.cpp`.
 
-All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 to 5 are built. Of the missions from 6 on it is **not built yet**, and their computers stand still.
+All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 to 6 are built. Of the missions from 7 on it is **not built yet**, and their computers stand still.
 
 ## The human is player 1
 
@@ -251,14 +251,34 @@ The computer has two bases, that of player 0 at (3, 3) and that of player 2 at (
 
 ### Mission 6
 
-- The wave of a lost stage reaches half as far (`0x49e654`), and one that is not of the human does half the damage (`0x49e870`).
-- Alien speed bonus on (26, 34).
-- Alien defense bonus on (42, 2).
-- Alien weapon bonus on (11, 15).
-- Robots of player 0, Rocket Launcher on 2-Legs, speed booster, on (34, 39), (34, 42), (34, 38), (16, 39), (36, 23).
-- Robots of player 0, Magneton on 2-Legs, range booster, on (1, 27), (7, 43).
-- Robots of player 0, Chain Gun on 2-Legs, speed booster, on (8, 19), (5, 19), (5, 24), (8, 24).
-- Rail cars at (6, 10), (28, 37) and (37, 2).
+The base of the computer (player 0) is at (2, 2), that of the human at (42, 42), each with one stage (setup `0x507230`). The human builds from Laser, Pulse Gun and Buzzer on 2-Legs, Teleporter, Spider or Jet-Car. The funds of 550 pay for two robots at most.
+
+- **Robots at the start**, all of player 0 on 2-Legs, with the mode the setup gives them:
+
+| Mode | Head | Booster | Cell | What it does (`0x5064f0`) |
+|---|---|---|---|---|
+| 100, 200, 300 | Rocket Launcher | speed | (34, 39), (34, 42), (34, 38) | walk to (40, 39), (38, 42) and (43, 38) and attack the base of the human from there |
+| 400 | Rocket Launcher | speed | (16, 39) | round (16, 39), (16, 30), (20, 30), (20, 39), (20, 30), (16, 30) |
+| 500 | Rocket Launcher | speed | (36, 23) | round (36, 23), (40, 23), (40, 26), (36, 26) |
+| 600, 602 | Magneton | range | (1, 27), (7, 43) | round (1, 27), (7, 27), (7, 43), (1, 43), the second one from its third cell on |
+| 700 | Chain Gun | speed | (8, 19), (5, 19), (5, 24), (8, 24) | the ambush |
+
+- **Nobody turns to an enemy it sees.** The robots on their rounds only shoot from where they walk, the three attackers not even that: they aim at the base alone. At the end of a round one think passes before it starts again.
+- **The base of the human falls** to the three attackers in 26 seconds if nobody is in their way, and its wave takes them along. The code has them shoot on at the place of the base (states 10 and 11 of `0x439f80` do not ask whether it stands). The engine ends the attack there, because nobody of them is left to do it.
+- **The ambush:** the four end their way (`0x4401d0`) and wait until the oldest robot of the human stands on (20, 10) when the computer thinks. Then all four attack that robot, wherever it is and whether they see it or not. When it falls they go for the next oldest one. A younger robot may walk over the cell.
+- **What the computer builds:** a Rocket Launcher on 2-Legs with the speed booster while it has fewer than four of them, built and ordered. A new one takes the first free post of (5, 1), (5, 3), (5, 5) and (3, 4) and stays there.
+- **Rail cars** at (6, 10), (28, 37) and (37, 2), one on each of three closed tracks, with the speed `taran_speed` (0.1 pieces of track, 80 units a tick). A car starts in the middle of the first piece of track whose rectangle between its two ends, one cell wider on each side, holds the cell (`0x4ede50`). It destroys every robot within 150 (`0x4ee0a0`). There are no switches here. The code also has it do 100000 damage to a base within 50, no track comes that near one.
+- **The waves:** the wave of a lost stage reaches half as far (`0x49e654`), and one that is not of the human does half the damage (`0x49e870`).
+- Alien bonuses: speed on (26, 34), weapon on (11, 15), defense on (42, 2).
+- **Won and lost** as usual, `0x47b980` has no rule for this mission. Without a base the human plays on while a robot is left.
+- The setup also writes 600 to `0xc234b0` and 450 to `0xc234b4`, as in missions 1, 4 and 5.
+- **Compared with the original** (`tools/oracle/scenarios/terraflux6.txt`, every robot traced, the random number set to 0 before the mission as in the engine; a picture of the original is 5/8 of a tick):
+  - The four robots on their rounds are at most 24 units (a cell has 200) from those of the engine at the same picture, over 7600 pictures.
+  - The four Rocket Launchers appear at pictures 719, 1393, 2067 and 2741 (engine 720, 1392, 2066 and 2738) and take the posts in the order above.
+  - The wave of the base of the human takes 119 energy from the attackers at each ring, in both.
+  - The ambush, with a Laser put on (20, 10) at picture 1453: all four leave for it at picture 1505 (engine 1506), without seeing it. The first one stays within 15 units of the engine's over the next 600 pictures. The others take the same way, but queue up in the narrow lane in another order, up to four and a half cells apart.
+  - The view at the start and that of the ambush with the acid (`terraflux_6_draws_its_views`, pictures 653 and 1336): 6.5 % and 1.4 % of the pixels are more than 24 levels off. At the start that is the vortex, the fire and sparks of the rockets on the base, and the tip at the lower edge, which the original does not show there. Both renderers give the same picture.
+- **Autopilot** (`app/pilot/terraflux_6.cpp`): it buys the range booster and builds two Lasers with it. They reach 12 cells, a Rocket Launcher 7, a Chain Gun 6 and a Magneton with its booster 3.5. As nobody comes for them, they walk from one place out of reach to the next and shoot from there: the western Rocket Launcher, the eastern one, the Magnetons, the ambush, the base from (13, 3), and at last the guards at their posts. The way north leads over the rails at (34, 32) and (34, 29); they cross right after the car. Won at the first try after 38:37, no robot lost. Nine of nine start times are won.
 
 ### Mission 7
 

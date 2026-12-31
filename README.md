@@ -21,7 +21,7 @@ Bring your own copy of the game, the engine does the rest.
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** Probably the whole Red Star campaign, all 16 missions. Of the Terraflux campaign missions 1 to 5 are done, multiplayer is missing.
+> **How far can you play?** Probably the whole Red Star campaign, all 16 missions. Of the Terraflux campaign missions 1 to 6 are done, multiplayer is missing.
 >
 > **Testers and helpers wanted.** Do you remember how Robo Rumble played? Play a mission next to the original and tell us what is off: speeds, health and damage, the enemies, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-roborumble).
 
@@ -52,7 +52,7 @@ Bring your own copy of the game, the engine does the rest.
 
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-Still missing: the Terraflux campaign from mission 5 on, multiplayer and the map editor.
+Still missing: the Terraflux campaign from mission 7 on, multiplayer and the map editor.
 
 ## Your ideas wanted
 

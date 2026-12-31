@@ -1,0 +1,270 @@
+# Terraflux 6: the start, the ambush with the rail car beside it, and every robot from then on (ROB-6648). Terraflux 1 to
+# 5 are won with the cheat (Shift+W+N), without saving. The picture counter (0x535b30) and the random number of the game
+# logic (0x537a4c) are set as in terraflux4.txt. "trace" writes every robot to game.log. A laser with the speed booster is
+# built and put into the trap at (20, 10), after that nobody plays. The engine's side: tests/test_terraflux6.cpp,
+# pictures t6-start and t6-ambush. Needs --seconds 1800 --fps 600.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+frames 60
+
+# Terraflux 2, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 3, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 4, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 5, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+poke 537a4c 0
+click 200 250
+frames 600
+move 600 300
+frames 59
+poke 535b30 652
+frames 1
+shot t6-start
+peek 535b30 1
+peek 537a4c 1
+# The speed of the rail cars.
+peek c76f60 1
+trace
+# A laser on two legs with the speed booster.
+key 32
+frames 30
+click 80 64
+frames 10
+click 41 454
+frames 10
+shot t6-build
+key 13
+frames 30
+key 32
+frames 20
+# The ambush.
+rclick 596 79
+move 600 300
+frames 646
+shot t6-ambush
+peek 535b30 1
+peek 537a4c 1
+# The laser, the second newest robot (list 0xc234d0; +8 next, +0x44c x, +0x450 y, +0x478 energy, legs +0x20 with
+# the cell at +0x44, two words), onto the trap at (20, 10), with energy enough to live. Its own way there takes too long.
+poke c234d0*8*44c 1166024704
+poke c234d0*8*450 1157840896
+poke c234d0*8*20*44 655380
+poke c234d0*8*478 100000
+frames 1
+rclick 580 93
+move 600 300
+frames 660
+shot t6-trap
+peek 535b30 1
+frames 2500
+shot t6-later
+peek 535b30 1
+quit
