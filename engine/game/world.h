@@ -560,8 +560,20 @@ private:
     void place_car(Car& car) const;
     void drive_cars();
     void red_star_13();
+    void order_13();
+    void send_teleporters_13();
+    void man_switches_13();
+    void go_rounds_13();
     void red_star_14();
+    void order_14();
+    static bool in_box_14(const Robot& r, int left);  // one of the two boxes the spiders gather in
+    void watch_14(int robot, std::array<bool, 4>& watched);
+    void gather_14(int robot, const int (&gathered)[2]);
     void red_star_15();
+    void order_15();
+    struct Tasks15;
+    void take_task_15(Robot& r, Tasks15& tasks);
+    void do_task_15(int robot, const Tasks15& tasks);
     void hurt(int robot, int power, size_t by, bool mined = false);
     bool mine_base(float x, float y, int by);
     bool burn_mine(int robot);
@@ -573,10 +585,14 @@ private:
     void red_star_2();
     void red_star_3();
     void red_star_4();
+    struct Convoy;
+    void next_phase_4(Robot& r, Convoy& convoy);
     void hunt(int computer);
     bool post(int robot, Tile from, Tile to, bool send);
     void guard(int robot);
     void patrol(int robot);
+    // Sends the robot to the cell unless it is under way, and counts its patrol on once it is there.
+    void make_for(int robot, Tile to);
     void settle();
     // engine/game/hazards.cpp
     void load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini);
