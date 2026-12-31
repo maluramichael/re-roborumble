@@ -1,5 +1,6 @@
 // How each mission is won.
 #include <algorithm>
+#include <array>
 #include <map>
 #include <optional>
 #include <string>
@@ -263,7 +264,7 @@ bool oiled(Autopilot& pilot, const rr::Robot& r) {
 
 // What the pilot of mission 9 keeps from one round to the next.
 struct Ring {
-    rr::Tile home, shelter;
+    rr::Tile home{}, shelter{};
     std::vector<rr::Tile> posts;
     int built = 0, champion = -1;
     bool boosted = false, resting = false;  // boosted: the booster is switched on on the build screen
@@ -319,44 +320,6 @@ void build_for_the_ring(Player& player, Autopilot& pilot, Ring& ring) {
     player.press(kSpaceKey);
 }
 
-// The champion fetches the three bonuses, waits north of the own base while badly hurt, besieges the base of the
-// computer and then hunts what is left. It leaves `mine`.
-void lead_the_champion(Autopilot& pilot, Ring& ring, int round, bool stands, std::vector<size_t>& mine,
-                       Wanted& wanted) {
-    constexpr rr::Tile kBonuses[] = {{22, 10}, {6, 23}, {21, 1}};  // defense, speed, weapon
-    if (ring.champion < 0 && !mine.empty()) ring.champion = static_cast<int>(mine.front());
-    if (ring.champion < 0) return;
-    const size_t champion = static_cast<size_t>(ring.champion);
-    mine.erase(std::remove(mine.begin(), mine.end(), champion), mine.end());
-    const rr::Robot& c = pilot.world().robots()[champion];
-    const auto walk_to = [&](rr::Tile to) {
-        pilot.select({champion});
-        if (!pilot.mission().selected().empty()) pilot.click_cell(to);
-    };
-    if (c.dead) return;
-    int step = 0;
-    while (step < 3 && !(pilot.world().grid().at(kBonuses[step]) & rr::kBonusMask)) ++step;
-    if (c.hp < 350) ring.resting = true;
-    if (c.hp >= 480) ring.resting = false;
-    if (ring.resting) {
-        const int away = std::abs(int(c.x) / 200 - ring.shelter.x) + std::abs(int(c.y) / 200 - ring.shelter.y);
-        if ((c.next < 0 || c.siege >= 0 || c.order >= 0) && away > 1) walk_to(ring.shelter);
-    } else if (step < 3) {
-        if (c.next < 0 || round % 20 == 0) walk_to(kBonuses[step]);
-    } else if (stands) {
-        if (c.siege != 1) wanted[kTheirBase].push_back(champion);
-    } else {
-        int enemy = -1;
-        float best = 1e12f;
-        for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
-            const rr::Robot& other = pilot.world().robots()[e];
-            const float apart = square(other.x - c.x, other.y - c.y);
-            if (!other.dead && other.player != 0 && apart < best) best = apart, enemy = static_cast<int>(e);
-        }
-        if (enemy >= 0 && c.order != enemy) wanted[enemy].push_back(champion);
-    }
-}
-
 // The nearest enemy no oiler is after yet that `accept` takes, -1 for none.
 template <class Accept>
 int pick(Autopilot& pilot, const std::set<int>& taken, const rr::Robot& me, const Accept& accept) {
@@ -377,11 +340,60 @@ struct Party {
     int n = 0;
 };
 
+// What one round of mission 9 works out: which order each robot needs and which enemies the oilers are after.
+struct Orders {
+    int round = 0;
+    bool stands = false;  // the base of the computer
+    Party party;
+    std::set<int> taken;  // one oiler to an enemy
+    Wanted wanted;
+};
+
+constexpr rr::Tile kRingBonuses[] = {{22, 10}, {6, 23}, {21, 1}};  // defense, speed, weapon
+
+// The first of the bonuses still lying there, 3 for none.
+int next_bonus(Autopilot& pilot) {
+    int step = 0;
+    while (step < 3 && !(pilot.world().grid().at(kRingBonuses[step]) & rr::kBonusMask)) ++step;
+    return step;
+}
+
+// The champion fetches the three bonuses, waits north of the own base while badly hurt, besieges the base of the
+// computer and then hunts what is left. It leaves `mine`.
+void lead_the_champion(Autopilot& pilot, Ring& ring, std::vector<size_t>& mine, Orders& orders) {
+    if (ring.champion < 0 && !mine.empty()) ring.champion = static_cast<int>(mine.front());
+    if (ring.champion < 0) return;
+    const size_t champion = static_cast<size_t>(ring.champion);
+    mine.erase(std::remove(mine.begin(), mine.end(), champion), mine.end());
+    const rr::Robot& c = pilot.world().robots()[champion];
+    const auto walk_to = [&](rr::Tile to) {
+        pilot.select({champion});
+        if (!pilot.mission().selected().empty()) pilot.click_cell(to);
+    };
+    if (c.dead) return;
+    const int step = next_bonus(pilot);
+    if (c.hp < 350) ring.resting = true;
+    if (c.hp >= 480) ring.resting = false;
+    if (ring.resting) {
+        const int away = std::abs(int(c.x) / 200 - ring.shelter.x) + std::abs(int(c.y) / 200 - ring.shelter.y);
+        if ((c.next < 0 || c.siege >= 0 || c.order >= 0) && away > 1) walk_to(ring.shelter);
+    } else if (step < 3) {
+        if (c.next < 0 || orders.round % 20 == 0) walk_to(kRingBonuses[step]);
+    } else if (orders.stands) {
+        if (c.siege != 1) orders.wanted[kTheirBase].push_back(champion);
+    } else {
+        const int enemy = pick(pilot, {}, c, [](const rr::Robot&) { return true; });
+        if (enemy >= 0 && c.order != enemy) orders.wanted[enemy].push_back(champion);
+    }
+}
+
 // Each oiler takes an enemy of its own that is not in oil yet, while the base of the computer stands only one near the
 // own base; without one it holds its post.
-void post_the_oilers(Autopilot& pilot, const Ring& ring, bool stands, const std::vector<size_t>& oil,
-                     std::set<int>& taken, Wanted& wanted) {
+void post_the_oilers(Autopilot& pilot, const Ring& ring, const std::vector<size_t>& oil, Orders& orders) {
     const rr::Tile home = ring.home;
+    const bool stands = orders.stands;
+    std::set<int>& taken = orders.taken;
+    Wanted& wanted = orders.wanted;
     const auto from_home = [&](const rr::Robot& r) {
         return square(r.x - (home.x * 200.0f + 100), r.y - (home.y * 200.0f + 100));
     };
@@ -403,10 +415,11 @@ void post_the_oilers(Autopilot& pilot, const Ring& ring, bool stands, const std:
 }
 
 // The escorts take an enemy near the party that is not in oil yet, else keep up with it.
-void escort_the_party(Autopilot& pilot, const std::vector<size_t>& escorts, const Party& party, std::set<int>& taken,
-                      Wanted& wanted) {
-    const float cx = party.x, cy = party.y;
-    const int n = party.n;
+void escort_the_party(Autopilot& pilot, const std::vector<size_t>& escorts, Orders& orders) {
+    const float cx = orders.party.x, cy = orders.party.y;
+    const int n = orders.party.n;
+    std::set<int>& taken = orders.taken;
+    Wanted& wanted = orders.wanted;
     for (const size_t i : escorts) {
         const rr::Robot& r = pilot.world().robots()[i];
         const int enemy = pick(pilot, taken, r, [&](const rr::Robot& other) {
@@ -423,13 +436,13 @@ void escort_the_party(Autopilot& pilot, const std::vector<size_t>& escorts, cons
 
 // The party besieges the base of the computer, the others wait south of the own one; with that base gone, what is left
 // of the computer is hunted down.
-void lead_the_shooters(Autopilot& pilot, const Ring& ring, bool stands, const std::vector<size_t>& shooters,
-                       const std::set<int>& taken, Wanted& wanted) {
+void lead_the_shooters(Autopilot& pilot, const Ring& ring, const std::vector<size_t>& shooters, Orders& orders) {
     const rr::Tile home = ring.home;
+    Wanted& wanted = orders.wanted;
     for (const size_t i : shooters) {
         const rr::Robot& r = pilot.world().robots()[i];
-        if (!stands) {
-            const int enemy = pick(pilot, taken, r, [](const rr::Robot&) { return true; });
+        if (!orders.stands) {
+            const int enemy = pick(pilot, orders.taken, r, [](const rr::Robot&) { return true; });
             if (enemy >= 0 && r.order != enemy) wanted[enemy].push_back(i);
         } else if (ring.marching.count(i)) {
             if (r.siege != 1) wanted[kTheirBase].push_back(i);
@@ -439,11 +452,11 @@ void lead_the_shooters(Autopilot& pilot, const Ring& ring, bool stands, const st
     }
 }
 
-void give_the_orders(Player& player, Autopilot& pilot, const Ring& ring, const Party& party, const Wanted& wanted) {
+void give_the_orders(Player& player, Autopilot& pilot, const Ring& ring, const Orders& orders) {
     const rr::Tile home = ring.home;
-    const float cx = party.x, cy = party.y;
-    const int n = party.n;
-    for (const auto& [order, robots] : wanted) {
+    const float cx = orders.party.x, cy = orders.party.y;
+    const int n = orders.party.n;
+    for (const auto& [order, robots] : orders.wanted) {
         pilot.select(robots);
         if (pilot.mission().selected().empty()) continue;
         if (order < 0) {
@@ -480,9 +493,8 @@ void hold_the_ring(Player& player) {
     for (int round = 0; round < 30000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
         build_for_the_ring(player, pilot, ring);
         std::vector<size_t> mine = pilot.own();
-        const bool stands = pilot.world().base(1).standing;
-        Wanted wanted;
-        lead_the_champion(pilot, ring, round, stands, mine, wanted);
+        Orders orders{round, pilot.world().base(1).standing};
+        lead_the_champion(pilot, ring, mine, orders);
         std::vector<size_t> oil, shooters;
         for (const size_t i : mine) (pilot.world().robots()[i].weapon == rr::kOiler ? oil : shooters).push_back(i);
         // The rocket launchers march in parties of three or more.
@@ -490,7 +502,7 @@ void hold_the_ring(Player& player) {
         for (const size_t i : shooters)
             if (!ring.marching.count(i)) waiting.push_back(i);
         if (waiting.size() >= 3) ring.marching.insert(waiting.begin(), waiting.end());
-        Party party;
+        Party& party = orders.party;
         for (const size_t i : shooters)
             if (ring.marching.count(i))
                 party.x += pilot.world().robots()[i].x, party.y += pilot.world().robots()[i].y, ++party.n;
@@ -500,11 +512,10 @@ void hold_the_ring(Player& player) {
             escorts.push_back(oil.back());
             oil.pop_back();
         }
-        std::set<int> taken;  // one oiler to an enemy
-        post_the_oilers(pilot, ring, stands, oil, taken, wanted);
-        escort_the_party(pilot, escorts, party, taken, wanted);
-        lead_the_shooters(pilot, ring, stands, shooters, taken, wanted);
-        give_the_orders(player, pilot, ring, party, wanted);
+        post_the_oilers(pilot, ring, oil, orders);
+        escort_the_party(pilot, escorts, orders);
+        lead_the_shooters(pilot, ring, shooters, orders);
+        give_the_orders(player, pilot, ring, orders);
         player.frames(8);
     }
 }
@@ -767,50 +778,70 @@ bool stale(Autopilot& pilot, const JetField& field, Line& line, const std::vecto
     return off;
 }
 
+// The search for a line: the ways of both force field heads, the jet looked at, and the cheapest line so far.
+struct LineSearch {
+    const JetField& field;
+    std::array<Ways, 2> from;
+    Line& line;
+    float best = 1e18f;
+    int jet = -1, hp = 0;
+
+    // The lines through the jet at `at` along `way`, from as near to it as allowed to as far as a beam reaches.
+    void along(rr::Tile at, rr::Tile way) {
+        const float unit = std::hypot(float(way.x), float(way.y));
+        const int near = static_cast<int>(std::ceil(kKeptFrom / unit));
+        const int far = static_cast<int>(kLongest / unit);
+        for (int back = near; back <= far; ++back) {
+            const rr::Tile behind{at.x - way.x * back, at.y - way.y * back};
+            if (!field.open(behind)) continue;
+            for (int ahead = near; ahead <= far; ++ahead) {
+                const rr::Tile beyond{at.x + way.x * ahead, at.y + way.y * ahead};
+                if (field.open(beyond) && field.clear(behind, beyond)) offer(behind, beyond, (back + ahead) * unit);
+            }
+        }
+    }
+
+    // The line between both cells, each head to either end, unless that was tried.
+    void offer(rr::Tile behind, rr::Tile beyond, float length) {
+        for (const bool turned : {false, true}) {
+            const rr::Tile one = turned ? beyond : behind, two = turned ? behind : beyond;
+            if (line.tried.count({field.index(one), field.index(two)})) continue;
+            const float cost = float(from[0].cost[field.index(one)]) + float(from[1].cost[field.index(two)]) + length;
+            if (cost < best) best = cost, line.target = jet, line.hp = hp, line.post[0] = one, line.post[1] = two;
+        }
+    }
+};
+
 // The cheapest pair of posts not tried yet whose free line crosses a jet, around the reach of all of them.
 void choose_line(Autopilot& pilot, const JetField& field, Line& line, const std::vector<size_t>& fields) {
     constexpr rr::Tile kWays[8] = {{1, 0}, {0, 1}, {1, 1}, {1, -1}, {2, 1}, {1, 2}, {2, -1}, {1, -2}};
-    const Ways from[2] = {field.ways(cell_of(pilot.world().robots()[fields[0]])),
-                          field.ways(cell_of(pilot.world().robots()[fields[1]]))};
-    float best = 1e18f;
+    LineSearch search{field,
+                      {field.ways(cell_of(pilot.world().robots()[fields[0]])),
+                       field.ways(cell_of(pilot.world().robots()[fields[1]]))},
+                      line};
     line.target = -1, line.patience = 0;
     for (size_t e = 0; e < pilot.world().robots().size(); ++e) {
         const rr::Robot& jet = pilot.world().robots()[e];
         if (jet.dead || jet.player == 0) continue;
-        const rr::Tile at = cell_of(jet);
-        for (const rr::Tile way : kWays) {
-            const float unit = std::hypot(float(way.x), float(way.y));
-            const int near = static_cast<int>(std::ceil(kKeptFrom / unit));
-            const int far = static_cast<int>(kLongest / unit);
-            for (int back = near; back <= far; ++back) {
-                const rr::Tile behind{at.x - way.x * back, at.y - way.y * back};
-                if (!field.open(behind)) continue;
-                for (int ahead = near; ahead <= far; ++ahead) {
-                    const rr::Tile beyond{at.x + way.x * ahead, at.y + way.y * ahead};
-                    if (!field.open(beyond) || !field.clear(behind, beyond)) continue;
-                    for (const bool turned : {false, true}) {
-                        const rr::Tile one = turned ? beyond : behind, two = turned ? behind : beyond;
-                        if (line.tried.count({field.index(one), field.index(two)})) continue;
-                        const float cost = float(from[0].cost[field.index(one)]) +
-                                           float(from[1].cost[field.index(two)]) + (back + ahead) * unit;
-                        if (cost < best)
-                            best = cost, line.target = static_cast<int>(e), line.hp = jet.hp, line.post[0] = one,
-                            line.post[1] = two;
-                    }
-                }
-            }
-        }
+        search.jet = static_cast<int>(e), search.hp = jet.hp;
+        for (const rr::Tile way : kWays) search.along(cell_of(jet), way);
     }
     if (line.target < 0) line.tried.clear();
 }
 
+// The robots of the human in one round of mission 12.
+struct Squad {
+    int round = 0;
+    std::vector<size_t> fields, rockets;  // the force field heads and the rocket launchers
+};
+
 // Each force field head three cells on along its way to its post.
-void walk_to_the_posts(Autopilot& pilot, const JetField& field, const Line& line, const std::vector<size_t>& fields,
-                       int round) {
+void walk_to_the_posts(Autopilot& pilot, const JetField& field, const Line& line, const Squad& squad) {
+    const std::vector<size_t>& fields = squad.fields;
     for (int k = 0; line.target >= 0 && k < 2; ++k) {
         const rr::Robot& r = pilot.world().robots()[fields[k]];
         const rr::Tile at = cell_of(r);
-        if (at == line.post[k] || (r.next >= 0 && round % 4 != 0)) continue;
+        if (at == line.post[k] || (r.next >= 0 && squad.round % 4 != 0)) continue;
         const Ways way = field.ways(at);
         std::vector<int> path;
         for (int c = field.index(line.post[k]); c >= 0; c = way.before[c]) path.push_back(c);
@@ -855,18 +886,19 @@ void corner_the_jets(Player& player) {
     Line line;
     int still = 0;
     for (int round = 0; round < 2000 && pilot.world().outcome() == rr::Outcome::kRunning; ++round) {
-        std::vector<size_t> fields, rockets;
+        Squad squad{round};
         for (const size_t i : pilot.own())
-            (pilot.world().robots()[i].weapon == rr::kForceField ? fields : rockets).push_back(i);
-        if (fields.size() < 2) break;
+            (pilot.world().robots()[i].weapon == rr::kForceField ? squad.fields : squad.rockets).push_back(i);
+        if (squad.fields.size() < 2) break;
         field.jets.clear();
         bool moving = false;
         for (const rr::Robot& j : pilot.world().robots())
             if (!j.dead && j.player != 0) field.jets.push_back(cell_of(j)), moving |= j.next >= 0;
         still = moving ? 0 : still + 1;
-        if (stale(pilot, field, line, fields) && still > 3 && round % 8 == 0) choose_line(pilot, field, line, fields);
-        walk_to_the_posts(pilot, field, line, fields, round);
-        if (round % 8 == 0 && still > 3 && !rockets.empty()) drive_the_jets(player, pilot, line, rockets);
+        if (stale(pilot, field, line, squad.fields) && still > 3 && round % 8 == 0)
+            choose_line(pilot, field, line, squad.fields);
+        walk_to_the_posts(pilot, field, line, squad);
+        if (round % 8 == 0 && still > 3 && !squad.rockets.empty()) drive_the_jets(player, pilot, line, squad.rockets);
         player.frames(10);
     }
 }
