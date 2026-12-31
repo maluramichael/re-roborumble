@@ -715,134 +715,22 @@ void World::turn(Robot& robot, float x, float y, int times) const {
 // One tick towards the next cell of the way: 1 there, 0 on the way or waiting, -1 the way is blocked.
 int World::step(int robot, Tile to) {
     Robot& r = robots_[robot];
-    const uint32_t mask = legs_mask(r.legs);
     const Reach reach = reach_of(r.legs);
     const float x = to.x * kCell + 100, y = to.y * kCell + 100;
-    const int turns = turn_speed_[r.legs] * (r.boosted(kTurnBooster) ? 3 : 1);
-    const auto near = [&] { return std::fabs(x - r.x) < 30 && std::fabs(y - r.y) < 30; };
-    const auto on = [&](Tile t) { return occupant_[t.y * grid_.width + t.x]; };
-
     const bool rolls = r.legs == kCubeLegs;
     // A cube is not under way before it is folded up.
     if (rolls && r.morph < kFolded) return 0;
     if (!r.stepping) {
-        if (!rolls) turn(r, x, y, near() ? 0 : turns);
-        const Tile from = tile_of(r.x, r.y);
-        const bool jump = std::abs(to.x - from.x) > 1 || std::abs(to.y - from.y) > 1;
-        bool clear = grid_.free(to, mask);
-        // The kangaroo is stopped by a tall wall on the way (0x44d4b0), not by what else lies there.
-        if (clear && jump && reach == Reach::kHop) clear = !wall_between(grid_, from, to);
-        if (clear && from.x != to.x && from.y != to.y) {
-            clear = grid_.passes({to.x, from.y}, mask) && grid_.passes({from.x, to.y}, mask);
-            // Nor across the step of a walking robot: the same one on two cells that meet at a corner of `to`.
-            for (const int dx : {-1, 1})
-                for (const int dy : {-1, 1}) {
-                    const int a = on({to.x, to.y + dy}), b = on({to.x + dx, to.y});
-                    if (a >= 0 && a == b && robots_[a].next >= 0) clear = false;
-                }
-        }
-        if (!clear) {
-            // It waits up to 200 ticks behind a robot that walks.
-            const int there = on(to);
-            if (there < 0 || robots_[there].next < 0) return -1;
-            return ++r.waited <= 200 ? 0 : -1;
-        }
-        unmark(robot);
-        const Tile corner{to.x, from.y};
-        r.step = {from, grid_.at(corner) & kCornerPiece ? to : corner, to};
-        // A hop or a teleport holds the cell left and the one it goes to, nothing in between.
-        if (jump || reach == Reach::kTeleport) r.step = {from, to, to};
-        r.stepping = true;
-        r.waited = 0;
-        r.hop = 0;
-        r.hop_speed = std::hypot(x - r.x, y - r.y) / static_cast<float>(hop_.end - hop_.start);
-        ++r.steps;
-        mark(robot);
-        if (r.legs == kJetPack)
-            r.hover_to = std::max({below(x, y), grid_.top(r.x, r.y), 0.0f}) + static_cast<float>(jet_height_);
-        else if (flies(r.legs))  // 0x44d8b0: high over everything for as long as it is under way
-            r.hover_to =
-                std::max({below(x, y), grid_.top(x, y), grid_.top(r.x, r.y), propeller_flight_}) + propeller_height_;
-        // 0x44c990 sets the heading at once, counted from -y where walkers count from +x: the head of a cube looks a
-        // quarter turn beside the way it rolled. Every diagonal is one and the same for it.
-        if (rolls)
-            r.heading = from.x != to.x && from.y != to.y
-                            ? 0x21
-                            : (angle(static_cast<float>(to.x - from.x), static_cast<float>(to.y - from.y)) + 64) & 255;
+        const int started = set_out(robot, to);
+        if (started < 1) return started;
     }
-
-    const auto land = [&] {
-        unmark(robot);
-        r.stepping = false;
-        r.hop = 0;
-        mark(robot);
-        return 1;
-    };
-    // 0x44c5e0: a cube rolls from the middle of one cell to that of the next, neither speed nor turning counts, and
-    // it lies for a while before the next roll.
-    if (rolls) {
-        if (r.pause > 0) {
-            --r.pause;
-            return 0;
-        }
-        const float from_x = r.step[0].x * kCell + 100, from_y = r.step[0].y * kCell + 100;
-        const float part = static_cast<float>(++r.hop) / kRollTicks;
-        r.x = from_x + (x - from_x) * part;
-        r.y = from_y + (y - from_y) * part;
-        if (r.hop < kRollTicks) return 0;
-        r.pause = cube_pause_;
-        r.dust_at = ticks_;
-        return land();
-    }
-    const int times = near() ? 0 : turns;
+    if (rolls) return roll_on(robot, x, y);
+    const int times = close_by(r, x, y) ? 0 : turns_of(r);
     turn(r, x, y, times);
-    if (reach == Reach::kTeleport) {
-        for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
-            if (++r.hop == kTeleportJump) r.x = x, r.y = y;
-            if (r.hop >= kTeleportEnd) return land();
-        }
-        return 0;
-    }
+    if (reach == Reach::kTeleport) return teleport_on(robot, x, y);
     if (times == 0 || angle_between(r.heading, angle(x - r.x, y - r.y)) < 2 || (reach == Reach::kHop && r.hop > 0)) {
-        if (reach == Reach::kHop) {
-            // The legs are off the ground from tick `start` to `end` of the hop (0x44ce70).
-            for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
-                if (++r.hop >= hop_.frames) return land();
-                if (r.hop == hop_.dust) r.dust_at = ticks_;
-                if (r.hop == hop_.start && r.step[0] != r.step[2]) {
-                    unmark(robot);
-                    r.step = {r.step[2], r.step[2], r.step[2]};
-                    mark(robot);
-                }
-                if (r.hop >= hop_.start && r.hop < hop_.end) {
-                    r.x += r.hop_speed * static_cast<float>(std::cos(r.heading * kHalfTurn / 128));
-                    r.y += r.hop_speed * static_cast<float>(std::sin(r.heading * kHalfTurn / 128));
-                }
-            }
-            r.stride += 2;
-            return 0;
-        }
-        const bool wet = (grid_.at(tile_of(r.x, r.y)) & kWater) != 0;
-        // In oil of others it creeps (0x449820).
-        const float speed = walk_speed_[r.legs] * (oiled(r, false) ? 0.01f : wet ? 0.5f : 1);
-        const float along = static_cast<float>(std::cos(r.heading * kHalfTurn / 128));
-        const float across = static_cast<float>(std::sin(r.heading * kHalfTurn / 128));
-        int strides = r.boosted(kSpeedBooster) ? 2 : 1;
-        // rr_soft.exe 0x44e470: a jet pack gets on only within 5 of the height it makes for, after the climb of the
-        // tick. soar() runs after the walk here, hence a climb more.
-        // Propeller and antigrav the same (0x44d9e0): they get on only once they are up there.
-        if (flies(r.legs) && std::fabs(r.hover - r.hover_to) > 2 * kClimb) strides = 0;
-        for (int i = strides; i > 0; --i) {
-            // The snail lurches: it gets on only in the pictures snail_walk_start to snail_walk_end of its
-            // snail_frame_count (rr_soft.exe 0x44c4a0, adjust.ini).
-            if (r.legs == kSnailLegs) {
-                r.stride = (r.stride + 2) % (2 * kSnailFrames);
-                if (r.stride / 2 < kSnailStart || r.stride / 2 > kSnailEnd) continue;
-            }
-            r.x += speed * along;
-            r.y += speed * across;
-        }
-        if (r.legs != kSnailLegs) r.stride += 2;
+        if (reach == Reach::kHop) return hop_on(robot);
+        stride_on(r);
     }
     // In wind it need not reach the middle of a cell, but for the last one of its way (0x44b45d).
     const Tile here = tile_of(r.x, r.y);
@@ -852,6 +740,154 @@ int World::step(int robot, Tile to) {
     r.stepping = false;
     mark(robot);
     return 1;
+}
+
+bool World::close_by(const Robot& r, float x, float y) {
+    return std::fabs(x - r.x) < 30 && std::fabs(y - r.y) < 30;
+}
+
+int World::turns_of(const Robot& r) const {
+    return turn_speed_[r.legs] * (r.boosted(kTurnBooster) ? 3 : 1);
+}
+
+// Turns to the next cell and takes it if it can: 1 under way, 0 waiting behind a robot that walks, -1 blocked.
+int World::set_out(int robot, Tile to) {
+    Robot& r = robots_[robot];
+    const Reach reach = reach_of(r.legs);
+    const float x = to.x * kCell + 100, y = to.y * kCell + 100;
+    const bool rolls = r.legs == kCubeLegs;
+    if (!rolls) turn(r, x, y, close_by(r, x, y) ? 0 : turns_of(r));
+    const Tile from = tile_of(r.x, r.y);
+    const bool jump = std::abs(to.x - from.x) > 1 || std::abs(to.y - from.y) > 1;
+    if (!way_clear(r, from, to, jump)) {
+        // It waits up to 200 ticks behind a robot that walks.
+        const int there = occupant_[to.y * grid_.width + to.x];
+        if (there < 0 || robots_[there].next < 0) return -1;
+        return ++r.waited <= 200 ? 0 : -1;
+    }
+    unmark(robot);
+    const Tile corner{to.x, from.y};
+    r.step = {from, grid_.at(corner) & kCornerPiece ? to : corner, to};
+    // A hop or a teleport holds the cell left and the one it goes to, nothing in between.
+    if (jump || reach == Reach::kTeleport) r.step = {from, to, to};
+    r.stepping = true;
+    r.waited = 0;
+    r.hop = 0;
+    r.hop_speed = std::hypot(x - r.x, y - r.y) / static_cast<float>(hop_.end - hop_.start);
+    ++r.steps;
+    mark(robot);
+    if (r.legs == kJetPack)
+        r.hover_to = std::max({below(x, y), grid_.top(r.x, r.y), 0.0f}) + static_cast<float>(jet_height_);
+    else if (flies(r.legs))  // 0x44d8b0: high over everything for as long as it is under way
+        r.hover_to =
+            std::max({below(x, y), grid_.top(x, y), grid_.top(r.x, r.y), propeller_flight_}) + propeller_height_;
+    // 0x44c990 sets the heading at once, counted from -y where walkers count from +x: the head of a cube looks a
+    // quarter turn beside the way it rolled. Every diagonal is one and the same for it.
+    if (rolls)
+        r.heading = from.x != to.x && from.y != to.y
+                        ? 0x21
+                        : (angle(static_cast<float>(to.x - from.x), static_cast<float>(to.y - from.y)) + 64) & 255;
+    return 1;
+}
+
+bool World::way_clear(const Robot& r, Tile from, Tile to, bool jump) const {
+    const uint32_t mask = legs_mask(r.legs);
+    const auto on = [&](Tile t) { return occupant_[t.y * grid_.width + t.x]; };
+    bool clear = grid_.free(to, mask);
+    // The kangaroo is stopped by a tall wall on the way (0x44d4b0), not by what else lies there.
+    if (clear && jump && reach_of(r.legs) == Reach::kHop) clear = !wall_between(grid_, from, to);
+    if (clear && from.x != to.x && from.y != to.y) {
+        clear = grid_.passes({to.x, from.y}, mask) && grid_.passes({from.x, to.y}, mask);
+        // Nor across the step of a walking robot: the same one on two cells that meet at a corner of `to`.
+        for (const int dx : {-1, 1})
+            for (const int dy : {-1, 1}) {
+                const int a = on({to.x, to.y + dy}), b = on({to.x + dx, to.y});
+                if (a >= 0 && a == b && robots_[a].next >= 0) clear = false;
+            }
+    }
+    return clear;
+}
+
+// The step is done: off the old cell.
+int World::land(int robot) {
+    Robot& r = robots_[robot];
+    unmark(robot);
+    r.stepping = false;
+    r.hop = 0;
+    mark(robot);
+    return 1;
+}
+
+// 0x44c5e0: a cube rolls from the middle of one cell to that of the next, neither speed nor turning counts, and it lies
+// for a while before the next roll.
+int World::roll_on(int robot, float x, float y) {
+    Robot& r = robots_[robot];
+    if (r.pause > 0) {
+        --r.pause;
+        return 0;
+    }
+    const float from_x = r.step[0].x * kCell + 100, from_y = r.step[0].y * kCell + 100;
+    const float part = static_cast<float>(++r.hop) / kRollTicks;
+    r.x = from_x + (x - from_x) * part;
+    r.y = from_y + (y - from_y) * part;
+    if (r.hop < kRollTicks) return 0;
+    r.pause = cube_pause_;
+    r.dust_at = ticks_;
+    return land(robot);
+}
+
+int World::teleport_on(int robot, float x, float y) {
+    Robot& r = robots_[robot];
+    for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
+        if (++r.hop == kTeleportJump) r.x = x, r.y = y;
+        if (r.hop >= kTeleportEnd) return land(robot);
+    }
+    return 0;
+}
+
+// The legs are off the ground from tick `start` to `end` of the hop (0x44ce70).
+int World::hop_on(int robot) {
+    Robot& r = robots_[robot];
+    for (int i = r.boosted(kSpeedBooster) ? 2 : 1; i > 0; --i) {
+        if (++r.hop >= hop_.frames) return land(robot);
+        if (r.hop == hop_.dust) r.dust_at = ticks_;
+        if (r.hop == hop_.start && r.step[0] != r.step[2]) {
+            unmark(robot);
+            r.step = {r.step[2], r.step[2], r.step[2]};
+            mark(robot);
+        }
+        if (r.hop >= hop_.start && r.hop < hop_.end) {
+            r.x += r.hop_speed * static_cast<float>(std::cos(r.heading * kHalfTurn / 128));
+            r.y += r.hop_speed * static_cast<float>(std::sin(r.heading * kHalfTurn / 128));
+        }
+    }
+    r.stride += 2;
+    return 0;
+}
+
+// The walkers, the jet packs and what flies get on along their heading.
+void World::stride_on(Robot& r) {
+    const bool wet = (grid_.at(tile_of(r.x, r.y)) & kWater) != 0;
+    // In oil of others it creeps (0x449820).
+    const float speed = walk_speed_[r.legs] * (oiled(r, false) ? 0.01f : wet ? 0.5f : 1);
+    const float along = static_cast<float>(std::cos(r.heading * kHalfTurn / 128));
+    const float across = static_cast<float>(std::sin(r.heading * kHalfTurn / 128));
+    int strides = r.boosted(kSpeedBooster) ? 2 : 1;
+    // rr_soft.exe 0x44e470: a jet pack gets on only within 5 of the height it makes for, after the climb of the
+    // tick. soar() runs after the walk here, hence a climb more.
+    // Propeller and antigrav the same (0x44d9e0): they get on only once they are up there.
+    if (flies(r.legs) && std::fabs(r.hover - r.hover_to) > 2 * kClimb) strides = 0;
+    for (int i = strides; i > 0; --i) {
+        // The snail lurches: it gets on only in the pictures snail_walk_start to snail_walk_end of its
+        // snail_frame_count (rr_soft.exe 0x44c4a0, adjust.ini).
+        if (r.legs == kSnailLegs) {
+            r.stride = (r.stride + 2) % (2 * kSnailFrames);
+            if (r.stride / 2 < kSnailStart || r.stride / 2 > kSnailEnd) continue;
+        }
+        r.x += speed * along;
+        r.y += speed * across;
+    }
+    if (r.legs != kSnailLegs) r.stride += 2;
 }
 
 void World::walk(int robot) {

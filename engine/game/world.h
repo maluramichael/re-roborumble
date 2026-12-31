@@ -494,6 +494,15 @@ private:
     void pick_up(int robot);
     void walk(int robot);
     int step(int robot, Tile to);
+    static bool close_by(const Robot& r, float x, float y);  // near enough to the middle of the cell to stop turning
+    int turns_of(const Robot& r) const;
+    int set_out(int robot, Tile to);
+    bool way_clear(const Robot& r, Tile from, Tile to, bool jump) const;
+    int land(int robot);
+    int roll_on(int robot, float x, float y);
+    int teleport_on(int robot, float x, float y);
+    int hop_on(int robot);
+    void stride_on(Robot& r);
     void turn(Robot& robot, float x, float y, int times) const;
 
     void load_combat(const std::vector<uint8_t>& reflux_ini, const std::vector<uint8_t>& adjust_ini);
