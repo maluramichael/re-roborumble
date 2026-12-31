@@ -316,6 +316,7 @@ void World::tick() {
     tick_ice();
     drop_bombs();
     burn_fields();
+    blow_winds();
     tick_bases();
     surge();
     // The original thinks once in a turn of five ticks and draws a number after it (0x479a20, 0x478d94).
@@ -481,8 +482,8 @@ void World::spawn(int player) {
     const Order& order = orders_[player].front();
     if (!grid_.inside(at) || !grid_.free(at, legs_mask(order.legs))) return;
     const size_t built = place(player, order.weapon, order.legs, at, order.booster);
-    // Mission A7 (0x47bdb0): what the third base builds joins the computer before the gate.
-    if (red_star(7) && player == 2) robots_[built].player = 1;
+    robots_[built].player = joins(player);
+    robots_[built].maker = player;
     orders_[player].pop_front();
 }
 
@@ -827,7 +828,10 @@ int World::step(int robot, Tile to) {
         }
         if (r.legs != kSnailLegs) r.stride += 2;
     }
-    if ((x - r.x) * (x - r.x) + (y - r.y) * (y - r.y) >= 50) return 0;
+    // In wind it need not reach the middle of a cell, but for the last one of its way (0x44b45d).
+    const Tile here = tile_of(r.x, r.y);
+    const bool blown = (grid_.at(here) & kWind) != 0 && here == to && to != r.route[0];
+    if (!blown && (x - r.x) * (x - r.x) + (y - r.y) * (y - r.y) >= 50) return 0;
     unmark(robot);
     r.stepping = false;
     mark(robot);

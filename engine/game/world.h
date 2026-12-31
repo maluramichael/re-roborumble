@@ -143,6 +143,7 @@ struct Robot {
     int patrol = -1;       // of a robot of the computer: how far the mission's code has led it (engine/game/ai.cpp)
     Tile offset{};         // from the carrier, in the formation of a convoy
     Tile guarded{};        // the cell it goes back to and stays on
+    int maker = -1;        // the player whose base built it
     bool passive = false;  // its head aims at nobody (the carrier of a convoy)
     bool cloaked = false;  // camouflage booster, until its first shot
     int infected = 0;      // above 1 it passes it on to its own side, one less
@@ -374,7 +375,7 @@ struct Order {
 class World {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). 1 to 16; 0 of Red Star is the stage of the credits.
-    // ponytail: from Terraflux 5 on the missions load, but have no rules of their own and their computers stand still,
+    // ponytail: from Terraflux 6 on the missions load, but have no rules of their own and their computers stand still,
     // until each gets its code. Throws std::runtime_error.
     World(const PakSet& paks, int side, int level, const Purchases& bought = {});
 
@@ -581,6 +582,7 @@ private:
     int strength(int player) const;
     void send(int robot, const Area& area);
     int treasury(int player) const;
+    int joins(int builder) const;
     float range_of(const Robot& robot) const;
     void look(Robot& robot);
     void load_gates(const PakSet& paks, const Map& map);
@@ -603,6 +605,15 @@ private:
     void hunt_or_guard(int robot);
     void come_out_of_the_yard(int robot, bool shut);
     void come_down_the_edge(int robot);
+    void terraflux_stage_5();
+    void terraflux_5();
+    void blow_winds();
+    Order robot_for_a_round(int base, const std::vector<bool>& taken);
+    bool advance(int robot, Tile to);
+    void go_round(int robot);
+    void stand_beside_the_base(int robot, bool visited);
+    void leave_for_the_human(int robot);
+    void storm_the_human(int robot);
 
     ProductionRules rules_;
     Purchases bought_;
@@ -612,7 +623,7 @@ private:
     Order next_{};                                       // what the computer builds next
     int waits_ = 0;                                      // thinks the computer of mission A6 or A8 still lets pass
     int wave_ = 0;                                       // of Terraflux 3: the next group to leave its hangar
-    std::array<Order, kPlayers> cubes_{};                // mission A11: what each computer player builds next
+    std::array<Order, kPlayers> chosen_{};               // the same of missions with several bases that build
     std::array<int, kPlayers> release_{};                // and the thinks until it chooses again
     int release_timeout_ = 0;                            // adjust.ini: a11_release_timeout
     bool all_out_ = false;                               // mission A7: no robot holds the ground before the gate
@@ -687,6 +698,13 @@ private:
     std::array<int, kParts> wade_{};
     std::array<float, kParts> muzzle_{};  // set_muzzle
     int acid_damage_ = 0;
+    // Areas of Terraflux 5 that move who is on them.
+    struct Wind {
+        Area area;
+        int dx, dy;
+    };
+    std::vector<Wind> winds_;
+    float wind_speed_ = 0;  // adjust.ini: b5_wind_speed
     std::vector<Tile> fans_;
     int wind_ = 0, fan_frame_ = 0, wind_max_ = 1;
     float wind_north_ = 0, wind_south_ = 0, robot_radius_ = 0;

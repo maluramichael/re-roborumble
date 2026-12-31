@@ -8,6 +8,7 @@ void World::set_terraflux_stage() {
     if (terraflux(1)) terraflux_stage_1();
     if (terraflux(3)) terraflux_stage_3();
     if (terraflux(4)) terraflux_stage_4();
+    if (terraflux(5)) terraflux_stage_5();
 }
 
 // Its computers. The human is player 1.
@@ -16,6 +17,7 @@ void World::think_terraflux() {
     if (terraflux(2)) terraflux_2();
     if (terraflux(3)) terraflux_3();
     if (terraflux(4)) terraflux_4();
+    if (terraflux(5)) terraflux_5();
 }
 
 }  // namespace rr

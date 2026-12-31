@@ -325,7 +325,7 @@ void World::red_star_10() {
 void World::red_star_11() {
     if (!bases_[kHuman].standing) return decide(Outcome::kLost);
     for (int player = 1; player < kPlayers; ++player) {
-        Order& next = cubes_[player];
+        Order& next = chosen_[player];
         if (next.weapon >= 0 && enqueue(player, next.weapon, next.legs, next.booster)) next = {};
         if (next.weapon < 0) {
             if (release_[player] > 0) {

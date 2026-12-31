@@ -1172,6 +1172,13 @@ int World::treasury(int player) const {
     return red_star(7) && player == 1 ? 2 : player;
 }
 
+// Whose robots a base builds (0x47bdb0): those of the third base join the computer before the gate in mission A7, the
+// first base in Terraflux 5.
+int World::joins(int builder) const {
+    if (builder != 2) return builder;
+    return red_star(7) ? 1 : terraflux(5) ? 0 : builder;
+}
+
 // rr_soft.exe 0x41e23c: the base of another player within main_base_radius loses base_damage percent of the power. A
 // stage that has less left than that blows up. Every hit bursts where it lands, but for the beam of a force field.
 bool World::hit_base(float x, float y, int by, int power, size_t from, bool field) {
@@ -1206,8 +1213,8 @@ void World::blow(int player) {
             if (grid_.inside(n)) grid_.at(n) &= ~(occupant_[n.y * grid_.width + n.x] < 0 ? kStatic | kTaken : kStatic);
         }
     }
-    // Whose wave it is (0x47bd20): in mission 15 nobody's, so it spares none, in 7 the third base counts as player 1.
-    const int owner = red_star(15) ? kPlayers : red_star(7) && player == 2 ? 1 : player;
+    // Whose wave it is (0x47bd20): in mission 15 nobody's, so it spares none.
+    const int owner = red_star(15) ? kPlayers : joins(player);
     const float x = b.at.x * kCell + 100, y = b.at.y * kCell + 100;
     const int waves = falls ? 4 : 3, hitting = falls ? 3 : 0;
     for (int i = 0; i < waves; ++i)

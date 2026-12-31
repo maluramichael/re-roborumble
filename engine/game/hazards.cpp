@@ -79,6 +79,7 @@ void World::load_hazards(const std::vector<uint8_t>& reflux_ini, const std::vect
     fan_glow_speed_ = whole("switch_glow_add_speed");
     wind_north_ = value("blower_y");
     wind_south_ = value("blower_y2");
+    wind_speed_ = value("b5_wind_speed");
     robot_radius_ = value("robot_radius");
     throw_damage_ = whole("magneton_damage");
     crash_damage_ = whole("magneton_jebut_damage");
