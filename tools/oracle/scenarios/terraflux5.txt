@@ -1,0 +1,245 @@
+# Terraflux 5: the start, the second base with the wind before it, and every robot of both bases on its round
+# (ROB-7724). Terraflux 1 to 4 are won with the cheat (Shift+W+N), without saving. The picture counter (0x535b30) and
+# the random number of the game logic (0x537a4c) are set as in terraflux4.txt, so that the waves match and both build the
+# same first robots. "trace" writes every robot to game.log. Then a laser of the human walks into the wind. The
+# engine's side: tests/test_terraflux5.cpp, pictures t5-start and t5-second. Needs --seconds 1500 --fps 600.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+frames 60
+
+# Terraflux 2, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 3, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 4, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+poke 537a4c 0
+click 200 250
+frames 600
+move 600 300
+frames 59
+poke 535b30 652
+frames 1
+shot t5-start
+peek 535b30 1
+peek 537a4c 1
+# The speed of the wind and a cell of each of its areas.
+peek d2821c 1
+peek 8aa09c 1
+peek 8a805c 1
+peek 8a800c 1
+trace
+# The second base, picture 2610.
+rclick 564 72
+move 600 300
+frames 1947
+shot t5-second
+peek 535b30 1
+peek 537a4c 1
+
+# A laser on two legs goes to (13, 26) and from there up the lane, where the wind blows it into the acid.
+rclick 599 50
+key 32
+frames 60
+key 13
+frames 30
+key 32
+frames 1200
+move 60 40
+frames 10
+ldown
+frames 8
+move 560 440
+frames 10
+lup
+frames 30
+move 600 300
+frames 10
+click 591 63
+move 600 300
+frames 1300
+shot t5-wind1
+peek 535b30 1
+click 591 76
+move 600 300
+frames 700
+shot t5-wind2
+peek 535b30 1
+
+# What the rounds come to.
+frames 4000
+shot t5-later
+peek 535b30 1
+quit

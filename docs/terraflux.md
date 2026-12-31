@@ -2,7 +2,7 @@
 
 What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, which mission runs which code in `engine/game/terraflux.cpp`, a mission in `engine/game/terraflux_<n>.cpp`, the view in `engine/game/mission.cpp`, the autopilot in `app/pilot/terraflux.cpp`, tests in `tests/test_terraflux.cpp` and `tests/test_terraflux<n>.cpp`.
 
-All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 to 4 are built. Of the missions from 5 on it is **not built yet**, and their computers stand still.
+All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 to 5 are built. Of the missions from 6 on it is **not built yet**, and their computers stand still.
 
 ## The human is player 1
 
@@ -211,10 +211,47 @@ The base of the computer lies in a walled yard. Its gate has the door cell (18, 
 
 ### Mission 5
 
-- Three areas, each with bit `0x4000000` on its cells and a direction: (14, 23) to (19, 24) towards -y, (13, 18) to (14, 23) towards +x, (8, 18) to (9, 23) towards -x (`ai_b5.cpp`). `assumption:` they push what stands on them.
+The computer has two bases, that of player 0 at (3, 3) and that of player 2 at (34, 19). The human starts at (8, 37). Nobody has robots at the start. The human builds from Laser, Pulse Gun, Buzzer and Nitrogrenade on 2-Legs, Teleporter or Spider.
+
+- **Wind** (setup `0x506240`, tick `0x503170`): three areas of cells move every robot on them, whoever it belongs to: (14, 23) to (19, 24) towards -y, (13, 18) to (14, 23) towards +x, (8, 18) to (9, 23) towards -x. It is `b5_wind_speed` of `adjust.ini`, 3.04 a tick, and neither walls nor robots are asked. It comes after the robots' own ticks (`0x478720`, then `0x419f80`), the area laid last first. An area is gone through cell by cell in rows, so a robot blown into the next cell of its row is moved a second time in that tick.
+- **Walking in wind** (`0x44b45d`): on a cell of the areas (bit `0x4000000`) a step of a walker is done as soon as the robot is on the cell it goes to, without reaching its middle. The last cell of the way still has to be reached.
+- **What base 2 builds belongs to player 0** from the start (`0x47bdb0`), the robot only remembers the base. The wave of base 2 counts as one of player 0 (`0x47bd20`), and so do the funds of a robot destroyed (`0x47bcf0`).
+- **What the computer builds** (`0x503260`, `ai_b5.cpp`). Its robots go rounds, and each round has one robot. Everything is on 4-Legs. The first base builds a Magneton with the range booster while it has fewer of them, built and ordered, than Magneton rounds are empty, else a Rocket Launcher by the same rule. A Rocket Launcher has the speed booster or none, half and half. The second base builds Rocket Launchers only.
+- An oddity: the code of the second base looks for the robots on its rounds among those of player 2, who never has any. So it always finds three empty rounds and keeps three Rocket Launchers, also when they have left their round.
+- **The rounds**, given to a new robot in this order, newest robot first. Who finds none empty stands where it is.
+
+| Mode in the exe | Base | Head | Cells |
+|---|---|---|---|
+| 10000 | 0 | Magneton | (1, 6), (3, 6), (1, 6), (1, 1) |
+| 11000 | 0 | Magneton | (4, 6), (6, 6) |
+| 12000 | 0 | Magneton | (10, 6), (12, 6) |
+| 1000 | 0 | Rocket Launcher | (7, 5), (19, 4), (34, 4), (35, 15), (34, 4), (19, 4) |
+| 2000 | 2 | Rocket Launcher | (34, 22), (33, 34), (21, 35), (22, 27), (21, 21), (22, 27), (21, 35), (33, 34) |
+| 3000 | 2 | Rocket Launcher | (31, 18), (22, 18), (19, 16), (6, 16), then a fork, (19, 16), (22, 18) |
+| 4000 | 2 | Rocket Launcher | (6, 17), (20, 17), (20, 20), (31, 20), then a fork, (20, 20), (20, 17) |
+| 5000 | 0 | Rocket Launcher | (21, 15), (21, 7) |
+| 7000, 7100, 7200 | 0 | Rocket Launcher | guards on (5, 3), (5, 2), (5, 1) |
+
+- **On its way** a robot attacks the enemy it was sent against as long as it sees it, else the nearest one it sees (`0x442350`), and goes on once it sees nobody.
+- **The forks:** with one chance in two the robot leaves its round, which is then empty. From 3000 it goes to (3, 25), from 4000 over (19, 16) and (6, 16) to (3, 25). There every second one makes a detour to (12, 25).
+- **The guards** end their way on their cell (`0x4401d0`). If the human has a robot in (0, 0) to (50, 6) at that moment (`0x47b8f0`), they stay for good, eight times in ten. Else they leave over (13, 17), (19, 16) and (6, 16) to (3, 25) as the others do, so without a visitor they are the first attackers.
+- **The storm** (mode 6003): the robot attacks the base of the human, turns to the nearest enemy it sees and goes back to the base once it sees nobody.
+- **Once the base of the human is gone** all robots attack the nearest enemy anywhere on the map (`0x4486c0`), and nothing more is built.
+- The function has more modes, 8000 to 8004, 9000 to 9002, 9100 to 9102, 20002 and 20003. Nothing leads to them, they are not built.
+- **Won and lost** as usual, `0x47b980` has no rule for this mission: both bases and all robots of the computer have to go.
+- **The wave of a base is not halved here.** The constructor of the wave (`0x49e654`) halves its radius for the mission variable 5 and 7, which counts from 0: these are missions 6 and 8.
+- The setup also writes 600 to `0xc234b0` and 450 to `0xc234b4`, as in missions 1 and 4.
+- **The lanes end in acid** on the side the wind blows to. A Laser on 2-Legs that walks from (13, 26) up the lane at (13, 23) to (13, 18) is blown into it, with the speed booster it gets through.
+- **Compared with the original** (`tools/oracle/scenarios/terraflux5.txt`, every robot traced, the random number set to 0 before the mission as in the engine):
+  - Both bases build in the same beat: the robots of base 2 appear at pictures 858, 1675 and 2493 (engine 864, 1680, 2496), those of base 0 at 1002, 1963, 2925, 3743, 4561, 5377, 6195 and 7013 (engine 1008, 1968, 2928, 3744, 4560, 5376, 6192, 7008).
+  - Every round has the cells and the order of the table, and the ways between them take the same time within 6 % while nobody is in the way. The guards leave over (13, 17), (19, 16), (6, 16) and (3, 25) and storm. Which robot turns off at a fork is chance and differs, and so does the free cell beside the base where a robot appears.
+  - The wind on a Laser walking up the lane from (13, 26): it goes the same way, at most 10 units (a cell has 200) apart, is blown to (15, 22) and loses 84 energy in 12 ticks in the acid, in both.
+  - The view at the start and that of the second base (`terraflux_5_draws_its_views`, the same picture numbers 653 and 2610): 2.0 % and 5.3 % of the pixels are more than 24 levels off. At the start that is the vortex and the tip at the lower edge, which the original does not show there. At the second base it is the water, which moves by chance, and the robot that stands on another cell. Both renderers give the same picture.
+- **Autopilot** (`app/pilot/terraflux_5.cpp`): it buys the speed booster and a shorter production time from the professor. It builds only Pulse Guns on 2-Legs with the speed booster, which the wind does not get into the acid. Five at a time go for the second base, then for the first one, and pass by who is not right beside them. Each stage of a base takes them along with its wave, so they come again until all is gone. Won at the first try after 19:48, 43 robots lost. With this shopping list six of six start times are won.
 
 ### Mission 6
 
+- The wave of a lost stage reaches half as far (`0x49e654`), and one that is not of the human does half the damage (`0x49e870`).
 - Alien speed bonus on (26, 34).
 - Alien defense bonus on (42, 2).
 - Alien weapon bonus on (11, 15).
@@ -230,6 +267,7 @@ The base of the computer lies in a walled yard. Its gate has the door cell (18, 
 
 ### Mission 8
 
+- The wave of a lost stage reaches half as far (`0x49e654`).
 - Alien weapon bonus on (17, 15).
 - Robots of player 0, Homing Missile on 4-Tires, speed booster, on (28, 11), (28, 12), (28, 13).
 - It rains, by the flag Red Star 5 sets as well (`0xd1db0c`).

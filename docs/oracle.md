@@ -164,4 +164,6 @@ Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle
 
 **Terraflux 4 (`scenarios/terraflux4.txt`):** gewinnt Terraflux 1 bis 3 mit dem Cheat und setzt vor dem Start die Zufallszahl der Spiellogik (`0x537a4c`) auf 0, womit auch die Engine anfängt: So bauen beide denselben ersten Robo. Aufgenommen werden der Start, der Hof hinter dem Tor und was geschieht, wenn ein Laser auf dem Schalter steht. Zum Schluss verschwindet die eigene Basis. Mit `--seconds 900 --fps 600` starten, das dauert etwa sechs Minuten. Ergebnis in [terraflux.md](terraflux.md), „Mission 4“.
 
+**Terraflux 5 (`scenarios/terraflux5.txt`):** gewinnt Terraflux 1 bis 4 mit dem Cheat und setzt die Zufallszahl wie bei Terraflux 4. Aufgenommen werden der Start, die zweite Basis und ein Laser, den der Wind in die Säure bläst, danach laufen die Robos noch 4000 Bilder ihre Runden. Mit `--seconds 1500 --fps 600` starten, das dauert etwa acht Minuten. Ergebnis in [terraflux.md](terraflux.md), „Mission 5“.
+
 **Offen:** Die Regeln des Schießens und die Gegner-KI sind nicht gemessen, nur ihr Bild.
