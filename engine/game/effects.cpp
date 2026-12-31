@@ -941,7 +941,9 @@ struct Mission::Facing {
     };
 
     static void quad(Sprite& sprite, int frame, const Panel& panel) {
-        const auto& [at, across, high, light, inset] = panel;
+        // Plain references: clang-analyzer takes structured bindings captured by the lambda below as uninitialized.
+        const std::array<float, 3>&at = panel.at, &across = panel.across, &high = panel.high;
+        const float inset = panel.inset;
         const float u = static_cast<float>(frame % sprite.columns) / sprite.columns + inset;
         const int line = frame / sprite.columns;
         const float v = static_cast<float>(line) / sprite.rows + inset;
@@ -949,7 +951,7 @@ struct Mission::Facing {
         const auto corner = [&](int x, int y) {
             return Scene::Point{at[0] + x * across[0] + y * high[0], at[1] + x * across[1] + y * high[1],
                                 at[2] + x * across[2] + y * high[2], u + (x + 1) * 0.5f * wide,
-                                v + (1 - y) * 0.5f * tall,           light};
+                                v + (1 - y) * 0.5f * tall,           panel.light};
         };
         const Scene::Point a = corner(-1, 1), b = corner(1, 1), c = corner(1, -1), d = corner(-1, -1);
         sprite.batch.points.insert(sprite.batch.points.end(), {a, b, c, a, c, d});
