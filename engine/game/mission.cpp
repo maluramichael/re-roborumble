@@ -118,6 +118,7 @@ void terraflux_parts(int level, std::set<int>& weapons, std::set<int>& legs) {
     if (level == 7)
         weapons.insert({kRockets, kHoming, kMines}),
             legs.insert({kTwoLegsFirepower, kFourLegs, kKangaroo, kCaterpillar});
+    if (level == 8) weapons.insert({kEraser, kBuzzer, kDisturberHead}), legs.insert({kSpider, kJetCar});
 }
 
 }  // namespace

@@ -11,6 +11,7 @@ void World::set_terraflux_stage() {
     if (terraflux(5)) terraflux_stage_5();
     if (terraflux(6)) terraflux_stage_6();
     if (terraflux(7)) terraflux_stage_7();
+    if (terraflux(8)) terraflux_stage_8();
 }
 
 // Its computers. The human is player 1.
