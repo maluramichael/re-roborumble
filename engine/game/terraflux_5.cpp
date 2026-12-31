@@ -48,6 +48,10 @@ constexpr int kSteps = 20, kLeaving = kRoundCount * kSteps, kStorming = kLeaving
 constexpr int kForked = 10;  // added to the cells reached once the robot has stayed on its round
 constexpr int kPosted = 2;   // of a guard that stays
 
+constexpr Area only(Tile at) {
+    return {at, at};
+}
+
 }  // namespace
 
 // rr_soft.exe 0x506240
@@ -146,16 +150,16 @@ Order World::robot_for_a_round(int base, const std::vector<bool>& taken) {
     return {};
 }
 
-// Goes for the enemy it sees, else on to the cell; true once it is there.
-bool World::advance(int robot, Tile to) {
+// Goes for the enemy it sees, else on to a cell drawn in the area; true once it is there.
+bool World::advance(int robot, const Area& to) {
     const Robot& r = robots_[robot];
     const int enemy = foe(r);
     if (enemy >= 0) {
         if (r.order != enemy) attack(robot, enemy);
         return false;
     }
-    if (r.next < 0) send(robot, {to, to});
-    return tile_of(r.x, r.y) == to;
+    if (r.next < 0) send(robot, to);
+    return to.holds(tile_of(r.x, r.y));
 }
 
 void World::go_round(int robot) {
@@ -167,7 +171,7 @@ void World::go_round(int robot) {
         r.patrol = draw(10) < 5 ? kLeaving + round.leaves : r.patrol + kForked;
     else if (reached == round.length)
         r.patrol = start;
-    else if (advance(robot, round.cells[reached]))
+    else if (advance(robot, only(round.cells[reached])))
         ++r.patrol;
 }
 
@@ -178,7 +182,7 @@ void World::stand_beside_the_base(int robot, bool visited) {
     if (step == kPosted) {
         keep_guard(robot);
     } else if (step == 0) {
-        r.patrol += advance(robot, kRounds[r.patrol / kSteps].cells[0]);
+        r.patrol += advance(robot, only(kRounds[r.patrol / kSteps].cells[0]));
     } else {
         r.order = -1;
         r.guarded = tile_of(r.x, r.y);
@@ -194,7 +198,7 @@ void World::leave_for_the_human(int robot) {
         r.patrol = draw(2) == 0 ? r.patrol + kForked : kStorming;
     else if (reached == kForked)
         r.patrol = kLeaving + 1;
-    else if (advance(robot, kWayOut[reached % kForked]))
+    else if (advance(robot, only(kWayOut[reached % kForked])))
         r.patrol = reached == 0 ? kLeaving + kForked : reached > kForked ? kStorming : r.patrol + 1;
 }
 

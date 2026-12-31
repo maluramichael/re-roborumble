@@ -612,7 +612,7 @@ private:
     Order robot_for_a_round(int base, const std::vector<bool>& taken);
     void hunt_everywhere();
     void take_a_round(int robot, std::vector<bool>& taken);
-    bool advance(int robot, Tile to);
+    bool advance(int robot, const Area& to);
     void go_round(int robot);
     void stand_beside_the_base(int robot, bool visited);
     void leave_for_the_human(int robot);
@@ -620,6 +620,8 @@ private:
     void terraflux_stage_6();
     void terraflux_6();
     void run_errand(int robot, int leader);
+    void terraflux_stage_7();
+    void terraflux_7();
 
     ProductionRules rules_;
     Purchases bought_;
