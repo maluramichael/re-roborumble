@@ -96,6 +96,26 @@ int turned(int from, int to, int steps) {
     return from;
 }
 
+// Where the head of a robot faces, in 256ths of a turn, and that way as a step of length 1.
+struct Aim {
+    int facing;
+    float ahead, across;
+};
+
+Aim aim_of(const Robot& r) {
+    const int facing = (r.heading + r.turret) & 255;
+    const double angle = facing * kHalfTurn / 128;
+    return {facing, static_cast<float>(std::cos(angle)), static_cast<float>(std::sin(angle))};
+}
+
+// The heads that fire at all.
+constexpr int kFiring[] = {kChainGun, kRockets, kHoming,   kMines,         kOiler, kMagneton, kLaser,     kPulse,
+                           kEraser,   kBuzzer,  kNukeHead, kDisturberHead, kHolo,  kInfector, kAlienHead, kNitro};
+
+bool fires(int weapon) {
+    return std::find(std::begin(kFiring), std::end(kFiring), weapon) != std::end(kFiring);
+}
+
 }  // namespace
 
 // rr_soft.exe 0x4a21a0: the two outer projectiles bulge to the sides by half a sine, the more the nearer the start.
@@ -513,11 +533,7 @@ void World::salute(size_t robot, float x, float y) {
 
 void World::shoot(int robot, float to_x, float to_y, int victim) {
     Robot& r = robots_[robot];
-    if (r.weapon != kChainGun && r.weapon != kRockets && r.weapon != kHoming && r.weapon != kMines &&
-        r.weapon != kOiler && r.weapon != kMagneton && r.weapon != kLaser && r.weapon != kPulse &&
-        r.weapon != kEraser && r.weapon != kBuzzer && r.weapon != kNukeHead && r.weapon != kDisturberHead &&
-        r.weapon != kHolo && r.weapon != kInfector && r.weapon != kAlienHead && r.weapon != kNitro)
-        return;
+    if (!fires(r.weapon)) return;
     if (oiled(r, false) || r.shut()) return;  // in oil of others no head fires, nor on a shut cube (0x444690)
     // The nuke only sets its fuse; it goes off in detonate().
     if (r.weapon == kNukeHead) {
@@ -525,26 +541,8 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         return;
     }
     const bool armed = r.has(kWeaponBonus);
-    if (r.weapon == kHoming) {
-        bool fired = false;
-        // With the weapon bonus one missile to every enemy it has listed (0x445270).
-        if (armed && victim >= 0) {
-            for (const int i : r.seen)
-                if (!robots_[i].dead && !robots_[i].cloaked)
-                    fired |= launch_homing(robot, robots_[i].x, robots_[i].y, i);
-        } else {
-            fired = launch_homing(robot, to_x, to_y, victim);
-        }
-        if (!fired) return;
-    }
-    // A mine sticks to the robot aimed at, or to the base (0x447450, 0x4473e0).
-    // ponytail: not the flying mine of the weapon bonus (0x4f3a90), no mission so far has both.
-    if (r.weapon == kMines) {
-        if (victim >= 0)
-            robots_[victim].mine = mine_ticks_, robots_[victim].miner = static_cast<size_t>(robot);
-        else if (!mine_base(to_x, to_y, r.player))
-            return;
-    }
+    if (r.weapon == kHoming && !launch_homings(robot, to_x, to_y, victim)) return;
+    if (r.weapon == kMines && !lay_mine(robot, to_x, to_y, victim)) return;
     r.reload = armed ? base_reload_ * heads_[r.weapon].boosted * 2 / 100 : reload_time(r.weapon, r.booster);
     r.cloaked = false;
     r.settle = kSettle;
@@ -557,25 +555,8 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
     }
     if (r.weapon == kNitro) return fire_nitro(robot, to_x, to_y);
     if (r.weapon == kDisturberHead) return disturb(robot);
+    if (r.weapon == kMagneton) return fire_magneton(robot, to_x, to_y, victim);
     const size_t self = static_cast<size_t>(robot);
-    // The magnetic head hits at once and throws what is left of the robot away from it (0x446a20); a base only takes
-    // magnetic_damage (0x446980).
-    if (r.weapon == kMagneton) {
-        if (victim < 0) {
-            hit_base(to_x, to_y, r.player, magnet_base_);
-            return;
-        }
-        hear(r.x, r.y, "colision");  // 0x446b5f, beside that of the shot
-        const float x = robots_[victim].x - r.x, y = robots_[victim].y - r.y;
-        // The direction is that of the line between the two, their heights in it (0x496f64).
-        const float down = depth(robots_[victim].x, robots_[victim].y) - depth(r.x, r.y);
-        const float far = std::max(std::sqrt(x * x + y * y + down * down), 1.0f);
-        hurt(victim, throw_damage_, self);
-        if (!robots_[victim].dead)
-            throws_.push_back(
-                {static_cast<size_t>(victim), self, x / far, y / far, throw_speed_, armed, throw_climb_, throw_spin_});
-        return;
-    }
     // The buzzer's discharge starts a moment later and lasts; the head loads only once it is over (0x49fca0, 0x444440).
     if (r.weapon == kBuzzer) {
         r.reload += zap_ticks_;
@@ -594,115 +575,13 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         robots_[victim].struck = true;
         return hurt(victim, chain_.power * 3, self);
     }
-    const int facing = (r.heading + r.turret) & 255;
-    const double angle = facing * kHalfTurn / 128;
-    const float ahead = static_cast<float>(std::cos(angle)), across = static_cast<float>(std::sin(angle));
     if (r.weapon == kAlienHead) return alien_shot(robot, to_x, to_y);
-    // The pulse starts in the middle of the robot and flies until something stops it (0x492570); with the weapon bonus
-    // a fan of them.
-    if (r.weapon == kPulse) {
-        const int fan = armed ? kFan : 0;
-        for (int k = -fan; k <= fan; k += kFanStep) {
-            const double way = ((facing + k) & 255) * kHalfTurn / 128;
-            shots_.push_back({r.player, pulse_.power, r.x, r.y, pulse_.speed * static_cast<float>(std::cos(way)),
-                              pulse_.speed * static_cast<float>(std::sin(way)), 1e9f, 1, 0, true, 0, self, kPulse});
-        }
-        return;
-    }
-    // The whirlwind starts before the head; fired at a robot it follows it (0x447720), at the ground not (0x447610).
-    if (r.weapon == kHolo) {
-        Shot shot{r.player,
-                  holo_.power,
-                  r.x + kWhirlAhead * ahead - kWhirlSide * across,
-                  r.y + kWhirlAhead * across + kWhirlSide * ahead,
-                  0,
-                  0,
-                  0,
-                  1,
-                  0,
-                  true,
-                  0,
-                  self,
-                  kHolo};
-        shot.from_x = shot.x;
-        shot.from_y = shot.y;
-        shot.length = std::max(std::sqrt(square(shot.x, shot.y, to_x, to_y)), 1.0f);
-        shot.dx = holo_.speed * (to_x - shot.x) / shot.length;
-        shot.dy = holo_.speed * (to_y - shot.y) / shot.length;
-        shot.chased = victim;
-        shots_.push_back(std::move(shot));
-        return;
-    }
-    // Two projectiles that sink toward the target, no wall stops them; with the weapon bonus one side a shot. They
-    // fly on past it until they come under the ground or leave the map.
-    if (r.weapon == kInfector) {
-        for (const int side : {1, -1}) {
-            if (armed && side != (r.other_barrel ? 1 : -1)) continue;
-            const float x = r.x + kInfectAhead * ahead - side * kInfectSide * across;
-            const float y = r.y + kInfectAhead * across + side * kInfectSide * ahead;
-            const float aim_x = to_x - side * kInfectAim * across, aim_y = to_y + side * kInfectAim * ahead;
-            const float length = std::max(std::sqrt(square(x, y, aim_x, aim_y)), 1.0f);
-            const float speed = static_cast<float>(armed ? infector_boosted_ : infector_.speed);
-            Shot shot{r.player,
-                      infector_.power,
-                      x,
-                      y,
-                      speed * (aim_x - x) / length,
-                      speed * (aim_y - y) / length,
-                      1e9f,
-                      1,
-                      0,
-                      false,
-                      0,
-                      self,
-                      kInfector};
-            shot.side = armed ? kInfectLevel : 1;  // how ill it makes
-            shot.heading = side;                   // which way its balls circle
-            // Down to the robot aimed at, or to 50 over level 0 above a cell (0x440260).
-            shot.z = sunk(r) - muzzle_[static_cast<size_t>(r.legs)];
-            const float to = victim >= 0 ? sunk(robots_[static_cast<size_t>(victim)]) : -kCellAim;
-            shot.vz = (to - shot.z) * speed * kInfectFall / length;
-            shots_.push_back(std::move(shot));
-        }
-        if (armed) r.other_barrel = !r.other_barrel;
-        return;
-    }
-    // Three projectiles from the side of the head to where the enemy is now (0x4a2fa0), no wall stops them.
-    if (r.weapon == kEraser) {
-        const float x = r.x + kEraserSide * across, y = r.y - kEraserSide * ahead;
-        const float length = std::sqrt(square(x, y, to_x, to_y));
-        const bool near = length < eraser_small_;
-        // hs of "eraser" in adjust.ini a step; eraser_start_speed is overwritten with it (0x48a260).
-        const float speed = static_cast<float>(eraser_.speed);
-        const float per_unit = (near ? speed / 2 : speed) / std::max(length, 1.0f);
-        const float bulge = near ? eraser_scale_ : 1;
-        for (const int side : {1, -1, 0}) {
-            Shot shot{r.player,
-                      eraser_.power,
-                      x,
-                      y,
-                      per_unit * (to_x - x),
-                      per_unit * (to_y - y),
-                      length,
-                      near ? 2 * kEraserSteps : kEraserSteps,
-                      0,
-                      false,
-                      0,
-                      self,
-                      kEraser};
-            shot.from_x = x;
-            shot.from_y = y;
-            shot.length = length;
-            shot.side = side;
-            shot.wide = eraser_wide_ * bulge;
-            shot.narrow = eraser_narrow_ * bulge;
-            shots_.push_back(std::move(shot));
-        }
-        return;
-    }
+    if (r.weapon == kPulse) return fire_pulse(robot);
+    if (r.weapon == kHolo) return fire_holo(robot, to_x, to_y, victim);
+    if (r.weapon == kInfector) return fire_infector(robot, to_x, to_y, victim);
+    if (r.weapon == kEraser) return fire_eraser(robot, to_x, to_y);
     // With the weapon bonus the laser burns the spot it aimed at with two beams instead of firing (0x4902d8).
-    const bool laser = r.weapon == kLaser;
-    if (laser && armed) {
+    if (r.weapon == kLaser && armed) {
         for (const int side : {-1, 1}) {
             Shot shot{r.player, laser_.power, to_x, to_y, 0, 0, 0, 0, 0, true, 0, self, kLaser};
             shot.side = side;
@@ -712,7 +591,169 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
         }
         return;
     }
-    // Rockets and bolts fly straight on where the head faces, two of them side by side, past the enemy by a tenth.
+    fire_pair(robot, to_x, to_y);
+}
+
+// With the weapon bonus one missile to every enemy it has listed (0x445270). False if none left.
+bool World::launch_homings(int robot, float to_x, float to_y, int victim) {
+    const Robot& r = robots_[robot];
+    if (!r.has(kWeaponBonus) || victim < 0) return launch_homing(robot, to_x, to_y, victim);
+    bool fired = false;
+    for (const int i : r.seen)
+        if (!robots_[i].dead && !robots_[i].cloaked) fired |= launch_homing(robot, robots_[i].x, robots_[i].y, i);
+    return fired;
+}
+
+// A mine sticks to the robot aimed at, or to the base (0x447450, 0x4473e0). False if it found no place.
+// ponytail: not the flying mine of the weapon bonus (0x4f3a90), no mission so far has both.
+bool World::lay_mine(int robot, float to_x, float to_y, int victim) {
+    if (victim < 0) return mine_base(to_x, to_y, robots_[robot].player);
+    robots_[victim].mine = mine_ticks_, robots_[victim].miner = static_cast<size_t>(robot);
+    return true;
+}
+
+// The magnetic head hits at once and throws what is left of the robot away from it (0x446a20); a base only takes
+// magnetic_damage (0x446980).
+void World::fire_magneton(int robot, float to_x, float to_y, int victim) {
+    const Robot& r = robots_[robot];
+    if (victim < 0) {
+        hit_base(to_x, to_y, r.player, magnet_base_);
+        return;
+    }
+    const size_t self = static_cast<size_t>(robot);
+    const bool armed = r.has(kWeaponBonus);
+    hear(r.x, r.y, "colision");  // 0x446b5f, beside that of the shot
+    const float x = robots_[victim].x - r.x, y = robots_[victim].y - r.y;
+    // The direction is that of the line between the two, their heights in it (0x496f64).
+    const float down = depth(robots_[victim].x, robots_[victim].y) - depth(r.x, r.y);
+    const float far = std::max(std::sqrt(x * x + y * y + down * down), 1.0f);
+    hurt(victim, throw_damage_, self);
+    if (!robots_[victim].dead)
+        throws_.push_back(
+            {static_cast<size_t>(victim), self, x / far, y / far, throw_speed_, armed, throw_climb_, throw_spin_});
+}
+
+// The pulse starts in the middle of the robot and flies until something stops it (0x492570); with the weapon bonus a
+// fan of them.
+void World::fire_pulse(int robot) {
+    const Robot& r = robots_[robot];
+    const int facing = aim_of(r).facing;
+    const int fan = r.has(kWeaponBonus) ? kFan : 0;
+    for (int k = -fan; k <= fan; k += kFanStep) {
+        const double way = ((facing + k) & 255) * kHalfTurn / 128;
+        shots_.push_back({r.player, pulse_.power, r.x, r.y, pulse_.speed * static_cast<float>(std::cos(way)),
+                          pulse_.speed * static_cast<float>(std::sin(way)), 1e9f, 1, 0, true, 0,
+                          static_cast<size_t>(robot), kPulse});
+    }
+}
+
+// The whirlwind starts before the head; fired at a robot it follows it (0x447720), at the ground not (0x447610).
+void World::fire_holo(int robot, float to_x, float to_y, int victim) {
+    const Robot& r = robots_[robot];
+    const Aim aim = aim_of(r);
+    const float ahead = aim.ahead, across = aim.across;
+    Shot shot{r.player,
+              holo_.power,
+              r.x + kWhirlAhead * ahead - kWhirlSide * across,
+              r.y + kWhirlAhead * across + kWhirlSide * ahead,
+              0,
+              0,
+              0,
+              1,
+              0,
+              true,
+              0,
+              static_cast<size_t>(robot),
+              kHolo};
+    shot.from_x = shot.x;
+    shot.from_y = shot.y;
+    shot.length = std::max(std::sqrt(square(shot.x, shot.y, to_x, to_y)), 1.0f);
+    shot.dx = holo_.speed * (to_x - shot.x) / shot.length;
+    shot.dy = holo_.speed * (to_y - shot.y) / shot.length;
+    shot.chased = victim;
+    shots_.push_back(std::move(shot));
+}
+
+// Two projectiles that sink toward the target, no wall stops them; with the weapon bonus one side a shot. They fly on
+// past it until they come under the ground or leave the map.
+void World::fire_infector(int robot, float to_x, float to_y, int victim) {
+    Robot& r = robots_[robot];
+    const Aim aim = aim_of(r);
+    const float ahead = aim.ahead, across = aim.across;
+    const bool armed = r.has(kWeaponBonus);
+    for (const int side : {1, -1}) {
+        if (armed && side != (r.other_barrel ? 1 : -1)) continue;
+        const float x = r.x + kInfectAhead * ahead - side * kInfectSide * across;
+        const float y = r.y + kInfectAhead * across + side * kInfectSide * ahead;
+        const float aim_x = to_x - side * kInfectAim * across, aim_y = to_y + side * kInfectAim * ahead;
+        const float length = std::max(std::sqrt(square(x, y, aim_x, aim_y)), 1.0f);
+        const float speed = static_cast<float>(armed ? infector_boosted_ : infector_.speed);
+        Shot shot{r.player,
+                  infector_.power,
+                  x,
+                  y,
+                  speed * (aim_x - x) / length,
+                  speed * (aim_y - y) / length,
+                  1e9f,
+                  1,
+                  0,
+                  false,
+                  0,
+                  static_cast<size_t>(robot),
+                  kInfector};
+        shot.side = armed ? kInfectLevel : 1;  // how ill it makes
+        shot.heading = side;                   // which way its balls circle
+        // Down to the robot aimed at, or to 50 over level 0 above a cell (0x440260).
+        shot.z = sunk(r) - muzzle_[static_cast<size_t>(r.legs)];
+        const float to = victim >= 0 ? sunk(robots_[static_cast<size_t>(victim)]) : -kCellAim;
+        shot.vz = (to - shot.z) * speed * kInfectFall / length;
+        shots_.push_back(std::move(shot));
+    }
+    if (armed) r.other_barrel = !r.other_barrel;
+}
+
+// Three projectiles from the side of the head to where the enemy is now (0x4a2fa0), no wall stops them.
+void World::fire_eraser(int robot, float to_x, float to_y) {
+    const Robot& r = robots_[robot];
+    const Aim aim = aim_of(r);
+    const float ahead = aim.ahead, across = aim.across;
+    const float x = r.x + kEraserSide * across, y = r.y - kEraserSide * ahead;
+    const float length = std::sqrt(square(x, y, to_x, to_y));
+    const bool near = length < eraser_small_;
+    // hs of "eraser" in adjust.ini a step; eraser_start_speed is overwritten with it (0x48a260).
+    const float speed = static_cast<float>(eraser_.speed);
+    const float per_unit = (near ? speed / 2 : speed) / std::max(length, 1.0f);
+    const float bulge = near ? eraser_scale_ : 1;
+    for (const int side : {1, -1, 0}) {
+        Shot shot{r.player,
+                  eraser_.power,
+                  x,
+                  y,
+                  per_unit * (to_x - x),
+                  per_unit * (to_y - y),
+                  length,
+                  near ? 2 * kEraserSteps : kEraserSteps,
+                  0,
+                  false,
+                  0,
+                  static_cast<size_t>(robot),
+                  kEraser};
+        shot.from_x = x;
+        shot.from_y = y;
+        shot.length = length;
+        shot.side = side;
+        shot.wide = eraser_wide_ * bulge;
+        shot.narrow = eraser_narrow_ * bulge;
+        shots_.push_back(std::move(shot));
+    }
+}
+
+// Rockets and bolts fly straight on where the head faces, two of them side by side, past the enemy by a tenth.
+void World::fire_pair(int robot, float to_x, float to_y) {
+    const Robot& r = robots_[robot];
+    const Aim aim = aim_of(r);
+    const float ahead = aim.ahead, across = aim.across;
+    const bool laser = r.weapon == kLaser;
     const Ammo& ammo = laser ? laser_ : rocket_;
     for (int i = 0; i < 2; ++i) {
         const float side = (i ? -1 : 1) * (laser ? kLaserSide : kRocketSide), lead = laser ? kLaserAhead : 0;
@@ -728,12 +769,12 @@ void World::shoot(int robot, float to_x, float to_y, int victim) {
                   laser ? kLaserDelay[i] : 0,
                   laser,
                   0,
-                  self,
+                  static_cast<size_t>(robot),
                   r.weapon};
         if (!laser) {
             shot.side = i ? 1 : -1;
-            shot.heading = facing;
-            shot.split = armed ? kSplitTicks : 0;
+            shot.heading = aim.facing;
+            shot.split = r.has(kWeaponBonus) ? kSplitTicks : 0;
         }
         shots_.push_back(std::move(shot));
     }
@@ -828,192 +869,207 @@ void World::fly() {
         if (shot.id == 0) shot.id = ++shot_ids_;
         if (shot.delay > 0) {
             --shot.delay;
-            continue;
-        }
-        const auto nearest = [&] {
-            int hit = -1;
-            float best = kHit * kHit;
-            for (size_t j = 0; j < robots_.size(); ++j) {
-                const Robot& r = robots_[j];
-                if (r.dead || r.player == shot.player) continue;
-                const float far = square(shot.x, shot.y, r.x, r.y);
-                if (far < best) best = far, hit = static_cast<int>(j);
-            }
-            return hit;
-        };
-        if (shot.weapon == kOiler || shot.weapon == kNitro) {
+        } else if (shot.weapon == kOiler || shot.weapon == kNitro) {
             roll(shot);
-            continue;
-        }
-        if (shot.weapon == kBuzzer) {
+        } else if (shot.weapon == kBuzzer) {
             zap(shot);
             --shot.left;
-            continue;
-        }
-        if (shot.weapon == kHolo) {
+        } else if (shot.weapon == kHolo) {
             whirl(shot);
-            continue;
+        } else if (shot.weapon == kInfector) {
+            fly_infector(shot);
+        } else if (shot.beam) {
+            burn_beam(shot);
+        } else if (shot.weapon == kHoming) {
+            fly_homing(shot);
+        } else {
+            fly_straight(shot, parts);
         }
-        // A base loses with every tick a projectile of the infector is near it; a robot it reaches falls ill and ends
-        // it (0x4a1780).
-        if (shot.weapon == kInfector) {
-            shot.x += shot.dx;
-            shot.y += shot.dy;
-            shot.z += shot.vz;
-            ++shot.age;
-            const bool out = shot.x < 0 || shot.y < 0 || !grid_.inside(tile_of(shot.x, shot.y));
-            // Under the ground or off the map it bursts, and still hurts in this tick.
-            if (out || shot.z > depth(shot.x, shot.y)) {
-                Blast blast{shot.x, shot.y, shot.from, false};
-                blast.placed = true;
-                blast.z = shot.z;
-                blasts_.push_back(blast);
-                shot.left = -1;
-                if (out) continue;
-            }
-            hit_base(shot.x, shot.y, shot.player, kInfectBaseDamage, shot.from);
-            const int hit = nearest();
-            if (hit >= 0 && square(shot.x, shot.y, robots_[hit].x, robots_[hit].y) < kInfectHit * kInfectHit) {
-                robots_[hit].infected = shot.side;
-                // The fire ball is where the ball is, and as high as that says (effects.cpp).
-                Blast blast{shot.x, shot.y, static_cast<size_t>(hit), false, true, true};
-                blast.z = shot.z;
-                blasts_.push_back(blast);
-                shot.left = -1;
-            }
-            continue;
-        }
-        // A beam of the boosted laser stands still and hurts what is there every few ticks (0x490c60).
-        if (shot.beam) {
-            if (++shot.age % beam_every_ == 0 && !hit_base(shot.x, shot.y, shot.player, shot.power, shot.from)) {
-                const int hit = nearest();
-                if (hit >= 0) hurt(hit, shot.power, shot.from);
-            }
-            if (shot.age >= beam_ticks_) shot.left = -1;
-            continue;
-        }
-        if (shot.weapon == kHoming) {
-            const bool out = home_in(shot);
-            const int hit = shot.left < 0 ? -1 : nearest();
-            if (hit >= 0) {
-                hurt(hit, shot.power, shot.from);
-                blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
-                blasts_.back().weapon = kHoming;
-                shot.left = -1;
-            }
-            if (out) {
-                blasts_.push_back({shot.x, shot.y, shot.from, false});
-                blasts_.back().weapon = kHoming;
-            }
-            ++shot.age;
-            continue;
-        }
-        const float step = std::sqrt(shot.dx * shot.dx + shot.dy * shot.dy);
-        // A small rocket of the alien head has no shooter to speak of (0x47e024).
-        const size_t by = shot.alien == 2 ? Blast::kNobody : shot.from;
-        for (int i = 0; i < shot.steps && shot.left >= 0; ++i) {
-            shot.left -= step;
-            if (shot.weapon == kEraser) {
-                // Past the target it comes down and bursts there, without another look for a hit (0x4a21a0).
-                if (shot.left < 0) {
-                    blasts_.push_back({shot.x, shot.y, Blast::kNobody, false, false, false, false, false, false, true});
-                    break;
-                }
-                shot.flown = shot.length - shot.left;
-                const std::array<float, 2> to = eraser_at(shot, shot.length - shot.left);
-                shot.x = to[0];
-                shot.y = to[1];
-            } else {
-                shot.x += shot.dx;
-                shot.y += shot.dy;
-                // The two rockets swing against each other for one turn, then fly straight (rr_soft.exe 0x47c930);
-                // the hits below are tested where they are. On the last step, past the range, it bursts before the
-                // swing, but still splits after it.
-                float x = shot.x, y = shot.y;
-                // The one of the alien head weaves later and wider, its mesh turned to the way it flies (0x47e340).
-                const bool alien = shot.alien == 1;
-                const int since = alien ? shot.age - alien_from_ : shot.age;
-                const bool swings =
-                    alien ? since > 0 && shot.age < alien_till_ : shot.weapon == kRockets && shot.age < kSwingTicks;
-                shot.yaw = 0;
-                if (swings) {
-                    const double turn =
-                        alien ? (since * alien_turn_ & 255) * kHalfTurn / 128 : since * kHalfTurn * 2 / kSwingTicks;
-                    const float off = (alien ? alien_swing_ : swing_) * static_cast<float>(shot.side) / step;
-                    x -= off * shot.dy * static_cast<float>(std::cos(turn));
-                    y += off * shot.dx * static_cast<float>(std::sin(turn));
-                    if (alien) {
-                        const double way = std::atan2(y - (shot.y - shot.dy), x - (shot.x - shot.dx));
-                        shot.yaw = static_cast<int>(std::lrint(way * 128 / kHalfTurn - shot.heading));
-                    }
-                }
-                if (shot.left >= 0) shot.x = x, shot.y = y;
-                // Every few ticks it sheds a small one, up to half of the spread to either side.
-                if (alien && shot.age % shed_every_ == 0) {
-                    const int heading = (shot.heading + draw(shed_spread_) - shed_spread_ / 2) & 255;
-                    const double angle = heading * kHalfTurn / 128;
-                    const float speed = static_cast<float>(alien_rocket_.speed);
-                    Shot part{3,
-                              alien_rocket_.power,
-                              x,
-                              y,
-                              speed * static_cast<float>(std::cos(angle)),
-                              speed * static_cast<float>(std::sin(angle)),
-                              kPastTarget * shed_reach_,
-                              1,
-                              0,
-                              false,
-                              0,
-                              shot.from,
-                              kRockets};
-                    part.alien = 2;
-                    part.heading = heading;
-                    parts.push_back(std::move(part));
-                }
-                if (shot.split > 0 && !alien) {
-                    --shot.split;
-                    if (shot.split == 0) split(shot, x, y, parts);
-                }
-            }
-            const Tile at = tile_of(shot.x, shot.y);
-            if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) {
-                shot.left = -1;
-            } else if (shot.left < 0 && !shot.walls) {
-                // Past its range a rocket bursts, a little to the side (0x48a150, 0x489e00); a bolt just goes out.
-                blasts_.push_back({shot.x, shot.y, shot.from, false});
-                blasts_.back().ground = true;
-            }
-            if (shot.left < 0) break;
-            // A shot that comes near a base of another player hits it (rr_soft.exe 0x488e70).
-            if (hit_base(shot.x, shot.y, shot.player, shot.power, shot.from)) {
-                shot.left = -1;
-                break;
-            }
-            // A pulse goes through the robots, hitting each once.
-            const int hit = nearest();
-            const bool pulse = shot.weapon == kPulse;
-            if (hit >= 0 && !(pulse && hit == shot.through)) {
-                hurt(hit, shot.power, by);
-                // A rocket that has not split yet does so on the robot it hits (0x47bf50).
-                if (shot.split > 0) split(shot, shot.x, shot.y, parts);
-                // What hits a robot bursts on it (0x489fa0).
-                blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
-            }
-            shot.through = hit;
-            if (hit >= 0 && !pulse) shot.left = -1;
-            // A bolt or pulse bursts on what stands in its way, too (0x48919e).
-            if (shot.left >= 0 && shot.walls && shot.age >= kWallAge && wall(at) && !base_cell(at)) {
-                shot.left = -1;
-                blasts_.push_back({shot.x, shot.y, shot.from, false});
-                blasts_.back().weapon = shot.weapon;
-            }
-        }
-        ++shot.age;
     }
     for (const Shot& shot : shots_)
         if (shot.left < 0 && shot.weapon == kEraser) spent_.push_back(shot);
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const Shot& s) { return s.left < 0; }), shots_.end());
     std::move(parts.begin(), parts.end(), std::back_inserter(shots_));
+}
+
+// The nearest robot of another player within a hit of the shot, -1 for none.
+int World::target_near(const Shot& shot) const {
+    int hit = -1;
+    float best = kHit * kHit;
+    for (size_t j = 0; j < robots_.size(); ++j) {
+        const Robot& r = robots_[j];
+        if (r.dead || r.player == shot.player) continue;
+        const float far = square(shot.x, shot.y, r.x, r.y);
+        if (far < best) best = far, hit = static_cast<int>(j);
+    }
+    return hit;
+}
+
+// A base loses with every tick a projectile of the infector is near it; a robot it reaches falls ill and ends it
+// (0x4a1780).
+void World::fly_infector(Shot& shot) {
+    shot.x += shot.dx;
+    shot.y += shot.dy;
+    shot.z += shot.vz;
+    ++shot.age;
+    const bool out = shot.x < 0 || shot.y < 0 || !grid_.inside(tile_of(shot.x, shot.y));
+    // Under the ground or off the map it bursts, and still hurts in this tick.
+    if (out || shot.z > depth(shot.x, shot.y)) {
+        Blast blast{shot.x, shot.y, shot.from, false};
+        blast.placed = true;
+        blast.z = shot.z;
+        blasts_.push_back(blast);
+        shot.left = -1;
+        if (out) return;
+    }
+    hit_base(shot.x, shot.y, shot.player, kInfectBaseDamage, shot.from);
+    const int hit = target_near(shot);
+    if (hit >= 0 && square(shot.x, shot.y, robots_[hit].x, robots_[hit].y) < kInfectHit * kInfectHit) {
+        robots_[hit].infected = shot.side;
+        // The fire ball is where the ball is, and as high as that says (effects.cpp).
+        Blast blast{shot.x, shot.y, static_cast<size_t>(hit), false, true, true};
+        blast.z = shot.z;
+        blasts_.push_back(blast);
+        shot.left = -1;
+    }
+}
+
+// A beam of the boosted laser stands still and hurts what is there every few ticks (0x490c60).
+void World::burn_beam(Shot& shot) {
+    if (++shot.age % beam_every_ == 0 && !hit_base(shot.x, shot.y, shot.player, shot.power, shot.from)) {
+        const int hit = target_near(shot);
+        if (hit >= 0) hurt(hit, shot.power, shot.from);
+    }
+    if (shot.age >= beam_ticks_) shot.left = -1;
+}
+
+void World::fly_homing(Shot& shot) {
+    const bool out = home_in(shot);
+    const int hit = shot.left < 0 ? -1 : target_near(shot);
+    if (hit >= 0) {
+        hurt(hit, shot.power, shot.from);
+        blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
+        blasts_.back().weapon = kHoming;
+        shot.left = -1;
+    }
+    if (out) {
+        blasts_.push_back({shot.x, shot.y, shot.from, false});
+        blasts_.back().weapon = kHoming;
+    }
+    ++shot.age;
+}
+
+// Rockets, bolts, pulses and the projectiles of the eraser: their steps of this tick.
+void World::fly_straight(Shot& shot, std::vector<Shot>& parts) {
+    const float step = std::sqrt(shot.dx * shot.dx + shot.dy * shot.dy);
+    // A small rocket of the alien head has no shooter to speak of (0x47e024).
+    const size_t by = shot.alien == 2 ? Blast::kNobody : shot.from;
+    for (int i = 0; i < shot.steps && shot.left >= 0; ++i) {
+        shot.left -= step;
+        if (shot.weapon == kEraser) {
+            // Past the target it comes down and bursts there, without another look for a hit (0x4a21a0).
+            if (shot.left < 0) {
+                blasts_.push_back({shot.x, shot.y, Blast::kNobody, false, false, false, false, false, false, true});
+                break;
+            }
+            shot.flown = shot.length - shot.left;
+            const std::array<float, 2> to = eraser_at(shot, shot.length - shot.left);
+            shot.x = to[0];
+            shot.y = to[1];
+        } else {
+            weave(shot, step, parts);
+        }
+        strike(shot, by, parts);
+    }
+    ++shot.age;
+}
+
+// The two rockets swing against each other for one turn, then fly straight (rr_soft.exe 0x47c930); the hits are tested
+// where they are. On the last step, past the range, it bursts before the swing, but still splits after it.
+void World::weave(Shot& shot, float step, std::vector<Shot>& parts) {
+    shot.x += shot.dx;
+    shot.y += shot.dy;
+    float x = shot.x, y = shot.y;
+    // The one of the alien head weaves later and wider, its mesh turned to the way it flies (0x47e340).
+    const bool alien = shot.alien == 1;
+    const int since = alien ? shot.age - alien_from_ : shot.age;
+    const bool swings = alien ? since > 0 && shot.age < alien_till_ : shot.weapon == kRockets && shot.age < kSwingTicks;
+    shot.yaw = 0;
+    if (swings) {
+        const double turn = alien ? (since * alien_turn_ & 255) * kHalfTurn / 128 : since * kHalfTurn * 2 / kSwingTicks;
+        const float off = (alien ? alien_swing_ : swing_) * static_cast<float>(shot.side) / step;
+        x -= off * shot.dy * static_cast<float>(std::cos(turn));
+        y += off * shot.dx * static_cast<float>(std::sin(turn));
+        if (alien) {
+            const double way = std::atan2(y - (shot.y - shot.dy), x - (shot.x - shot.dx));
+            shot.yaw = static_cast<int>(std::lrint(way * 128 / kHalfTurn - shot.heading));
+        }
+    }
+    if (shot.left >= 0) shot.x = x, shot.y = y;
+    if (alien && shot.age % shed_every_ == 0) parts.push_back(shed(shot, x, y));
+    if (shot.split > 0 && !alien) {
+        --shot.split;
+        if (shot.split == 0) split(shot, x, y, parts);
+    }
+}
+
+// Every few ticks the rocket of the alien head sheds a small one, up to half of the spread to either side.
+Shot World::shed(const Shot& shot, float x, float y) {
+    const int heading = (shot.heading + draw(shed_spread_) - shed_spread_ / 2) & 255;
+    const double angle = heading * kHalfTurn / 128;
+    const float speed = static_cast<float>(alien_rocket_.speed);
+    Shot part{3,
+              alien_rocket_.power,
+              x,
+              y,
+              speed * static_cast<float>(std::cos(angle)),
+              speed * static_cast<float>(std::sin(angle)),
+              kPastTarget * shed_reach_,
+              1,
+              0,
+              false,
+              0,
+              shot.from,
+              kRockets};
+    part.alien = 2;
+    part.heading = heading;
+    return part;
+}
+
+// What the shot meets where it is now: the edge of the map, the end of its range, a base, a robot or a wall.
+void World::strike(Shot& shot, size_t by, std::vector<Shot>& parts) {
+    const Tile at = tile_of(shot.x, shot.y);
+    if (shot.x < 0 || shot.y < 0 || !grid_.inside(at)) {
+        shot.left = -1;
+    } else if (shot.left < 0 && !shot.walls) {
+        // Past its range a rocket bursts, a little to the side (0x48a150, 0x489e00); a bolt just goes out.
+        blasts_.push_back({shot.x, shot.y, shot.from, false});
+        blasts_.back().ground = true;
+    }
+    if (shot.left < 0) return;
+    // A shot that comes near a base of another player hits it (rr_soft.exe 0x488e70).
+    if (hit_base(shot.x, shot.y, shot.player, shot.power, shot.from)) {
+        shot.left = -1;
+        return;
+    }
+    // A pulse goes through the robots, hitting each once.
+    const int hit = target_near(shot);
+    const bool pulse = shot.weapon == kPulse;
+    if (hit >= 0 && !(pulse && hit == shot.through)) {
+        hurt(hit, shot.power, by);
+        // A rocket that has not split yet does so on the robot it hits (0x47bf50).
+        if (shot.split > 0) split(shot, shot.x, shot.y, parts);
+        // What hits a robot bursts on it (0x489fa0).
+        blasts_.push_back({robots_[hit].x, robots_[hit].y, static_cast<size_t>(hit), false, true});
+    }
+    shot.through = hit;
+    if (hit >= 0 && !pulse) shot.left = -1;
+    // A bolt or pulse bursts on what stands in its way, too (0x48919e).
+    if (shot.left >= 0 && shot.walls && shot.age >= kWallAge && wall(at) && !base_cell(at)) {
+        shot.left = -1;
+        blasts_.push_back({shot.x, shot.y, shot.from, false});
+        blasts_.back().weapon = shot.weapon;
+    }
 }
 
 // The whirlwind (rr_soft.exe 0x4a4d00 moves it, 0x488e70 flies it, 0x4a5080 is its hit): along the line to its target

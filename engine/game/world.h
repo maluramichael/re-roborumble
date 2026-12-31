@@ -516,6 +516,14 @@ private:
     bool fires_in_passing() const { return side_ == 1 && level_ >= 4; }
     void shoot(int robot, float x, float y, int victim);
     bool launch_homing(int robot, float x, float y, int victim);
+    bool launch_homings(int robot, float x, float y, int victim);  // false: none fired
+    bool lay_mine(int robot, float x, float y, int victim);        // false: nowhere to lay it
+    void fire_magneton(int robot, float x, float y, int victim);
+    void fire_pulse(int robot);
+    void fire_holo(int robot, float x, float y, int victim);
+    void fire_infector(int robot, float x, float y, int victim);
+    void fire_eraser(int robot, float x, float y);
+    void fire_pair(int robot, float x, float y);
     bool home_in(Shot& shot);  // true where it ran out past the end of its way
     void alien_shot(int robot, float to_x, float to_y);
     // `from` is the robot whose projectile it is, for the height of the fire ball.
@@ -524,6 +532,14 @@ private:
     void surge();
     void split(Shot& shot, float x, float y, std::vector<Shot>& parts);
     void fly();
+    int target_near(const Shot& shot) const;
+    void fly_infector(Shot& shot);
+    void burn_beam(Shot& shot);
+    void fly_homing(Shot& shot);
+    void fly_straight(Shot& shot, std::vector<Shot>& parts);
+    void weave(Shot& shot, float step, std::vector<Shot>& parts);
+    Shot shed(const Shot& shot, float x, float y);
+    void strike(Shot& shot, size_t by, std::vector<Shot>& parts);
     void detonate(int robot);
     void blow_up(int owner, float x, float y, size_t by);
     void drop_bombs();
