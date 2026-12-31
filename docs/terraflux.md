@@ -180,7 +180,7 @@ Each section holds what the setup function does besides the table. Rules, the co
   - Known difference: the original asks only once in up to 60 ticks whether the base is in range and in sight (state 9), the engine at every tick. So its robots stop a little earlier.
 - **Compared with the original** (`tools/oracle/scenarios/terraflux3.txt`, every robot traced):
   - All cells of the map have the same walk flags, and the first ways of the four newest robots of the first wave are the same cell by cell.
-  - Four of the six walk down the bridge as in the original, 5 ticks later. The two at the back of the hangar wait for the others and leave in another order.
+  - Four of the six walk down the bridge as in the original, 5 ticks later. The fifth takes the left lane of the bridge, in the original the right one, and the last is nearly one cell further back.
   - The second wave went 31 thinks after five of the first were taken off the count. The waves after it are read, not seen.
   - With the base taken away and a robot left the original says "Mission fehlgeschlagen".
   - The view at the start and that of the first wave on the bridge (`terraflux_3_draws_its_views`, the same picture number): 6.8 % and 14.0 % of the pixels are more than 24 levels off. Nearly all of it is the ground under the water, which moves by chance in every picture (`exploration/grafik.md`), and the robots that are those 5 ticks behind. Both renderers give the same picture.

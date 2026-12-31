@@ -56,7 +56,7 @@ Abweichungen der Engine: Wird ein Känguru oder Teleporter mitten im Schritt ges
 
 **Gerade** (`0x417230`). Treffen sich beide Suchen, lässt sich der Weg dazwischen aber nicht zurücklesen, läuft der Robo eine Bresenham-Gerade zum Ziel bis vor die erste besetzte Zelle. Gefragt wird nur nach dem Bit „besetzt“, nicht nach der Maske. Ist das Ziel abgeschnitten (eine Suche läuft leer), gibt es keinen Weg und auch keine Gerade.
 
-**Befehl.** Ist die Zielzelle besetzt, gilt die nächste freie im Umkreis (`seek_if_occupied_range`). Findet sich zu ihr kein Weg, wird nur noch in weiteren Ringen gesucht. Die Suche des Spielerbefehls übersieht Robos, und 60 Takte später wird der Weg einmal neu gesucht.
+**Befehl.** Ist die Zielzelle besetzt, gilt die nächste freie im Umkreis (`seek_if_occupied_range`). Von den freien Zellen eines Rings nimmt das Original die mit den wenigsten Schritten entlang der Achsen zum Robo (`0x449940`, `0x4490fc`). Die Engine tut das erst ab Terraflux 3, in den Missionen davor misst sie vom Ziel aus. Findet sich zu ihr kein Weg, wird nur noch in weiteren Ringen gesucht. Die Suche des Spielerbefehls übersieht Robos, und 60 Takte später wird der Weg einmal neu gesucht.
 
 **Schritt.** Je Takt dreht der Robo um höchstens `TurnSpeed` (256 = Vollkreis), läuft erst, wenn die Richtung auf 1 stimmt, und kommt `WalkSpeed` weit, im Wasser halb so weit. Der Zielwinkel wird gerundet, mit 1/pi = 0,31831015504887655. Angekommen ist er, wenn der Abstand zum Quadrat unter 50 ist. Nach sechs Zellen wird neu gesucht, wieder ohne Rücksicht auf Robos.
 
