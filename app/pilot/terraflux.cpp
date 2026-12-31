@@ -82,4 +82,10 @@ bool save_after_terraflux_4(const Campaign& campaign) {
                                    4});
 }
 
+bool save_after_terraflux_5(const Campaign& campaign) {
+    return save_after_terraflux_4(campaign) &&
+           win_and_save(campaign,
+                        {5, "One base after the other", raid_two_bases, {"B:Geschwindigkeit", "Produktionszeit"}});
+}
+
 }  // namespace rr::pilot
