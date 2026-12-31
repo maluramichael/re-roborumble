@@ -392,7 +392,7 @@ void World::update(int robot) {
     // A hop, a teleport or a roll is not broken off by it.
     if (r.rethink > 0 && !(r.stepping && (reach_of(r.legs) != Reach::kWalk || r.legs == kCubeLegs))) {
         --r.rethink;
-        if (r.rethink == 0 && !plan(robot, r.target, false)) stop(robot);
+        if (r.rethink == 0 && !plan(robot, r.target)) stop(robot);
     }
     // adjust.ini: initial_return_timeout 150, try_return_below 30
     if (r.next < 0 && r.back >= 0) {
@@ -551,7 +551,7 @@ bool World::move(size_t robot, Tile to) {
     // original searches the way once more.
     robots_[robot].rethink = 60;
     if (robots_[robot].siege >= 0 && fires_in_passing()) robots_[robot].search = kAskForBase, robots_[robot].aim = -1;
-    if (plan(static_cast<int>(robot), goal, false)) return true;
+    if (plan(static_cast<int>(robot), goal)) return true;
     stop(static_cast<int>(robot));
     return robots_[robot].siege >= 0;  // it may be in range already
 }
@@ -564,7 +564,7 @@ void World::besiege(int robot, int player) {
     r.siege = player;
     r.rethink = 0;
     if (fires_in_passing()) r.search = kAskForBase, r.aim = -1;
-    if (!plan(robot, bases_[player].at, false)) stop(robot);
+    if (!plan(robot, bases_[player].at)) stop(robot);
 }
 
 // Searches the way to `to`, or to the free cell nearest to it. Only the search for a way round the robot that blocks
@@ -841,7 +841,7 @@ void World::walk(int robot) {
     // A robot has come to stand on the goal: search again, which picks a free cell beside it.
     const int there = occupant_[r.route[0].y * grid_.width + r.route[0].x];
     if (there >= 0 && there != robot && robots_[there].next < 0) {
-        if (!plan(robot, r.route[0], false)) stop(robot);
+        if (!plan(robot, r.route[0])) stop(robot);
         if (r.next < 0) return;
     }
     const int result = step(robot, r.route[r.next]);
@@ -852,7 +852,7 @@ void World::walk(int robot) {
         // After six steps the way is searched anew.
         if (r.steps < 6) {
             if (--r.next < 0) stop(robot);
-        } else if (!plan(robot, r.target, false)) {
+        } else if (!plan(robot, r.target)) {
             r.route = route;
             r.next = next - 1;
             if (r.next < 0) stop(robot);

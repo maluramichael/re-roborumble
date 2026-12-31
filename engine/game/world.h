@@ -480,7 +480,7 @@ private:
     void mark(int robot);
     void unmark(int robot);
     void stop(int robot);
-    bool plan(int robot, Tile to, bool avoid_robots);
+    bool plan(int robot, Tile to, bool avoid_robots = false);
     void besiege(int robot, int player);
     bool free_but_for_robots(Tile t, uint32_t mask) const;
     bool ask_aside(int asker, Tile cell);
@@ -600,6 +600,9 @@ private:
     void terraflux_3();
     void terraflux_stage_4();
     void terraflux_4();
+    void hunt_or_guard(int robot);
+    void come_out_of_the_yard(int robot, bool shut);
+    void come_down_the_edge(int robot);
 
     ProductionRules rules_;
     Purchases bought_;

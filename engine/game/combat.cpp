@@ -357,12 +357,12 @@ World::Choice World::choose(const Robot& r) const {
     int lowest = INT_MAX;
     for (const int i : r.seen) {
         if (robots_[i].dead || robots_[i].shut() || !targets(r, robots_[i])) continue;
-        const float far = square(r, robots_[i]);
-        if (far >= range) continue;
+        const float distance = square(r, robots_[i]);
+        if (distance >= range) continue;
         choice.ordered |= i == r.order;
         const int hp = weakest ? robots_[i].hp : 0;
-        if (choice.nearest < 0 || hp < lowest || (hp == lowest && far < best))
-            lowest = hp, best = far, choice.nearest = i;
+        if (choice.nearest < 0 || hp < lowest || (hp == lowest && distance < best))
+            lowest = hp, best = distance, choice.nearest = i;
     }
     return choice;
 }
@@ -398,7 +398,7 @@ void World::fight(int robot) {
                 if (reached)
                     stop(robot);
                 else if (r.next < 0)
-                    plan(robot, at, false);
+                    plan(robot, at);
             }
             return aim_and_fire(robot);
         }
@@ -412,7 +412,7 @@ void World::fight(int robot) {
                 shoot(robot, x, y, -1);
         } else if (r.next < 0 && ++r.search > 29) {
             r.search = 0;
-            plan(robot, at, false);
+            plan(robot, at);
         }
         return;
     }
@@ -437,7 +437,7 @@ void World::fight(int robot) {
         const bool beside = std::abs(at.x - goal.x) <= 1 && std::abs(at.y - goal.y) <= 1;
         const bool aside = r.next >= 0 && r.back >= 0;  // it is making room
         if (!aside && (r.player != human_ || r.aim != r.order) && (r.next < 0 ? !beside : r.target != goal))
-            plan(robot, goal, false);
+            plan(robot, goal);
     }
 
     aim_and_fire(robot);

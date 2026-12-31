@@ -37,69 +37,74 @@ void World::terraflux_4() {
     }
     const bool shut = (grid_.at(kDoor) & kTaken) != 0;  // by a robot in the door, too
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
-        Robot& r = robots_[i];
+        const Robot& r = robots_[i];
         if (r.dead || r.player != kComputer) continue;
-        const Tile at = tile_of(r.x, r.y);
-        if (!bases_[human_].standing) {
-            if (r.order >= 0) continue;
-            if (r.legs == kKangaroo) {
-                const int prey = nearest_enemy(robots_, r);
-                if (prey >= 0) attack(i, prey);
-            } else if (r.patrol != kOnGuard) {
-                // It guards the cell it is on now, but ends its way first (0x4401d0).
-                r.patrol = kOnGuard;
-                r.guarded = at;
-            } else if (r.next < 0 && at != r.guarded) {
-                move(i, r.guarded);
-            }
-            continue;
-        }
-        if (r.patrol < 0) {
-            r.patrol = r.legs == kKangaroo ? kDownTheEdge : kToTheGate;
-            continue;
-        }
-        const int enemy = foe(r);
-        switch (r.patrol) {
-            case kToTheGate:
-                if (r.next < 0 && !(shut && kYard.holds(at))) move(i, kOutside);
-                if (kPastTheGate.holds(at)) r.patrol = kToTheBase;
-                break;
-            case kToTheBase:
-                // The original orders the attack on the robot and in the same think that on the base, which counts. So
-                // it turns to the robot one think later.
-                if (enemy >= 0 && r.order < 0) {
-                    r.patrol = kFighting;
-                    besiege(i, human_);
-                } else if (r.siege < 0) {
-                    besiege(i, human_);
-                }
-                break;
-            case kFighting:
-                if (enemy >= 0) {
-                    if (r.order != enemy) attack(i, enemy);
-                } else if (r.siege < 0) {
-                    besiege(i, human_);
-                    r.patrol = kToTheBase;
-                }
-                break;
-            case kDownTheEdge:
-            case kToTheLowEdge: {
-                const Area& area = r.patrol == kDownTheEdge ? kLeftEdge : kLowEdge;
-                if (enemy >= 0) {
-                    if (r.order != enemy) attack(i, enemy);
-                } else {
-                    if (r.next < 0) send(i, area);
-                    if (area.holds(at)) ++r.patrol;
-                }
-                break;
-            }
-            case kStorming:
-                if (r.siege < 0) besiege(i, human_);
-                break;
-            default:
-                break;
+        if (!bases_[human_].standing)
+            hunt_or_guard(i);
+        else if (r.legs == kKangaroo)
+            come_down_the_edge(i);
+        else
+            come_out_of_the_yard(i, shut);
+    }
+}
+
+// Without the base of the human.
+void World::hunt_or_guard(int robot) {
+    Robot& r = robots_[robot];
+    if (r.order >= 0) return;
+    const Tile at = tile_of(r.x, r.y);
+    if (r.legs == kKangaroo) {
+        const int prey = nearest_enemy(robots_, r);
+        if (prey >= 0) attack(robot, prey);
+    } else if (r.patrol != kOnGuard) {
+        // It guards the cell it is on now, but ends its way first (0x4401d0).
+        r.patrol = kOnGuard;
+        r.guarded = at;
+    } else if (r.next < 0 && at != r.guarded) {
+        move(robot, r.guarded);
+    }
+}
+
+void World::come_out_of_the_yard(int robot, bool shut) {
+    Robot& r = robots_[robot];
+    const Tile at = tile_of(r.x, r.y);
+    const int enemy = foe(r);
+    if (r.patrol < 0) {
+        r.patrol = kToTheGate;
+    } else if (r.patrol == kToTheGate) {
+        if (r.next < 0 && !(shut && kYard.holds(at))) move(robot, kOutside);
+        if (kPastTheGate.holds(at)) r.patrol = kToTheBase;
+    } else if (r.patrol == kFighting && enemy >= 0) {
+        if (r.order != enemy) attack(robot, enemy);
+    } else {
+        // The original orders the attack on the robot and in the same think that on the base, which counts. So it
+        // turns to the robot one think later.
+        const bool turns = enemy >= 0 && r.order < 0;
+        if (turns || r.siege < 0) {
+            besiege(robot, human_);
+            r.patrol = turns ? kFighting : kToTheBase;
         }
     }
+}
+
+void World::come_down_the_edge(int robot) {
+    Robot& r = robots_[robot];
+    if (r.patrol < 0) {
+        r.patrol = kDownTheEdge;
+        return;
+    }
+    if (r.patrol == kStorming) {
+        if (r.siege < 0) besiege(robot, human_);
+        return;
+    }
+    const int enemy = foe(r);
+    if (enemy >= 0) {
+        if (r.order != enemy) attack(robot, enemy);
+        return;
+    }
+    const Area& area = r.patrol == kDownTheEdge ? kLeftEdge : kLowEdge;
+    if (r.next < 0) send(robot, area);
+    if (area.holds(tile_of(r.x, r.y))) ++r.patrol;
 }
 
 }  // namespace rr

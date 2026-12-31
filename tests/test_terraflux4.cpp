@@ -41,7 +41,7 @@ bool until(rr::World& world, int limit, Condition holds) {
 }  // namespace
 
 RE_TEST_DATA(terraflux_4_starts_with_two_weapon_bonuses_and_a_shut_gate) {
-    rr::World world(rr::test::paks_of(game_dir), 1, 4);
+    const rr::World world(rr::test::paks_of(game_dir), 1, 4);
     check(world.robots().empty() && world.funds(kComputer) == 5000 && world.funds(kHuman) == 2700,
           "no robots, the funds of the table");
     std::vector<rr::Tile> bonuses;
