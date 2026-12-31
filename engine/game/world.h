@@ -375,7 +375,7 @@ struct Order {
 class World {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). 1 to 16; 0 of Red Star is the stage of the credits.
-    // ponytail: from Terraflux 6 on the missions load, but have no rules of their own and their computers stand still,
+    // ponytail: from Terraflux 7 on the missions load, but have no rules of their own and their computers stand still,
     // until each gets its code. Throws std::runtime_error.
     World(const PakSet& paks, int side, int level, const Purchases& bought = {});
 
@@ -617,6 +617,9 @@ private:
     void stand_beside_the_base(int robot, bool visited);
     void leave_for_the_human(int robot);
     void storm_the_human(int robot);
+    void terraflux_stage_6();
+    void terraflux_6();
+    void run_errand(int robot, int leader);
 
     ProductionRules rules_;
     Purchases bought_;

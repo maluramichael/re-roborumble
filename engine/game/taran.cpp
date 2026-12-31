@@ -1,5 +1,6 @@
-// The rail cars of mission 13 of Red Star: the track the objects of the map make, the cars that circle on it and what
-// they run over. Read from rr_soft.exe (taran.cpp of the original; docs/exploration.md, "Schienenwagen").
+// The rail cars of Red Star 13 and Terraflux 6: the track the objects of the map make, the cars that circle on it and
+// what they run over. Read from rr_soft.exe (taran.cpp of the original; docs/exploration.md, "Schienenwagen").
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <map>
@@ -16,8 +17,6 @@ constexpr float kRadius = 500;   // taran_radius
 constexpr float kRunOver = 150;  // a robot this close to a moving car is destroyed
 constexpr float kJoined = 100;   // two ends this close are one joint
 constexpr int kCrush = 12345678;
-// The cells the four cars of the setup of the mission start on (0x4fef10), one on each side of the track.
-constexpr Tile kStarts[4] = {{17, 19}, {35, 19}, {26, 10}, {26, 28}};
 
 // The point at t of a piece.
 std::array<float, 2> at(const Track& piece, float t) {
@@ -32,10 +31,20 @@ float apart(const std::array<float, 2>& a, const std::array<float, 2>& b) {
     return std::hypot(a[0] - b[0], a[1] - b[1]);
 }
 
+// Whether the cell lies in the rectangle between the ends of the piece or beside it (0x4ede50).
+bool beside(const Track& piece, Tile cell) {
+    const auto a = at(piece, 0), b = at(piece, 1);
+    const auto along = [&](int axis, int c) {
+        return std::min(a[axis], b[axis]) < static_cast<float>(c + 2) * kCell - 1 &&
+               std::max(a[axis], b[axis]) > static_cast<float>(c - 1) * kCell + 1;
+    };
+    return along(0, cell.x) && along(1, cell.y);
+}
+
 }  // namespace
 
 void World::load_track(const Map& map, const std::vector<uint8_t>& adjust_ini) {
-    if (!red_star(13)) return;
+    if (!red_star(13) && !terraflux(6)) return;
     const std::map<std::string, std::string> adjust = ini_values(adjust_ini);
     const auto value = [&](const char* key) {
         const auto found = adjust.find(key);
@@ -84,20 +93,18 @@ void World::load_track(const Map& map, const std::vector<uint8_t>& adjust_ini) {
             if (meets(1)) track_[i].next = k;
             if (meets(0)) track_[i].previous = k;
         }
-    for (const Tile start : kStarts) {
-        const std::array<float, 2> middle{(start.x + 0.5f) * kCell, (start.y + 0.5f) * kCell};
-        for (int i = 0; i < static_cast<int>(track_.size()); ++i) {
-            const Track& piece = track_[i];
-            if (piece.curved ||
-                std::fabs(apart(piece.from, middle) + apart(middle, piece.to) - apart(piece.from, piece.to)) > 1)
-                continue;
-            Car car;
-            car.piece = i;
-            place_car(car);
-            cars_.push_back(car);
-            break;
-        }
+    // Where the setup puts the cars: one on each side of the only track (0x4fef10), one on each of three (0x507230).
+    const std::vector<Tile> starts = red_star(13) ? std::vector<Tile>{{17, 19}, {35, 19}, {26, 10}, {26, 28}}
+                                                  : std::vector<Tile>{{6, 10}, {28, 37}, {37, 2}};
+    for (const Tile start : starts) {
+        const auto piece = std::find_if(track_.begin(), track_.end(), [&](const Track& p) { return beside(p, start); });
+        if (piece == track_.end()) continue;
+        Car car;
+        car.piece = static_cast<int>(piece - track_.begin());
+        place_car(car);
+        cars_.push_back(car);
     }
+    if (terraflux(6)) return;
     // The floor switches that set the speed of the cars glow like those of the gates.
     for (const Tile plate : {Tile{26, 14}, Tile{26, 24}, Tile{21, 19}, Tile{31, 19}}) plates_.push_back({plate});
 }

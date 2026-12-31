@@ -1222,7 +1222,8 @@ void World::blow(int player) {
 }
 
 float World::wave_end(int owner) const {
-    return owner == human_ && owns(kWiderBlast) ? wave_end_ * 1.3f : wave_end_;
+    const float end = owner == human_ && owns(kWiderBlast) ? wave_end_ * 1.3f : wave_end_;
+    return terraflux(6) ? end / 2 : end;  // 0x49e654
 }
 
 // rr_soft.exe 0x49c3c0: at once every base of another player within nuke_range takes nuke_base_damage and every robot
@@ -1339,6 +1340,8 @@ void World::surge() {
                 wave.struck |= 1u << i;
         }
         const bool own = wave.owner == human_;
+        int power = own && owns(kStrongerBlast) ? wave_power_ * 130 / 100 : wave_power_;
+        if (terraflux(6) && !own) power /= 2;
         for (size_t i = 0; i < robots_.size(); ++i) {
             Robot& r = robots_[i];
             if (r.dead || !reaches(r.x, r.y)) continue;
@@ -1351,8 +1354,7 @@ void World::surge() {
             if (r.player == human_ && owns(kSparingBlast) && r.hp > 10)
                 r.hp = 10;
             else
-                hurt(static_cast<int>(i), own && owns(kStrongerBlast) ? wave_power_ * 130 / 100 : wave_power_,
-                     static_cast<size_t>(-1));
+                hurt(static_cast<int>(i), power, static_cast<size_t>(-1));
         }
         waves_[w] = wave;
     }

@@ -121,7 +121,8 @@ RE_TEST_DATA(terraflux_missions_load) {
                   mission + "stages of the bases");
 
             const std::vector<rr::StartRobot> start = rr::load_map(paks, (level < 10 ? "b-0" : "b-") + number).robots;
-            bool same = world.robots().size() == start.size();
+            const size_t placed = level == 6 ? 11 : 0;  // by the setup (0x507230), after those of the .ir
+            bool same = world.robots().size() == start.size() + placed;
             for (size_t i = 0; same && i < start.size(); ++i) {
                 const rr::Robot& r = world.robots()[i];
                 same = rr::test::tile_of(r) == rr::Tile{start[i][0], start[i][1]} && r.player == start[i][2] &&
