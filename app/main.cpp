@@ -101,6 +101,80 @@ const std::string& own_folder() {
     return folder;
 }
 
+// -showcase-record: the autopilot plays the campaign into a video.
+int record(const rr::Options& options, const std::string& folder) {
+    rr::Showcase showcase;
+    showcase.video = options.record;
+    showcase.paks = folder;
+    showcase.speed = options.speed;
+    showcase.music = !options.no_music;
+    showcase.stop_after = options.quit_after;
+    showcase.card = options.backend != rr::Backend::kGdi;
+    return rr::record_showcase(folder, showcase);
+}
+
+// The display with what the switches set.
+rr::Display with_switches(rr::Display display, const rr::Options& options) {
+    if (options.borderless) display.borderless = *options.borderless;
+    if (options.size) display.size = *options.size;
+    if (options.blur) display.blur = *options.blur;
+    return display;
+}
+
+// The inner size of the window: the setting, else the menu at the largest whole scale that fits.
+std::array<int, 2> client_size(const rr::Display& to) {
+    if (to.size[0]) return to.size;
+    const int times = rr::background_mode() ? 1 : rr::Window::fitting_scale(rr::Menu::kWidth, rr::Menu::kHeight);
+    return std::array<int, 2>{rr::Menu::kWidth * times, rr::Menu::kHeight * times};
+}
+
+// The window went to or from the whole screen (Alt+Enter): the display, the stored one and the ini file follow.
+void follow_mode(const rr::Window& window, rr::Display& display, rr::Display& stored, const std::string& ini) {
+    display.borderless = window.mode() != re::WindowMode::Windowed;
+    stored.borderless = display.borderless;
+    if (!ini.empty())
+        rr::save_setting(ini, re::settings::kWindowKey, re::settings::kWindowValues[display.borderless ? 1 : 0]);
+}
+
+// The renderer of the backend, the software one where the card fails; nullptr where the one named is missing.
+std::unique_ptr<rr::Renderer> make_renderer(rr::Window& window, rr::Backend backend, bool card) {
+    std::unique_ptr<rr::Renderer> renderer;
+    if (card) renderer = rr::make_card_renderer(&window, backend != rr::Backend::kAuto);
+    if (!renderer && backend != rr::Backend::kD3d9 && backend != rr::Backend::kOpenGl)
+        renderer = rr::make_soft_renderer(&window);
+    return renderer;
+}
+
+// The side last played goes into the ini file once it changes.
+void keep_last_side(const std::string& ini, rr::Game& game, int& last_side) {
+    if (ini.empty() || game.menu().last_side() == last_side) return;
+    last_side = game.menu().last_side();
+    rr::save_setting(ini, "last_side", std::to_string(last_side));
+}
+
+// The picture a player asked for in a mission, into the folder of the screenshots.
+void save_asked_picture(bool shown, const rr::Image& readback) {
+    const std::string name = shown ? rr::save_screenshot(own_folder(), readback) : std::string();
+    re::log_line("screenshot: %s", name.empty() ? "failed" : name.c_str());
+}
+
+// The end of a run with -shot: the first picture into its file.
+int write_shot(const std::string& file, bool shown, const rr::Image& readback) {
+    if (!shown) return fail(1, "cannot read the frame back");
+    return rr::write_png(file, readback) ? 0 : fail(1, "cannot write the screenshot");
+}
+
+// One event for the game; what the menu behind F10 shows and where the teleporter went go into the log.
+void hand_on(rr::Game& game, const rr::Event& event, std::string& internal_row) {
+    game.input(event);
+    if (const rr::InternalMenu* internal = game.internal_menu(); internal) {
+        const std::string row = internal->selected();
+        if (row != internal_row) re::log_line("internal menu: %s", row.c_str());
+        internal_row = row;
+    }
+    if (const std::string to = game.take_jumped(); !to.empty()) re::log_line("teleport: %s", to.c_str());
+}
+
 // The films, the menu and the missions; menus at the largest whole scale that fits, a mission over the whole window.
 int run(const rr::Options& options) {
     const std::string game_folder = options.data.empty() ? program_folder() : options.data;
@@ -111,16 +185,7 @@ int run(const rr::Options& options) {
         return fail(3, "Game data not found in " + game_folder +
                            ": no PAK/BKG.PAK or DATA/PAK/BKG.PAK there. Put the program into the Robo Rumble folder "
                            "or pass -data <folder>.");
-    if (!options.record.empty()) {
-        rr::Showcase showcase;
-        showcase.video = options.record;
-        showcase.paks = folder;
-        showcase.speed = options.speed;
-        showcase.music = !options.no_music;
-        showcase.stop_after = options.quit_after;
-        showcase.card = options.backend != rr::Backend::kGdi;
-        return rr::record_showcase(folder, showcase);
-    }
+    if (!options.record.empty()) return record(options, folder);
     step("reading the archives");
     const rr::PakSet paks(folder);
 
@@ -132,26 +197,14 @@ int run(const rr::Options& options) {
     // As the ini file has it, the switches before it. `stored` follows the file, so that a change of the menu behind
     // F10 counts and the switches keep theirs until then.
     rr::Display stored = ini.empty() ? rr::Display{} : rr::display_setting(ini);
-    rr::Display display = stored;
-    if (options.borderless) display.borderless = *options.borderless;
-    if (options.size) display.size = *options.size;
-    if (options.blur) display.blur = *options.blur;
-    const auto client = [](const rr::Display& to) {
-        if (to.size[0]) return to.size;
-        const int times = rr::background_mode() ? 1 : rr::Window::fitting_scale(rr::Menu::kWidth, rr::Menu::kHeight);
-        return std::array<int, 2>{rr::Menu::kWidth * times, rr::Menu::kHeight * times};
-    };
+    rr::Display display = with_switches(stored, options);
     const bool card = backend == rr::Backend::kAuto || backend == rr::kCard;
     step("opening the window");
-    rr::Window window("Robo Rumble (re-roborumble)", client(display)[0], client(display)[1], card);
+    rr::Window window("Robo Rumble (re-roborumble)", client_size(display)[0], client_size(display)[1], card);
     if (display.borderless) window.set_mode(re::WindowMode::Borderless);
-    std::unique_ptr<rr::Renderer> renderer;
-    if (card) renderer = rr::make_card_renderer(&window, backend != rr::Backend::kAuto);
-    if (!renderer) {
-        if (backend == rr::Backend::kD3d9) return fail(1, "Direct3D 9 is not available.");
-        if (backend == rr::Backend::kOpenGl) return fail(1, "OpenGL is not available.");
-        renderer = rr::make_soft_renderer(&window);
-    }
+    const std::unique_ptr<rr::Renderer> renderer = make_renderer(window, backend, card);
+    if (!renderer)
+        return fail(1, backend == rr::Backend::kD3d9 ? "Direct3D 9 is not available." : "OpenGL is not available.");
     re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
     // The fact the advisor tells.
     std::srand(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -169,7 +222,8 @@ int run(const rr::Options& options) {
     const auto apply_settings = [&] {
         if (ini.empty()) return;
         const rr::Display now = rr::display_setting(ini);
-        if (now.size != stored.size) display.size = now.size, window.set_client_size(client(now)[0], client(now)[1]);
+        if (now.size != stored.size)
+            display.size = now.size, window.set_client_size(client_size(now)[0], client_size(now)[1]);
         if (now.borderless != stored.borderless) {
             display.borderless = now.borderless;
             window.set_mode(now.borderless ? re::WindowMode::Borderless : re::WindowMode::Windowed);
@@ -207,32 +261,16 @@ int run(const rr::Options& options) {
         window.size(width, height);
         game.show_in(width, height, display.wide, display.blur);
         for (const rr::Event& event : window.take_events()) {
-            if (performance.takes(event, ini)) {
+            if (performance.takes(event, ini))
                 game.reload_settings_menu();
-                continue;
-            }
-            game.input(event);
-            if (const rr::InternalMenu* internal = game.internal_menu(); internal) {
-                const std::string row = internal->selected();
-                if (row != internal_row) re::log_line("internal menu: %s", row.c_str());
-                internal_row = row;
-            }
-            if (const std::string to = game.take_jumped(); !to.empty()) re::log_line("teleport: %s", to.c_str());
+            else
+                hand_on(game, event, internal_row);
         }
         const auto started = std::chrono::steady_clock::now();
         for (int due = pacer.take(started); due > 0; --due)
             if (!shot) game.frame();  // a screenshot shows the first picture
-        if (!ini.empty() && game.menu().last_side() != last_side) {
-            last_side = game.menu().last_side();
-            rr::save_setting(ini, "last_side", std::to_string(last_side));
-        }
-        if (window.take_mode_changed()) {
-            display.borderless = window.mode() != re::WindowMode::Windowed;
-            stored.borderless = display.borderless;
-            if (!ini.empty())
-                rr::save_setting(ini, re::settings::kWindowKey,
-                                 re::settings::kWindowValues[display.borderless ? 1 : 0]);
-        }
+        keep_last_side(ini, game, last_side);
+        if (window.take_mode_changed()) follow_mode(window, display, stored, ini);
         window.show_pointer(game.system_pointer());
         // Over the whole screen the pointer stays on it, or the edges would not scroll with a second screen.
         window.confine_pointer(window.mode() != re::WindowMode::Windowed && game.mission() && !game.in_room() &&
@@ -250,14 +288,8 @@ int run(const rr::Options& options) {
             const bool picture = game.mission() && game.mission()->take_screenshot_request();
             renderer->set_overlay(performance.next_picture(width, height));
             const bool shown = renderer->end_frame(shot || picture ? &readback : nullptr);
-            if (picture) {
-                const std::string name = shown ? rr::save_screenshot(own_folder(), readback) : std::string();
-                re::log_line("screenshot: %s", name.empty() ? "failed" : name.c_str());
-            }
-            if (shot) {
-                if (!shown) return fail(1, "cannot read the frame back");
-                return rr::write_png(options.shot, readback) ? 0 : fail(1, "cannot write the screenshot");
-            }
+            if (picture) save_asked_picture(shown, readback);
+            if (shot) return write_shot(options.shot, shown, readback);
         }
         if (frame == options.quit_after) break;
         if (shot && frame > 100) return fail(1, "no frame to capture");
