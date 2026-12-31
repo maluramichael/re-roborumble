@@ -265,7 +265,14 @@ private:
     void burst(const World& world, const Blast& blast);
     void burst_nuke(const World& world, const Blast& blast);
     void blow_up(const Robot& robot, const Blast& blast);
-    void shatter(const Robot& robot, Animated& model, int picture, float z, float turn, int first);
+    float burst_level(const Robot& bearer, const Blast& blast, int weapon) const;
+    void burst_on_robot(const Robot& robot, const Blast& blast);
+    // How a model falls apart: raised by z, turned by turn, its objects numbered on from first.
+    struct Breakup {
+        float z = 0, turn = 0;
+        int first = 0;
+    };
+    void shatter(const Robot& robot, Animated& model, int picture, const Breakup& breakup);
     std::vector<Flash> flashes() const;
     std::vector<Lamp> lamps() const;
     // The light of the shockwaves of the bases, on robots and obstacles.
@@ -297,6 +304,7 @@ private:
     void draw_snow(const Facing& facing);
     void draw_rain(const Facing& facing);
     void draw_souls(const World& world, const View& view);
+    void draw_soul(const World& world, const Soul& soul, const View& view);
     void draw_dust(const View& view);
     void draw_puddles(const View& view);
     Animated load_animated(const PakSet& paks, const std::string& model, const std::string& animation, float scale,

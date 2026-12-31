@@ -484,14 +484,7 @@ void Mission::burst(const World& world, const Blast& blast) {
     }
     if (blast.nuke) return burst_nuke(world, blast);
     const std::vector<Robot>& robots = world.robots();
-    // Where a projectile is when it bursts, asked of the robot that fired it.
-    const auto level = [&](int weapon) {
-        if (weapon == kHolo) return stand(blast.x, blast.y) + kWhirlLevel;
-        // A heat guided rocket that runs out has long reached the height it makes for.
-        if (weapon == kRockets || weapon == kPulse || weapon == kHoming)
-            return flight(robots[blast.robot], weapon, 1000);
-        return pose(robots[blast.robot]).second;
-    };
+    const auto level = [&](int weapon) { return burst_level(robots[blast.robot], blast, weapon); };
     // A base stands on the ground, not as high as a robot.
     const float ground = stand(blast.x, blast.y) - kRobotOver;
     if (blast.weapon == kHoming) {
@@ -526,7 +519,19 @@ void Mission::burst(const World& world, const Blast& blast) {
         bursts_.push_back({blast.x, blast.y, kBurstLift - blast.z, 0});
         return;
     }
-    const Robot& robot = robots[blast.robot];
+    burst_on_robot(robots[blast.robot], blast);
+}
+
+// Where a projectile is when it bursts, asked of the robot that fired it.
+float Mission::burst_level(const Robot& bearer, const Blast& blast, int weapon) const {
+    if (weapon == kHolo) return stand(blast.x, blast.y) + kWhirlLevel;
+    // A heat guided rocket that runs out has long reached the height it makes for.
+    if (weapon == kRockets || weapon == kPulse || weapon == kHoming) return flight(bearer, weapon, 1000);
+    return pose(bearer).second;
+}
+
+// What bursts on or of a robot: an infection, a hit, a shot on an obstacle, or the robot itself.
+void Mission::burst_on_robot(const Robot& robot, const Blast& blast) {
     if (blast.ill) sound_at("infect1", place_in_world(robot));
     if (blast.thrown) {  // where the robot is, 0x497080
         bursts_.push_back({blast.x, blast.y, stand(robot) + kBurstLift, 0});
@@ -542,7 +547,8 @@ void Mission::burst(const World& world, const Blast& blast) {
         return;
     }
     if (!blast.death) {
-        bursts_.push_back({blast.x, blast.y, level(blast.weapon) + kBurstLift, 0});  // on an obstacle (0x489f50)
+        // on an obstacle (0x489f50)
+        bursts_.push_back({blast.x, blast.y, burst_level(robot, blast, blast.weapon) + kBurstLift, 0});
         return;
     }
     blow_up(robot, blast);
@@ -583,14 +589,15 @@ void Mission::blow_up(const Robot& robot, const Blast& blast) {
     const bool armed = robot.legs != kCubeLegs || robot.morph < kFolded;
     const float turn = (robot.heading + 128) * kTurn;
     const auto [legs, picture] = legs_of(robot);
-    shatter(robot, legs->model, picture, stand(robot), turn, armed ? objects(weapons_.at(robot.weapon).model) : 0);
+    shatter(robot, legs->model, picture, {stand(robot), turn, armed ? objects(weapons_.at(robot.weapon).model) : 0});
     // A folded cube has no weapon to lose.
-    if (armed) shatter(robot, weapons_.at(robot.weapon).model, 0, height, turn + robot.turret * kTurn, 0);
+    if (armed) shatter(robot, weapons_.at(robot.weapon).model, 0, {height, turn + robot.turret * kTurn, 0});
 }
 
 // One picture of the model, turned and raised, broken into a shard for every object and material of it; the objects
 // are numbered on from `first`.
-void Mission::shatter(const Robot& robot, Animated& model, int picture, float z, float turn, int first) {
+void Mission::shatter(const Robot& robot, Animated& model, int picture, const Breakup& breakup) {
+    const auto [z, turn, first] = breakup;
     const float c = std::cos(turn), s = std::sin(turn);
     std::map<std::pair<int, size_t>, std::vector<Scene::Point>> parts;
     const auto& skins = model.frames[picture % model.frames.size()];
@@ -919,8 +926,22 @@ struct Mission::Facing {
 
     static std::array<float, 3> times(const std::array<float, 3>& v, float f) { return {v[0] * f, v[1] * f, v[2] * f}; }
 
-    static void quad(Sprite& sprite, int frame, std::array<float, 3> at, std::array<float, 3> across,
-                     std::array<float, 3> high, uint32_t light, float inset = 0) {
+    // A picture of a sprite around a centre, across and high being its half axes.
+    struct Panel {
+        std::array<float, 3> at{}, across{}, high{};
+        uint32_t light = 0;
+        float inset = 0;
+    };
+
+    // A picture of a sprite that faces the camera.
+    struct Board {
+        std::array<float, 3> at{};
+        float half = 0;
+        uint32_t light = 0;
+    };
+
+    static void quad(Sprite& sprite, int frame, const Panel& panel) {
+        const auto& [at, across, high, light, inset] = panel;
         const float u = static_cast<float>(frame % sprite.columns) / sprite.columns + inset;
         const int line = frame / sprite.columns;
         const float v = static_cast<float>(line) / sprite.rows + inset;
@@ -934,9 +955,9 @@ struct Mission::Facing {
         sprite.batch.points.insert(sprite.batch.points.end(), {a, b, c, a, c, d});
     }
 
-    void board(Sprite& sprite, int frame, std::array<float, 3> at, float half, uint32_t light) const {
+    void board(Sprite& sprite, int frame, const Board& place) const {
         // The original keeps a thousandth of the texture off every edge of a sprite (0x460404).
-        quad(sprite, frame, at, times(right, half), times(up, half), light, 0.001f);
+        quad(sprite, frame, {place.at, times(right, place.half), times(up, place.half), place.light, 0.001f});
     }
 };
 
@@ -990,8 +1011,8 @@ void Mission::draw_rings(float x, float y, float high) {
     for (int k = 0; k < 3; ++k) {
         const float swing = std::sin(((frames_ * 2 + k * 0x30) & 255) * kTurn);
         const float half = (1 - std::fabs(swing)) * 40 + 80;
-        Facing::quad(shield_, 0, {x, y, (high + low) / 2 + (high - low) / 2 * swing}, {half, 0, 0}, {0, half, 0},
-                     0xFFFFFF);
+        Facing::quad(shield_, 0,
+                     {{x, y, (high + low) / 2 + (high - low) / 2 * swing}, {half, 0, 0}, {0, half, 0}, 0xFFFFFF});
     }
 }
 
@@ -1028,8 +1049,8 @@ void Mission::draw_shards(const View& view, const Facing& facing) {
         const uint32_t light = ored(std::min(shard.glow, kPieceTrailBright) * 2);
         for (size_t i = kPieceTrailSkip; i < shard.places.size(); ++i) {
             const std::array<float, 4>& at = shard.places[i];
-            facing.board(smoke_, static_cast<int>(i) % smoke_.count, {at[0], at[1], at[2]}, kPieceTrailSize * kReach,
-                         light);
+            facing.board(smoke_, static_cast<int>(i) % smoke_.count,
+                         {{at[0], at[1], at[2]}, kPieceTrailSize * kReach, light});
         }
     }
 }
@@ -1045,8 +1066,9 @@ void Mission::draw_marks(const Facing& facing, const Robot& r, size_t i) {
         const std::array<float, 3>& eye = facing.eye;
         facing.board(
             aura_, 0,
-            {r.x + (eye[0] - r.x) * part, r.y + (eye[1] - r.y) * part, (stand(r) + 70) * (1 - part) + eye[2] * part},
-            (160 + 15 * std::sin((frames_ * 8 & 255) * kTurn)) * 1000 / 640, 0xFFFFFF);
+            {{r.x + (eye[0] - r.x) * part, r.y + (eye[1] - r.y) * part, (stand(r) + 70) * (1 - part) + eye[2] * part},
+             (160 + 15 * std::sin((frames_ * 8 & 255) * kTurn)) * 1000 / 640,
+             0xFFFFFF});
     }
     if (r.infected > 0)
         for (int k = 0; k < kIllSparks; ++k) {
@@ -1054,9 +1076,10 @@ void Mission::draw_marks(const Facing& facing, const Robot& r, size_t i) {
             const float a = (at & 255) * kTurn, b = (at >> 8 & 255) * kTurn;
             // The magnet sprite, all twenty of the one picture of this tick (0x43e7c0).
             facing.board(magnet_, frames_ % magnet_.count,
-                         {r.x + kIllRadius * std::cos(a), r.y + kIllRadius * (std::cos(b) + std::sin(a)),
-                          stand(r) + kIllHeight + kIllRadius * std::sin(b)},
-                         kIllSize * kReach, 0xFFFFFF);
+                         {{r.x + kIllRadius * std::cos(a), r.y + kIllRadius * (std::cos(b) + std::sin(a)),
+                           stand(r) + kIllHeight + kIllRadius * std::sin(b)},
+                          kIllSize * kReach,
+                          0xFFFFFF});
         }
     // The mine on a robot: two pulsing sprites over the top of it (0x439474), the glow as bright as the sign in
     // danger_glow_alpha parts of 256.
@@ -1064,12 +1087,12 @@ void Mission::draw_marks(const Facing& facing, const Robot& r, size_t i) {
         const float swing = std::sin((frames_ & 31) * 8 * kTurn);
         const int sign = static_cast<int>(std::lround(170 + 80 * swing)) & 255;
         const std::array<float, 3> top{r.x, r.y, pose(r).second + weapons_.at(r.weapon).model.top[0] + kMineHeight};
-        facing.board(glow_, frames_ % glow_.count, top, kMineGlow * kReach, ored(kMineGlowAlpha * sign >> 8));
-        facing.board(danger_, frames_ / 2 % danger_.count, top, kMineSign * kReach, ored(sign));
+        facing.board(glow_, frames_ % glow_.count, {top, kMineGlow * kReach, ored(kMineGlowAlpha * sign >> 8)});
+        facing.board(danger_, frames_ / 2 % danger_.count, {top, kMineSign * kReach, ored(sign)});
     }
     if (r.struck)
         facing.board(spark_, noise(static_cast<uint32_t>(frames_ + i)) % spark_.count,
-                     {r.x, r.y, stand(r) + kSparkHeight}, kSparkHalf, 0xFFFFFF);
+                     {{r.x, r.y, stand(r) + kSparkHeight}, kSparkHalf, 0xFFFFFF});
 }
 
 // Every other picture, two muzzles with two crossed squares each, growing and fading with the shooting.
@@ -1098,8 +1121,11 @@ void Mission::draw_muzzles(const View& view, const Robot& r, size_t i) {
         const std::array<float, 3> at{r.x + kGunAhead * ax - side * ay, r.y + kGunAhead * ay + side * ax, height};
         for (const float roll : {(flicker >> 1 & 255) * kTurn, (flicker >> 9 & 255) * kTurn}) {
             const float c = std::cos(roll), s = std::sin(roll), half = size / 2;
-            Facing::quad(muzzle_, 0, at, {-ay * c * half, ax * c * half, s * half},
-                         {ay * s * half, -ax * s * half, c * half}, grey(strength));
+            Facing::quad(muzzle_, 0,
+                         {at,
+                          {-ay * c * half, ax * c * half, s * half},
+                          {ay * s * half, -ax * s * half, c * half},
+                          grey(strength)});
         }
     }
 }
@@ -1129,7 +1155,7 @@ void Mission::draw_shot(const World& world, const View& view, const Facing& faci
     if (shot.weapon == kOiler) {
         // ponytail: a ball of the oil's texture, the original's model for it is not read.
         const float height = height_at(shot.x, shot.y) + world.depth(shot.x, shot.y) - shot.z;
-        facing.board(oil_, 0, {shot.x, shot.y, height}, 25, 0xFFFFFF);
+        facing.board(oil_, 0, {{shot.x, shot.y, height}, 25, 0xFFFFFF});
         return;
     }
     if (shot.weapon == kBuzzer) return draw_zap(view, world.robots()[shot.from], shot);
@@ -1221,7 +1247,7 @@ void Mission::draw_beam(const View& view, const Facing& facing, const std::vecto
         std::array<float, 3> at{};
         for (int k = 0; k < 3; ++k) at[k] = target[k] + (from[k] - target[k]) * kBeamSmokeBack;
         at[2] += kBeamSmokeUp;
-        facing.board(beam_smoke_, frames_ % beam_smoke_.count, at, kBeamSmoke, 0xFFFFFF);
+        facing.board(beam_smoke_, frames_ % beam_smoke_.count, {at, kBeamSmoke, 0xFFFFFF});
     }
 }
 
@@ -1235,9 +1261,10 @@ void Mission::draw_comet(const View& view, const Facing& facing, const Shot& sho
     put(comet_, 0, shot.x, shot.y, height + comet_.lowest[0], std::atan2(ay, ax) + 64 * kTurn, grey(kEraserAlpha), true,
         camera_, view);
     facing.board(shines_[kEraserShines[shot.id % std::size(kEraserShines)]], 0,
-                 {shot.x + kEraserGlowAhead * ax + kEraserGlowSide * ay,
-                  shot.y + kEraserGlowAhead * ay - kEraserGlowSide * ax, height + kEraserGlowUp},
-                 kEraserGlow, grey(kEraserAlpha));
+                 {{shot.x + kEraserGlowAhead * ax + kEraserGlowSide * ay,
+                   shot.y + kEraserGlowAhead * ay - kEraserGlowSide * ax, height + kEraserGlowUp},
+                  kEraserGlow,
+                  grey(kEraserAlpha)});
 }
 
 // The balls of the infector: the model and the glow just ahead of it, the trails are drawn with the others.
@@ -1246,8 +1273,8 @@ void Mission::draw_orbs(const View& view, const Facing& facing, const Shot& shot
     const float ax = shot.dx / way, ay = shot.dy / way;
     for (const std::array<float, 3>& at : orbs(shot)) {
         put(bullet_, 0, at[0], at[1], at[2], std::atan2(ay, ax) + 128 * kTurn, 0x808080, false, camera_, view);
-        facing.board(glow_, 0, {at[0] + kOrbAhead * ax, at[1] + kOrbAhead * ay, at[2]}, kOrbSize * kReach,
-                     ored(kOrbAlpha));
+        facing.board(glow_, 0,
+                     {{at[0] + kOrbAhead * ax, at[1] + kOrbAhead * ay, at[2]}, kOrbSize * kReach, ored(kOrbAlpha)});
     }
 }
 
@@ -1263,14 +1290,20 @@ void Mission::draw_projectile(const View& view, const Facing& facing, const std:
         // (rr_soft.exe 0x4928a0).
         const float across = kPulsarSize * 100,
                     along = kPulsarSize * (100 + 40 * std::sin((frames_ * 16 & 255) * kTurn));
-        Facing::quad(pulsar_, 0, {shot.x, shot.y, flight(robots[shot.from], kPulse, shot.age)},
-                     {-ay * across, ax * across, 0}, {ax * along, ay * along, 0}, grey(128 + (frames_ * 8 & 127)));
+        Facing::quad(pulsar_, 0,
+                     {{shot.x, shot.y, flight(robots[shot.from], kPulse, shot.age)},
+                      {-ay * across, ax * across, 0},
+                      {ax * along, ay * along, 0},
+                      grey(128 + (frames_ * 8 & 127))});
         return;
     }
     if (shot.walls) {
         // A flat square along its way, its front lower than its back.
-        Facing::quad(bolt_, 0, {shot.x, shot.y, seat + kLaserLevel}, {-ay * kLaserHalf, ax * kLaserHalf, 0},
-                     {ax * kLaserHalf, ay * kLaserHalf, -kLaserSlope / 2}, 0xFFFFFF);
+        Facing::quad(bolt_, 0,
+                     {{shot.x, shot.y, seat + kLaserLevel},
+                      {-ay * kLaserHalf, ax * kLaserHalf, 0},
+                      {ax * kLaserHalf, ay * kLaserHalf, -kLaserSlope / 2},
+                      0xFFFFFF});
         return;
     }
     const float height = flight(robots[shot.from], shot.weapon, shot.age);
@@ -1280,25 +1313,28 @@ void Mission::draw_projectile(const View& view, const Facing& facing, const std:
         light_at(shot.x, shot.y, light_mult_, ambient_), false, camera_, view);
     if (shot.alien == 1) {
         facing.board(shines_[kAlienShine], 0,
-                     {shot.x - kAlienGlowBehind * std::cos(way), shot.y - kAlienGlowBehind * std::sin(way),
-                      height + kAlienGlowUp},
-                     kAlienGlow, 0xFFFFFF);
+                     {{shot.x - kAlienGlowBehind * std::cos(way), shot.y - kAlienGlowBehind * std::sin(way),
+                       height + kAlienGlowUp},
+                      kAlienGlow,
+                      0xFFFFFF});
         return;
     }
     const bool heat = shot.weapon == kHoming;
     const int shine =
         heat ? kHeatShines[shot.id % std::size(kHeatShines)] : kRocketShines[shot.id % std::size(kRocketShines)];
     facing.board(shines_[shine], 0,
-                 {shot.x - kGlowBehind * ax, shot.y - kGlowBehind * ay, height + (heat ? kHeatGlowUp : kRocketGlowUp)},
-                 heat ? kHeatGlow : kRocketGlow, 0xFFFFFF);
+                 {{shot.x - kGlowBehind * ax, shot.y - kGlowBehind * ay, height + (heat ? kHeatGlowUp : kRocketGlowUp)},
+                  heat ? kHeatGlow : kRocketGlow,
+                  0xFFFFFF});
 }
 
 void Mission::draw_trails(const Facing& facing) {
     for (const Trail& trail : trails_) {
         if (trail.orb >= 0) {
             for (size_t i = static_cast<size_t>(trail.skip); i < trail.at.size(); ++i)
-                facing.board(smoke_, static_cast<int>(1 + 2 * i) % smoke_.count,
-                             {trail.at[i][0], trail.at[i][1], trail.at[i][2]}, kOrbTrailSize * kReach, ored(kOrbAlpha));
+                facing.board(
+                    smoke_, static_cast<int>(1 + 2 * i) % smoke_.count,
+                    {{trail.at[i][0], trail.at[i][1], trail.at[i][2]}, kOrbTrailSize * kReach, ored(kOrbAlpha)});
             continue;
         }
         const bool alien = trail.alien && trail.skip == kTrailSkip;  // its rocket still flies
@@ -1308,9 +1344,9 @@ void Mission::draw_trails(const Facing& facing) {
             if (static_cast<int>(i) < trail.skip) continue;
             const std::array<float, 4>&a = trail.at[i - 1], &b = trail.at[i];
             const int frame = static_cast<int>(i) * 2;
-            facing.board(smoke_, frame % smoke_.count, {(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2}, half,
-                         light);
-            facing.board(smoke_, (frame + 1) % smoke_.count, {b[0], b[1], b[2]}, half, light);
+            facing.board(smoke_, frame % smoke_.count,
+                         {{(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2}, half, light});
+            facing.board(smoke_, (frame + 1) % smoke_.count, {{b[0], b[1], b[2]}, half, light});
         }
     }
 }
@@ -1362,15 +1398,15 @@ void Mission::draw_ribbons(const View& view) {
 void Mission::draw_fire(const World& world, const Facing& facing) {
     for (const Spot& burst : bursts_)
         if (burst.age >= 0)
-            facing.board(fire_, burst.age / kBurstFrameTicks, {burst.x, burst.y, burst.z}, kBurstHalf, 0xFFFFFF);
+            facing.board(fire_, burst.age / kBurstFrameTicks, {{burst.x, burst.y, burst.z}, kBurstHalf, 0xFFFFFF});
     for (const Bomb& bomb : world.bombs()) {
         if (bomb.wait > 0) continue;
         float x = bomb.x, y = bomb.y, z = bomb.z, vz = bomb.vz, half = 70;
-        facing.board(shines_[0], 0, {x, y, z}, half, ored(128));
+        facing.board(shines_[0], 0, {{x, y, z}, half, ored(128)});
         for (int i = 0; i < 12 && z >= 0; ++i) {
             vz += 1, x -= bomb.vx, y -= bomb.vy, z -= vz;
             half *= 0.9f;
-            facing.board(shines_[0], 0, {x, y, z}, half, 0xFF4000);
+            facing.board(shines_[0], 0, {{x, y, z}, half, 0xFF4000});
         }
     }
 }
@@ -1382,9 +1418,11 @@ void Mission::draw_snow(const Facing& facing) {
         // Turned in the plane of the picture (rr_dx5.exe 0x4f4da0).
         const float c = std::cos(flake.turn * kTurn) * snow_->half();
         const float s = std::sin(flake.turn * kTurn) * snow_->half();
-        Facing::quad(flake_, flake.picture, {flake.x, flake.y, flake.z},
-                     {right[0] * c + up[0] * s, right[1] * c + up[1] * s, right[2] * c + up[2] * s},
-                     {up[0] * c - right[0] * s, up[1] * c - right[1] * s, up[2] * c - right[2] * s}, snow_->colour());
+        Facing::quad(flake_, flake.picture,
+                     {{flake.x, flake.y, flake.z},
+                      {right[0] * c + up[0] * s, right[1] * c + up[1] * s, right[2] * c + up[2] * s},
+                      {up[0] * c - right[0] * s, up[1] * c - right[1] * s, up[2] * c - right[2] * s},
+                      snow_->colour()});
     }
 }
 
@@ -1435,36 +1473,38 @@ void Mission::draw_rain(const Facing& facing) {
 
 // The souls on their way home: the two meshes of the robot, grey, added to the picture, grown and then shrinking.
 void Mission::draw_souls(const World& world, const View& view) {
-    for (const Soul& soul : world.souls()) {
-        const int grown = soul.age - kSoulDelay, under_way = grown - kSoulGrow;
-        if (grown < 0) continue;
-        const float scale = under_way < 0 ? 1 + kSoulStep * grown : std::max(1.0f, kSoulMax - kSoulStep * under_way);
-        const Robot& r = world.robots()[soul.robot];
-        const Place at = soul_at(soul);
-        const uint32_t light = grey(40 + static_cast<int>(10 * std::sin(frames_ * 16 * kTurn)));
-        const float turn = (r.heading + 128) * kTurn;
-        const auto [frame, height] = pose(r);
-        const auto ghost = [&](Animated& model, int picture, float z, float angle) {
-            const float c = std::cos(angle), s = std::sin(angle), wide = 0.8f * scale, tall = 0.3f * scale;
-            const auto& skins = model.frames[picture % model.frames.size()];
-            for (size_t m = 0; m < model.batches.size(); ++m) {
-                Scene::Batch& batch = model.batches[m];
-                batch.points = skins[m];
-                for (Scene::Point& p : batch.points) {
-                    const float px = p.x * wide, py = p.y * wide;
-                    p.x = at.x + px * c - py * s;
-                    p.y = at.y + px * s + py * c;
-                    p.z = at.z + z + p.z * tall;
-                    p.light = light;
-                }
-                batch.adding = true;
-                draw_batch(batch, camera_, view, false, renderer_);
-                batch.adding = false;
+    for (const Soul& soul : world.souls()) draw_soul(world, soul, view);
+}
+
+void Mission::draw_soul(const World& world, const Soul& soul, const View& view) {
+    const int grown = soul.age - kSoulDelay, under_way = grown - kSoulGrow;
+    if (grown < 0) return;
+    const float scale = under_way < 0 ? 1 + kSoulStep * grown : std::max(1.0f, kSoulMax - kSoulStep * under_way);
+    const Robot& r = world.robots()[soul.robot];
+    const Place at = soul_at(soul);
+    const uint32_t light = grey(40 + static_cast<int>(10 * std::sin(frames_ * 16 * kTurn)));
+    const float turn = (r.heading + 128) * kTurn;
+    const auto [frame, height] = pose(r);
+    const auto ghost = [&](Animated& model, int picture, float z, float angle) {
+        const float c = std::cos(angle), s = std::sin(angle), wide = 0.8f * scale, tall = 0.3f * scale;
+        const auto& skins = model.frames[picture % model.frames.size()];
+        for (size_t m = 0; m < model.batches.size(); ++m) {
+            Scene::Batch& batch = model.batches[m];
+            batch.points = skins[m];
+            for (Scene::Point& p : batch.points) {
+                const float px = p.x * wide, py = p.y * wide;
+                p.x = at.x + px * c - py * s;
+                p.y = at.y + px * s + py * c;
+                p.z = at.z + z + p.z * tall;
+                p.light = light;
             }
-        };
-        ghost(legs_.at(r.legs).model, frame, stand(r), turn);
-        ghost(weapons_.at(r.weapon).model, 0, height, turn + r.turret * kTurn);
-    }
+            batch.adding = true;
+            draw_batch(batch, camera_, view, false, renderer_);
+            batch.adding = false;
+        }
+    };
+    ghost(legs_.at(r.legs).model, frame, stand(r), turn);
+    ghost(weapons_.at(r.weapon).model, 0, height, turn + r.turret * kTurn);
 }
 
 }  // namespace rr
