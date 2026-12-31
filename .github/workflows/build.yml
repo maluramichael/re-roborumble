@@ -52,7 +52,7 @@ jobs:
         if: matrix.part == 'check'
         shell: pwsh
         run: |
-          foreach ($test in "test_guard", "test_pak", "test_formats", "test_tools", "test_anvil_bump", "test_check_unused_parameters", "test_release", "test_linux_package") {
+          foreach ($test in "test_guard", "test_sauber", "test_pak", "test_formats", "test_tools", "test_anvil_bump", "test_check_unused_parameters", "test_release", "test_linux_package") {
             python -I "tools/$test.py"
             if ($LASTEXITCODE -ne 0) { throw "tools/$test.py failed" }
           }
