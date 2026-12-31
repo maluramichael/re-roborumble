@@ -88,7 +88,7 @@ Drawn by the engine from the data of the German release, with its software rende
 
 ## Get started
 
-1. [Build the engine](docs/building.md): there is no release to download yet. Releases will be on the [releases page](https://github.com/maluramichael/re-roborumble/releases). On Windows run `re-roborumble-setup.exe` (for you only, no administrator rights) or extract `re-roborumble-<version>-portable.zip` anywhere you can write to; on Linux extract `re-roborumble-linux-x86_64.tar.gz`.
+1. Download [re-roborumble 0.1.0](https://github.com/maluramichael/re-roborumble/releases/tag/v0.1.0). On Windows run `re-roborumble-setup.exe` (for you only, no administrator rights) or extract `re-roborumble-0.1.0-portable.zip` anywhere you can write to; on Linux extract `re-roborumble-linux-x86_64.tar.gz`.
 2. Choose your Robo Rumble folder (CD layout, installed or GOG) in the setup, or in the launcher `re-roborumble-launcher.exe`.
 3. Press Play in the launcher.
 
