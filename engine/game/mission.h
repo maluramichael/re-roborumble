@@ -333,6 +333,10 @@ private:
     std::optional<size_t> robot_at(const World& world, int x, int y) const;
     bool own_selected(const World& world) const;
     void click(World& world, int x, int y, bool ctrl);
+    void input_when_over(const Event& event);
+    void move_pointer(const World& world, const Event& event);
+    void press(World& world, const Event& event, const std::set<int>& held);  // the left button goes down
+    void right_click(const Event& event);
     // The selected own robots go after the enemy.
     void attack_selected(World& world, size_t enemy);
     // True: the event was one of the modern controls and is done.

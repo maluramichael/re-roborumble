@@ -225,13 +225,7 @@ void Mission::group(const World& world, size_t number, bool keep) {
 void Mission::input(const Event& event, const std::set<int>& held) {
     if (!world_) return;
     World& world = *world_;
-    if (over()) {
-        if (event.type == Event::Type::kMove) pointer_x_ = event.x, pointer_y_ = event.y;
-        // Esc leaves a mission that is over as Enter does (rr_soft.exe 0x4047d5).
-        if (event.type == Event::Type::kKey && (event.key == re::kVkReturn || event.key == re::kVkEscape))
-            ended_ = true;
-        return;
-    }
+    if (over()) return input_when_over(event);
     if (!world.storm_drain() && event.type == Event::Type::kKey && held.count(kShift) != 0) {
         const bool win = held.count('W') != 0 && held.count('N') != 0;
         if (win || (held.count('L') != 0 && held.count('S') != 0))
@@ -252,48 +246,17 @@ void Mission::input(const Event& event, const std::set<int>& held) {
     if (event.type == Event::Type::kClick || event.type == Event::Type::kRightClick) hint_ = 0;
     switch (event.type) {
         case Event::Type::kMove:
-            // A frame that is pulled out of the window keeps its last place in the picture.
-            if (pressed_ && event.x < 0) break;
-            pointer_x_ = event.x;
-            pointer_y_ = event.y;
-            if (!pressed_) break;
-            if (!dragging_ &&
-                (std::abs(event.x - press_x_) > kTolerance || std::abs(event.y - press_y_) > kTolerance)) {
-                dragging_ = true;
-                before_drag_ = selected_;
-            }
-            if (dragging_) drag(world, event.x, event.y);
+            move_pointer(world, event);
             break;
         case Event::Type::kClick:
-            pointer_x_ = press_x_ = event.x;
-            pointer_y_ = press_y_ = event.y;
-            // The map display comes first: a click on it sends the selected robots at once, without a sound.
-            if (const auto at = on_minimap(event.x, event.y)) {
-                send(world, {static_cast<int>((*at)[0] / kCell), static_cast<int>((*at)[1] / kCell)});
-                break;
-            }
-            add_ = held.count(kControl) != 0;
-            // A click on a robot acts when the button goes down (adjust.ini: weird_mouse_behavior), all else when it
-            // comes up.
-            if (robot_at(world, event.x, event.y))
-                click(world, event.x, event.y, add_);
-            else
-                pressed_ = true;
+            press(world, event, held);
             break;
         case Event::Type::kRelease:
             if (pressed_ && !dragging_) click(world, event.x, event.y, add_);
             pressed_ = dragging_ = false;
             break;
         case Event::Type::kRightClick:
-            // On the map display the camera jumps there.
-            // ponytail: one jump a click; the original also follows while the right button is held.
-            if (const auto at = on_minimap(event.x, event.y)) {
-                camera_.x = (*at)[0], camera_.y = (*at)[1];
-                flight_ = 1;
-                break;
-            }
-            if (!selected_.empty()) sound("click");
-            selected_.clear();
+            right_click(event);
             break;
         case Event::Type::kKey:
             if (event.key == kSpace) return open_shop();
@@ -311,6 +274,54 @@ void Mission::input(const Event& event, const std::set<int>& held) {
         case Event::Type::kWheel:
             break;
     }
+}
+
+void Mission::input_when_over(const Event& event) {
+    if (event.type == Event::Type::kMove) pointer_x_ = event.x, pointer_y_ = event.y;
+    // Esc leaves a mission that is over as Enter does (rr_soft.exe 0x4047d5).
+    if (event.type == Event::Type::kKey && (event.key == re::kVkReturn || event.key == re::kVkEscape)) ended_ = true;
+}
+
+void Mission::move_pointer(const World& world, const Event& event) {
+    // A frame that is pulled out of the window keeps its last place in the picture.
+    if (pressed_ && event.x < 0) return;
+    pointer_x_ = event.x;
+    pointer_y_ = event.y;
+    if (!pressed_) return;
+    if (!dragging_ && (std::abs(event.x - press_x_) > kTolerance || std::abs(event.y - press_y_) > kTolerance)) {
+        dragging_ = true;
+        before_drag_ = selected_;
+    }
+    if (dragging_) drag(world, event.x, event.y);
+}
+
+void Mission::press(World& world, const Event& event, const std::set<int>& held) {
+    pointer_x_ = press_x_ = event.x;
+    pointer_y_ = press_y_ = event.y;
+    // The map display comes first: a click on it sends the selected robots at once, without a sound.
+    if (const auto at = on_minimap(event.x, event.y)) {
+        send(world, {static_cast<int>((*at)[0] / kCell), static_cast<int>((*at)[1] / kCell)});
+        return;
+    }
+    add_ = held.count(kControl) != 0;
+    // A click on a robot acts when the button goes down (adjust.ini: weird_mouse_behavior), all else when it comes
+    // up.
+    if (robot_at(world, event.x, event.y))
+        click(world, event.x, event.y, add_);
+    else
+        pressed_ = true;
+}
+
+void Mission::right_click(const Event& event) {
+    // On the map display the camera jumps there.
+    // ponytail: one jump a click; the original also follows while the right button is held.
+    if (const auto at = on_minimap(event.x, event.y)) {
+        camera_.x = (*at)[0], camera_.y = (*at)[1];
+        flight_ = 1;
+        return;
+    }
+    if (!selected_.empty()) sound("click");
+    selected_.clear();
 }
 
 // The ring on the cell an order went to: growing and fading for a few frames.
