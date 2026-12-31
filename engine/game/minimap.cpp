@@ -27,6 +27,33 @@ std::array<int, 2> centre(int width, int height) {
     return {kMapX - half(width), kMapY + half(height)};
 }
 
+void set_minimap_pixel(Image& image, int column, int row, uint32_t colour) {
+    if (column < kTexture && row < kTexture) image.pixels[row * kTexture + column] = colour;
+}
+
+void mark_terrain(Image& image, const World& world, const std::vector<Base>& bases, int rows) {
+    // The cross of five cells a base stands on is taken too, but stays empty on the map.
+    const auto under_base = [&](int column, int row) {
+        return std::any_of(bases.begin(), bases.end(), [&](const Base& base) {
+            return base.state != 0 && std::abs(column - static_cast<int>(base.x / kCell)) +
+                                              std::abs(row - static_cast<int>(base.y / kCell)) <=
+                                          1;
+        });
+    };
+    const Grid& grid = world.grid();
+    const bool storm_drain = world.storm_drain();
+    for (int row = 0; row < std::min(grid.height, rows); ++row)
+        for (int column = 0; column < grid.width; ++column) {
+            const uint32_t flags = grid.at({column, row});
+            // Taken and nothing else of the lowest bits: not the border, which the frame shows.
+            if ((flags & (0x13 | kRobot)) == kTaken && !under_base(column, row))
+                set_minimap_pixel(image, kEdge + column, kEdge + row, kWall);
+            else if (storm_drain && (flags & kPit) != 0 && row > 0 && row < rows - 1 && column > 0 &&
+                     column < grid.width - 1)
+                set_minimap_pixel(image, kEdge + column, kEdge + row, 0xFF264D68);
+        }
+}
+
 }  // namespace
 
 // At the start of the mission: the ground, a frame and what stands on the cells. A cut map (rr_soft.exe 0x4730e0)
@@ -37,38 +64,20 @@ void Mission::load_minimap() {
 
 Image Mission::minimap_image() const {
     Image image{kTexture, kTexture, std::vector<uint32_t>(kTexture * kTexture, cut_ ? 0xFF000000u : kGround)};
-    const auto set = [&](int column, int row, uint32_t colour) {
-        if (column < kTexture && row < kTexture) image.pixels[row * kTexture + column] = colour;
-    };
     const int rows = cut_ ? std::min(height_, scene_.cut_row) : height_;
-    for (int i = 0; !cut_ && i < width_; ++i)
-        set(kEdge + i, kEdge, kFrame), set(kEdge + i, kEdge + height_ - 1, kFrame);
-    for (int i = 0; !cut_ && i < height_; ++i)
-        set(kEdge, kEdge + i, kFrame), set(kEdge + width_ - 1, kEdge + i, kFrame);
+    for (int i = 0; !cut_ && i < width_; ++i) {
+        set_minimap_pixel(image, kEdge + i, kEdge, kFrame);
+        set_minimap_pixel(image, kEdge + i, kEdge + height_ - 1, kFrame);
+    }
+    for (int i = 0; !cut_ && i < height_; ++i) {
+        set_minimap_pixel(image, kEdge, kEdge + i, kFrame);
+        set_minimap_pixel(image, kEdge + width_ - 1, kEdge + i, kFrame);
+    }
     for (int row = 0; cut_ && row < std::min(rows, height_ - 2); ++row)
         for (int column = 0; column < width_ - 2; ++column)
-            if (!scene_.hidden[static_cast<size_t>(row) * width_ + column]) set(kEdge + column, kEdge + row, kGround);
-    // The cross of five cells a base stands on is taken too, but stays empty on the map.
-    const auto under_base = [&](int column, int row) {
-        return std::any_of(bases_.begin(), bases_.end(), [&](const Base& base) {
-            return base.state != 0 && std::abs(column - static_cast<int>(base.x / kCell)) +
-                                              std::abs(row - static_cast<int>(base.y / kCell)) <=
-                                          1;
-        });
-    };
-    if (!world_) return image;
-    const Grid& grid = world_->grid();
-    const bool storm_drain = world_->storm_drain();
-    for (int row = 0; row < std::min(grid.height, rows); ++row)
-        for (int column = 0; column < grid.width; ++column) {
-            const uint32_t flags = grid.at({column, row});
-            // Taken and nothing else of the lowest bits: not the border, which the frame shows.
-            if ((flags & (0x13 | kRobot)) == kTaken && !under_base(column, row))
-                set(kEdge + column, kEdge + row, kWall);
-            else if (storm_drain && (flags & kPit) != 0 && row > 0 && row < rows - 1 && column > 0 &&
-                     column < grid.width - 1)
-                set(kEdge + column, kEdge + row, 0xFF264D68);
-        }
+            if (!scene_.hidden[static_cast<size_t>(row) * width_ + column])
+                set_minimap_pixel(image, kEdge + column, kEdge + row, kGround);
+    if (world_) mark_terrain(image, *world_, bases_, rows);
     return image;
 }
 
