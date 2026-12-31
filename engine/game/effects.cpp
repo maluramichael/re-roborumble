@@ -942,33 +942,34 @@ struct Mission::Facing {
 
 void Mission::draw_effects(const View& view) {
     if (!world_) return;
+    const World& world = *world_;
     const float tilt = -camera_.pitch * kTurn, heading = camera_.heading * kTurn;
     const float ch = std::cos(heading), sh = std::sin(heading), ct = std::cos(tilt), st = std::sin(tilt);
     const float out = -camera_.z;
     const Facing facing{
         {ch, -sh, 0}, {-ct * sh, -ct * ch, st}, {camera_.x + out * st * sh, camera_.y + out * st * ch, out * ct}};
 
-    draw_bonuses(view);
+    draw_bonuses(world.grid(), view);
     draw_shards(view, facing);
-    const std::vector<Robot>& robots = world_->robots();
+    const std::vector<Robot>& robots = world.robots();
     for (size_t i = 0; i < robots.size(); ++i) {
         if (robots[i].dead) continue;
         draw_marks(facing, robots[i], i);
         draw_muzzles(view, robots[i], i);
     }
-    draw_fields();
+    draw_fields(world);
     // The cloud grows where the grenade burst, fading (rr_soft.exe 0x4932d0).
     for (const Cloud& c : clouds_)
         put(cloud_, c.age, c.x, c.y, c.z, 0, grey(std::min(255, (kCloudTicks - c.age) * kCloudShine)), true, camera_,
             view, nullptr, nullptr, std::min(kCloudStart + kCloudGrows * c.age, 1.0f));
-    for (const Shot& shot : world_->shots())
-        if (shot.delay <= 0) draw_shot(view, facing, shot);
+    for (const Shot& shot : world.shots())
+        if (shot.delay <= 0) draw_shot(world, view, facing, shot);
     draw_trails(facing);
     draw_ribbons(view);
-    draw_fire(facing);
+    draw_fire(world, facing);
     draw_snow(facing);
     draw_rain(facing);
-    draw_souls(view);
+    draw_souls(world, view);
 
     const auto flush = [&](Sprite& sprite) {
         draw_batch(sprite.batch, camera_, view, false, renderer_);
@@ -995,8 +996,7 @@ void Mission::draw_rings(float x, float y, float high) {
 }
 
 // The bonuses lying on the map (rr_soft.exe 0x471d60); the intelligence bonus has no picture.
-void Mission::draw_bonuses(const View& view) {
-    const Grid& grid = world_->grid();
+void Mission::draw_bonuses(const Grid& grid, const View& view) {
     for (size_t i = 0; i < grid.flags.size(); ++i) {
         const int bonus = static_cast<int>((grid.flags[i] & kBonusMask) >> kBonusShift);
         if (bonus == 0) continue;
@@ -1106,10 +1106,10 @@ void Mission::draw_muzzles(const View& view, const Robot& r, size_t i) {
 
 // rr_soft.exe 0x48e4f0: a force field is one upright quad between both robots, 70 to 150 above the weapon mount of
 // each, its picture running along it.
-void Mission::draw_fields() {
-    const std::vector<Robot>& robots = world_->robots();
-    const float scroll = std::fmod(world_->ticks() * 0.03f, 1.0f);
-    for (const Field f : world_->fields()) {
+void Mission::draw_fields(const World& world) {
+    const std::vector<Robot>& robots = world.robots();
+    const float scroll = std::fmod(world.ticks() * 0.03f, 1.0f);
+    for (const Field f : world.fields()) {
         const Robot &a = robots[f.owner], &b = robots[f.partner];
         const float end = scroll + std::hypot(b.x - a.x, b.y - a.y) * 0.002f;
         const auto corner = [&](const Robot& r, float up, float along) {
@@ -1121,19 +1121,19 @@ void Mission::draw_fields() {
     }
 }
 
-void Mission::draw_shot(const View& view, const Facing& facing, const Shot& shot) {
+void Mission::draw_shot(const World& world, const View& view, const Facing& facing, const Shot& shot) {
     if (shot.weapon == kNitro) {
         put(granat_, shot.age, shot.x, shot.y, -shot.z, 0, 0xFFFFFF, false, camera_, view);
         return;
     }
     if (shot.weapon == kOiler) {
         // ponytail: a ball of the oil's texture, the original's model for it is not read.
-        const float height = height_at(shot.x, shot.y) + world_->depth(shot.x, shot.y) - shot.z;
+        const float height = height_at(shot.x, shot.y) + world.depth(shot.x, shot.y) - shot.z;
         facing.board(oil_, 0, {shot.x, shot.y, height}, 25, 0xFFFFFF);
         return;
     }
-    if (shot.weapon == kBuzzer) return draw_zap(view, shot);
-    if (shot.beam) return draw_beam(view, facing, shot);
+    if (shot.weapon == kBuzzer) return draw_zap(view, world.robots()[shot.from], shot);
+    if (shot.beam) return draw_beam(view, facing, world.robots(), shot);
     if (shot.weapon == kEraser) return draw_comet(view, facing, shot);
     // The whirlwind: its model grows as it flies and spins.
     if (shot.weapon == kHolo) {
@@ -1144,14 +1144,13 @@ void Mission::draw_shot(const View& view, const Facing& facing, const Shot& shot
         return;
     }
     if (shot.weapon == kInfector) return draw_orbs(view, facing, shot);
-    draw_projectile(view, facing, shot);
+    draw_projectile(view, facing, world.robots(), shot);
 }
 
 // rr_soft.exe 0x4a0250: a ribbon of five pieces that faces the camera, from 60 over the weapon to 60 over the spot
 // aimed at. That end wobbles, the joints between are thrown to both sides in turn, all anew with every picture, and it
 // is half as wide in every second one.
-void Mission::draw_zap(const View& view, const Shot& shot) {
-    const Robot& r = world_->robots()[shot.from];
+void Mission::draw_zap(const View& view, const Robot& r, const Shot& shot) {
     const float quick = (frames_ & 15) * 16 * kTurn, slow = (frames_ & 63) * 4 * kTurn;
     const std::array<float, 3> from{r.x, r.y, pose(r).second + kZapHeight},
         to{shot.x + kZapWobble * std::cos(quick), shot.y + kZapWobble * std::sin(slow),
@@ -1190,8 +1189,7 @@ void Mission::draw_zap(const View& view, const Shot& shot) {
 }
 
 // The two beams of the boosted laser, from beside the head to the spot they burn, and the smoke there.
-void Mission::draw_beam(const View& view, const Facing& facing, const Shot& shot) {
-    const std::vector<Robot>& robots = world_->robots();
+void Mission::draw_beam(const View& view, const Facing& facing, const std::vector<Robot>& robots, const Shot& shot) {
     const Robot& r = robots[shot.from];
     const float grown = std::min(kBeamGrows * shot.age, 1.0f);
     if (grown <= 0) return;
@@ -1254,8 +1252,8 @@ void Mission::draw_orbs(const View& view, const Facing& facing, const Shot& shot
 }
 
 // A pulse, a bolt of the laser or a rocket.
-void Mission::draw_projectile(const View& view, const Facing& facing, const Shot& shot) {
-    const std::vector<Robot>& robots = world_->robots();
+void Mission::draw_projectile(const View& view, const Facing& facing, const std::vector<Robot>& robots,
+                              const Shot& shot) {
     const float length = std::hypot(shot.dx, shot.dy);
     if (length == 0) return;
     const float ax = shot.dx / length, ay = shot.dy / length;
@@ -1361,11 +1359,11 @@ void Mission::draw_ribbons(const View& view) {
 // The fire balls, and the bombs of a nuke: a white ball (nuke_rain_ball_color, _alpha) with an orange tail
 // (nuke_rain_trail_color), nuke_rain_start_scale 70, each place back nuke_rain_scale_mult 0.9 of it. ponytail: glows of
 // the engine, the original draws its own ball and ribbon (0x49d0e0).
-void Mission::draw_fire(const Facing& facing) {
+void Mission::draw_fire(const World& world, const Facing& facing) {
     for (const Spot& burst : bursts_)
         if (burst.age >= 0)
             facing.board(fire_, burst.age / kBurstFrameTicks, {burst.x, burst.y, burst.z}, kBurstHalf, 0xFFFFFF);
-    for (const Bomb& bomb : world_->bombs()) {
+    for (const Bomb& bomb : world.bombs()) {
         if (bomb.wait > 0) continue;
         float x = bomb.x, y = bomb.y, z = bomb.z, vz = bomb.vz, half = 70;
         facing.board(shines_[0], 0, {x, y, z}, half, ored(128));
@@ -1436,12 +1434,12 @@ void Mission::draw_rain(const Facing& facing) {
 }
 
 // The souls on their way home: the two meshes of the robot, grey, added to the picture, grown and then shrinking.
-void Mission::draw_souls(const View& view) {
-    for (const Soul& soul : world_->souls()) {
+void Mission::draw_souls(const World& world, const View& view) {
+    for (const Soul& soul : world.souls()) {
         const int grown = soul.age - kSoulDelay, under_way = grown - kSoulGrow;
         if (grown < 0) continue;
         const float scale = under_way < 0 ? 1 + kSoulStep * grown : std::max(1.0f, kSoulMax - kSoulStep * under_way);
-        const Robot& r = world_->robots()[soul.robot];
+        const Robot& r = world.robots()[soul.robot];
         const Place at = soul_at(soul);
         const uint32_t light = grey(40 + static_cast<int>(10 * std::sin(frames_ * 16 * kTurn)));
         const float turn = (r.heading + 128) * kTurn;
