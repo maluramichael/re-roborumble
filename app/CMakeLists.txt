@@ -5,7 +5,7 @@ target_link_libraries(rr_app_options PUBLIC rr_engine)
 
 # The autopilot of the campaign and the recording of its run, for the program and the tests.
 add_library(rr_showcase STATIC pilot/campaign.cpp pilot/missions.cpp pilot/terraflux.cpp
-            pilot/terraflux_1.cpp showcase.cpp)
+            pilot/terraflux_1.cpp pilot/terraflux_3.cpp showcase.cpp)
 target_include_directories(rr_showcase PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(rr_showcase PUBLIC rr_engine anvil::core)
 
