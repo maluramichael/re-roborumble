@@ -632,17 +632,8 @@ std::map<uint32_t, size_t> ground_batches(Scene& scene, const Ground& ground, Re
     return liquids;
 }
 
-}  // namespace
-
-void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
-    ground_batches(scene, ground, renderer);
-}
-
-Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer, bool gates_move) {
-    return load_scene(paks, load_map(paks, name), renderer, gates_move);
-}
-
-Scene load_scene(const PakSet& paks, const Map& map, Renderer& renderer, bool gates_move) {
+// The ground of the map, without its light and heights.
+Ground ground_of(const PakSet& paks, const Map& map) {
     Ground ground;
     ground.width = map.field.width;
     ground.height = map.field.height;
@@ -658,6 +649,59 @@ Scene load_scene(const PakSet& paks, const Map& map, Renderer& renderer, bool ga
         const std::string file = "bkg/" + texture + ".3df";
         ground.textures.push_back(paks.contains(file) ? decode_3df(paks.read(file)) : Image());
     }
+    return ground;
+}
+
+// The light and the heights of the corners of the ground.
+void light_ground(Ground& ground, const Map& map, const ShadowMask& shadow) {
+    for (int y = 0; y <= ground.height; ++y)
+        for (int x = 0; x <= ground.width; ++x) {
+            const std::array<float, 2> at = ground_corner(ground, x, y);
+            const uint32_t light = ground_light(map.lights, map.settings.ground_ambient, at[0], at[1]);
+            ground.light.push_back(shadow.shade(light, x, y));
+            const bool cell = x < ground.width && y < ground.height;
+            ground.heights.push_back(cell ? -kLevel * ground.levels[static_cast<size_t>(y) * ground.width + x] : 0);
+        }
+}
+
+// SPOT1 to SPOT4 by the digit in the name of the model.
+int spot_kind(const std::string& model) {
+    return model.find('2') != std::string::npos   ? 2
+           : model.find('3') != std::string::npos ? 3
+           : model.find('4') != std::string::npos ? 4
+                                                  : 1;
+}
+
+Spot spot_of(int kind, const MapObject& object, const ObstacleClass& c, const std::shared_ptr<const Moving>& what) {
+    const int turn = object.rotation & 3;
+    Spot spot{kind,
+              object.x * kCell + kCell / 2 + c.place[turn][0],
+              object.y * kCell + kCell / 2 + c.place[turn][1],
+              std::cos(turn * 64 * kTurn),
+              std::sin(turn * 64 * kTurn),
+              c.scale,
+              what};
+    // The lowest point of the model, marker triangles included (0x4aa1e0): for SPOT1 that of one of them.
+    float lowest = std::numeric_limits<float>::max();
+    for (size_t i = 0; i < what->model.objects.size(); ++i)
+        for (size_t k = 0; k < what->model.objects[i].vertices.size(); ++k)
+            if (what->model.objects[i].vertices[k].z < lowest)
+                lowest = what->model.objects[i].vertices[k].z, spot.object = i, spot.vertex = k;
+    return spot;
+}
+
+}  // namespace
+
+void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
+    ground_batches(scene, ground, renderer);
+}
+
+Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer, bool gates_move) {
+    return load_scene(paks, load_map(paks, name), renderer, gates_move);
+}
+
+Scene load_scene(const PakSet& paks, const Map& map, Renderer& renderer, bool gates_move) {
+    Ground ground = ground_of(paks, map);
 
     // The obstacles first: the light of the ground needs their shadows.
     const std::map<std::string, ObstacleClass> classes = load_obstacle_classes(paks);
@@ -720,26 +764,10 @@ Scene load_scene(const PakSet& paks, const Map& map, Renderer& renderer, bool ga
         const int turn = object.rotation & 3;
         if (lower(c.model).rfind("spot", 0) == 0) {
             // What moves of a spotlight is its beam, which the original never draws: only its light is left of it.
-            const int kind = c.model.find('2') != std::string::npos   ? 2
-                             : c.model.find('3') != std::string::npos ? 3
-                             : c.model.find('4') != std::string::npos ? 4
-                                                                      : 1;
+            const int kind = spot_kind(c.model);
             if (kind == 4) continue;
             if (motion->spots.empty()) motion->spot = spot_rules(paks.read("adjust.ini"));
-            Spot spot{kind,
-                      object.x * kCell + kCell / 2 + c.place[turn][0],
-                      object.y * kCell + kCell / 2 + c.place[turn][1],
-                      std::cos(turn * 64 * kTurn),
-                      std::sin(turn * 64 * kTurn),
-                      c.scale,
-                      what};
-            // The lowest point of the model, marker triangles included (0x4aa1e0): for SPOT1 that of one of them.
-            float lowest = std::numeric_limits<float>::max();
-            for (size_t i = 0; i < what->model.objects.size(); ++i)
-                for (size_t k = 0; k < what->model.objects[i].vertices.size(); ++k)
-                    if (what->model.objects[i].vertices[k].z < lowest)
-                        lowest = what->model.objects[i].vertices[k].z, spot.object = i, spot.vertex = k;
-            motion->spots.push_back(std::move(spot));
+            motion->spots.push_back(spot_of(kind, object, c, what));
             continue;
         }
         Mover mover{what};
@@ -781,14 +809,7 @@ Scene load_scene(const PakSet& paks, const Map& map, Renderer& renderer, bool ga
             point.light = welds.light(point.light);
         }
 
-    for (int y = 0; y <= ground.height; ++y)
-        for (int x = 0; x <= ground.width; ++x) {
-            const std::array<float, 2> at = ground_corner(ground, x, y);
-            const uint32_t light = ground_light(map.lights, map.settings.ground_ambient, at[0], at[1]);
-            ground.light.push_back(shadow.shade(light, x, y));
-            const bool cell = x < ground.width && y < ground.height;
-            ground.heights.push_back(cell ? -kLevel * ground.levels[static_cast<size_t>(y) * ground.width + x] : 0);
-        }
+    light_ground(ground, map, shadow);
 
     Scene scene;
     motion->liquids = ground_batches(scene, ground, renderer);
