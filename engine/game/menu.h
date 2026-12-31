@@ -121,6 +121,11 @@ private:
     int leader_at(int x, int y) const;
     void talk_to(int character);
     void say(std::string label);
+    bool trade(std::string& label);
+    bool buy();
+    std::string take_commands(Talk& talk);
+    bool act(const std::string& missing);
+    void show_talk(Talk talk, const std::string& list);
     void list_games(const std::string& command);
     void list_boosters();
     void list_upgrades();

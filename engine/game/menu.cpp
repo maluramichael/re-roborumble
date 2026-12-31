@@ -244,6 +244,42 @@ void Menu::say(std::string label) {
     if (label == "R_run_briefing") label = "R_briefing_" + std::to_string(variables_["CURRENT_LEVEL"]);
     if (label == "advisor_random_funny_fact") label = "advisor_funny_fact_" + std::to_string(std::rand() % 8 + 1);
     if (label == "advisor_goto_level") label = level() > kMissions ? "advisor_ending" : "A_" + std::to_string(level());
+    if (!trade(label)) return show_banner();
+    sounds_.emplace_back(kClickSound);
+    dirty_ = true;
+    selected_ = -1;
+    if (label.rfind("load_slot_", 0) == 0) return load_game(std::atoi(label.c_str() + 10));
+    if (label.rfind("save_slot_", 0) == 0) {
+        slot_ = std::atoi(label.c_str() + 10);
+        name_.clear();
+        label = "choose_save_name";
+    }
+    int saved = 0;
+    for (int slot = 1; slot <= kSaveSlots; ++slot) saved += read_save(save_folder_, slot).has_value();
+    variables_["NUM_AVAILABLE_GAMES"] = saved;
+    typing_ = list_ = false;
+    said_ = label;
+    Talk talk = dialogs_[character_].run(label, variables_, in_mission_);
+    const std::string list = take_commands(talk);
+    // The professor picks the invention himself: the first he has not sold yet (0x4ca8ea).
+    if (list == "BUYRANDOMINVENTION") {
+        for (int i = 0; i < kInventions; ++i)
+            if ((purchases().inventions >> i & 1) == 0) return say("buy_secret_" + std::to_string(i));
+        return say("P_no_secret_inventions");
+    }
+    if (act(talk.missing)) return;
+    if (!talk.missing.empty()) {
+        unbuilt_.push_back(talk.missing);
+        notice(talk.missing);
+    } else if (!talk.shown && !talk.unbuilt.empty() && list.empty()) {
+        notice(talk.unbuilt.front());
+    } else {
+        show_talk(std::move(talk), list);
+    }
+}
+
+// The labels of the shops: an offer, a purchase, the spy's price. False: the receipt is shown instead of words.
+bool Menu::trade(std::string& label) {
     const auto wanted = [&label](const char* prefix, Ware& ware, int& item, Ware of) {
         const size_t length = std::strlen(prefix);
         if (label.compare(0, length, prefix) != 0) return false;
@@ -260,29 +296,12 @@ void Menu::say(std::string label) {
     } else if (label == "P_price_accepted") {
         if (money_ < price_) {
             label = "P_no_money";
-        } else {
-            money_ -= price_;
-            const char* owned = ware_ == Ware::kBooster   ? "BOOSTERS"
-                                : ware_ == Ware::kUpgrade ? "UPGRADES"
-                                                          : "INVENTIONS";
-            variables_[owned] |= 1 << item_;
-            // The receipt (0x4cb3f0). After haggling over a booster or an upgrade it comes instead of the professor's
-            // words; a secret he presents first and it follows at P_acquired_secret, haggled or not.
-            const bool booster = ware_ == Ware::kBooster;
-            receipt_ = lang_text(lang_, booster ? 741 : ware_ == Ware::kUpgrade ? 742 : 743);
-            std::vector<std::string> values{money_text(regular_price()), money_text(price_)};
-            if (booster) values.insert(values.begin(), lang_text(lang_, 732 + item_));
-            for (const std::string& value : values) {
-                const size_t at = receipt_.find("%s");
-                if (at != std::string::npos) receipt_.replace(at, 2, value);
-            }
-            const bool instead = haggled_ && ware_ != Ware::kInvention;
-            haggled_ = false;
-            if (instead) return show_banner();
-            label = ware_ == Ware::kBooster   ? "P_price_accepted_booster"
-                    : ware_ == Ware::kUpgrade ? "P_price_accepted_base"
-                                              : "P_price_accepted_surprise_" + std::to_string(item_ + 1);
+            return true;
         }
+        if (!buy()) return false;
+        label = ware_ == Ware::kBooster   ? "P_price_accepted_booster"
+                : ware_ == Ware::kUpgrade ? "P_price_accepted_base"
+                                          : "P_price_accepted_surprise_" + std::to_string(item_ + 1);
     } else if (label == "spy_buy_unit_info") {
         if (spy_price_ < 0) spy_price_ = std::rand() % 5 * 50000 + 400000;
         label = "spy_price";
@@ -296,21 +315,32 @@ void Menu::say(std::string label) {
             label = "spy_" + std::to_string(level());
         }
     }
-    sounds_.emplace_back(kClickSound);
-    dirty_ = true;
-    selected_ = -1;
-    if (label.rfind("load_slot_", 0) == 0) return load_game(std::atoi(label.c_str() + 10));
-    if (label.rfind("save_slot_", 0) == 0) {
-        slot_ = std::atoi(label.c_str() + 10);
-        name_.clear();
-        label = "choose_save_name";
+    return true;
+}
+
+// Pays the price of the ware offered and writes the receipt. False: the receipt is shown instead of words.
+bool Menu::buy() {
+    money_ -= price_;
+    const char* owned = ware_ == Ware::kBooster ? "BOOSTERS" : ware_ == Ware::kUpgrade ? "UPGRADES" : "INVENTIONS";
+    variables_[owned] |= 1 << item_;
+    // The receipt (0x4cb3f0). After haggling over a booster or an upgrade it comes instead of the professor's words; a
+    // secret he presents first and it follows at P_acquired_secret, haggled or not.
+    const bool booster = ware_ == Ware::kBooster;
+    receipt_ = lang_text(lang_, booster ? 741 : ware_ == Ware::kUpgrade ? 742 : 743);
+    std::vector<std::string> values{money_text(regular_price()), money_text(price_)};
+    if (booster) values.insert(values.begin(), lang_text(lang_, 732 + item_));
+    for (const std::string& value : values) {
+        const size_t at = receipt_.find("%s");
+        if (at != std::string::npos) receipt_.replace(at, 2, value);
     }
-    int saved = 0;
-    for (int slot = 1; slot <= kSaveSlots; ++slot) saved += read_save(save_folder_, slot).has_value();
-    variables_["NUM_AVAILABLE_GAMES"] = saved;
-    typing_ = list_ = false;
-    said_ = label;
-    Talk talk = dialogs_[character_].run(label, variables_, in_mission_);
+    const bool instead = haggled_ && ware_ != Ware::kInvention;
+    haggled_ = false;
+    return !instead;
+}
+
+// Carries out the commands of the script the engine knows on its way; the others stay in talk.unbuilt and unbuilt_.
+// Returns the command that lists something, or nothing.
+std::string Menu::take_commands(Talk& talk) {
     std::string list;
     std::vector<std::string> unbuilt;
     for (const std::string& command : talk.unbuilt) {
@@ -329,62 +359,62 @@ void Menu::say(std::string label) {
     }
     talk.unbuilt = std::move(unbuilt);
     for (const std::string& command : talk.unbuilt) unbuilt_.push_back(command);
-    // The professor picks the invention himself: the first he has not sold yet (0x4ca8ea).
-    if (list == "BUYRANDOMINVENTION") {
-        for (int i = 0; i < kInventions; ++i)
-            if ((purchases().inventions >> i & 1) == 0) return say("buy_secret_" + std::to_string(i));
-        return say("P_no_secret_inventions");
-    }
-    if (talk.missing == "do_quit" || talk.missing == "do_quit_2") {
+    return list;
+}
+
+// The actions of the engine a talk ends in; false for any other target.
+bool Menu::act(const std::string& missing) {
+    if (missing == "do_quit" || missing == "do_quit_2") {
         quit_ = true;
-    } else if (talk.missing == "do_newgame") {
+    } else if (missing == "do_newgame") {
         new_campaign();
         last_side_ = 0;
         restarted_ = true;
-    } else if (talk.missing == "return_to_game") {
+    } else if (missing == "return_to_game") {
         leave_ = Leave::kResume;
-    } else if (talk.missing == "restart_game") {
+    } else if (missing == "restart_game") {
         leave_ = Leave::kRestart;
-    } else if (talk.missing == "play_level") {
+    } else if (missing == "play_level") {
         start_ = variables_["CURRENT_LEVEL"];
-    } else if (talk.missing == "do_save") {
+    } else if (missing == "do_save") {
         save_game();
-    } else if (talk.missing == "advisor_report" && character_ != kAdvisor) {
+    } else if (missing == "advisor_report" && character_ != kAdvisor) {
         character_ = kAdvisor;
         say("advisor_report");
-    } else if (talk.missing == "P_acquired_secret") {
+    } else if (missing == "P_acquired_secret") {
         show_banner();
-    } else if (talk.missing == "spy_no_money") {
+    } else if (missing == "spy_no_money") {
         say("do_spy");  // only Terraflux's spy has words for it
-    } else if (!talk.missing.empty()) {
-        unbuilt_.push_back(talk.missing);
-        notice(talk.missing);
-    } else if (!talk.shown && !talk.unbuilt.empty() && list.empty()) {
-        notice(talk.unbuilt.front());
     } else {
-        talk_ = std::move(talk);
-        for (Choice& choice : talk_.choices)
-            for (std::string& line : choice.lines) {
-                const auto name_price = [&line](const std::string& token, int price) {
-                    const size_t at = line.find(token);
-                    if (at != std::string::npos) line.replace(at, token.size(), money_text(price));
-                };
-                name_price("|SPY_PRICE", spy_price_);
-                name_price("|PRICE", price_);
-            }
-        if (report_)
-            for (Choice& choice : talk_.choices)
-                for (std::string& line : choice.lines) line = fill_report(line, *report_, lang_);
-        if (list == "LISTBOOSTERS")
-            list_boosters();
-        else if (list == "LISTBASEUPGRADES")
-            list_upgrades();
-        else if (list == "RUNBANDIT")
-            bandit_.emplace(paks_, static_cast<uint32_t>(std::rand()));  // over the bubble that says good luck
-        else if (!list.empty())
-            list_games(list);
-        if (talk_.shown && talk_.choices.size() > 1) previous_ = talk_;
+        return false;
     }
+    return true;
+}
+
+// Shows the talk with its prices and report filled in, and the list it asks for.
+void Menu::show_talk(Talk talk, const std::string& list) {
+    talk_ = std::move(talk);
+    for (Choice& choice : talk_.choices)
+        for (std::string& line : choice.lines) {
+            const auto name_price = [&line](const std::string& token, int price) {
+                const size_t at = line.find(token);
+                if (at != std::string::npos) line.replace(at, token.size(), money_text(price));
+            };
+            name_price("|SPY_PRICE", spy_price_);
+            name_price("|PRICE", price_);
+        }
+    if (report_)
+        for (Choice& choice : talk_.choices)
+            for (std::string& line : choice.lines) line = fill_report(line, *report_, lang_);
+    if (list == "LISTBOOSTERS")
+        list_boosters();
+    else if (list == "LISTBASEUPGRADES")
+        list_upgrades();
+    else if (list == "RUNBANDIT")
+        bandit_.emplace(paks_, static_cast<uint32_t>(std::rand()));  // over the bubble that says good luck
+    else if (!list.empty())
+        list_games(list);
+    if (talk_.shown && talk_.choices.size() > 1) previous_ = talk_;
 }
 
 // The lists of saved games: the text of the script is the heading, the slots or the name typed are the answers.
