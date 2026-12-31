@@ -76,12 +76,15 @@ void save_won_mission(Player& player, const char* name) {
 // the second of a pair only once the first is bought.
 void buy_upgrades(Player& player, const std::vector<const char*>& wanted) {
     player.click(297, 437);  // the professor
-    for (int i = 0; i < 5; ++i) player.click(200, 100);
+    // His greeting: that of Red Star takes five clicks, that of Terraflux before mission 4 one.
+    for (int i = 0; i < 5 && player.game.menu().talk().choices.size() != 4; ++i) player.click(200, 100);
+    // The question over his four answers has two lines, for Terraflux one.
+    const int up = player.game.menu().side() == kTerraflux ? 20 : 0;
     for (const char* words : wanted) {
         // An invention ("I:") is not picked from a list: he sells the next one he has.
         if (std::strncmp(words, "I:", 2) == 0) {
             const int money = player.game.menu().money();
-            player.click(320, 170);
+            player.click(320, 170 - up);
             player.click(200, 100);
             player.click(320, 120);  // agreed
             player.watch.claim(player.game.menu().money() < money, std::string("paid: ") + words);
@@ -92,7 +95,7 @@ void buy_upgrades(Player& player, const std::vector<const char*>& wanted) {
         }
         const bool booster = std::strncmp(words, "B:", 2) == 0;
         if (booster) words += 2;
-        player.click(320, booster ? 120 : 145);  // a booster, or a base upgrade
+        player.click(320, (booster ? 120 : 145) - up);  // a booster, or a base upgrade
         player.click(200, 100);
         int y = 72;
         bool listed = false;
@@ -109,7 +112,7 @@ void buy_upgrades(Player& player, const std::vector<const char*>& wanted) {
         player.watch.claim(player.game.menu().money() < before, std::string("paid: ") + words);
         player.click(200, 100);
     }
-    player.click(320, 193);  // "never mind"
+    player.click(320, 193 - up);  // "never mind"
 }
 
 // Goes down with the keys to the answer that says `words` and takes it, once there are answers to choose from.

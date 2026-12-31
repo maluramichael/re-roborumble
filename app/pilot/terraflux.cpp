@@ -77,4 +77,32 @@ bool save_after_terraflux_3(const rr::PakSet& paks, rr::Renderer& renderer, cons
     return saved && saved->side == kTerraflux && saved->variables.at("CURRENT_LEVEL") == 4;
 }
 
+bool save_after_terraflux_4(const rr::PakSet& paks, rr::Renderer& renderer, const Watch& watch,
+                            const std::string& folder, const std::string& shots) {
+    if (!save_after_terraflux_3(paks, renderer, watch, folder, shots)) return false;
+    // A try that is lost is loaded again and starts a little later, as in mission 4 of Red Star.
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        rr::Game game(paks, renderer, folder);
+        Player player{game, renderer, shots, watch};
+        watch.now("Terraflux 4\nof 16\nOut through their own gate");
+        if (!load_and_start(player, 4, {"B:Feuerfrequenz", "Basisenergie", "Automatische Regeneration"}, kTerraflux))
+            return false;
+        player.shot("t4-start");
+        for (int i = 0; i < 1200 && player.game.mission()->flying(); ++i) player.frames(1);
+        player.frames(attempt * 37);
+        open_the_gate(player);
+        const rr::World& world = *game.mission()->world();
+        tell(watch, 4, world);
+        if (world.outcome() != rr::Outcome::kWon) continue;
+        player.shot("t4-won");
+        save_won_mission(player, "t4");
+        const auto saved = rr::read_save(folder, 3);
+        watch.claim(player.says("Verlorene Robos") && game.menu().level() == 5, "the debriefing of the advisor");
+        player.shot("t4-report");
+        return saved && saved->side == kTerraflux && saved->variables.at("CURRENT_LEVEL") == 5;
+    }
+    watch.claim(false, "won by fighting within four tries");
+    return false;
+}
+
 }  // namespace rr::pilot
