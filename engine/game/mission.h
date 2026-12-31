@@ -258,6 +258,14 @@ private:
     };
     void load_effects(const PakSet& paks);
     void advance_effects();
+    float jitter(float spread);  // -spread to spread, from seed_
+    void advance_shards();
+    void advance_robot_effects(const World& world);
+    void advance_bases(const World& world);
+    void burst(const World& world, const Blast& blast);
+    void burst_nuke(const World& world, const Blast& blast);
+    void blow_up(const Robot& robot, const Blast& blast);
+    void shatter(const Robot& robot, Animated& model, int picture, float z, float turn, int first);
     std::vector<Flash> flashes() const;
     std::vector<Lamp> lamps() const;
     // The light of the shockwaves of the bases, on robots and obstacles.
@@ -270,6 +278,25 @@ private:
     void draw_shield(const View& view);
     void shake_camera();
     void draw_effects(const View& view);
+    struct Facing;
+    void draw_rings(float x, float y, float high);
+    void draw_bonuses(const View& view);
+    void draw_shards(const View& view, const Facing& facing);
+    void draw_marks(const Facing& facing, const Robot& r, size_t i);
+    void draw_muzzles(const View& view, const Robot& r, size_t i);
+    void draw_fields();
+    void draw_shot(const View& view, const Facing& facing, const Shot& shot);
+    void draw_zap(const View& view, const Shot& shot);
+    void draw_beam(const View& view, const Facing& facing, const Shot& shot);
+    void draw_comet(const View& view, const Facing& facing, const Shot& shot);
+    void draw_orbs(const View& view, const Facing& facing, const Shot& shot);
+    void draw_projectile(const View& view, const Facing& facing, const Shot& shot);
+    void draw_trails(const Facing& facing);
+    void draw_ribbons(const View& view);
+    void draw_fire(const Facing& facing);
+    void draw_snow(const Facing& facing);
+    void draw_rain(const Facing& facing);
+    void draw_souls(const View& view);
     void draw_dust(const View& view);
     void draw_puddles(const View& view);
     Animated load_animated(const PakSet& paks, const std::string& model, const std::string& animation, float scale,
@@ -444,6 +471,12 @@ private:
         float from = 0, to = 0, head_height = 0;  // and the height it is at
     };
     std::vector<Ribbon> ribbons_;
+    void take_up(Trail& trail, int ticks);
+    static void push(Ribbon& ribbon, const std::array<float, 3>& place);
+    void advance_trails(const World& world);
+    void follow_eraser(const World& world, const Shot& shot, std::vector<uint32_t>& flying);
+    void follow_orbs(const World& world, const Shot& shot, std::vector<uint32_t>& flying);
+    void follow_rocket(const World& world, const Shot& shot, std::vector<uint32_t>& flying);
     Sprite ribbon_;
     Animated rocket_, speed_bonus_, weapon_bonus_;
     Animated comet_;  // the projectile of the eraser
