@@ -609,6 +609,8 @@ private:
     void terraflux_5();
     void blow_winds();
     Order robot_for_a_round(int base, const std::vector<bool>& taken);
+    void hunt_everywhere();
+    void take_a_round(int robot, std::vector<bool>& taken);
     bool advance(int robot, Tile to);
     void go_round(int robot);
     void stand_beside_the_base(int robot, bool visited);

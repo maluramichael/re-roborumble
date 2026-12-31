@@ -14,9 +14,9 @@ constexpr int kComputer = 0, kSecondBase = 2;
 
 // The cells a robot walks to one after the other, from the last one back to the first.
 struct Round {
-    int base, weapon;  // which robots take it: the base that built them and their head
-    int length;
-    std::array<Tile, 8> cells;
+    int base = 0, weapon = 0;  // which robots take it: the base that built them and their head
+    int length = 0;
+    std::array<Tile, 8> cells{};
     int fork = -1;   // with so many cells reached it leaves the round with one chance in two
     int leaves = 0;  // and goes this far down kWayOut
 };
@@ -81,16 +81,8 @@ void World::blow_winds() {
 
 // 0x503260 (ai_b5.cpp), once for each of the two bases.
 void World::terraflux_5() {
-    if (!bases_[human_].standing) {
-        for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
-            const Robot& r = robots_[i];
-            if (r.dead || r.player != kComputer || r.order >= 0) continue;
-            const int prey = nearest_enemy(robots_, r);
-            if (prey >= 0) attack(i, prey);
-        }
-        return;
-    }
-    std::vector<bool> taken(kRoundCount, false);
+    if (!bases_[human_].standing) return hunt_everywhere();
+    std::vector<bool> taken(kRoundCount);
     for (const Robot& r : robots_)
         if (!r.dead && r.player == kComputer && r.patrol >= 0 && r.patrol < kLeaving) taken[r.patrol / kSteps] = true;
     if (next_.weapon < 0) next_ = robot_for_a_round(kComputer, taken);
@@ -98,27 +90,44 @@ void World::terraflux_5() {
         return !r.dead && r.player == human_ && kNorthEdge.holds(tile_of(r.x, r.y));
     });
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
-        Robot& r = robots_[i];
+        const Robot& r = robots_[i];
         if (r.dead || r.player != kComputer) continue;
-        if (r.patrol < 0) {
-            for (int k = 0; k < kRoundCount && r.patrol < 0; ++k)
-                if (!taken[k] && kRounds[k].base == r.maker && kRounds[k].weapon == r.weapon)
-                    r.patrol = k * kSteps, taken[k] = true;
-        } else if (r.patrol < kFirstGuard * kSteps) {
+        if (r.patrol < 0)
+            take_a_round(i, taken);
+        else if (r.patrol < kFirstGuard * kSteps)
             go_round(i);
-        } else if (r.patrol < kLeaving) {
+        else if (r.patrol < kLeaving)
             stand_beside_the_base(i, visited);
-        } else if (r.patrol < kStorming) {
+        else if (r.patrol < kStorming)
             leave_for_the_human(i);
-        } else {
+        else
             storm_the_human(i);
-        }
     }
     Order& second = chosen_[kSecondBase];
     if (second.weapon >= 0 && enqueue(kSecondBase, second.weapon, second.legs, second.booster)) second = {};
     // The code looks for the robots on the rounds of the second base among those of player 2, who has none: it always
     // finds the three rounds empty.
-    if (second.weapon < 0) second = robot_for_a_round(kSecondBase, std::vector<bool>(kRoundCount, false));
+    if (second.weapon < 0) second = robot_for_a_round(kSecondBase, std::vector<bool>(kRoundCount));
+}
+
+// With the base of the human gone.
+void World::hunt_everywhere() {
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
+        const Robot& r = robots_[i];
+        if (r.dead || r.player != kComputer || r.order >= 0) continue;
+        if (const int prey = nearest_enemy(robots_, r); prey >= 0) attack(i, prey);
+    }
+}
+
+// The first empty one for its base and head, if there is any.
+void World::take_a_round(int robot, std::vector<bool>& taken) {
+    Robot& r = robots_[robot];
+    for (int k = 0; k < kRoundCount; ++k) {
+        if (taken[k] || kRounds[k].base != r.maker || kRounds[k].weapon != r.weapon) continue;
+        r.patrol = k * kSteps;
+        taken[k] = true;
+        return;
+    }
 }
 
 // What a base builds next: a Magneton, else a Rocket Launcher, while it has fewer of them, built and ordered, than
