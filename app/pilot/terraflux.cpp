@@ -88,4 +88,9 @@ bool save_after_terraflux_5(const Campaign& campaign) {
                         {5, "One base after the other", raid_two_bases, {"B:Geschwindigkeit", "Produktionszeit"}});
 }
 
+bool save_after_terraflux_6(const Campaign& campaign) {
+    return save_after_terraflux_5(campaign) &&
+           win_and_save(campaign, {6, "Shoot from out of their reach", outrange_the_guards, {"B:Reichweite"}});
+}
+
 }  // namespace rr::pilot
