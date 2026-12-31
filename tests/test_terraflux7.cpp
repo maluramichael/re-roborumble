@@ -137,7 +137,7 @@ RE_TEST_DATA(terraflux_7_looks_after_nobody_until_it_is_on_its_way) {
 
 RE_TEST_DATA(terraflux_7_hunts_and_builds_once_the_base_of_the_human_is_gone) {
     rr::World world = mission_7(game_dir);
-    const rr::Tile base = world.base(kHuman).at, far{2, 41};
+    const rr::Tile base = world.base(kHuman).at, corner{2, 41};
     for (int t = 0; t < 12000 && world.base(kHuman).standing; ++t) {
         const bool attacked = std::any_of(world.robots().begin(), world.robots().end(),
                                           [](const rr::Robot& r) { return !r.dead && r.player == kNobody; });
@@ -146,7 +146,7 @@ RE_TEST_DATA(terraflux_7_hunts_and_builds_once_the_base_of_the_human_is_gone) {
         world.tick();
     }
     check(!world.base(kHuman).standing, "the base falls");
-    world.place(kHuman, rr::kLaser, rr::kTwoLegsBrainpower, far);
+    world.place(kHuman, rr::kLaser, rr::kTwoLegsBrainpower, corner);
     const size_t hunter = world.place(kComputer, rr::kRockets, rr::kFourLegs, {40, 3});
     check(until(world, 6 * kThink, [&] { return world.robots()[hunter].order >= 0; }), "they go for the nearest robot");
     const rr::Robot& r = world.robots()[hunter];

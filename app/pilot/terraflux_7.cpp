@@ -105,7 +105,7 @@ private:
 
     void pick_a_bonus(size_t car) {
         const auto left = [&](const rr::Tile& bonus) { return lies(bonus) && !taken(bonus); };
-        const auto bonus = std::find_if(std::begin(kBonuses), std::end(kBonuses), left);
+        const auto* const bonus = std::find_if(std::begin(kBonuses), std::end(kBonuses), left);
         if (bonus != std::end(kBonuses)) goals_[car] = *bonus;
     }
 
@@ -120,7 +120,8 @@ private:
         const auto held = goals_.find(car);
         if (held != goals_.end() && among(cells, held->second)) return held->second;
         goals_.erase(car);
-        const auto left = std::find_if(std::begin(cells), std::end(cells), [&](const auto& c) { return !taken(c); });
+        const auto* const left =
+            std::find_if(std::begin(cells), std::end(cells), [&](const auto& c) { return !taken(c); });
         return goals_[car] = left != std::end(cells) ? *left : cells[0];
     }
 

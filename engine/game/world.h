@@ -622,6 +622,7 @@ private:
     void run_errand(int robot, int leader);
     void terraflux_stage_7();
     void terraflux_7();
+    void gather_and_storm(int robot, bool together, int way);
 
     ProductionRules rules_;
     Purchases bought_;

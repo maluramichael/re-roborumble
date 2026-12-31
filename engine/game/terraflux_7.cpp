@@ -39,21 +39,23 @@ void World::terraflux_7() {
         return !r.dead && r.player == kComputer && r.patrol == kWaiting;
     });
     const int way = kOnItsWay + draw(kWayCount);
-    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
-        Robot& r = robots_[i];
-        if (r.dead || r.player != kComputer) continue;
-        if (r.patrol < 0) {
-            r.patrol = kComing;
-        } else if (r.patrol == kComing) {
-            if (r.next < 0) send(i, kGathering);  // it looks after nobody
-            if (kGathering.holds(tile_of(r.x, r.y))) r.patrol = kWaiting;
-        } else if (r.patrol == kWaiting) {
-            if (waiting >= kPack) r.patrol = way;
-        } else if (r.patrol < kStorming) {
-            if (advance(i, kWays[r.patrol - kOnItsWay])) r.patrol = kStorming;
-        } else {
-            storm_the_human(i);
-        }
+    for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i)
+        if (!robots_[i].dead && robots_[i].player == kComputer) gather_and_storm(i, waiting >= kPack, way);
+}
+
+void World::gather_and_storm(int robot, bool together, int way) {
+    Robot& r = robots_[robot];
+    if (r.patrol < 0) {
+        r.patrol = kComing;
+    } else if (r.patrol == kComing) {
+        if (r.next < 0) send(robot, kGathering);  // it looks after nobody
+        if (kGathering.holds(tile_of(r.x, r.y))) r.patrol = kWaiting;
+    } else if (r.patrol == kWaiting) {
+        if (together) r.patrol = way;
+    } else if (r.patrol < kStorming) {
+        if (advance(robot, kWays[r.patrol - kOnItsWay])) r.patrol = kStorming;
+    } else {
+        storm_the_human(robot);
     }
 }
 
