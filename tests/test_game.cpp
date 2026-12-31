@@ -300,6 +300,14 @@ RE_TEST_DATA(autopilot_wins_terraflux_6) {
     check(save_after_terraflux_6({paks, *renderer, kTest, no_saves("rr-autopilot-t6"), shots}), "mission 7 is next");
 }
 
+RE_TEST_DATA(autopilot_wins_terraflux_7) {
+    const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
+    const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);
+    const std::string shots = rr::test::exe_folder() + "/end-shots";
+    rr::test::make_folder(shots);
+    check(save_after_terraflux_7({paks, *renderer, kTest, no_saves("rr-autopilot-t7"), shots}), "mission 8 is next");
+}
+
 RE_TEST_DATA(autopilot_saves_and_loads_terraflux) {
     const rr::PakSet paks(rr::find_pak_folder(rr::test::path_of_argument(game_dir)));
     const std::unique_ptr<rr::Renderer> renderer = rr::make_soft_renderer(nullptr);

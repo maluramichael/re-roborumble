@@ -93,4 +93,9 @@ bool save_after_terraflux_6(const Campaign& campaign) {
            win_and_save(campaign, {6, "Shoot from out of their reach", outrange_the_guards, {"B:Reichweite"}});
 }
 
+bool save_after_terraflux_7(const Campaign& campaign) {
+    return save_after_terraflux_6(campaign) &&
+           win_and_save(campaign, {7, "Drive past them to their base", drive_past_them, {}, 3});
+}
+
 }  // namespace rr::pilot
