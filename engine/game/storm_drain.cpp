@@ -74,7 +74,7 @@ void World::think_storm_drain() {
         }
         if (robot.next >= 0 || robot.siege >= 0) continue;
         if (robot.weapon == kChainGun) {
-            if (ticks_ >= kResponse && bases_[human_].standing) besiege(i, human_);
+            if (ticks_ >= kResponse && bases_[human_].standing) besiege(static_cast<int>(i), human_);
             continue;
         }
         const Tile mouth = robot.start.y < 15 ? kUpperMouth : kLowerMouth;
