@@ -160,4 +160,6 @@ Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle
 
 **Terraflux 2 (`scenarios/terraflux2.txt`):** gewinnt Terraflux 1 mit dem Cheat, geht ohne Speichern in Mission 2 und nimmt den Start und viermal die linke Gasse auf, `trace` schreibt dazu jeden Robo. Ergebnis in [terraflux.md](terraflux.md), „Mission 2“. Der Bildzähler `0x535b30` läuft von Mission zu Mission weiter, das Szenario setzt ihn deshalb beim Start auf den Stand einer ersten Mission.
 
+**Terraflux 3 (`scenarios/terraflux3.txt`):** gewinnt Terraflux 1 und 2 mit dem Cheat und nimmt den Start und die erste Welle auf der Nordbrücke auf. Danach zählen fünf ihrer sechs Robos per `poke` als nicht geschickt, so geht die zweite Welle los, und zum Schluss verschwindet die eigene Basis, obwohl ein Robo steht: verloren. Mit `--seconds 700 --fps 600` starten. Ergebnis in [terraflux.md](terraflux.md), „Mission 3“.
+
 **Offen:** Die Regeln des Schießens und die Gegner-KI sind nicht gemessen, nur ihr Bild.

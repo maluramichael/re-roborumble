@@ -1,0 +1,176 @@
+# Terraflux 3: the start, the first wave on its way over the north bridge, the second one, and the end with the own base
+# (ROB-7723). Terraflux 1 and 2 are won with the cheat (Shift+W+N), without saving. The picture counter (0x535b30) runs
+# on from mission to mission; it is set to what a first mission has at this place, so that the waves match. "trace"
+# writes every robot to game.log. The engine's side: tests/test_terraflux3.cpp, pictures t3-start and t3-bridge.
+# Needs --seconds 700 --fps 600.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+frames 60
+
+# Terraflux 2, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+frames 59
+poke 535b30 652
+frames 1
+shot t3-start
+peek 535b30 1
+
+# The index of the next wave and the thinks until it goes; the mode of the newest robot (1: sent, -1: in its hangar);
+# the weapon bonus of the newest robot and of one of the last wave; the base of the human.
+trace
+peek d281f0 2
+peek c234d0*444*c 1
+peek c234d0*488 1
+peek c234d0*8*8*8*8*8*8*8*8*8*8*8*488 1
+peek a7dda0 24
+rclick 579 90
+move 600 300
+frames 283
+shot t3-bridge
+peek 535b30 1
+
+# Five of the six robots of the first wave count as not sent any more: the second one goes 31 thinks later. The base
+# gets more energy, so that it outlives this.
+poke c234d0*444*c -1
+poke c234d0*8*444*c -1
+poke c234d0*8*8*444*c -1
+poke c234d0*8*8*8*444*c -1
+poke c234d0*8*8*8*8*444*c -1
+poke a7ddd8 1000000
+frames 1
+peek d281f0 2
+frames 24
+peek d281f0 2
+frames 400
+peek d281f0 2
+frames 360
+peek d281f0 2
+rclick 579 64
+move 600 300
+frames 60
+shot t3-second
+
+# One robot of the human, then its base is gone: lost all the same.
+key 32
+frames 30
+key 13
+frames 30
+key 32
+frames 900
+peek a7ddb4 12
+shot t3-robot
+poke a7ddb4 0
+frames 30
+shot t3-lost
+frames 120
+shot t3-lost2
+quit

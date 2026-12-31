@@ -2,7 +2,7 @@
 
 What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, which mission runs which code in `engine/game/terraflux.cpp`, a mission in `engine/game/terraflux_<n>.cpp`, the view in `engine/game/mission.cpp`, the autopilot in `app/pilot/terraflux.cpp`, tests in `tests/test_terraflux.cpp` and `tests/test_terraflux<n>.cpp`.
 
-All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 and 2 are built. Of the missions from 3 on it is **not built yet**, and their computers stand still.
+All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 to 3 are built. Of the missions from 4 on it is **not built yet**, and their computers stand still.
 
 ## The human is player 1
 
@@ -157,7 +157,34 @@ Each section holds what the setup function does besides the table. Rules, the co
 
 ### Mission 3
 
-- Marks the robots standing on the cells (0, 0) to (9, 9) and (40, 40) to (49, 49), a byte at +0x48a (`0x47b6b0`).
+- **Setup** (`0x502850`): the robots on the cells (0, 0) to (9, 9) and (40, 40) to (49, 49) get the alien weapon bonus (`0x47b6b0`, the byte at +0x48a).
+- **Map:** 46 x 46 cells. The base of the human stands on (21, 26), on an island behind walls. A dry bridge leads to it from the north, in the south one lies under water: 4-Legs wade over it, 2-Legs do not. The computer has no base and builds nothing.
+- **The computer** has 44 robots, Chain Guns and Rocket Launchers on the 2-Legs and 4-Legs of Red Star, in eight hangars of ten by ten cells along the edge. They come in six waves (`0x5021a0`):
+
+  | Wave | Hangar from | Robots |
+  |---|---|---|
+  | 1 | (20, 0) | 6 |
+  | 2 | (20, 40) | 6 |
+  | 3 | (40, 20) | 6 |
+  | 4 | (0, 20) | 6 |
+  | 5 | (40, 0) and (0, 40) | 12 |
+  | 6 | (0, 0) and (40, 40), with the weapon bonus | 8 |
+
+- **When a wave goes** (`0x502700`, at every think, see [mission 2](#mission-2)): the first at the 11th think. Each further one at the 31st think with at most one robot of the waves sent before left (a counter at `0xd281f4`, the number of the next wave at `0xd281f0`). Until then the robots in the hangars get no order, they stand and shoot at what they see.
+- **Where it goes:** each robot gets the order to attack the cell of the human's base (`0x440260`) and gets it again whenever it is not at it. The code that sends them asks for no player: a robot of the human in the hangar gets the order too, and attacks its own base (read, not seen in the original).
+- Once the base of the human is gone all go for whom they see.
+- **Lost** with the base of the human, whatever robots are left (`0x47b980`). This is the object of the walkthrough. Won with the last robot of the computer.
+- **How they walk.** Two things all robots of the original do, but the engine only here so far:
+  - The cell of a base is taken, so a robot goes to a free one on the smallest ring around it that has one it can reach. Of these it takes the one with the fewest steps along the axes to its own cell (`0x449940` hands that one to `0x4490fc`). The engine measured from the goal, and does so in Red Star and in Terraflux 1 and 2.
+  - The order to attack a base does not look for the way once more after a second, an order to walk does (states 9 and 1 in `0x439f80`).
+  - Known difference: the original asks only once in up to 60 ticks whether the base is in range and in sight (state 9), the engine at every tick. So its robots stop a little earlier.
+- **Compared with the original** (`tools/oracle/scenarios/terraflux3.txt`, every robot traced):
+  - All cells of the map have the same walk flags, and the first ways of the four newest robots of the first wave are the same cell by cell.
+  - Four of the six walk down the bridge as in the original, 5 ticks later. The two at the back of the hangar wait for the others and leave in another order.
+  - The second wave went 31 thinks after five of the first were taken off the count. The waves after it are read, not seen.
+  - With the base taken away and a robot left the original says "Mission fehlgeschlagen".
+  - The view at the start and that of the first wave on the bridge (`terraflux_3_draws_its_views`, the same picture number): 6.8 % and 14.0 % of the pixels are more than 24 levels off. Nearly all of it is the ground under the water, which moves by chance in every picture (`exploration/grafik.md`), and the robots that are those 5 ticks behind. Both renderers give the same picture.
+- **Autopilot** (`app/pilot/terraflux_3.cpp`): six Pulse Guns on 2-Legs behind the north gate. Once the hangar in the east is empty three of them walk round the map to the south shore, from where they reach what stands in the water and shoots over the wall. Won after 8:08, no robot lost, yellow base.
 
 ### Mission 4
 

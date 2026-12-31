@@ -173,7 +173,7 @@ Missionsnamen nennt keine Quelle; die Spielreihenfolge steht in `maps/levels.txt
 |---|---|---|---|---|
 | 1 | Alle vernichten; Gegner in einem Gehege mit langem Eingang. Alien-Verteidigung links der Basis. Verloren ab 2 Verlusten [I, AP, Exe]. | Gepanzerten Laser als Köder, Erasers am Zaun | 2350 | 3:30 / grün / 100 % (5M) |
 | 2 | Angriff: Chain Guns von rechts, Homing aus der Mitte. Gewonnen mit der Basis des Gegners [Exe]. | Pulse Guns, Basis flankieren, Abstand zur Explosion | 3000 | 8:38 / grün / 30 % (7M) |
-| 3 | Basis sofort unter Feuer, Brücke, Angreifer auch von hinten; Gegner in Hangars. AP: verloren auch, wenn ein bestimmtes Objekt zerstört wird (nicht identifiziert). | Fire Range kaufen; Hangars aus der Ferne räumen [M] | 2200 | 9:50 / gelb / 30 % (9M) |
+| 3 | Basis sofort unter Feuer, Brücke, Angreifer auch von hinten; Gegner in Hangars, sechs Wellen [Exe]. Verloren auch mit der eigenen Basis, selbst wenn noch Robos stehen [AP, Exe]. | Fire Range kaufen; Hangars aus der Ferne räumen [M] | 2200 | 9:50 / gelb / 30 % (9M) |
 | 4 | Gegnerbasis im abgesperrten Bereich, Schalter in Kartenmitte; Kangaroos kommen links über Rohre. Zwei Alien-Waffenboni. | Tor zuschlagen lassen, um Gegner zu quetschen [M]; Pulse + Alien-Waffe [I] | 2700 | 24:05 / gelb / 16 % (9M) |
 | 5 | Zwei Gegnerbasen. | Pulse auf Spider [M] bzw. Buzzer mit Speed [I] | 2500 | 31:00 / grün / 17 % (7M) |
 | 6 | Wie Firepower 6: Basis nicht zu retten (3 Raketenwerfer), ein Robo. Züge; Alien-Boni auf den Gleisen. | Speed, Verteidigung, Waffe sammeln, dann alles räumen; Timing für die Züge | 550 | 6:05 / ohne / 100 % (5M) |
