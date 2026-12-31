@@ -319,10 +319,10 @@ void World::tick() {
     tick_bases();
     surge();
     // The original thinks once in a turn of five ticks and draws a number after it (0x479a20, 0x478d94).
-    // ponytail: only Terraflux 2 has these turns, its choice of weapons depends on them. The missions built before
-    // think in every tick and draw nothing, which their tests hold on to.
+    // ponytail: only from Terraflux 2 on. The missions built before think in every tick and draw nothing, which their
+    // tests hold on to.
     constexpr int kTurn = 5;
-    if (!terraflux(2)) {
+    if (side_ == 0 || level_ < 2) {
         think();
     } else if (ticks_ % kTurn == 0) {
         think();
@@ -555,6 +555,16 @@ bool World::move(size_t robot, Tile to) {
     return robots_[robot].siege >= 0;  // it may be in range already
 }
 
+// The attack order the code of a mission gives, for the base of the robot's own player as well (0x440260). Unlike an
+// order of the player it does not look for the way once more after a second.
+void World::besiege(int robot, int player) {
+    Robot& r = robots_[robot];
+    r.order = -1;
+    r.siege = player;
+    r.rethink = 0;
+    if (!plan(robot, bases_[player].at, false)) stop(robot);
+}
+
 // Searches the way to `to`, or to the free cell nearest to it. Only the search for a way round the robot that blocks
 // takes notice of robots. On failure the old way is left as it was.
 bool World::plan(int robot, Tile to, bool avoid_robots) {
@@ -565,16 +575,20 @@ bool World::plan(int robot, Tile to, bool avoid_robots) {
     if (r.stepping) stop(robot);
     unmark(robot);
     const Tile here = tile_of(r.x, r.y);
+    // Of the free cells on a ring the original takes the one with the fewest steps along the axes to the robot
+    // (0x449940 hands its cell to 0x4490fc), not to the goal. ponytail: only from Terraflux 3 on. The missions built
+    // before were compared and are won with the other choice.
+    const Tile near_to = side_ == 1 && level_ >= 3 ? here : to;
     std::vector<Tile> route;
     // Without a way to the free cell found, the original looks again on wider rings only.
     for (int first = 1; first < 10 && route.empty(); ++first) {
         Tile goal = to;
         bool found = grid_.free(to, mask);
-        // Rings around the cell up to nine cells wide: the free one with the fewest steps along the axes, rows first.
+        // Rings around the cell up to nine cells wide: the free one with the fewest steps, rows first.
         for (int ring = first; !found && ring < 10; ++ring) {  // adjust.ini: seek_if_occupied_range
             int best = INT_MAX;
             const auto take = [&](int x, int y, bool equal) {
-                const int far = std::abs(x - to.x) + std::abs(y - to.y);
+                const int far = std::abs(x - near_to.x) + std::abs(y - near_to.y);
                 if (!grid_.inside({x, y}) || !grid_.free({x, y}, mask) || far > best || (far == best && !equal)) return;
                 best = far;
                 goal = {x, y};

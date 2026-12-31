@@ -371,7 +371,7 @@ struct Order {
 class World {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). 1 to 16; 0 of Red Star is the stage of the credits.
-    // ponytail: from Terraflux 3 on the missions load, but have no rules of their own and their computers stand still,
+    // ponytail: from Terraflux 4 on the missions load, but have no rules of their own and their computers stand still,
     // until each gets its code. Throws std::runtime_error.
     World(const PakSet& paks, int side, int level, const Purchases& bought = {});
 
@@ -400,7 +400,8 @@ public:
     void salute(size_t robot, float x, float y);
 
     // Lost with neither a base nor a robot of the human left, won with neither left of all the others. Mission 1 is
-    // also lost with more than two robots of the human destroyed, that of Terraflux with more than one.
+    // also lost with more than two robots of the human destroyed, that of Terraflux with more than one,
+    // and Terraflux 3 with the base of the human.
     Outcome outcome() const { return outcome_; }
     // Ends a mission still running, as the cheats of the original do.
     void decide(Outcome outcome) {
@@ -477,6 +478,7 @@ private:
     void unmark(int robot);
     void stop(int robot);
     bool plan(int robot, Tile to, bool avoid_robots);
+    void besiege(int robot, int player);
     bool free_but_for_robots(Tile t, uint32_t mask) const;
     bool ask_aside(int asker, Tile cell);
     bool step_aside(int robot, std::vector<Tile>& asked);
@@ -580,6 +582,8 @@ private:
     void terraflux_stage_1();
     void terraflux_1();
     void terraflux_2();
+    void terraflux_stage_3();
+    void terraflux_3();
 
     ProductionRules rules_;
     Purchases bought_;
@@ -588,6 +592,7 @@ private:
     std::array<MainBase, kPlayers> bases_{};
     Order next_{};                                       // what the computer builds next
     int waits_ = 0;                                      // thinks the computer of mission A6 or A8 still lets pass
+    int wave_ = 0;                                       // of Terraflux 3: the next group to leave its hangar
     std::array<Order, kPlayers> cubes_{};                // mission A11: what each computer player builds next
     std::array<int, kPlayers> release_{};                // and the thinks until it chooses again
     int release_timeout_ = 0;                            // adjust.ini: a11_release_timeout

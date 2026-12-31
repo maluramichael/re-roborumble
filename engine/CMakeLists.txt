@@ -45,6 +45,7 @@ add_library(rr_engine STATIC
   game/terraflux.cpp
   game/terraflux_1.cpp
   game/terraflux_2.cpp
+  game/terraflux_3.cpp
   game/world.cpp
   gfx/soft_renderer.cpp
   platform/game_window.cpp

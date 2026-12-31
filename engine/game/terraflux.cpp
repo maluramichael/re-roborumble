@@ -6,12 +6,14 @@ namespace rr {
 // What the code of the mission lays and places besides the table of world.cpp.
 void World::set_terraflux_stage() {
     if (terraflux(1)) terraflux_stage_1();
+    if (terraflux(3)) terraflux_stage_3();
 }
 
 // Its computers. The human is player 1.
 void World::think_terraflux() {
     if (terraflux(1)) terraflux_1();
     if (terraflux(2)) terraflux_2();
+    if (terraflux(3)) terraflux_3();
 }
 
 }  // namespace rr
