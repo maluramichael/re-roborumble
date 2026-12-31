@@ -176,7 +176,7 @@ void World::stand_beside_the_base(int robot, bool visited) {
     Robot& r = robots_[robot];
     const int step = r.patrol % kSteps;
     if (step == kPosted) {
-        if (r.next < 0 && r.order < 0 && tile_of(r.x, r.y) != r.guarded) move(robot, r.guarded);
+        keep_guard(robot);
     } else if (step == 0) {
         r.patrol += advance(robot, kRounds[r.patrol / kSteps].cells[0]);
     } else {

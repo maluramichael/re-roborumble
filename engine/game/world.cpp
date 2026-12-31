@@ -687,6 +687,12 @@ void World::go_back(int robot) {
     r.back = -1;
 }
 
+// The computer's robot walks back to the cell it guards if it was pushed off it.
+void World::keep_guard(int robot) {
+    const Robot& r = robots_[robot];
+    if (r.next < 0 && r.order < 0 && tile_of(r.x, r.y) != r.guarded) move(robot, r.guarded);
+}
+
 void World::turn(Robot& robot, float x, float y, int times) const {
     const int target = angle(x - robot.x, y - robot.y), before = robot.heading;
     for (int i = 0; i < times && angle_between(robot.heading, target) > 1; ++i) {

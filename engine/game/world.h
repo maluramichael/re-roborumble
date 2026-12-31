@@ -487,6 +487,7 @@ private:
     bool ask_aside(int asker, Tile cell);
     bool step_aside(int robot, std::vector<Tile>& asked);
     void go_back(int robot);
+    void keep_guard(int robot);
     void update(int robot);
     void pick_up(int robot);
     void walk(int robot);

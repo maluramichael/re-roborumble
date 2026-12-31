@@ -60,8 +60,8 @@ void World::hunt_or_guard(int robot) {
         // It guards the cell it is on now, but ends its way first (0x4401d0).
         r.patrol = kOnGuard;
         r.guarded = at;
-    } else if (r.next < 0 && at != r.guarded) {
-        move(robot, r.guarded);
+    } else {
+        keep_guard(robot);
     }
 }
 
