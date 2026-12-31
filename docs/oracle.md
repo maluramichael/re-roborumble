@@ -168,4 +168,6 @@ Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle
 
 **Terraflux 6 (`scenarios/terraflux6.txt`):** gewinnt Terraflux 1 bis 5 mit dem Cheat und setzt die Zufallszahl wie bei Terraflux 4. Aufgenommen werden der Start und der Hinterhalt. Danach setzt `poke` den eigenen Laser auf dessen Auslöser (20, 10), und `trace` schreibt mit, wer auf ihn losgeht und wie die übrigen ihre Runden laufen. Steht ein neuerer Robo vorn in der Liste, ist der vorige `c234d0*8`. Mit `--seconds 1800 --fps 600` starten, das dauert etwa zwölf Minuten. Ergebnis in [terraflux.md](terraflux.md), „Mission 6“.
 
+**Terraflux 7 (`scenarios/terraflux7.txt`):** gewinnt Terraflux 1 bis 6 mit dem Cheat und setzt die Zufallszahl wie bei Terraflux 4. Aufgenommen werden der Start, der Sammelplatz des Rechners bei Bild 7343 und ein späterer Moment, `trace` schreibt alle Robos mit. Niemand spielt. Mit `--seconds 900 --fps 2000` starten, das dauert etwa fünf Minuten. Ergebnis in [terraflux.md](terraflux.md), „Mission 7“.
+
 **Offen:** Die Regeln des Schießens und die Gegner-KI sind nicht gemessen, nur ihr Bild.

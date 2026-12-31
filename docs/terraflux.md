@@ -2,7 +2,7 @@
 
 What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, which mission runs which code in `engine/game/terraflux.cpp`, a mission in `engine/game/terraflux_<n>.cpp`, the view in `engine/game/mission.cpp`, the autopilot in `app/pilot/terraflux.cpp`, tests in `tests/test_terraflux.cpp` and `tests/test_terraflux<n>.cpp`.
 
-All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 to 6 are built. Of the missions from 7 on it is **not built yet**, and their computers stand still.
+All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 to 7 are built. Of the missions from 8 on it is **not built yet**, and their computers stand still.
 
 ## The human is player 1
 
@@ -282,8 +282,29 @@ The base of the computer (player 0) is at (2, 2), that of the human at (42, 42),
 
 ### Mission 7
 
+The base of the computer (player 0) is at (22, 20), that of the human at (21, 24), each with three stages (setup `0x507d60`). They lie back to back, but each fort has only one way out: the human's leaves by the north west, the computer's by the south east, so the way from one to the other is about 135 steps long. Nobody has a robot at the start. The human builds from Laser, Pulse Gun, Buzzer, Nitro and Disturber on 2-Legs, Teleporter, Spider or Jet-Car with 3000, the computer has 5000.
+
 - Alien weapon bonus on (2, 2), (42, 1), (16, 27), (24, 27).
 - Blocks the cells (21, 21) and (22, 23) with the bits `0x800001`.
+- **What the computer builds** (`0x5075a0`, only for player 0): as soon as the last robot is paid it draws the next one, and there is no limit to their number. Drawn in this order, each with a `LogicRand` of its own: the head (Rocket Launcher, Homing Missile or Mine Spreader), the legs (2-Legs, 4-Legs, Kangaroo or Caterpillar) and the booster (0 to 7, with speed for the camouflage; 7 is the attack booster).
+- **Its robots wait for each other.** While the base of the human stands, each goes through these modes:
+
+| Mode | What the robot does |
+|---|---|
+| 0 | walks to the area (30, 38) to (38, 41) and turns to nobody |
+| 1 | waits there; once three wait, all of them take the same way |
+| 10, 20, 30, 40 | walks to (6, 34) to (7, 37), (41, 1) to (42, 2), (2, 40) to (3, 41) or (36, 6) to (37, 7) and attacks whom it sees on the way (`0x442350`) |
+| 100 | at the end of its way: attacks the base of the human, turns to the nearest enemy it sees and goes back to the base when it sees none |
+
+- The way is drawn at every think, also while nobody waits for it.
+- **Without the base of the human** every robot that attacks nobody goes for the nearest enemy, wherever it is. The computer goes on building.
+- **Won and lost** as usual, `0x47b980` has no rule for this mission. The half radius and the halved damage of the waves belong to missions 6 and 8, not to this one.
+- **Compared with the original** (`tools/oracle/scenarios/terraflux7.txt`, every robot traced, nobody plays, the random number set to 0 before the mission as in the engine; a picture of the original is 5/8 of a tick):
+  - The first ten robots appear at most 14 pictures from those of the engine, over 11500 pictures (original 1147, 2401, 3795, 4759, 6155, engine 1152, 2403, 3798, 4760, 6152 and so on), with the same legs in the same order. The trace does not show head and booster.
+  - The cell where a robot appears differs for most of them. The original draws other random numbers in between.
+  - The first three set out from the gathering place after picture 7343 and take the way to (6, 34), the next three that to (36, 6), in both.
+  - The view at the start and that of the gathering place (`terraflux_7_draws_its_views`, pictures 653 and 7343): 3.5 % and 5.1 % of the pixels are more than 24 levels off. At the start that is the vortex and the tip at the lower edge, which the original does not show there. At the gathering place the same three robots with mines wait in both, on other cells. Both renderers give the same picture.
+- **Autopilot** (`app/pilot/terraflux_7.cpp`): Pulse Guns on Jet-Cars with the speed booster, bought before mission 5. The robots of the computer come down the only way to its base one by one, and who stops to fight there never arrives. The cars wait in their own fort until five are together, or three with the weapon bonus among them, and then drive past everybody to a cell beside the base. There all shots of the fan hit: one boosted Pulse Gun takes a stage in 130 to 900 ticks, depending on the cell. The wave of the stage takes every car within 17 cells along, whatever its legs, but a lost robot gives its price back. Won at the first try after 67561 ticks, 103 robots lost. Seven of nine start times are won, a lost try is loaded again up to three times.
 
 ### Mission 8
 
