@@ -1,0 +1,303 @@
+# Terraflux 4: the start, the robots of the computer behind their gate, and what they do once a robot of the human stands
+# on its switch (ROB-6647). Terraflux 1 to 3 are won with the cheat (Shift+W+N), without saving. The picture counter
+# (0x535b30) runs on from mission to mission; it is set to what a first mission has at this place, so that the waves
+# match. The random number of the game logic (0x537a4c) is set to 0 before the mission, where the engine starts with it,
+# so both build the same robots. "trace" writes every robot to game.log. The engine's side: tests/test_terraflux4.cpp,
+# pictures t4-start, t4-yard and t4-gate. Needs --seconds 900 --fps 600.
+
+frames 300
+# Seven lines of the president, then the choice of the leader.
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 100
+click 320 440
+frames 200
+
+# Terraflux, then its representative up to the question for the mission (briefing-b.txt).
+click 530 380
+frames 300
+click 200 250
+frames 300
+click 300 144
+frames 300
+click 200 250
+frames 300
+click 300 125
+frames 300
+click 200 250
+frames 300
+move 600 300
+frames 60
+
+# "I am ready. Let us begin."
+click 380 144
+frames 200
+click 200 300
+frames 600
+move 600 300
+frames 60
+
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+frames 60
+
+# Terraflux 2, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+click 200 250
+frames 600
+move 600 300
+# Terraflux 3, won in the same way.
+keydown 16
+frames 10
+keydown 87
+frames 10
+keydown 78
+frames 10
+keyup 78
+keyup 87
+keyup 16
+frames 100
+key 13
+frames 300
+# No saving, then the report.
+click 200 250
+frames 250
+click 300 168
+frames 300
+move 600 300
+frames 60
+click 200 250
+frames 200
+click 200 250
+frames 200
+click 200 250
+frames 200
+
+# The representative: "I am ready. On to the next mission!"
+click 115 435
+frames 300
+click 380 165
+frames 200
+poke 537a4c 0
+click 200 250
+frames 600
+move 600 300
+frames 59
+poke 535b30 652
+frames 1
+shot t4-start
+peek 535b30 1
+peek 537a4c 1
+
+# The door cell of the gate, the two weapon bonuses.
+peek 8a20ac 1
+peek 8a01bc 1
+peek 8a681c 1
+trace
+# The yard behind the gate, picture 2610.
+rclick 591 87
+move 600 300
+frames 1947
+shot t4-yard
+peek 535b30 1
+peek 537a4c 1
+
+# A laser on two legs goes to the switch over the small map, a second one stays at the base.
+rclick 581 57
+key 32
+frames 60
+key 13
+frames 30
+key 32
+frames 1200
+move 60 40
+frames 10
+ldown
+frames 8
+move 560 440
+frames 10
+lup
+frames 30
+move 600 300
+frames 10
+click 577 75
+frames 60
+key 32
+frames 60
+key 13
+frames 30
+key 32
+rclick 591 87
+move 600 300
+frames 500
+shot t4-gate1
+peek 535b30 1
+peek 8a20ac 1
+frames 500
+shot t4-gate2
+peek 535b30 1
+peek 8a20ac 1
+frames 500
+shot t4-gate3
+peek 535b30 1
+peek 8a20ac 1
+frames 500
+shot t4-gate4
+peek 535b30 1
+peek 8a20ac 1
+frames 500
+shot t4-gate5
+peek 535b30 1
+peek 8a20ac 1
+
+# The base of the human is gone: per robot its legs, the mode of the mission, its state and its player.
+poke a7ddb4 0
+frames 60
+peek c234d0*470 1
+peek c234d0*444*c 1
+peek c234d0*42c 1
+peek c234d0*414 1
+peek c234d0*8*470 1
+peek c234d0*8*444*c 1
+peek c234d0*8*42c 1
+peek c234d0*8*414 1
+peek c234d0*8*8*470 1
+peek c234d0*8*8*444*c 1
+peek c234d0*8*8*42c 1
+peek c234d0*8*8*414 1
+peek c234d0*8*8*8*470 1
+peek c234d0*8*8*8*444*c 1
+peek c234d0*8*8*8*42c 1
+peek c234d0*8*8*8*414 1
+peek c234d0*8*8*8*8*470 1
+peek c234d0*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*414 1
+peek c234d0*8*8*8*8*8*470 1
+peek c234d0*8*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*8*414 1
+peek c234d0*8*8*8*8*8*8*470 1
+peek c234d0*8*8*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*8*8*414 1
+peek c234d0*8*8*8*8*8*8*8*470 1
+peek c234d0*8*8*8*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*8*8*8*414 1
+peek c234d0*8*8*8*8*8*8*8*8*470 1
+peek c234d0*8*8*8*8*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*8*8*8*8*414 1
+frames 600
+peek c234d0*470 1
+peek c234d0*444*c 1
+peek c234d0*42c 1
+peek c234d0*414 1
+peek c234d0*8*470 1
+peek c234d0*8*444*c 1
+peek c234d0*8*42c 1
+peek c234d0*8*414 1
+peek c234d0*8*8*470 1
+peek c234d0*8*8*444*c 1
+peek c234d0*8*8*42c 1
+peek c234d0*8*8*414 1
+peek c234d0*8*8*8*470 1
+peek c234d0*8*8*8*444*c 1
+peek c234d0*8*8*8*42c 1
+peek c234d0*8*8*8*414 1
+peek c234d0*8*8*8*8*470 1
+peek c234d0*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*414 1
+peek c234d0*8*8*8*8*8*470 1
+peek c234d0*8*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*8*414 1
+peek c234d0*8*8*8*8*8*8*470 1
+peek c234d0*8*8*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*8*8*414 1
+peek c234d0*8*8*8*8*8*8*8*470 1
+peek c234d0*8*8*8*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*8*8*8*414 1
+peek c234d0*8*8*8*8*8*8*8*8*470 1
+peek c234d0*8*8*8*8*8*8*8*8*444*c 1
+peek c234d0*8*8*8*8*8*8*8*8*42c 1
+peek c234d0*8*8*8*8*8*8*8*8*414 1
+shot t4-lost
+quit

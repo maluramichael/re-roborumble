@@ -162,4 +162,6 @@ Die Takte des Originals sind die Bilder vom Befehl bis zur Ankunft mal 5/8. Alle
 
 **Terraflux 3 (`scenarios/terraflux3.txt`):** gewinnt Terraflux 1 und 2 mit dem Cheat und nimmt den Start und die erste Welle auf der Nordbrücke auf. Danach zählen fünf ihrer sechs Robos per `poke` als nicht geschickt, so geht die zweite Welle los, und zum Schluss verschwindet die eigene Basis, obwohl ein Robo steht: verloren. Mit `--seconds 700 --fps 600` starten. Ergebnis in [terraflux.md](terraflux.md), „Mission 3“.
 
+**Terraflux 4 (`scenarios/terraflux4.txt`):** gewinnt Terraflux 1 bis 3 mit dem Cheat und setzt vor dem Start die Zufallszahl der Spiellogik (`0x537a4c`) auf 0, womit auch die Engine anfängt: So bauen beide dieselben ersten Robos. Aufgenommen werden der Start, der Hof hinter dem Tor und was geschieht, wenn ein Laser auf dem Schalter steht. Zum Schluss verschwindet die eigene Basis. Mit `--seconds 900 --fps 600` starten, das dauert etwa sechs Minuten. Ergebnis in [terraflux.md](terraflux.md), „Mission 4“.
+
 **Offen:** Die Regeln des Schießens und die Gegner-KI sind nicht gemessen, nur ihr Bild.

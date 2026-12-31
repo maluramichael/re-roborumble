@@ -2,7 +2,7 @@
 
 What `rr_soft.exe` (GOG 1.08) does in the 16 missions of Terraflux, called Brainpower on the box. Everything here is read from the exe or the files of the maps unless it says `assumption:`. Walkthroughs and prizes: [spielwissen.md](spielwissen.md) (German). In the code: the table `kTerraflux` and the constructor in `engine/game/world.cpp`, which mission runs which code in `engine/game/terraflux.cpp`, a mission in `engine/game/terraflux_<n>.cpp`, the view in `engine/game/mission.cpp`, the autopilot in `app/pilot/terraflux.cpp`, tests in `tests/test_terraflux.cpp` and `tests/test_terraflux<n>.cpp`.
 
-All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 to 3 are built. Of the missions from 4 on it is **not built yet**, and their computers stand still.
+All 16 missions load with funds, parts, bases and the robots of their `.ir`. What a setup function does beyond that stands in the section of its mission. Missions 1 to 4 are built. Of the missions from 5 on it is **not built yet**, and their computers stand still.
 
 ## The human is player 1
 
@@ -177,7 +177,7 @@ Each section holds what the setup function does besides the table. Rules, the co
 - **How they walk.** Two things all robots of the original do, but the engine only here so far:
   - The cell of a base is taken, so a robot goes to a free one on the smallest ring around it that has one it can reach. Of these it takes the one with the fewest steps along the axes to its own cell (`0x449940` hands that one to `0x4490fc`). The engine measured from the goal, and does so in Red Star and in Terraflux 1 and 2.
   - The order to attack a base does not look for the way once more after a second, an order to walk does (states 9 and 1 in `0x439f80`).
-  - Known difference: the original asks only once in up to 60 ticks whether the base is in range and in sight (state 9), the engine at every tick. So its robots stop a little earlier.
+  - Known difference: the original asks only once in up to 60 ticks whether the base is in range and in sight (state 9), the engine at every tick. So its robots stop a little earlier. From mission 4 on the engine asks as the original does.
 - **Compared with the original** (`tools/oracle/scenarios/terraflux3.txt`, every robot traced):
   - All cells of the map have the same walk flags, and the first ways of the four newest robots of the first wave are the same cell by cell.
   - Four of the six walk down the bridge as in the original, 5 ticks later. The fifth takes the left lane of the bridge, in the original the right one, and the last is nearly one cell further back.
@@ -188,7 +188,26 @@ Each section holds what the setup function does besides the table. Rules, the co
 
 ### Mission 4
 
-- Alien weapon bonus on (35, 4), (9, 17).
+The base of the computer lies in a walled yard. Its gate has the door cell (18, 8) and one switch at (24, 17), in the only gap of the long wall between the bases. Kangaroos hop over the pipes in the west, the others cannot leave while the gate is shut. The human has no robots at the start and builds from Laser, Pulse Gun and Buzzer on 2-Legs or Spider.
+
+- **Setup** (`0x503090`): alien weapon bonus on (35, 4) and (9, 17).
+- **What the computer builds** (`0x502910`, `ai_b4.cpp`): while it has fewer than seven robots, built and ordered together. The head is a Rocket Launcher or a Homing Missile by chance. A booster comes with two in ten, always the speed booster. The legs are 2-Legs, 4-Legs or Kangaroo, each as likely.
+- **All but the kangaroos** go through three modes:
+  - Mode 0: a robot that stands gets the order to walk to (22, 12), but not while it is in the yard, (8, 6) to (17, 10), and the door cell is taken. So they wait in the yard until somebody holds the switch. In (21, 10) to (24, 14) mode 1 begins.
+  - Mode 1: it attacks the base of the human. If it sees an enemy, mode 2 begins and it gets the order to attack it, but the order for the base follows in the same think and wins. So it turns to the enemy one think later.
+  - Mode 2: it attacks the enemy it was sent against as long as it sees it, else the nearest one it sees. With nobody in sight it goes back to mode 1 and to the base.
+- **Kangaroos** go to a cell drawn in (0, 13) to (2, 15), then to one in (2, 29) to (4, 31). On both ways they attack the nearest enemy they see. From there they attack the base of the human and look after nobody.
+- **Once the base of the human is gone** the kangaroos attack the nearest enemy anywhere on the map (`0x4486c0`). The others end their way and guard the cell they were on (`0x4401d0`, state 7 in `0x439f80`).
+- **Shooting in passing** (state 9 in `0x439f80`): a robot on its way to a base asks only once in 1 to 60 ticks whether the base is in range and in sight. Then it also picks the nearest enemy and shoots at it without stopping. All robots of the original do that. The engine does it from Terraflux 4 on, the missions built before were compared and are won without it.
+- **Won and lost** as usual, `0x47b980` has no rule for this mission.
+- The setup also writes 600 to `0xc234b0` and 450 to `0xc234b4`, as in mission 1. `assumption:` they do not matter for the rules, what reads them is not known.
+- **Compared with the original** (`tools/oracle/scenarios/terraflux4.txt`, every robot traced, the random number set to 0 before the mission as in the engine):
+  - The first robot has the same parts and waits on the same cell. The second waits on another cell of the yard, and from the third on the order of the parts differs, because the original draws a different number of times in between (not looked into).
+  - The robots wait in the yard, by twos and threes beside the base, for as long as the switch is free. Six pictures after a Laser has stepped on it all start for (22, 12), and then go for the Laser.
+  - The kangaroos come down the left edge over (1, 14) and (3, 29) and stop west of the base of the human.
+  - With the base of the human taken away the two kangaroos and those in the middle of a fight have the attack order (state 6), the others guard (state 7).
+  - The view at the start and that of the yard (`terraflux_4_draws_its_views`, the same picture numbers 653 and 2610): 2.5 % and 2.8 % of the pixels are more than 24 levels off. At the start that is the vortex and the tip at the lower edge, which the original does not show there. In the yard it is the second robot. Both renderers give the same picture.
+- **Autopilot** (`app/pilot/terraflux_4.cpp`): it buys the fire frequency booster, more base energy and the regeneration of the base from the professor. Two Pulse Guns at home take the kangaroos. Four more stand before the gate, one of them with the weapon bonus of (9, 17), which makes its shot a fan. Then a Laser steps on the switch, and they shoot whoever comes out one by one. With one left at most they go in for the base. Each stage of it takes all of them along with its wave, so they come three times. Won at the first try after 17:24, 30 robots lost, yellow base. With this shopping list three of three start times are won.
 
 ### Mission 5
 
