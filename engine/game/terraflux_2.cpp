@@ -11,11 +11,6 @@ namespace {
 constexpr int kComputer = 0;
 constexpr int kMostRobots = 8, kPack = 3;
 
-struct Area {
-    Tile from, to;
-    bool holds(Tile t) const { return t.x >= from.x && t.x <= to.x && t.y >= from.y && t.y <= to.y; }
-};
-
 // The way of the chain guns: from the top they gather in the corner, then go down the edge and to the gate, from which
 // on every robot attacks the base.
 constexpr Area kTop{{5, 1}, {40, 6}}, kCorner{{1, 1}, {4, 4}}, kEdge{{1, 5}, {4, 34}};
@@ -35,20 +30,12 @@ constexpr Lane kLanes[2] = {{{11, 16}, {11, 25}, {10, 32}, {{10, 26}, {10, 32}},
 
 // rr_soft.exe 0x501630 (ai_b2.cpp). A think ends with the first order a homing missile gets.
 void World::terraflux_2() {
-    if (next_.weapon < 0) {
-        auto count = orders_[kComputer].size();
-        for (const Robot& r : robots_) count += !r.dead && r.player == kComputer;
-        if (count < kMostRobots) {
-            const int weapon = draw(2) != 0 ? kChainGun : kHoming;
-            next_ = {weapon, kTwoLegsFirepower, 0, draw(4)};
-        }
+    if (next_.weapon < 0 && strength(kComputer) < kMostRobots) {
+        const int weapon = draw(2) != 0 ? kChainGun : kHoming;
+        next_ = {weapon, kTwoLegsFirepower, 0, draw(4)};
     }
     if (!bases_[human_].standing) return hunt(kComputer);
 
-    const auto send = [&](int robot, const Area& area) {
-        const int x = area.from.x + draw(area.to.x - area.from.x + 1);
-        move(robot, {x, area.from.y + draw(area.to.y - area.from.y + 1)});
-    };
     const auto taken = [&](Tile t) { return (grid_.at(t) & kTaken) != 0; };
     // Whether a post is free of robots and nobody is on the way to it, as it is before the first order of this think.
     std::array<bool, 2> first_open{}, second_open{};

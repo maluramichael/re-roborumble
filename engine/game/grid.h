@@ -15,6 +15,12 @@ struct Tile {
     bool operator!=(const Tile& o) const { return !(*this == o); }
 };
 
+// The cells from one corner to the other, both in it.
+struct Area {
+    Tile from, to;
+    bool holds(Tile t) const { return t.x >= from.x && t.x <= to.x && t.y >= from.y && t.y <= to.y; }
+};
+
 constexpr float kCell = 200;  // 200 to a cell
 
 // Cast first, then divide: dividing the float first rounds differently below zero.

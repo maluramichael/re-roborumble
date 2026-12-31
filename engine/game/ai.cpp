@@ -375,6 +375,27 @@ void World::red_star_12() {
     }
 }
 
+// The enemy of its order if it sees it, else the nearest its head can do something to (rr_soft.exe 0x442350).
+int World::foe(const Robot& robot) const {
+    if (robot.order >= 0 && !robots_[robot.order].dead &&
+        std::find(robot.seen.begin(), robot.seen.end(), robot.order) != robot.seen.end())
+        return robot.order;
+    return nearest_seen(robots_, robot, [&](const Robot& other) { return targets(robot, other); });
+}
+
+// The robots of a player, built and ordered.
+int World::strength(int player) const {
+    auto count = orders_[player].size();
+    for (const Robot& r : robots_) count += !r.dead && r.player == player;
+    return static_cast<int>(count);
+}
+
+// To a cell drawn in the area (rr_soft.exe 0x47b780).
+void World::send(int robot, const Area& area) {
+    const int x = area.from.x + draw(area.to.x - area.from.x + 1);
+    move(robot, {x, area.from.y + draw(area.to.y - area.from.y + 1)});
+}
+
 // Goes for an enemy it sees, else walks to the cell; true once it is there.
 bool World::march(int robot, Tile to) {
     Robot& r = robots_[robot];
@@ -1038,19 +1059,6 @@ void World::red_star_15() {
     for (int i = static_cast<int>(robots_.size()) - 1; i >= 0; --i) {
         Robot& r = robots_[i];
         if (r.dead || r.player != kComputer) continue;
-        // The enemy of its order if it sees it, else the nearest its head can do something to (0x442350).
-        const auto foe = [&](bool keep) {
-            int found = -1;
-            float best = 0;
-            for (const int v : r.seen) {
-                const Robot& o = robots_[v];
-                if (o.dead) continue;
-                if (keep && v == r.order) return v;
-                const float dx = o.x - r.x, dy = o.y - r.y, far = dx * dx + dy * dy;
-                if (targets(r, o) && (found < 0 || far < best)) found = v, best = far;
-            }
-            return found;
-        };
         // To a cell of the rectangle; the next state once it is in it.
         const auto walk = [&](Tile from, Tile to) {
             if (r.next < 0) move(i, {from.x + draw(to.x - from.x + 1), from.y + draw(to.y - from.y + 1)});
@@ -1058,7 +1066,7 @@ void World::red_star_15() {
             if (at.x >= from.x && at.x <= to.x && at.y >= from.y && at.y <= to.y) ++r.patrol;
         };
         const auto fight_on_the_way = [&](Tile to) {
-            const int enemy = foe(true);
+            const int enemy = foe(r);
             if (enemy < 0)
                 walk(to, to);
             else if (enemy != r.order)
@@ -1103,10 +1111,10 @@ void World::red_star_15() {
         } else if (r.patrol == 43 || r.patrol == 53 || r.patrol == 1002) {
             // To the base of the human; at it, on whoever it sees.
             if (r.order >= 0) {
-                if (foe(true) < 0) move(i, bases_[kHuman].at);
+                if (foe(r) < 0) move(i, bases_[kHuman].at);
             } else if (r.siege < 0) {
                 move(i, bases_[kHuman].at);
-            } else if (const int enemy = foe(false); enemy >= 0) {
+            } else if (const int enemy = foe(r); enemy >= 0) {
                 attack(i, enemy);
             }
         } else if (r.patrol == 2000) {

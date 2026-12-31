@@ -566,6 +566,9 @@ private:
     void red_star_12();
     void flee(int robot);
     bool march(int robot, Tile to);
+    int foe(const Robot& robot) const;
+    int strength(int player) const;
+    void send(int robot, const Area& area);
     int treasury(int player) const;
     float range_of(const Robot& robot) const;
     void look(Robot& robot);
