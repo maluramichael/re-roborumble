@@ -22,7 +22,7 @@ Everything checked in is public, this file too. No credentials, machine names, i
 
 Build and test only through these scripts. Requirements: [docs/building.md](docs/building.md). What only Windows checks: [docs/macos.md](docs/macos.md).
 
-Game data goes to `.local/game/` (CD layout or installed), the GOG version to `.local/game-gog/`; on the Mac also `~/Games/roborumble`. Tests that need data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data plays whole missions and takes long; run the tests of your module first (`roborumble_test <game folder> <part of a test name>`).
+Game data goes to `.local/game/` (CD layout or installed), the GOG version to `.local/game-gog/`; on the Mac also `~/Games/roborumble`. Tests that need data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data plays whole missions; `tools/build.py` and `tools/run_tests.py` run one process per case, eight at once (about 4 minutes instead of 17). Run the tests of your module first: `uv run --no-project python -I tools/run_tests.py <part of a test name>` (or `roborumble_test <game folder> <part of a test name>`, one process).
 
 Every run of the game or of a test is in background mode (`ROBORUMBLE_BACKGROUND=1`): no visible window, no dialog.
 
@@ -50,6 +50,7 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/oracle_compare.py` | compare pictures of the original and the engine |
 | `tools/shots.py` | take the gallery of the README again, list in `docs/images/shots.txt`, scenes in `tests/test_gallery.cpp`; needs `uv run --no-project --with pillow` |
 | `tools/progress.py --record` | after a full test run: features done, from `progress/features.txt` |
+| `tools/run_tests.py` | the test program with one process per case, several at once; writes `.local/bin/test-results.json` after a full run |
 | `tools/guard.py` | hard memory and time limit (`guard.limit()`, `guard.run()`) |
 | `tools/check_family.py` | layout, root files, documents, issue forms and tools as in all our game rebuilds; exceptions with a reason in `tools/family.txt` |
 | `tools/sauber.py` | the text rules and layers against the baseline (`--gate`, `--update` writes it) |
@@ -60,7 +61,7 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/release.py` | check and set the tag `v<version>` on the pushed master, GitHub then publishes the release with `tools/release-notes.md`; `--dry-run` only checks |
 | `tools/anvil_bump.py` | raise the anvil pin in `CMakeLists.txt`, build and test, put the old tag back if that fails |
 
-Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/test_anvil_bump.py`, `tools/test_release.py`, `tools/test_linux_package.py`, `tools/test_doc_check.py`, `tools/test_guard.py`, `tools/test_sauber.py`.
+Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_oracle_compare.py`, `tools/test_oracle_guard.py` (after a build), `tools/test_check_files.py`, `tools/test_tools.py` (build, check, oracle and icon scripts), `tools/test_check_unused_parameters.py`, `tools/test_anvil_bump.py`, `tools/test_release.py`, `tools/test_linux_package.py`, `tools/test_doc_check.py`, `tools/test_guard.py`, `tools/test_sauber.py`, `tools/test_run_tests.py`.
 
 ## Code quality
 

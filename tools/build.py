@@ -1,7 +1,8 @@
 """Builds roborumble.exe, re-roborumble-launcher.exe, re-roborumble-setup.exe and roborumble_test.exe into .local/bin
-and runs the test.
+and runs the test, one process per case and several at once (tools/run_tests.py).
 
-    uv run --no-project python -I tools/build.py [--no-test] [--game <folder>] [--build-timeout 900] [--test-timeout 7200]
+    uv run --no-project python -I tools/build.py [--no-test] [--game <folder>] [--jobs 8] [--build-timeout 900]
+                                                 [--test-timeout 7200]
 
 Windows: Release, Win32, v141_xp. Needs Visual Studio 2022 with "MSVC v141 x86/x64 (14.16)" and "C++ Windows XP Support
 for VS 2017 (v141)".
@@ -10,7 +11,6 @@ macOS: tools/build-mac.sh (--game and the time limits are Windows only, the game
 from __future__ import annotations
 
 import argparse
-import os
 import shutil
 import subprocess
 import sys
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--no-test", action="store_true")
     p.add_argument("--game", type=Path, metavar="FOLDER")
     p.add_argument("--build-timeout", type=int, default=900, metavar="SECONDS")
-    # The full run with game data takes about 30 minutes, and each Terraflux mission adds an autopilot case to it.
+    p.add_argument("--jobs", type=int, default=8, help="cases at once")
     p.add_argument("--test-timeout", type=int, default=7200, metavar="SECONDS")
     o = p.parse_args(argv)
     if not machine.WINDOWS:
@@ -91,8 +91,8 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"warning: {exe} in the game folder is running and was not replaced")
 
     if not o.no_test:
-        os.environ["ROBORUMBLE_BACKGROUND"] = "1"
-        limited("roborumble_test", o.test_timeout, bin_ / "roborumble_test.exe", game)
+        limited("roborumble_test", o.test_timeout, sys.executable, "-I", REPO / "tools/run_tests.py", "--game", game,
+                "--jobs", str(o.jobs))
 
 
 if __name__ == "__main__":

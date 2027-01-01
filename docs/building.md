@@ -7,7 +7,13 @@ You need Visual Studio 2022 with the components "MSVC v141 x86/x64 (14.16)" and 
 ```
 uv run --no-project python -I tools/build.py     # build into .local/bin and run the tests
 uv run --no-project python -I tools/check.py     # format, lint, tests with AddressSanitizer
+uv run --no-project python -I tools/run_tests.py shop    # the tests again without a build, here those with "shop"
 ```
+
+`tools/run_tests.py` starts the test program once per case and eight cases at once, the longest first by the times of the
+last run; `tools/build.py` runs the tests that way too. The pictures the cases write are in `.local/bin/run/<slot>/`.
+`.local/bin/roborumble_test.exe <game folder> [part of a name]` still runs the cases one after the other in one process,
+which also finds a case that only passes after another one.
 
 ## macOS
 
