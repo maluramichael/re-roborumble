@@ -1,7 +1,8 @@
 """Checks our own C++ code: format, lint, tests with AddressSanitizer, leaks, Linux build in WSL (handbook 26).
 
     uv run --no-project python -I tools/check.py             format (all), lint (changed), release build, tests with
-                                                             ASan without game data, linux
+                                                             ASan without game data, the cases with game data that the
+                                                             change can break (tools/affected.py --run), linux
     uv run --no-project python -I tools/check.py --full      leaks and the tests with game data, if there is any, and no
                                                              release build: the CI builds the release anyway
     uv run --no-project python -I tools/check.py --fix       formats all files
@@ -56,7 +57,7 @@ MEMORY_GB = (4, 16)  # hard limit (tools/guard.py): per process, for all togethe
 RELEASE_TOOLSET = "v141_xp"  # step xp needs this toolset of Visual Studio
 TIDY_SKIP = "/third_party/"  # no lint: foreign code (e.g. Lua); hook rebuilds e.g. "/third_party/|^src/.*/game/"
 
-STEPS = ("format", "tidy", "xp", "asan", "leak", "linux")
+STEPS = ("format", "tidy", "xp", "asan", "affected", "leak", "linux")
 JOBS = 4
 XP_JOBS = 8  # compilers at once in step xp
 XP_LIMIT_S = 2700  # with the wait for a build slot
@@ -309,6 +310,14 @@ class Check:
                 sys.exit(f"tests ({mode}) failed, exit {test.returncode}")
             if mode == "leak" and (problem := leak_problem("".join(output))):
                 sys.exit(problem)
+
+    def affected(self) -> None:
+        """The cases with game data that the change can break, chosen by tools/affected.py. --full runs them all."""
+        if self.o.full or not (REPO / "tools/affected.py").is_file():
+            print("--full runs every case" if self.o.full else "no tools/affected.py")
+            return
+        run(sys.executable, "-I", REPO / "tools/affected.py", "--run", *(["--base", self.o.base] if self.o.base else []),
+            failure="tests of the change failed (tools/affected.py)")
 
     def linux(self) -> None:
         """MSVC accepts things that clang on GitHub refuses. Without WSL it only says so."""
