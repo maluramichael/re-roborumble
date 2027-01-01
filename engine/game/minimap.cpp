@@ -41,16 +41,12 @@ void mark_terrain(Image& image, const World& world, const std::vector<Base>& bas
         });
     };
     const Grid& grid = world.grid();
-    const bool storm_drain = world.storm_drain();
     for (int row = 0; row < std::min(grid.height, rows); ++row)
         for (int column = 0; column < grid.width; ++column) {
             const uint32_t flags = grid.at({column, row});
             // Taken and nothing else of the lowest bits: not the border, which the frame shows.
             if ((flags & (0x13 | kRobot)) == kTaken && !under_base(column, row))
                 set_minimap_pixel(image, kEdge + column, kEdge + row, kWall);
-            else if (storm_drain && (flags & kPit) != 0 && row > 0 && row < rows - 1 && column > 0 &&
-                     column < grid.width - 1)
-                set_minimap_pixel(image, kEdge + column, kEdge + row, 0xFF264D68);
         }
 }
 

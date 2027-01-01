@@ -375,7 +375,6 @@ struct Order {
 class World {
 public:
     // Mission level of a side (0 Red Star, 1 Terraflux). 1 to 16; 0 of Red Star is the stage of the credits.
-    // kStormDrainLevel and kStormDrainSide start the standalone bonus mission.
     // ponytail: from Terraflux 7 on the missions load, but have no rules of their own and their computers stand still,
     // until each gets its code. Throws std::runtime_error.
     World(const PakSet& paks, int side, int level, const Purchases& bought = {});
@@ -440,7 +439,6 @@ public:
 
     const ProductionRules& rules() const { return rules_; }
     int human() const { return human_; }  // the player number of the human
-    bool storm_drain() const;
     // The part in the first slot of either side of the build screen, the seven after it follow: level1.ini gives Red
     // Star HeadA0 to HeadA7 and Terraflux HeadB0 to HeadB7 (rr_soft.exe 0x474f70).
     int first_part() const { return side_ == 1 ? 8 : 0; }
@@ -585,7 +583,6 @@ private:
     void transform(int robot);
     void tick_bases();
     void think();
-    void think_storm_drain();
     void alarm(int computer);
     void red_star_2();
     void red_star_3();

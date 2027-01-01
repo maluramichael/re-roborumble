@@ -9,7 +9,7 @@
   "original": { "revision": "1.08 (German)" },
   "targets": ["Windows", "macOS", "Linux"],
   "approach": "Own C++ engine written from the file formats and observed behaviour, with no code from the original programs; reads the player's own copy of the game data.",
-  "notes": "The Red Star campaign plays from mission 1 to the credits. Terraflux missions 1 to 7 are playable, and missions 8 to 16 load without their mission rules or opponents. Storm Drain is a standalone bonus mission. Windows and Linux downloads are available, and macOS builds from source. Multiplayer and the map editor are still missing.",
+  "notes": "The Red Star campaign plays from mission 1 to the credits. Terraflux missions 1 to 7 are playable, and missions 8 to 16 load without their mission rules or opponents. Windows and Linux downloads are available, and macOS builds from source. Multiplayer and the map editor are still missing.",
   "links": [{ "label": "Website", "url": "https://malura.de/en/projects/re-roborumble" }],
   "help": ["playtesting", "bug reports"],
   "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }],

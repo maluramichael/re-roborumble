@@ -13,8 +13,6 @@
 
 namespace rr {
 
-struct Map;
-
 // One line of a .seq: "heading pitch x y z 90". Angles in 256ths of a turn, x and y are the point of the ground in the
 // middle of the view, z is minus the distance from it. Pitch 0 looks straight down. The last number has no effect on
 // the preview.
@@ -103,7 +101,6 @@ Scene::Batch make_batch(Renderer& renderer, const Image& image, bool mipmaps = f
 // The ground and the obstacles of maps/<name>/. Liquids and animated obstacles stand until animate() moves them.
 // Throws std::runtime_error.
 Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer, bool gates_move = false);
-Scene load_scene(const PakSet& paks, const Map& map, Renderer& renderer, bool gates_move);
 
 // Where a picture of width x height lies in the open frame: its top left corner and how many times as large it is.
 struct View {

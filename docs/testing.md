@@ -15,7 +15,7 @@ You do not have to finish a mission. Ten minutes in one mission, looked at close
 
 ## What can be played
 
-**Red Star** has all 16 missions, with its films and credits. **Terraflux** missions 1 to 7 have their rules and opponents. Mission 8 opens after you win mission 7, and missions 8 to 16 still lack their rules and opponents. To test **Storm Drain**, select **Play Storm Drain** in the launcher.
+**Red Star** has all 16 missions, with its films and credits. **Terraflux** missions 1 to 7 have their rules and opponents. Mission 8 opens after you win mission 7, and missions 8 to 16 still lack their rules and opponents.
 
 The video links go to MaeL's playthrough of the Red Star campaign in the English version.
 

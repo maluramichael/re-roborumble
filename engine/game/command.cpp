@@ -226,7 +226,7 @@ void Mission::input(const Event& event, const std::set<int>& held) {
     if (!world_) return;
     World& world = *world_;
     if (over()) return input_when_over(event);
-    if (!world.storm_drain() && event.type == Event::Type::kKey && held.count(kShift) != 0) {
+    if (event.type == Event::Type::kKey && held.count(kShift) != 0) {
         const bool win = held.count('W') != 0 && held.count('N') != 0;
         if (win || (held.count('L') != 0 && held.count('S') != 0))
             return world.decide(win ? Outcome::kWon : Outcome::kLost);

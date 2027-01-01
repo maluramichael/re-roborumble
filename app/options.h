@@ -24,7 +24,6 @@ struct Options {
     int quit_after = 0;              // frames, 0: run until closed
     bool background = false;
     bool skip_intro = false;                 // -skipintro
-    bool storm_drain = false;                // -storm-drain
     std::string ini;                         // -ini: the settings file, read and written even in the background
     std::optional<bool> borderless;          // -mode windowed|borderless; without it the ini file decides
     std::optional<bool> blur;                // -borders blur|black

@@ -10,7 +10,6 @@
 #include "assets/map.h"
 #include "assets/mesh.h"
 #include "assets/text.h"
-#include "game/storm_drain.h"
 
 namespace rr {
 namespace {
@@ -164,14 +163,9 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought)
     : bought_(bought), side_(side), level_(level), human_(side) {
     // What a mission gives is set by code in the original, not by its data.
     // Level 0 of Red Star is the stage of the credits, maps/credits: no base and no rules.
-    const bool storm_drain = side == kStormDrainSide && level == kStormDrainLevel;
-    if (!storm_drain && (side < 0 || side > 1 || level < side || level > 16))
-        throw std::runtime_error("no such mission");
+    if (side < 0 || side > 1 || level < side || level > 16) throw std::runtime_error("no such mission");
     constexpr Setup kStage{"--------", "--------", {}};
-    constexpr Setup kStormDrain{"++------", "+---+---", {0, 3200}};
-    const Setup& setup = storm_drain  ? kStormDrain
-                         : level == 0 ? kStage
-                                      : (side == 0 ? kRedStar : kTerraflux)[level - 1];
+    const Setup& setup = level == 0 ? kStage : (side == 0 ? kRedStar : kTerraflux)[level - 1];
     std::copy(std::begin(setup.funds), std::end(setup.funds), funds_.begin());
     weapons_ = offered(setup.weapons, side);
     legs_ = offered(setup.legs, side);
@@ -196,12 +190,9 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought)
         turn_speed_[i] = turn == values.end() ? 10 : whole_number(turn->second, "reflux.ini: TurnSpeed");
     }
     const std::string letter = side == 0 ? "a-" : "b-";
-    const std::string name = storm_drain  ? "storm-drain"
-                             : level == 0 ? "credits"
-                                          : letter + (level < 10 ? "0" : "") + std::to_string(level);
-    const std::vector<Base> bases =
-        storm_drain ? storm_drain_bases() : parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
-    const Map map = storm_drain ? storm_drain_map() : load_map(paks, name);
+    const std::string name = level == 0 ? "credits" : letter + (level < 10 ? "0" : "") + std::to_string(level);
+    const std::vector<Base> bases = parse_lgd(paks.read("maps/" + name + "/" + name + ".lgd"));
+    const Map map = load_map(paks, name);
     grid_ = load_grid(paks, map, bases);
     occupant_.assign(grid_.flags.size(), -1);
     load_gates(paks, map);
@@ -229,7 +220,6 @@ World::World(const PakSet& paks, int side, int level, const Purchases& bought)
     // The code of some missions takes two stages: of the computer's base in Red Star 5 and Terraflux 11 (0x50b370) and
     // 12 (0x50d3c0), of both in mission 6 of either side (0x4f9d20, 0x507230).
     if (red_star(5) || level == 6) bases_[1].stages = 1;
-    if (storm_drain) bases_[0].stages = 1;
     if (level == 6 || terraflux(11) || terraflux(12)) bases_[0].stages = 1;
     // The ring of the wave is as wide as its model, which the original loads at a tenth.
     for (const MeshObject& part : load_model(paks, "effect/disturb.msh").objects)

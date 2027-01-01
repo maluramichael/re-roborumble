@@ -32,7 +32,6 @@ add_library(rr_engine STATIC
   game/minimap.cpp
   game/snow.cpp
   game/soundscape.cpp
-  game/storm_drain.cpp
   game/speakers.cpp
   game/mission.cpp
   game/mission_sounds.cpp

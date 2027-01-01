@@ -663,10 +663,7 @@ void add_ground(Scene& scene, const Ground& ground, Renderer& renderer) {
 }
 
 Scene load_scene(const PakSet& paks, const std::string& name, Renderer& renderer, bool gates_move) {
-    return load_scene(paks, load_map(paks, name), renderer, gates_move);
-}
-
-Scene load_scene(const PakSet& paks, const Map& map, Renderer& renderer, bool gates_move) {
+    const Map map = load_map(paks, name);
     Ground ground = ground_of(paks, map);
 
     // The obstacles first: the light of the ground needs their shadows.

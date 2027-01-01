@@ -208,7 +208,7 @@ int run(const rr::Options& options) {
     re::log_line("renderer %s, %zu archives", renderer->name(), paks.archive_count());
     // The fact the advisor tells.
     std::srand(static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count()));
-    const bool skip = options.storm_drain || options.skip_intro || (!ini.empty() && rr::skip_intro_setting(ini));
+    const bool skip = options.skip_intro || (!ini.empty() && rr::skip_intro_setting(ini));
     int last_side = ini.empty() ? 0 : rr::load_ini(ini).get_int("", "last_side", 0);
     step("loading the game");
     rr::Game game(paks, *renderer, own_folder(), skip ? std::string() : folder + "/../PAK2", last_side);
@@ -243,7 +243,6 @@ int run(const rr::Options& options) {
     // Unseen the menu behind F10 stays shut, as nobody could close it; a test may ask for it.
     if (!rr::background_mode() || std::getenv("ROBORUMBLE_MENU_TEST"))
         game.add_internal_menu(settings_of(ini, apply_settings), !ini.empty() && rr::cheats_setting(ini));
-    if (options.storm_drain) game.start_storm_drain();
     std::string internal_row = "closed";  // of that menu, for the log
 
 #ifdef _WIN32

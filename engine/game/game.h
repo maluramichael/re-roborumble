@@ -25,8 +25,6 @@ public:
     Game(const PakSet& paks, Renderer& renderer, std::string save_folder, std::string films_folder = {},
          int last_side = 0);
 
-    void start_storm_drain();
-
     // The size of the frame the game is shown in, and whether a mission fills it (wide) or keeps the 640x480 picture of
     // the original. blur: beside the 640x480 pictures they show themselves, blurred, instead of black; a mission has
     // black there and so have the credits, whose ground is black. Without a call the frame is 640x480.

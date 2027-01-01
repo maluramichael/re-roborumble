@@ -81,10 +81,6 @@ std::string parse_options(const std::vector<std::string>& args, Options& out) {
             out.skip_intro = true;
             continue;
         }
-        if (name == "-storm-drain") {
-            out.storm_drain = true;
-            continue;
-        }
         if (name == "-showcase-nomusic") {
             out.no_music = true;
             continue;
@@ -127,7 +123,6 @@ std::string parse_options(const std::vector<std::string>& args, Options& out) {
             if (!out.backend) return "-renderer is d3d9, opengl, gdi or auto";
         }
     }
-    if (out.storm_drain && !out.record.empty()) return "-storm-drain cannot be combined with -showcase-record";
     return {};
 }
 

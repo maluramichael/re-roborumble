@@ -5,7 +5,6 @@
 
 #include "assets/picture.h"
 #include "assets/text.h"
-#include "game/storm_drain.h"
 #include "re/vk.h"
 
 namespace rr {
@@ -82,15 +81,6 @@ void Game::add_internal_menu(re::menu::Store store, bool cheats) {
     internal_ = std::make_unique<InternalMenu>(paks_, std::move(store), cheats);
     internal_texture_ = renderer_.add_texture(menu_.picture());  // same size, painted when the menu is open
     own_textures_ = renderer_.texture_count();
-}
-
-void Game::start_storm_drain() {
-    end_mission();
-    step_ = -1;
-    mission_ = std::make_unique<Mission>(paks_, kStormDrainSide, kStormDrainLevel, renderer_);
-    level_ = kStormDrainLevel;
-    track_ = 0;
-    enter_mission();
 }
 
 // Nothing is saved by a jump: the campaign only stands somewhere else, and only a slot picked in the room keeps it.
@@ -181,10 +171,8 @@ void Game::input(const Event& from) {
     const World* world = mission_->world();
     // rr_soft.exe 0x4047d5. On the build screen Esc closes that.
     if (event.type == Event::Type::kKey && event.key == re::kVkEscape && !repeated && world &&
-        world->outcome() == Outcome::kRunning && !mission_->building()) {
-        if (world->storm_drain()) return end_mission();
+        world->outcome() == Outcome::kRunning && !mission_->building())
         return open_room();
-    }
     const Event at = on_map(from);
     const bool click = at.type == Event::Type::kClick || at.type == Event::Type::kRightClick;
     const bool beside = click && (at.x < 0 || at.y < 0 || at.x >= layout_.width || at.y >= layout_.height);
@@ -193,7 +181,6 @@ void Game::input(const Event& from) {
     if (!repeated && !beside) mission_->input(at, held_);
     if (!(mission_->picture_options() == menu_.options().picture)) menu_.change_picture(mission_->picture_options());
     if (mission_->ended()) {
-        if (level_ == kStormDrainLevel) return end_mission();
         const bool won = mission_->world()->outcome() == Outcome::kWon;
         shut_doors(level_ + won, won ? Behind::kDebriefing : Behind::kRestart);
     }
@@ -347,7 +334,7 @@ void Game::frame() {
         mission_->frame(controls_of(held_, at.x, at.y, mission_->picture_width(), mission_->picture_height(),
                                     menu_.options().modern));
         const World* world = mission_->world();
-        if (level_ != kStormDrainLevel && !report_ && world && world->outcome() == Outcome::kWon)
+        if (!report_ && world && world->outcome() == Outcome::kWon)
             report_ = make_report(*world, parse_records(paks_.read("hiscores.dat"), menu_.side(), level_), level_,
                                   mission_->seconds());
         return;
