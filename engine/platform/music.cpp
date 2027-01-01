@@ -29,7 +29,8 @@ MusicStream::MusicStream(std::vector<uint8_t> file, const std::string& name) : d
     decoder_->file = std::move(file);
     if (decoder_->file.empty() || decoder_->file.size() > kMaxFile) throw std::runtime_error(name + ": no music file");
     try {
-        decoder_->vorbis = std::make_unique<re::VorbisDecoder>(re::ByteView{decoder_->file.data(), decoder_->file.size()});
+        decoder_->vorbis =
+            std::make_unique<re::VorbisDecoder>(re::ByteView{decoder_->file.data(), decoder_->file.size()});
     } catch (const std::runtime_error& error) {
         throw std::runtime_error(name + ": not an Ogg Vorbis file (" + error.what() + ")");
     }
