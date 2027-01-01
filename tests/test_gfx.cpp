@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "game/preview.h"
+#include "gfx/half_texture.h"
 #include "gfx/image.h"
 #include "gfx/renderer.h"
 #include "options.h"
@@ -364,4 +365,23 @@ RE_TEST(snap_rounds_to_sixteenths_like_floor) {
         wrong += rr::snap(v) != std::floor(v * 16 + 0.5f) / 16;
     }
     check(wrong == 0, "snap() agrees with floor() everywhere");
+}
+
+// The half textures of the original: the mean of 2 x 2 texels, then the nearest colour of the palette, if there is one.
+RE_TEST(gfx_half_texture_takes_the_nearest_colour_of_the_palette) {
+    const auto half_of = [](const std::vector<uint32_t>& palette, std::vector<uint32_t> texels) {
+        const rr::Image half = rr::halved({2, 2, std::move(texels), palette});
+        return half.pixels.size() == 1 && half.palette.empty() ? half.pixels[0] : 0u;
+    };
+    const std::vector<uint32_t> columns{0xFF000000u, 0xFFFFFFFFu, 0xFF000000u, 0xFFFFFFFFu};
+    check(half_of({}, columns) == 0xFF7F7F7Fu, "without a palette the mean itself");
+    check(half_of({0xFFFFFFFFu, 0xFF000000u}, columns) == 0xFF000000u, "black is nearer to 127 than white");
+    const std::vector<uint32_t> grey(4, 0xFF7F7F7Fu);
+    check(half_of({0xFF808080u, 0xFF7E7E7Eu}, grey) == 0xFF808080u &&
+              half_of({0xFF7E7E7Eu, 0xFF808080u}, grey) == 0xFF7E7E7Eu,
+          "of two equally near colours the first");
+    // Blue alone would choose the first one.
+    check(half_of({0xFFFF007Fu, 0xFF000080u, 0xFF7F7F7Fu}, grey) == 0xFF7F7F7Fu, "all three channels count");
+    check(half_of({}, {0xFF0000FFu, 0xFF0000FFu, 0xFF00FF00u, 0xFFFF0000u}) == 0xFF3F3F7Fu,
+          "each channel its own mean");
 }

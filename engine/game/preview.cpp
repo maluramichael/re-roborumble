@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
-#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +20,7 @@
 #include "assets/texture.h"
 #include "game/grid.h"
 #include "game/light.h"
+#include "gfx/half_texture.h"
 #include "gfx/parallel.h"
 
 namespace rr {
@@ -31,40 +31,6 @@ constexpr float kLevel = 75;
 constexpr float kTurn = 6.2831853f / 256;
 // How far a corner of the ground is moved, by bytes 7 and 8 of its cell.
 constexpr std::array<float, 8> kJitter{0, -30, -20, -10, 10, 20, 30, 0};
-
-// The colour of the palette nearest to a mean, the first of equally near ones. Any colour without a palette.
-uint32_t nearest(const std::vector<uint32_t>& palette, uint32_t mean) {
-    uint32_t best = mean;
-    int least = INT_MAX;
-    for (const uint32_t colour : palette) {
-        int far = 0;
-        for (int shift = 0; shift < 24; shift += 8) {
-            const int d = static_cast<int>(colour >> shift & 255) - static_cast<int>(mean >> shift & 255);
-            far += d * d;
-        }
-        if (far < least) least = far, best = colour;
-    }
-    return best;
-}
-
-// Every 2 x 2 texels as their mean, in the colours of the texture if it has a palette: as the original makes its half
-// textures. The half one has none.
-Image halved(const Image& image) {
-    Image half{image.width / 2, image.height / 2, {}};
-    for (int y = 0; y < half.height; ++y)
-        for (int x = 0; x < half.width; ++x) {
-            const size_t at = static_cast<size_t>(2 * y) * image.width + 2 * x;
-            uint32_t texel = 0xFF000000u;
-            for (int shift = 0; shift < 24; shift += 8) {
-                uint32_t sum = 0;
-                for (const size_t i : {at, at + 1, at + image.width, at + image.width + 1})
-                    sum += image.pixels[i] >> shift & 255;
-                texel |= sum / 4 << shift;
-            }
-            half.pixels.push_back(nearest(image.palette, texel));
-        }
-    return half;
-}
 
 // As the original picks the texture of a triangle: the half one when a texture coordinate grows by more than one texel
 // from a pixel to the next, to the right or downwards. A coordinate that falls does not count.
