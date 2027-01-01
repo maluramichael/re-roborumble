@@ -71,7 +71,14 @@ inline constexpr const char* kToneBase64 =
 // Half a second of 440 Hz, 22050 Hz mono: tests/data/tone.ogg of anvil.
 inline constexpr const char* kMonoToneBase64 =
     "T2dnUwACAAAAAAAAAAAAAAAAAAAAAFZkJp4BHgF2b3JiaXMAAAAAASJWAAAAAAAABYoAAAAAAACpAU9nZ1MAAAAAAAAAAAAAAAAAAAEAAADx7Hil"
-    "DjD////////////////FA3ZvcmJpcwYAAABmZm1wZWcBAAAAFgAAAGVuY29kZXI9TGF2YyBsaWJ2b3JiaXMBBXZvcmJpcyJCQ1YBAEAAABhCECoF"
+    "DjD//"
+    "//"
+    "//"
+    "//"
+    "//"
+    "//"
+    "//"
+    "//FA3ZvcmJpcwYAAABmZm1wZWcBAAAAFgAAAGVuY29kZXI9TGF2YyBsaWJ2b3JiaXMBBXZvcmJpcyJCQ1YBAEAAABhCECoF"
     "rWOOOsgVIYwZoqBCyinHHULQIaMkQ4g6xjXHGGNHuWSKQsmB0JBVAABAAACkHFdQckkt55xzoxhXzHHoIOecc+UgZ8xxCSXnnHOOOeeSco4x55xz"
     "oxhXDnIpLeecc4EUR4pxpxjnnHOkHEeKcagY55xzbTG3knLOOeecc+Ygh1JyrjXnnHOkGGcOcgsl55xzxiBnzHHrIOecc4w1t9RyzjnnnHPOOeec"
     "c84555xzjDHnnHPOOeecc24x5xZzrjnnnHPOOeccc84555xzIDRkFQCQAACgoSiK4igOEBqyCgDIAAAQQHEUR5EUS7Ecy9EkDQgNWQUAAAEACAAA"
