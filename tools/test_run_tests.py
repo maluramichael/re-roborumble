@@ -144,6 +144,13 @@ class Run(unittest.TestCase):
     def test_nothing_ran_is_no_green_run(self):
         self.assertEqual(self.run_tests("pass", "zzz"), 1)
 
+    def test_pictures_end_up_beside_the_program(self):
+        self.run_tests("pass")
+        shots = self.exe.parent / "shots" / "deep"
+        self.assertEqual(sorted(p.name for p in shots.iterdir()), ["a.png", "b.png", "s.png"])
+        for slot in (self.exe.parent / "run").iterdir():
+            self.assertEqual(sorted(p.name for p in slot.iterdir()), [self.exe.name], "nothing left in the slot")
+
 
 if __name__ == "__main__":
     unittest.main()

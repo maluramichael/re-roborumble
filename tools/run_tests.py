@@ -6,7 +6,8 @@ The test program runs its cases one after the other (anvil src/test_main.cpp); t
 with the exact filter "=name" and keeps --jobs of them running, the longest first by the times of the last run
 (.local/bin/test-times.json). The cases write fixed names beside the program and below its test-temp, and start
 roborumble.exe, the launcher and the setup from there, so every slot has its own folder .local/bin/run/<slot> with
-links to these programs. Pictures a case writes are in the folder of its slot.
+links to these programs. What a case writes there moves beside the program when it ends, so the pictures are in
+.local/bin/*-shots as after a run in one process.
 A failed case prints its whole output as soon as it ends. Without a filter the script writes .local/bin/test-results.json
 as the program itself would (tools/progress.py --record). The filter means what it means to the program: a part of the
 name, or "=name" for exactly one case. Exit code 1 when a case fails, crashes or nothing ran.
@@ -15,6 +16,7 @@ From re-silver tools/run_tests.py.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -125,6 +127,25 @@ def slot_programs(exe: Path, count: int) -> list[Path]:
     return programs
 
 
+def gather(program: Path, home: Path) -> None:
+    """Moves what a case wrote into its slot to the same place beside the test program, where docs/oracle.md,
+    docs/slice.md and tools/shots.py look for the pictures. Left behind in the slot they would go stale unseen."""
+    slot = program.parent
+    for entry in slot.iterdir():
+        if entry.name in (program.name, "test-temp", *BESIDE):
+            continue
+        inside = list(entry.rglob("*")) if entry.is_dir() else []
+        for file in [entry] if entry.is_file() else [f for f in inside if f.is_file()]:
+            target = home / file.relative_to(slot)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with contextlib.suppress(OSError):  # still open in a program the case left running: it stays
+                os.replace(file, target)
+        # Deepest first; a folder that still holds a file stays.
+        for folder in sorted((f for f in [entry, *inside] if f.is_dir()), key=lambda f: len(f.parts), reverse=True):
+            with contextlib.suppress(OSError):
+                folder.rmdir()
+
+
 def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
     listed = subprocess.run([str(exe), "--list"], capture_output=True, encoding="utf-8", errors="replace")
     if listed.returncode:
@@ -139,7 +160,9 @@ def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
     if not filter_:
         results_file.unlink(missing_ok=True)  # after a crash no old state may be recorded
     free = slot_programs(exe, min(jobs, len(todo)))
-    env = {**os.environ, "ROBORUMBLE_BACKGROUND": "1"}
+    for program in free:  # what an aborted run left there first, so it cannot replace a fresh picture later
+        gather(program, exe.parent)
+    env ={**os.environ, "ROBORUMBLE_BACKGROUND": "1"}
     print(f"{len(cases)} cases, {len(free)} at once", flush=True)
     begin = time.monotonic()
     outcomes: list[Outcome] = []
@@ -158,7 +181,9 @@ def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
                 running[pool.submit(one, todo.pop(0), program)] = program
             finished, _ = wait(running, return_when=FIRST_COMPLETED)
             for future in finished:
-                free.append(running.pop(future))
+                program = running.pop(future)
+                gather(program, exe.parent)
+                free.append(program)
                 o = future.result()
                 outcomes.append(o)
                 state = "übersprungen" if o.skipped() else "FAIL" if o.failures() else "ok"
