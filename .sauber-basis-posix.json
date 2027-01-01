@@ -1,0 +1,8 @@
+{
+ "engine/game/terraflux_6.cpp|readability-qualified-auto": 1,
+ "engine/gfx/gl_overlay.h|cppcoreguidelines-special-member-functions": 2,
+ "engine/gfx/gl_renderer.cpp|cppcoreguidelines-special-member-functions": 2,
+ "engine/gfx/gl_renderer.cpp|readability-function-size": 3,
+ "tests/platform_posix.cpp|cppcoreguidelines-avoid-non-const-global-variables": 2,
+ "tests/platform_posix.cpp|cppcoreguidelines-init-variables": 1
+}
