@@ -29,14 +29,13 @@ endif()
 
 # Shared code of the re-* projects, always a fixed tag.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.55.1)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.59.0)
 set(ANVIL_BUILD_TESTS OFF)
 if(NOT WIN32)
   set(ANVIL_SDL ON)
 endif()
 FetchContent_MakeAvailable(anvil)
 
-add_subdirectory(third_party/stb_vorbis)
 
 # Warnings as errors for our own code only (anvil sets its own).
 if(WIN32)

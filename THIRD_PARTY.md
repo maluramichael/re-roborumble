@@ -52,8 +52,9 @@ game, and only its checksums are committed (`tests/video_ref.h`).
 
 ## stb_vorbis
 
-https://github.com/nothings/stb, `stb_vorbis.c` version 1.25, unchanged in `third_party/stb_vorbis`. It decodes the music
-(`engine/platform/music.cpp`). Public domain or, at your choice, the MIT License, which is taken here:
+https://github.com/nothings/stb, `stb_vorbis.c`, part of anvil (`third_party/stb/stb_vorbis.c` there) and built as
+`anvil::vorbis`. It decodes the music (`engine/platform/music.cpp`). Public domain or, at your choice, the MIT License,
+which is taken here:
 
 ```
 Copyright (c) 2017 Sean Barrett

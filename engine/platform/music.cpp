@@ -7,15 +7,12 @@
 #include <utility>
 
 #include "re/file.h"
-#include "stb_vorbis_api.h"
+#include "re/vorbis.h"
 
 namespace rr {
 namespace {
 
-constexpr int kMaxRate = 192000;
 constexpr size_t kMaxFile = 256u << 20;  // the tracks of the CD have 2 to 5 MB
-// All the decoder may take: it believes the lengths in the file, a broken one asked for 2 GB.
-constexpr size_t kDecoderMemory = 4u << 20;
 
 struct Close {
     void operator()(FILE* file) const { std::fclose(file); }
@@ -25,52 +22,35 @@ struct Close {
 
 struct MusicStream::Decoder {
     std::vector<uint8_t> file;  // read while it plays
-    std::vector<char> memory = std::vector<char>(kDecoderMemory);
-    stb_vorbis* vorbis = nullptr;
-    int rate = 0;
-
-    Decoder() = default;
-    Decoder(const Decoder&) = delete;
-    Decoder& operator=(const Decoder&) = delete;
-    ~Decoder() {
-        if (vorbis) stb_vorbis_close(vorbis);
-    }
+    std::unique_ptr<re::VorbisDecoder> vorbis;
 };
 
 MusicStream::MusicStream(std::vector<uint8_t> file, const std::string& name) : decoder_(std::make_unique<Decoder>()) {
     decoder_->file = std::move(file);
     if (decoder_->file.empty() || decoder_->file.size() > kMaxFile) throw std::runtime_error(name + ": no music file");
-    const stb_vorbis_alloc memory{decoder_->memory.data(), static_cast<int>(decoder_->memory.size())};
-    int error = 0;
-    decoder_->vorbis =
-        stb_vorbis_open_memory(decoder_->file.data(), static_cast<int>(decoder_->file.size()), &error, &memory);
-    if (!decoder_->vorbis)
-        throw std::runtime_error(name + ": not an Ogg Vorbis file (error " + std::to_string(error) + ")");
-    const unsigned rate = stb_vorbis_get_info(decoder_->vorbis).sample_rate;
-    if (rate == 0 || rate > kMaxRate) throw std::runtime_error(name + ": bad sample rate");
-    decoder_->rate = static_cast<int>(rate);
+    try {
+        decoder_->vorbis = std::make_unique<re::VorbisDecoder>(re::ByteView{decoder_->file.data(), decoder_->file.size()});
+    } catch (const std::runtime_error& error) {
+        throw std::runtime_error(name + ": not an Ogg Vorbis file (" + error.what() + ")");
+    }
 }
 
 MusicStream::~MusicStream() = default;
 
 int MusicStream::rate() const {
-    return decoder_->rate;
+    return static_cast<int>(decoder_->vorbis->rate());
 }
 
 size_t MusicStream::read(int16_t* out, size_t pairs) {
-    size_t done = 0;
-    while (done < pairs) {
-        const size_t wanted = std::min<size_t>(pairs - done, 4096);
-        const int got =
-            stb_vorbis_get_samples_short_interleaved(decoder_->vorbis, 2, out + done * 2, static_cast<int>(wanted * 2));
-        if (got <= 0) break;
-        done += static_cast<size_t>(got);
-    }
+    const size_t done = decoder_->vorbis->read(out, pairs);
+    // A mono file comes as one channel: double it, from the end so that it can be done in place.
+    if (decoder_->vorbis->channels() == 1)
+        for (size_t i = done; i-- > 0;) out[i * 2] = out[i * 2 + 1] = out[i];
     return done;
 }
 
 void MusicStream::rewind() {
-    stb_vorbis_seek_start(decoder_->vorbis);
+    decoder_->vorbis->rewind();
 }
 
 std::string find_music(const std::string& pak_folder, int track) {

@@ -180,6 +180,16 @@ RE_TEST(sound_music_decodes_repeats_and_ends) {
     check(!mixer.music_playing() && loudest(mixer, 100) == 0, "or is stopped");
 }
 
+RE_TEST(sound_music_mono_sounds_on_both_sides) {
+    rr::MusicStream stream(rr::test::mono_tone_ogg(), "mono");
+    std::vector<int16_t> pairs(2 * 20000);
+    const size_t length = stream.read(pairs.data(), 20000);
+    check(length == 11025, "half a second: " + std::to_string(length));
+    bool same = true;
+    for (size_t i = 0; i < length; ++i) same &= pairs[i * 2] == pairs[i * 2 + 1];
+    check(same && *std::max_element(pairs.begin(), pairs.end()) > 1000, "left as right");
+}
+
 RE_TEST(sound_music_file_is_found) {
     const std::string folder = music_folder("rr-music-found");
     for (const char* name : {"/DATA", "/DATA/PAK", "/MUSIC"}) rr::test::make_folder(folder + name);
