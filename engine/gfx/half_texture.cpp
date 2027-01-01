@@ -12,12 +12,12 @@ int channel(uint32_t colour, int shift) {
 }
 
 int distance(uint32_t a, uint32_t b) {
-    int far = 0;
+    int apart = 0;
     for (int shift = 0; shift < 24; shift += 8) {
         const int d = channel(a, shift) - channel(b, shift);
-        far += d * d;
+        apart += d * d;
     }
-    return far;
+    return apart;
 }
 
 // The colour of the palette nearest to a mean, the first of equally near ones. A texture of 256 colours took a third
@@ -38,8 +38,8 @@ public:
         int least = INT_MAX;
         size_t best = colours_.size();
         const auto consider = [&](size_t i) {
-            const int far = distance(colours_[i], mean);
-            if (far < least || (far == least && i < best)) least = far, best = i;
+            const int apart = distance(colours_[i], mean);
+            if (apart < least || (apart == least && i < best)) least = apart, best = i;
         };
         const auto too_far = [&](size_t i) {
             const int d = green(colours_[i]) - g;
