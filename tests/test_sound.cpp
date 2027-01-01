@@ -193,6 +193,42 @@ RE_TEST(sound_music_file_is_found) {
     check(!rr::find_music(folder + "/DATA/PAK", 4).empty(), "in DATA, where the setup of GOG puts them");
 }
 
+// The music of GOG, decoded to the end: every sample as it was when the decoder came in.
+RE_TEST_DATA(sound_music_tracks_decode_the_same) {
+    struct Decoded {
+        int track;
+        size_t pairs;
+        uint64_t sum;
+    };
+    const Decoded expected[] = {
+        {2, 15390900, 1981379712787332932u},
+        {3, 11064984, 8448539341911040876u},
+        {4, 24356136, 16541741429735584256u},
+        {5, 15367968, 7966567797270491635u},
+        {6, 11303124, 14556323924420221812u},
+        {7, 11855844, 6992017101635553452u},
+        {8, 12642588, 2564202781592996515u},
+        {9, 9460332, 939648060225366360u},
+    };
+    const std::string folder = rr::find_pak_folder(rr::test::path_of_argument(game_dir));
+    std::vector<int16_t> out(2 * 4096);
+    std::string wrong;
+    for (const Decoded& track : expected) {
+        const std::string path = rr::find_music(folder, track.track);
+        if (path.empty()) continue;  // the CD has its music as audio tracks
+        const std::unique_ptr<rr::MusicStream> stream = rr::open_music(path);
+        size_t pairs = 0;
+        uint64_t sum = 14695981039346656037u;  // FNV-1a
+        while (const size_t got = stream->read(out.data(), out.size() / 2)) {
+            pairs += got;
+            for (size_t i = 0; i < got * 2; ++i) sum = (sum ^ static_cast<uint16_t>(out[i])) * 1099511628211u;
+        }
+        if (pairs != track.pairs || sum != track.sum)
+            wrong += " {" + std::to_string(track.track) + ", " + std::to_string(pairs) + ", " + std::to_string(sum) + "u}";
+    }
+    check(wrong.empty(), "decoded differently:" + wrong);
+}
+
 // The numbers follow from the formulas of rr_soft.exe 0x51b1cc in docs/exploration.md.
 RE_TEST(sound_places_from_the_camera) {
     rr::Camera ear{};
