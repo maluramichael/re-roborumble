@@ -67,6 +67,8 @@ Die Missionen 4, 6, 7 und 12 haben keine eigene KI-Datei in der Exe (belegt an d
 
 Epic #6644, zerlegt am 27.12.2026 (#5315). Die Karten laufen in Spielreihenfolge, jede ist durch die vorige gesperrt. Fertig heißt wie bei Meilenstein 2: der Autopilot gewinnt die Missionen mit echten Eingaben, ab dem Spielstand nach der Mission davor. Am Ende spielt er beide Kampagnen vom Start bis zum Abspann.
 
+Für 0.2.0 sind Missionen 1 bis 7 spielbar. Nach dem Sieg in Mission 7 folgt die Einsatzbesprechung für Mission 8. Die Missionen 8 bis 16 laden ohne ihre Missionsregeln und Gegner. Aus #6649 wurde die eigenständige Bonusmission Storm Drain.
+
 **Der Mensch ist hier Spieler 1** (an den Karten belegt): in `b-01`, `b-03` und `b-13` steht nur die zweite Basis der `.lgd`, und die Roboter mit Red-Star-Teilen gehören in den `.ir` Spieler 0. Die 16 Aufbauten stehen in [terraflux.md](terraflux.md).
 
 Setup und Takt der Missionen stehen in `rr_soft.exe` in der zweiten Hälfte (ab Eintrag 20) der Tabellen `0x52f4f0` und `0x52f420`, die Schalter in `0x52f590`:
@@ -80,8 +82,8 @@ Setup und Takt der Missionen stehen in `rr_soft.exe` in der zweiten Hälfte (ab 
 | 5 | `0x506240` | `0x503260` | `ai_b5` | #6647 |
 | 6 | `0x507230` | `0x5064f0` | | #6648 |
 | 7 | `0x507d60` | `0x5075a0` | `ai_b7` | #6648 |
-| 8 | `0x508cc0` | `0x507ea0` | | #6649 |
-| 9 | `0x509440` | `0x508e30`, Schalter `0x5093a0` | `ai_b9` | #6649 |
+| 8 | `0x508cc0` | `0x507ea0` | | Offen |
+| 9 | `0x509440` | `0x508e30`, Schalter `0x5093a0` | `ai_b9` | #7726 |
 | 10 | `0x50ac70` | `0x509590` | `ai_b10` | #6650 |
 | 11 | `0x50b370` | `0x50ace0` | | #6650 |
 | 12 | `0x50d3c0` | `0x50c1f0`, Schalter `0x50ca50` | `ai_b12` | #6651 |

@@ -6,7 +6,7 @@ The automated tests know that a mission can be won. They do not know whether a f
 
 ## How it works
 
-1. There is no release to download yet: [build the engine](building.md), then put `roborumble.exe` and the launcher into your game folder ([manual](manual.md)).
+1. For Windows or Linux, download a [release](https://github.com/maluramichael/re-roborumble/releases/latest) and follow the [manual](manual.md). On macOS, [build from source](macos.md).
 2. Pick a mission from the table. To get there, turn on "Cheats" on the page Game of the launcher, start the game and press `F10`: the teleporter in the tab Cheats takes you into any mission, from the main menu or out of another one. You choose whether you keep your purchases, start as in a new game or get everything ([manual](manual.md#settings-menu-and-teleporter)).
 3. Play it next to the original: the real game if you can run it, otherwise the video.
 4. [Open an issue](https://github.com/maluramichael/re-roborumble/issues/new/choose) and tell us what differs. "Everything felt right" is a useful report too.
@@ -15,7 +15,7 @@ You do not have to finish a mission. Ten minutes in one mission, looked at close
 
 ## What can be played
 
-Probably the whole **Red Star** campaign, all 16 missions, with its films and the credits. Of the **Terraflux** campaign missions 1 to 7 have their opponent, in the later ones the computer does not act yet. Multiplayer is missing.
+**Red Star** has all 16 missions, with its films and credits. **Terraflux** missions 1 to 7 have their rules and opponents. Mission 8 opens after you win mission 7, and missions 8 to 16 still lack their rules and opponents. To test **Storm Drain**, select **Play Storm Drain** in the launcher.
 
 The video links go to MaeL's playthrough of the Red Star campaign in the English version.
 

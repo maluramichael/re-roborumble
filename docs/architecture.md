@@ -2,7 +2,7 @@
 
 All documents are listed in the [index](README.md).
 
-An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. The Red Star campaign plays from the logos to the credits; the missions of Terraflux have no rules yet.
+An own engine for Robo Rumble in C++17 for Windows XP and later. It reads the data files of the player's copy (the PAK archives and the formats inside them). It contains no code from the original programs, hooks nothing and loads no original DLL. The Red Star campaign plays from the logos to the credits. Terraflux missions 1 to 7 have their rules and opponents, and winning mission 7 opens the briefing for mission 8.
 
 ## Layers
 

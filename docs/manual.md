@@ -2,7 +2,7 @@
 
 ## Setup
 
-You need your own copy of Robo Rumble: the CD layout, an installed copy or the GOG version. There is no release of the engine to download yet, so [build it](building.md) first. Releases will carry `re-roborumble-setup.exe` and a portable zip for Windows and `re-roborumble-linux-x86_64.tar.gz` for Linux.
+You need your own copy of Robo Rumble in the CD layout, as an installed copy or from GOG. [Releases](https://github.com/maluramichael/re-roborumble/releases/latest) include `re-roborumble-setup.exe` and a portable zip for Windows, plus `re-roborumble-linux-x86_64.tar.gz` for Linux. On macOS, [build from source](macos.md).
 
 **Windows, setup:** run `re-roborumble-setup.exe`, choose your Robo Rumble folder and press Install. It installs for you only, without administrator rights, adds links to the Start menu and, if you want, the desktop, and the launcher starts with that folder. Uninstall it in the Windows list of installed apps: your saved games and settings stay in the install folder. The setup and its programs are not signed, so Windows SmartScreen may warn: "More info", then "Run anyway". Silent installation: `/S /game <folder>`.
 
@@ -141,7 +141,8 @@ All three are in the launcher and behind `F10` too. The original has no recorded
 With "Cheats" turned on (launcher, page Game, or `cheats = 1` in `roborumble.ini`) the menu has a tab for it. "Mission or map" names every map of your game data, "Go there" takes you into it:
 
 - Red Star 1 to 16 are played as usual. Winning leads on to the briefing of the next one.
-- Terraflux and the other maps show their ground alone, without robots, to look around. `F10` leads out again.
+- Terraflux 1 to 7 have their mission rules and opponents. Winning mission 7 takes you to the briefing for mission 8.
+- Terraflux 8 to 16 load without their mission rules or opponents. You can also use the teleporter to look around the other maps. Press `F10` to leave.
 
 "What you have" chooses the account and what the professor has sold: as you carry it now, as in a new game, or everything. A jump saves nothing: your saved games stay as they are unless you save over them yourself.
 

@@ -128,7 +128,7 @@ void Launcher::declare() {
         .in_group("Game")
         .with_choices({{"0", "Ask me"}, {"1", "Red Star"}, {"2", "Terraflux"}})
         .with_default("0")
-        .with_help("Which campaign the game opens with. Only Red Star can be played so far.")
+        .with_help("Choose a campaign. Red Star has all 16 missions. Terraflux is playable through mission 7.")
         .stored("game", "", "last_side");
     add_cheats(model, "game", "")
         .in_group("Game")
