@@ -1,6 +1,7 @@
 """Runs roborumble_test with one process per case, several at once, and writes the test-results.json of a full run.
 
     uv run --no-project python -I tools/run_tests.py [filter] [--game <folder>] [--jobs n] [--exe <test program>]
+                                                     [--one-process]
 
 The test program runs its cases one after the other (anvil src/test_main.cpp); this script starts it once per case
 with the exact filter "=name" and keeps --jobs of them running, the longest first by the times of the last run
@@ -11,6 +12,8 @@ links to these programs. What a case writes there moves beside the program when 
 A failed case prints its whole output as soon as it ends. Without a filter the script writes .local/bin/test-results.json
 as the program itself would (tools/progress.py --record). The filter means what it means to the program: a part of the
 name, or "=name" for exactly one case. Exit code 1 when a case fails, crashes or nothing ran.
+--one-process starts the program once for all cases, as before this script: slower, but it finds a case that depends
+on what an earlier one left behind.
 From re-silver tools/run_tests.py.
 """
 from __future__ import annotations
@@ -209,6 +212,14 @@ def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
     return 1 if failures else 0
 
 
+def one_process(exe: Path, game: str, filter_: str) -> int:
+    """The program as it is, its cases in the order they are registered: only this finds a case that fails after
+    another one, for example on a cache or a global that the earlier case leaves behind."""
+    # With a handle given, the others are those of this script too; without one the output went to the hidden console.
+    return subprocess.run([str(exe), game, filter_], env={**os.environ, "ROBORUMBLE_BACKGROUND": "1"}, cwd=exe.parent,
+                          stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
+
+
 def game_folder() -> Path:
     """As tools/build.py: a work tree without game data takes that of the main one."""
     own = REPO / ".local/game"
@@ -221,8 +232,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--game", type=Path, metavar="FOLDER")
     p.add_argument("--jobs", type=int, default=min(JOBS, os.cpu_count() or 1))
     p.add_argument("--exe", type=Path, default=BIN / EXE)
+    p.add_argument("--one-process", action="store_true", help="all cases in one process, one after the other")
     o = p.parse_args(argv)
-    return run(o.exe.resolve(), str((o.game or game_folder()).resolve()), o.filter, max(1, o.jobs))
+    exe, game = o.exe.resolve(), str((o.game or game_folder()).resolve())
+    if o.one_process:
+        return one_process(exe, game, o.filter)
+    return run(exe, game, o.filter, max(1, o.jobs))
 
 
 if __name__ == "__main__":

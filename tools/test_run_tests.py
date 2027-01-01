@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -69,8 +70,8 @@ class RunTests(unittest.TestCase):
             self.assertEqual(programs[0].read_bytes(), b"again")
 
 
-# A test program with the cases a, b and s: s skips, b does what the game folder argument says (pass, fail, crash).
-# Each case writes a picture beside the program, as the real cases do.
+# A test program with the cases a, b and s: s skips, b does what the name of the game folder says (pass; fail; crash;
+# order: fails after a in the same process). Each case writes a picture beside the program, as the real cases do.
 FAKE = r'''
 import pathlib, sys
 def say(text):
@@ -78,19 +79,23 @@ def say(text):
 if sys.argv[1] == "--list":
     say("a\nb\ns\n")
     sys.exit(0)
-mode, case = sys.argv[1], sys.argv[2][1:]
-pathlib.Path("shots", "deep").mkdir(parents=True, exist_ok=True)
-pathlib.Path("shots", "deep", case + ".png").write_bytes(case.encode())
-if case == "s":
-    say("== s (übersprungen, braucht Spieldaten)\nBESTANDEN (0 Fehler, 1 übersprungen)\n")
-elif case == "b" and mode == "fail":
-    say("== b\nFAIL x\nFEHLGESCHLAGEN (1 Fehler, 0 übersprungen)\n")
-    sys.exit(1)
-elif case == "b" and mode == "crash":
-    say("== b\n")
-    sys.exit(3)
-else:
-    say(f"== {case}\nok   x\nBESTANDEN (0 Fehler, 0 übersprungen)\n")
+mode, filter_ = pathlib.Path(sys.argv[1]).name, sys.argv[2]
+ran, failures = [], 0
+for case in [c for c in "abs" if (c == filter_[1:] if filter_.startswith("=") else filter_ in c)]:
+    pathlib.Path("shots", "deep").mkdir(parents=True, exist_ok=True)
+    pathlib.Path("shots", "deep", case + ".png").write_bytes(case.encode())
+    if case == "s":
+        say("== s (übersprungen, braucht Spieldaten)\n")
+        continue
+    if case == "b" and mode == "crash":
+        say("== b\n")
+        sys.exit(3)
+    failed = case == "b" and (mode == "fail" or mode == "order" and "a" in ran)
+    say(f"== {case}\n" + ("FAIL x\n" if failed else "ok   x\n"))
+    failures += failed
+    ran.append(case)
+say(f"{'FEHLGESCHLAGEN' if failures else 'BESTANDEN'} ({failures} Fehler, {3 - len(ran)} übersprungen)\n")
+sys.exit(1 if failures else 0)
 '''
 
 
@@ -143,6 +148,14 @@ class Run(unittest.TestCase):
 
     def test_nothing_ran_is_no_green_run(self):
         self.assertEqual(self.run_tests("pass", "zzz"), 1)
+
+    def test_one_process_finds_a_case_that_fails_after_another(self):
+        self.assertEqual(self.run_tests("order"), 0, "each case alone passes")
+        for mode, code in (("order", 1), ("pass", 0)):
+            done = subprocess.run([sys.executable, "-I", run_tests.__file__, "--exe", self.exe, "--game", mode,
+                                   "--one-process"], capture_output=True, encoding="utf-8", errors="replace")
+            self.assertEqual(done.returncode, code, mode)
+            self.assertIn("== b\n", done.stdout, "the output of the program")
 
     def test_pictures_end_up_beside_the_program(self):
         self.run_tests("pass")

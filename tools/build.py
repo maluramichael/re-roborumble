@@ -1,8 +1,9 @@
 """Builds roborumble.exe, re-roborumble-launcher.exe, re-roborumble-setup.exe and roborumble_test.exe into .local/bin
-and runs the test, one process per case and several at once (tools/run_tests.py).
+and runs the test, one process per case and several at once (tools/run_tests.py), or with --one-process all cases in
+one process as the program runs them: slower, but only that finds a case that fails after another one.
 
-    uv run --no-project python -I tools/build.py [--no-test] [--game <folder>] [--jobs n] [--build-timeout 900]
-                                                 [--test-timeout 7200]
+    uv run --no-project python -I tools/build.py [--no-test] [--game <folder>] [--jobs n | --one-process]
+                                                 [--build-timeout 900] [--test-timeout 7200]
 
 Windows: Release, Win32, v141_xp. Needs Visual Studio 2022 with "MSVC v141 x86/x64 (14.16)" and "C++ Windows XP Support
 for VS 2017 (v141)".
@@ -46,6 +47,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--game", type=Path, metavar="FOLDER")
     p.add_argument("--build-timeout", type=int, default=900, metavar="SECONDS")
     p.add_argument("--jobs", type=int, help="cases at once (default as tools/run_tests.py: 8, at most the cores)")
+    p.add_argument("--one-process", action="store_true", help="all cases in one process, one after the other")
     p.add_argument("--test-timeout", type=int, default=7200, metavar="SECONDS")
     o = p.parse_args(argv)
     if not machine.WINDOWS:
@@ -92,7 +94,7 @@ def main(argv: list[str] | None = None) -> None:
 
     if not o.no_test:
         limited("roborumble_test", o.test_timeout, sys.executable, "-I", REPO / "tools/run_tests.py", "--game", game,
-                *(["--jobs", str(o.jobs)] if o.jobs else []))
+                *(["--jobs", str(o.jobs)] if o.jobs else []), *(["--one-process"] if o.one_process else []))
 
 
 if __name__ == "__main__":

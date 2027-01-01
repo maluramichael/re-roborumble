@@ -14,8 +14,9 @@ uv run --no-project python -I tools/run_tests.py shop    # the tests again witho
 longest first by the times of the last run; `tools/build.py` runs the tests that way too. Each case runs in a folder
 `.local/bin/run/<slot>/`, and what it writes there (`end-shots`, `mission-shots` and the other pictures) moves to
 `.local/bin/` when it ends, as after a run in one process.
-`.local/bin/roborumble_test.exe <game folder> [part of a name]` still runs the cases one after the other in one process,
-which also finds a case that only passes after another one.
+`--one-process` (both scripts) runs the cases one after the other in one process, in about 17 minutes with game data.
+Only that finds a case that fails after another one, on a cache or a global the earlier one left behind: run it before a
+pull request that touches such state. The CI has no game data and checks only the cases without it in one process.
 
 ## macOS
 
