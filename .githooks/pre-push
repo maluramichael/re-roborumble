@@ -69,12 +69,24 @@ fi
 if { [ -f tools/check.py ] || [ -f tools/check.ps1 ]; } && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu (origin mit zwei Push-Adressen): ein sauberer, schon geprüfter Baum läuft
   # nicht zweimal (re-sacredgold f95bd69). Mit uncommitteten Änderungen wird immer geprüft und nichts gemerkt.
+  # The state is what the checks look at: the tree, this hook and the installed Visual Studio. Beside it stands the commit
+  # the changed files were counted from: a later one means fewer files (the first address moves origin/master). A refused
+  # state is remembered for ten seconds, enough for the other address of the same push and never in the way of a second try.
   tree=""
+  base=$(git merge-base HEAD origin/master 2>/dev/null)
   # Inhalt vergleichen, nicht den Status (siehe oben: progress.py hat eben Dateien neu geschrieben).
-  git diff --quiet HEAD && [ -z "$(git ls-files --others --exclude-standard)" ] && tree=$(git rev-parse 'HEAD^{tree}')
-  if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
+  git diff --quiet HEAD && [ -z "$(git ls-files --others --exclude-standard)" ] && tree=$({
+    git rev-parse 'HEAD^{tree}'
+    cat "$0" "$rules" "${ALLUSERSPROFILE:-}"/Microsoft/VisualStudio/Packages/_Instances/*/state.json
+  } 2>/dev/null | git hash-object --stdin)
+  if [ -n "$tree" ] && read -r passed since 2>/dev/null < .local/check-passed.txt && [ "$passed" = "$tree" ] &&
+    git merge-base --is-ancestor "$since" "$base" 2>/dev/null; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
+  elif read -r refused when 2>/dev/null < .local/check-failed.txt && [ "$refused" = "$tree" ] && [ $(($(date +%s) - when)) -lt 10 ]; then
+    echo "pre-push: refused for the other push address just now, the findings are above" >&2
+    exit 1
   else
+    if [ -n "$tree" ]; then trap 'mkdir -p .local && echo "$tree $(date +%s)" > .local/check-failed.txt' EXIT; fi
     # Seconds, no build: without them a change of check.py breaks its tests unseen (re-nfsu NFS-6961).
     for test in tools/test_tools.py tools/test_check.py; do
       if [ -f $test ]; then
@@ -103,7 +115,13 @@ if { [ -f tools/check.py ] || [ -f tools/check.ps1 ]; } && [ "${RE_CHECK_SKIP:-0
         uv run --no-project python -I tools/sauber.py --gate $only < /dev/null >&2 || { echo "pre-push: tools/sauber.py --gate $only: fix the findings above" >&2; exit 1; }
       fi
     fi
-    if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
+    # The cases the pushed commits can break, the cheapest 90 s of them. Elsewhere check.sh runs them itself.
+    if [ $windows = 1 ] && [ -f tools/affected.py ]; then
+      printf '%s\n' "$refs" | uv run --no-project python -I tools/affected.py --pre-push >&2 ||
+        { echo "pre-push: tests of the change failed, log .local/affected/last.log" >&2; exit 1; }
+    fi
+    trap - EXIT
+    if [ -n "$tree" ]; then mkdir -p .local && echo "$tree $base" > .local/check-passed.txt; fi
   fi
 fi
 pass_on "$@"
