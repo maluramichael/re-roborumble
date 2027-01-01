@@ -22,7 +22,7 @@ Everything checked in is public, this file too. No credentials, machine names, i
 
 Build and test only through these scripts. Requirements: [docs/building.md](docs/building.md). What only Windows checks: [docs/macos.md](docs/macos.md).
 
-Game data goes to `.local/game/` (CD layout or installed), the GOG version to `.local/game-gog/`; on the Mac also `~/Games/roborumble`. Tests that need data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data plays whole missions; `tools/build.py` and `tools/run_tests.py` run one process per case, eight at once (about 4 minutes instead of 17). Run the tests of your module first: `uv run --no-project python -I tools/run_tests.py <part of a test name>` (or `roborumble_test <game folder> <part of a test name>`, one process).
+Game data goes to `.local/game/` (CD layout or installed), the GOG version to `.local/game-gog/`; on the Mac also `~/Games/roborumble`. Tests that need data skip themselves without it, so "passed" with many skipped cases says little: report the number of skipped cases. The full run with data plays whole missions; `tools/build.py` and `tools/run_tests.py` run one process per case, up to eight at once and no more than the cores (about 4 minutes instead of 17). Run the tests of your module first: `uv run --no-project python -I tools/run_tests.py <part of a test name>` (or `roborumble_test <game folder> <part of a test name>`, one process).
 
 Every run of the game or of a test is in background mode (`ROBORUMBLE_BACKGROUND=1`): no visible window, no dialog.
 

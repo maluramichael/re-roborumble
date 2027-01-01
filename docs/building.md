@@ -10,9 +10,10 @@ uv run --no-project python -I tools/check.py     # format, lint, tests with Addr
 uv run --no-project python -I tools/run_tests.py shop    # the tests again without a build, here those with "shop"
 ```
 
-`tools/run_tests.py` starts the test program once per case and eight cases at once, the longest first by the times of the
-last run; `tools/build.py` runs the tests that way too. Each case runs in a folder `.local/bin/run/<slot>/`, and what it writes there
-(`end-shots`, `mission-shots` and the other pictures) moves to `.local/bin/` when it ends, as after a run in one process.
+`tools/run_tests.py` starts the test program once per case and up to eight cases at once (no more than the cores), the
+longest first by the times of the last run; `tools/build.py` runs the tests that way too. Each case runs in a folder
+`.local/bin/run/<slot>/`, and what it writes there (`end-shots`, `mission-shots` and the other pictures) moves to
+`.local/bin/` when it ends, as after a run in one process.
 `.local/bin/roborumble_test.exe <game folder> [part of a name]` still runs the cases one after the other in one process,
 which also finds a case that only passes after another one.
 
