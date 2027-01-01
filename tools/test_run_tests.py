@@ -1,4 +1,6 @@
 """uv run --no-project python -I tools/test_run_tests.py"""
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -65,6 +67,82 @@ class RunTests(unittest.TestCase):
                 build.write(b"again")
             run_tests.slot_programs(exe, 2)
             self.assertEqual(programs[0].read_bytes(), b"again")
+
+
+# A test program with the cases a, b and s: s skips, b does what the game folder argument says (pass, fail, crash).
+# Each case writes a picture beside the program, as the real cases do.
+FAKE = r'''
+import pathlib, sys
+def say(text):
+    sys.stdout.buffer.write(text.encode("utf-8"))
+if sys.argv[1] == "--list":
+    say("a\nb\ns\n")
+    sys.exit(0)
+mode, case = sys.argv[1], sys.argv[2][1:]
+pathlib.Path("shots", "deep").mkdir(parents=True, exist_ok=True)
+pathlib.Path("shots", "deep", case + ".png").write_bytes(case.encode())
+if case == "s":
+    say("== s (übersprungen, braucht Spieldaten)\nBESTANDEN (0 Fehler, 1 übersprungen)\n")
+elif case == "b" and mode == "fail":
+    say("== b\nFAIL x\nFEHLGESCHLAGEN (1 Fehler, 0 übersprungen)\n")
+    sys.exit(1)
+elif case == "b" and mode == "crash":
+    say("== b\n")
+    sys.exit(3)
+else:
+    say(f"== {case}\nok   x\nBESTANDEN (0 Fehler, 0 übersprungen)\n")
+'''
+
+
+class Run(unittest.TestCase):
+    """run() itself: the exit code, test-results.json and the pictures, with a test program that fakes the cases."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        script = self.folder / "fake.py"
+        script.write_text(FAKE, encoding="utf-8")
+        if sys.platform == "win32":
+            self.exe = self.folder / "bin" / "roborumble_test.cmd"
+            text = f'@"{sys.executable}" -I "{script}" %*\n'
+        else:
+            self.exe = self.folder / "bin" / "roborumble_test"
+            text = f'#!/bin/sh\nexec "{sys.executable}" -I "{script}" "$@"\n'
+        self.exe.parent.mkdir()
+        self.exe.write_text(text, encoding="utf-8")
+        self.exe.chmod(0o755)
+
+    def run_tests(self, mode: str, filter_: str = "") -> int:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return run_tests.run(self.exe, mode, filter_, 2)
+
+    def results(self) -> dict:
+        return json.loads((self.exe.parent / "test-results.json").read_text(encoding="utf-8"))
+
+    def test_green_run(self):
+        self.assertEqual(self.run_tests("pass"), 0)
+        self.assertEqual(self.results(), {"failures": 0, "cases": {"a": True, "b": True}, "skipped": ["s"],
+                                          "progress": {}})
+        times = json.loads((self.exe.parent / "test-times.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(times), ["a", "b", "s"])
+
+    def test_a_failed_case_fails_the_run(self):
+        self.assertEqual(self.run_tests("fail"), 1)
+        self.assertEqual(self.results()["failures"], 1)
+        self.assertFalse(self.results()["cases"]["b"])
+
+    def test_a_crash_fails_the_run(self):
+        self.assertEqual(self.run_tests("crash"), 1)
+        self.assertEqual(self.results()["failures"], 1)
+
+    def test_a_filter_writes_no_results(self):
+        self.assertEqual(self.run_tests("fail", "a"), 0)
+        self.assertFalse((self.exe.parent / "test-results.json").exists())
+        self.assertEqual(self.run_tests("fail", "b"), 1)
+
+    def test_nothing_ran_is_no_green_run(self):
+        self.assertEqual(self.run_tests("pass", "zzz"), 1)
 
 
 if __name__ == "__main__":
