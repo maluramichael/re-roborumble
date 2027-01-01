@@ -2,7 +2,7 @@
 and runs the test, one process per case and several at once (tools/run_tests.py), or with --one-process all cases in
 one process as the program runs them: slower, but only that finds a case that fails after another one.
 
-    uv run --no-project python -I tools/build.py [--no-test] [--game <folder>] [--jobs n | --one-process]
+    uv run --no-project python -I tools/build.py [--no-test] [--version X.Y.Z] [--game <folder>] [--jobs n | --one-process]
                                                  [--build-timeout 900] [--test-timeout 7200]
 
 Windows: Release, Win32, v141_xp. Needs Visual Studio 2022 with "MSVC v141 x86/x64 (14.16)" and "C++ Windows XP Support
@@ -44,6 +44,7 @@ def limited(what: str, seconds: float, *command: str | Path) -> None:
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--no-test", action="store_true")
+    p.add_argument("--version", help="override the version derived from Git on Windows")
     p.add_argument("--game", type=Path, metavar="FOLDER")
     p.add_argument("--build-timeout", type=int, default=900, metavar="SECONDS")
     p.add_argument("--jobs", type=int, help="cases at once (default as tools/run_tests.py: 8, at most the cores)")
@@ -53,6 +54,8 @@ def main(argv: list[str] | None = None) -> None:
     if not machine.WINDOWS:
         if sys.platform != "darwin":
             sys.exit("tools/build.py builds on Windows and macOS only")
+        if o.version is not None:
+            p.error("--version is supported on Windows only")
         check_names.main()
         run("sh", "tools/build-mac.sh", *([] if o.no_test else ["-t"]))
         return
@@ -68,9 +71,10 @@ def main(argv: list[str] | None = None) -> None:
     build, bin_ = REPO / ".local/build", REPO / ".local/bin"
 
     check_names.main()
-    if not (build / "CMakeCache.txt").is_file():
+    if o.version is not None or not (build / "CMakeCache.txt").is_file():
+        version = [] if o.version is None else [f"-DROBORUMBLE_VERSION={o.version}"]
         run("cmake", "-S", REPO, "-B", build, "-G", "Visual Studio 17 2022", "-A", "Win32", "-T", "v141_xp",
-            failure="CMake configuration failed")
+            *version, failure="CMake configuration failed")
     with machine.build_slot():
         limited("Build", o.build_timeout, "cmake", "--build", build, "--config", "Release", "-j", "4", "--",
                 "/nologo", "/v:minimal", "/nr:false", "/p:XPDeprecationWarning=false")

@@ -1,7 +1,7 @@
 > [!WARNING]
 > **This is an early release.** Expect bugs, crashes and things that feel wrong. We are still checking how closely the engine matches the original.
 >
-> **How far can you play?** All 16 Red Star missions and Terraflux missions 1 to 7. Winning Terraflux 7 opens the briefing for mission 8, and missions 8 to 16 load without their mission rules or opponents.
+> **How far can you play?** All 16 Red Star missions and the first seven Terraflux campaign missions. Winning Terraflux 7 opens the briefing for mission 8. Storm Drain is playable separately from the launcher.
 >
 > **Testers and helpers wanted.** Do you remember how Robo Rumble played? Play a mission next to the original and tell us what is off: speeds, health and damage, the enemies, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](https://github.com/maluramichael/re-roborumble/blob/master/docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-roborumble).
 
@@ -9,7 +9,8 @@ re-roborumble 0.2.0 is a new engine for Robo Rumble (1998), written from scratch
 
 ## New since 0.1.0
 
-- Play **Storm Drain**, a standalone battle to take a pumping station across flooded tunnels. Select **Play Storm Drain** in the launcher.
+- Choose **Terraflux** when you start a new campaign. The first seven missions have their own objectives and opponents. Build robots with Terraflux parts, buy upgrades from the professor and see how you did in the debriefing after each mission.
+- Select **Play Storm Drain** in the launcher to fight through flooded tunnels and destroy the pumping station and its guards.
 - Missions load faster because the engine generates smaller textures more quickly.
 
 ## Systems, editions and help

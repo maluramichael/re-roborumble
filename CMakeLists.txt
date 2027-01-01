@@ -1,7 +1,7 @@
 # Own engine for Robo Rumble. Windows XP and later: uv run --no-project python -I tools/build.py. macOS: sh tools/build-mac.sh
 # (docs/macos.md).
 cmake_minimum_required(VERSION 3.20)
-project(roborumble VERSION 0.1.0 LANGUAGES C CXX)
+project(roborumble VERSION 0.2.0 LANGUAGES C CXX)
 include(cmake/Version.cmake)
 re_version(roborumble)  # ROBORUMBLE_VERSION: the tag of HEAD, else dev-<commit>
 if(WIN32)
