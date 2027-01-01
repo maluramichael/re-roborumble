@@ -52,7 +52,7 @@ Python runs only as `uv run --no-project python -I <script>`.
 | `tools/progress.py --record` | after a full test run: features done, from `progress/features.txt` |
 | `tools/run_tests.py` | the test program with one process per case, several at once; writes `.local/bin/test-results.json` after a full run |
 | `tools/guard.py` | hard memory and time limit (`guard.limit()`, `guard.run()`) |
-| `tools/check_family.py` | layout, root files, documents, issue forms and tools as in all our game rebuilds; exceptions with a reason in `tools/family.txt` |
+| `tools/check_family.py` | layout, root files, documents, issue forms and tools as in all our game engines; exceptions with a reason in `tools/family.txt` |
 | `tools/sauber.py` | the text rules and layers against the baseline (`--gate`, `--update` writes it) |
 | `tools/anvil_first.py` | find code that anvil already offers, exceptions in `tools/anvil_first.txt` |
 | `cmake/Version.cmake` | the version of a build: the tag of HEAD, else `dev-<commit>` |
@@ -65,7 +65,7 @@ Tests of the tools: `tools/test_pak.py`, `tools/test_formats.py`, `tools/test_or
 
 ## Code quality
 
-Write simple, direct code that reads from top to bottom, and leave every place you work in a little cleaner than you found it. Read these two before larger work, they hold for all our game rebuilds: [50 C++ mistakes and how to avoid them](https://github.com/maluramichael/anvil/blob/master/docs/cpp-rules.md) and [clean code](https://github.com/maluramichael/anvil/blob/master/docs/clean-code.md) (structure, managers, ECS, call chains, comments). What this file says about this project goes first.
+Write simple, direct code that reads from top to bottom, and leave every place you work in a little cleaner than you found it. Read these two before larger work, they hold for all our game engines: [50 C++ mistakes and how to avoid them](https://github.com/maluramichael/anvil/blob/master/docs/cpp-rules.md) and [clean code](https://github.com/maluramichael/anvil/blob/master/docs/clean-code.md) (structure, managers, ECS, call chains, comments). What this file says about this project goes first.
 
 - Search before you write: use or extend the helper that exists. The same logic or value in two places becomes one, when both change for the same reason.
 - Do not let huge files and functions grow. Put new code into a file of its own and move out the part you work on, by topic.
