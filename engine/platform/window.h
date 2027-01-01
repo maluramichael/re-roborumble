@@ -95,7 +95,7 @@ private:
 
     struct Click {
         std::chrono::steady_clock::time_point at;
-        int x, y;
+        int x = 0, y = 0;
     };
     std::vector<Click> script_;
     std::vector<Event> scripted_;  // of it, since the last take_events()
