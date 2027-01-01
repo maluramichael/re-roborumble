@@ -383,8 +383,8 @@ RE_TEST(gfx_half_texture_takes_the_nearest_colour_of_the_palette) {
     const std::vector<uint32_t> green(4, 0xFF006400u);
     check(half_of({0xFF005A00u, 0xFF006E00u}, green) == 0xFF005A00u, "also when they differ in green alone");
     check(half_of({0xFF000A00u, 0xFF006400u}, green) == 0xFF006400u, "a colour of the palette that is the mean itself");
-    // Blue alone would choose the first one.
-    check(half_of({0xFFFF007Fu, 0xFF000080u, 0xFF7F7F7Fu}, grey) == 0xFF7F7F7Fu, "all three channels count");
+    check(half_of({0xFFFF007Fu, 0xFF000080u, 0xFF7F7F7Fu}, grey) == 0xFF7F7F7Fu, "blue alone is not enough");
+    check(half_of({0xFF007F7Fu, 0xFF7F7F7Fu}, grey) == 0xFF7F7F7Fu, "red counts too");
     check(half_of({0xFF808080u, 0xFFFFFFFFu, 0xFF7F7F7Fu}, grey) == 0xFF7F7F7Fu, "the nearest after a farther one");
     const uint32_t black = 0xFF000000u, blue = 0xFF0000FFu;
     const rr::Image two = rr::halved({4, 2, {black, black, blue, blue, black, black, blue, blue}, {black, blue}});
