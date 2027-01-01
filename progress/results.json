@@ -153,6 +153,7 @@
   "gfx_depth",
   "gfx_display_options",
   "gfx_fill_rule",
+  "gfx_half_texture_takes_the_nearest_colour_of_the_palette",
   "gfx_png_keeps_the_pixels",
   "gfx_renderers_match",
   "gfx_rows_are_their_triangles",
