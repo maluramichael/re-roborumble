@@ -1,5 +1,7 @@
 # Manual
 
+re-roborumble is an unofficial fan-made engine for Robo Rumble. It brings no game files, you play with your own copy of the game.
+
 ## Setup
 
 You need your own copy of Robo Rumble in the CD layout, as an installed copy or from GOG. [Releases](https://github.com/maluramichael/re-roborumble/releases/latest) include `re-roborumble-setup.exe` and a portable zip for Windows, plus `re-roborumble-linux-x86_64.tar.gz` for Linux. On macOS, [build from source](macos.md).

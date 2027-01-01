@@ -10,7 +10,7 @@ Umgesetzt in `engine/game/gates.cpp` (ROB-5459), das Leuchten dazu in `engine/ga
 - Die Türzelle liegt je nach Drehung des Hindernisses zwei Zellen daneben: (2, 0), (0, 2), (-2, 0), (0, -2). Zu trägt sie die Zellbits `0x8800021` (`H` der Maske).
 - Ein Tor ist offen, solange ein Robo auf einem seiner Schalter steht, und danach noch 100 Takte. Der Weg ist sofort frei oder zu, die Flügel laufen hinterher (`0x4a9550`, `0x4a9340`, Zustände zu, öffnet, offen, schließt; Endbilder `frame1`/`frame2` aus `obstcls.ini`).
 - Ein zufallendes Tor zerquetscht den Robo in der Türzelle (10000 Schaden, zählt für niemanden).
-- **Nicht nachgebaut:** Schalter vom Typ 1, die einrasten. Keine bisher gebaute Mission hat einen.
+- **Nicht umgesetzt:** Schalter vom Typ 1, die einrasten. Keine bisher gebaute Mission hat einen.
 
 **Leuchten eines gedrückten Schalters** (`0x4ea9a0`, `0x4eb474`, Vtable `0x534c30`, am Orakel verglichen mit `scenarios/switch.txt`):
 
@@ -38,7 +38,7 @@ Tabellen je Mission: Aufbau `0x52f4f0` (Mission 4: `0x4f8630`, Geld 1600), Compu
 - Ziel Boden (`0x4473e0`, `0x41e23c`): eine Basis in Reichweite bekommt eine Mine. Nach Ablauf (`0x41e140`) nimmt sie den Basisschaden von `mine_base_damage` (250); ein weiterer Treffer auf eine verminte Basis nimmt `base_damage` * 3 / 100.
 - Nachladen: `BaseReloadTime` 60 * 1800 * 2 / 100 = 2160 Takte.
 - Am verminten Robo steht die Restzeit in Sekunden (`0x43e7c0`).
-- **Nicht nachgebaut:** die Anzeige an einer verminten Basis und die fliegende Mine mit Weapon-Bonus (`0x4f3a90`), weil keine Mission bisher beides hat. Die Anzeige am verminten Robo steht bei den Sprites in `kampf.md` (ROB-6090).
+- **Nicht umgesetzt:** die Anzeige an einer verminten Basis und die fliegende Mine mit Weapon-Bonus (`0x4f3a90`), weil keine Mission bisher beides hat. Die Anzeige am verminten Robo steht bei den Sprites in `kampf.md` (ROB-6090).
 
 **Vergleich** (`scenarios/mission4.txt`, Testfall `mission_4_draws_its_gates`, 2026-12-20): am Start weichen 12,3 % der Bildpunkte ab (mit hellen Torrahmen 16,6 %), an der zweiten Kameraposition 10,2 %. Der sichtbare Rest liegt vor allem im Strudel der Basis, der in einer anderen Phase steht (**vermutet** als Hauptursache, nicht ausmaskiert gemessen), und in der Hinweiszeile. Die Renderer unterscheiden sich in 1 bis 3 Pixeln.
 
@@ -103,7 +103,7 @@ Umgesetzt in `engine/game/hazards.cpp`, `combat.cpp`, `ai.cpp` und `effects.cpp`
 - In fremdem Öl (`0x43f8d0`, eigenes Öl auf derselben Stelle hebt die Wirkung auf) schießt kein Kopf (`0x444690`), und die Beine laufen mit 0,01 des Tempos (`0x449820`).
 - Das Öl des Waffenbonus hält ganz fest (`0x439f80`): der Kopf dreht sich, alle 32 Takte 5 Schaden.
 - Gezeichnet (`0x4945c0`) als 16-Eck am Boden, Halbmesser min(Alter, 20, Rest) * 14 mit zitterndem Rand, deckend (Zeichenmodus 1) und grau beleuchtet: Bodenlicht je Ecke mal `oil_light_mult` (2).
-- Nicht nachgebaut: das Feld `+150` der Pfütze (`0xba3ea4`, Bedeutung unbekannt). Die Granate ist ein flaches Bild statt des Netzes (`0x494b10`).
+- Nicht umgesetzt: das Feld `+150` der Pfütze (`0xba3ea4`, Bedeutung unbekannt). Die Granate ist ein flaches Bild statt des Netzes (`0x494b10`).
 
 **Aufbau Mission 7** (`0x4fa790`): Geld 1600 gegen 2000, eine dritte Basis, Tempo-Boni bei (25,5), (24,9), (33,5), (32,9). Die Robos des Rechners vor dem Tor (x 30 bis 69, y 37 bis 80) haben Waffen- und Verteidigungsbonus.
 
@@ -180,9 +180,9 @@ Umgesetzt in `engine/game/taran.cpp`, `ai.cpp`, `combat.cpp`, `world.cpp`, `haza
 
 **Nuke** (`Head7`, `0x4467e0`, `0x446890`, `0x49c220`, `0x49c3c0`): schießt wie jeder Kopf ab Reichweite 400, dann läuft ein Zünder von 90 Takten, in denen der Robo nichts anderes tut. Die Explosion nimmt jeder fremden Basis innerhalb `nuke_range` (1000) `nuke_base_damage` (300, mit dem Basisschutz 210), zerstört jeden fremden Robo darin und den Träger selbst. Dabei bekommt niemand einen Abschuss, auch nicht der Träger: Slot `0x20` wird mit Angreifer 0 gerufen (`0x49c858`), für die Regenbomben ebenso, im Abschlussbericht zählen diese Robos also nicht. Ein Ring wächst je Takt um 3,3 bis 80, die Kamera wackelt. Ringsum gehen `num_nuke_bombs` (150) Feuerbälle hoch (`0x49c3c0` ruft dafür `0x45fda0` mit Art 7, dieselbe wie bei einem Treffer): Richtung und Abstand bis `nuke_range` gewürfelt, 100 höher, jeder nach bis zu `nuke_display_delay` (40) Takten. Die Bedeutung dieses Werts ist **angenommen**. Krater hinterlässt die Nuke keine.
 
-**Regenbomben** (`0x49cd84`, `0x49ce90`): mit dem Waffenbonus wirft die Explosion vier Bomben, ein Viertel Umlauf auseinander, die erste Richtung gewürfelt. Jede wartet bis zu `nuke_rain_delay` (40) Takte, fliegt mit `nuke_rain_horizontal_speed` (15) nach außen und mit 40 nach oben, verliert je Takt 1 (`nuke_vertical_acceleration`) und geht auf der Höhe 0 wie die Nuke selbst hoch, ohne neue Bomben. Das sind rund 81 Takte Flug und 1215 Weite. Erreichbar ist das in Mission 15: sie bietet den Nuke-Kopf an und hat Waffenboni auf der Karte. Ball und Schweif sind Leuchtflecke der Engine in den Farben `nuke_rain_ball_color` und `nuke_rain_trail_color`, das Original zeichnet eigene (`0x49d0e0`, nicht nachgebaut).
+**Regenbomben** (`0x49cd84`, `0x49ce90`): mit dem Waffenbonus wirft die Explosion vier Bomben, ein Viertel Umlauf auseinander, die erste Richtung gewürfelt. Jede wartet bis zu `nuke_rain_delay` (40) Takte, fliegt mit `nuke_rain_horizontal_speed` (15) nach außen und mit 40 nach oben, verliert je Takt 1 (`nuke_vertical_acceleration`) und geht auf der Höhe 0 wie die Nuke selbst hoch, ohne neue Bomben. Das sind rund 81 Takte Flug und 1215 Weite. Erreichbar ist das in Mission 15: sie bietet den Nuke-Kopf an und hat Waffenboni auf der Karte. Ball und Schweif sind Leuchtflecke der Engine in den Farben `nuke_rain_ball_color` und `nuke_rain_trail_color`, das Original zeichnet eigene (`0x49d0e0`, nicht umgesetzt).
 
-**Disturber** (`Head13`, `0x446d10`, `0x446dd0`, `0x446e90`, `0x49dbf0`, `0x49e350`, `0x49f330`): ohne Waffenbonus Reichweite 600, nicht `ShootRange`. Ein Schuss schickt vier Ringe im Abstand von 10 Takten, jeder um `disturb_ring_scale` langsamer, die bis `disturber_end_scale` (40) wachsen. Am Ende nimmt ein Ring jeder fremden Basis innerhalb 600 fünf Energie. Liegt keine Basis darin, stehen die fremden Robos innerhalb 600 und zwei Zellen für 60 Takte (`initial_malfunction_timeout`): sie laufen und schießen nicht, der Kopf zeigt irgendwohin. Die Farbe ist gelb mit fremder Basis in Reichweite, sonst türkis. Nicht nachgebaut ist der Waffenbonus (Berserker für 3000 Takte statt Stillstand): den Disturber gibt es nur als Kopf des Rechners (Mission 13 und 14), und auf diesen Karten liegt kein Waffenbonus.
+**Disturber** (`Head13`, `0x446d10`, `0x446dd0`, `0x446e90`, `0x49dbf0`, `0x49e350`, `0x49f330`): ohne Waffenbonus Reichweite 600, nicht `ShootRange`. Ein Schuss schickt vier Ringe im Abstand von 10 Takten, jeder um `disturb_ring_scale` langsamer, die bis `disturber_end_scale` (40) wachsen. Am Ende nimmt ein Ring jeder fremden Basis innerhalb 600 fünf Energie. Liegt keine Basis darin, stehen die fremden Robos innerhalb 600 und zwei Zellen für 60 Takte (`initial_malfunction_timeout`): sie laufen und schießen nicht, der Kopf zeigt irgendwohin. Die Farbe ist gelb mit fremder Basis in Reichweite, sonst türkis. Nicht umgesetzt ist der Waffenbonus (Berserker für 3000 Takte statt Stillstand): den Disturber gibt es nur als Kopf des Rechners (Mission 13 und 14), und auf diesen Karten liegt kein Waffenbonus.
 
 **Snail** (`Legs7`, `0x44c4a0`): kommt nur in den Bildern `snail_walk_start` (32) bis `snail_walk_end` (54) ihrer 87 Bilder voran.
 
@@ -201,7 +201,7 @@ Umgesetzt in `engine/game/taran.cpp`, `ai.cpp`, `combat.cpp`, `world.cpp`, `haza
 - **Geräusch:** mit jedem Bö-Beginn spielt `0x4f56d0` `wind.wav` (Ton `0x70`, 5,1 s) einmal. Er läuft aus, das Ende der Bö stoppt ihn nicht. `wind_volume` ist 0, also voll.
 - Was mehr als `snow_remove_dist` aus dem Bild ist, kommt oben wieder herein.
 - Gezeichnet als Quadrat mit halber Seite `snow_scale` / Tiefe Bildpunkte, gedreht, eines der vier Bilder von `effect/snow`, Farbe `snow_color`, gemischt als Quelle + Ziel * (1 - Quelle). Die Engine addiert stattdessen (**Abweichung**, über hellem Boden etwas heller).
-- Nicht nachgebaut ist der Zug der Ventilatoren auf Flocken unter `snow_env_min_z`. Welche der beiden Laufzeittabellen Sinus und welche Kosinus ist, ist **angenommen**.
+- Nicht umgesetzt ist der Zug der Ventilatoren auf Flocken unter `snow_env_min_z`. Welche der beiden Laufzeittabellen Sinus und welche Kosinus ist, ist **angenommen**.
 - Verglichen ist das mit Videoaufnahmen der DirectX-Fassung, nicht Bildpunkt für Bildpunkt: das Orakel läuft mit `rr_soft.exe`.
 
 **Regen und Gewitter** (Mission 5, `enable_rain`). Wie beim Schnee zeichnet nur `rr_dx5.exe` (und `rr_glide.exe`). `enable_rain` (`0xcf5ae4`) setzen genau zwei Aufbauten: Red Star 5 (`0x4fc3b0`, in `rr_soft.exe` `0x4f8910`) und Mission 8 der zweiten Kampagne (`0x50c760`, `rr_soft.exe` `0x508cc0`). Gelesen sind Takt `0x4f2b10`, erste Tropfen `0x4f46c0`, Nachschub `0x4f5550`, Bild `0x4f2fe0` und `0x4f38a0`, Lader `0x4f4000`, Gewitter `0x4f90b4` und `0x4f91c0`; umgesetzt in `engine/game/rain.cpp`, geprüft in `tests/test_rain.cpp`.

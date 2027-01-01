@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/banner.jpg" alt="Robo Rumble, an open-source engine written in C++, with a robot and two commanders of the game" width="100%">
+<img src="docs/images/banner.jpg" alt="Robo Rumble, unofficial fan-made engine written in C++, with a robot and two commanders of the game" width="100%">
 
 # re-roborumble
 
@@ -9,7 +9,9 @@
 <!-- links:end -->
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-**An open-source engine for Robo Rumble (1998), written from scratch in C++.**
+**An unofficial fan-made engine for Robo Rumble (1998), open source and written from scratch in C++.**
+
+Built by fans of the game, with no connection to the original developers or publishers.
 
 Two arms makers fight on Mars for one contract. You build the robots.<br>
 Bring your own copy of the game, the engine does the rest.
@@ -17,6 +19,11 @@ Bring your own copy of the game, the engine does the rest.
 **[Build it](docs/building.md)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Progress](docs/progress.md) · [Roadmap](https://github.com/maluramichael/re-games) · [All our games](https://games.devnetik.de)
 
 </div>
+
+> [!NOTE]
+> **This is an unofficial fan project.** It is not affiliated with or endorsed by the original developers or publishers. All game names and trademarks belong to their owners.
+>
+> The engine is new C++ code, written from scratch. This repository contains no game files: the engine reads your own copy of the game.
 
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
@@ -115,7 +122,7 @@ Everything else is in the [manual](docs/manual.md).
 | [Contributing](CONTRIBUTING.md), [AGENTS.md](AGENTS.md) | how to take part, rules of this repository |
 | [Architecture](docs/architecture.md) | how the engine is built |
 | [macOS](docs/macos.md) | the native Mac build |
-| [Exploration](docs/exploration.md), [Missions](docs/spielwissen.md), [Plan](docs/plan.md) | file formats, missions and parts, plan of the rebuild (German) |
+| [Exploration](docs/exploration.md), [Missions](docs/spielwissen.md), [Plan](docs/plan.md) | file formats, missions and parts, plan of the engine (German) |
 | [Oracle](docs/oracle.md), [Slice](docs/slice.md) | recording the original, check points and picture comparison (German) |
 | [Sources](docs/quellen.md) | other projects and their licenses (German) |
 | [All documents](docs/README.md) | index of the docs |
@@ -136,7 +143,7 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 
 ## More games
 
-Robo Rumble is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de). The [roadmap](https://github.com/maluramichael/re-games) shows what works in which game and what is planned.
+Robo Rumble is one of the classics we write fan engines for. You can find all of them on [games.devnetik.de](https://games.devnetik.de). The [roadmap](https://github.com/maluramichael/re-games) shows what works in which game and what is planned.
 
 ## Legal
 

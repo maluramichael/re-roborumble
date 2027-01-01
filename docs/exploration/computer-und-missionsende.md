@@ -93,7 +93,7 @@ Kopf 12 (`Head_NitrogenGrenades`, Reichweite 800, Laden 900 Takte), eine Brainpo
 - **Eingefroren**: `Robot::tick` tut nichts außer herunterzählen (`0x439fc5`), auch Wasser, Säure und eine Mine warten. Jeder Treffer zerstört (`0x43faf0`, `0x43fe20`). Gezeichnet (`0x43cc10`) mit `effect/ice.3df` über dem ganzen Robo bei halber Helligkeit (`frozen_robot_intensity` 128).
 - Die Materialien `ice_texture` in `effect/granat.txt` bindet das Original an `effect/ice.3df` (`0x407450`, `0x48f7ed`). Die Materialnamen in `effect/cl.msh` sind mit Nullbytes aufgefüllt.
 
-Abweichungen: Trifft eine zweite Granate auf tauendes Eis, taut es in der Engine weiter; das Original legt dort eine kaputte zweite Fläche an. Die Übergangsstücke am Rand des Eises sind nicht nachgebaut. Am Orakel und an Videos ist nichts davon verglichen.
+Abweichungen: Trifft eine zweite Granate auf tauendes Eis, taut es in der Engine weiter; das Original legt dort eine kaputte zweite Fläche an. Die Übergangsstücke am Rand des Eises sind nicht umgesetzt. Am Orakel und an Videos ist nichts davon verglichen.
 
 ## Missionsende, Bericht und Spielstände (aus `rr_soft.exe` GOG 1.08 gelesen und am Orakel gesehen)
 

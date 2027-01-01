@@ -66,5 +66,5 @@ Der Regler (`SoundFXVolume`, Vorgabe 95, `0x51d6d0`) nimmt 2^((1300 - 13 · Wert
 - **Treffer und kleine Explosionen sind stumm:** ihr Klang `0x34` wird nie geladen, ebenso die der Beine.
 - **Hindernisse:** ein Klang beginnt, sobald (Bild + `soundStartFrame`) durch `soundFrameCnt` teilbar ist, mit `soundAttenuation` als Lautstärke. Die Ventilatoren (`18ani`, `19ani`) haben keine `soundFrameCnt` und bleiben stumm. Gleiche Hindernisse, die alle bis 2000 auseinanderliegen (`static_sound_identity_dist`), klingen einmal in ihrer Mitte (`0x4a6570`).
 - **Angenommen:** ein Takt je Bild auch für den ruhenden Teil der Pumpe; das Original zählt dort jedes zweite gezeichnete Bild.
-- **Nicht nachgebaut:** `throwmin` der fliegenden Mine, die es in der Engine nicht gibt.
+- **Nicht umgesetzt:** `throwmin` der fliegenden Mine, die es in der Engine nicht gibt.
 - Filme behalten ihre eigene Lautstärke. **Angenommen**, das Original spielt sie über Video für Windows.

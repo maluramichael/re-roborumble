@@ -36,4 +36,4 @@ The files are not signed, so Windows SmartScreen may show a warning. Choose "Mor
 
 Extract `re-roborumble-0.2.0-portable.zip` anywhere you can write to. Start `re-roborumble-launcher.exe`, choose the folder of your copy of the game there and press Play.
 
-All the classics we are rebuilding are on [games.devnetik.de](https://games.devnetik.de).
+All the classics we write fan engines for are on [games.devnetik.de](https://games.devnetik.de).

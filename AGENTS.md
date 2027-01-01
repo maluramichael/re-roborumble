@@ -1,6 +1,6 @@
 # For coding agents
 
-re-roborumble is a new engine in C++ for Robo Rumble (1998). It reads the data files of the player's own copy and has to behave like the original game. It contains no code from the original programs, hooks nothing and loads no original DLL. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
+re-roborumble is an unofficial fan-made engine for Robo Rumble (1998), written from scratch in C++. It reads the data files of the player's own copy and has to behave like the original game. It contains no code from the original programs, hooks nothing and loads no original DLL. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
 
 Everything checked in is public, this file too. No credentials, machine names, internal addresses or user paths. What must not go out stays below `.local/` or in `CLAUDE.local.md`.
 

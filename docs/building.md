@@ -1,5 +1,7 @@
 # Building
 
+How to build re-roborumble, an unofficial fan-made engine for Robo Rumble, from source.
+
 ## Windows
 
 You need Visual Studio 2022 with the components "MSVC v141 x86/x64 (14.16)" and "C++ Windows XP Support for VS 2017 (v141)", CMake 3.20 or later, and [uv](https://docs.astral.sh/uv/) for the Python tools.
