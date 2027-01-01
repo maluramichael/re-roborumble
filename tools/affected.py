@@ -236,8 +236,9 @@ def read_map(path: Path) -> tuple[dict[int, str], int | None, set[str]]:
 
 def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int | None, dict[str, set[int]]]:
     """Runs `command` and the programs it starts under a debugger that sets a breakpoint on every function of `maps`
-    ({exe name: (functions, main, data)}) once main starts and takes it away at the first stop. Gives the exit code
-    (None after `seconds`) and the functions that ran, per exe. Costs a fraction of a second per process."""
+    ({exe name: (functions, main, data)}) once main starts and takes it away at the first stop, and all of them once
+    main returns: what runs then, the destructors of globals, runs in every case. Gives the exit code (None after
+    `seconds`) and the functions that ran, per exe. Costs a fraction of a second per process."""
     import ctypes
     import struct
     from ctypes import wintypes
@@ -263,15 +264,24 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
                 saved[base + rva] = old.value
         k.FlushInstructionCache(process, None, 0)
 
-    def resume_at(tid: int, address: int, wow: bool) -> None:
+    def disarm(process, saved: dict) -> None:
+        for address, byte in saved.items():
+            if byte is not None:
+                k.WriteProcessMemory(process, address, ctypes.byref(ctypes.c_char(byte)), 1, None)
+                saved[address] = None
+        k.FlushInstructionCache(process, None, 0)
+
+    def resume_at(tid: int, address: int, wow: bool) -> int:
+        """Sets the thread back to the breakpoint and gives its stack pointer."""
         thread = k.OpenThread(0x1A, False, tid)  # get and set context, suspend
-        if wow:  # WOW64_CONTEXT: flags at 0, Eip at 184
+        if wow:  # WOW64_CONTEXT: flags at 0, Eip at 184, Esp at 196
             context = ctypes.create_string_buffer(716)
             struct.pack_into("<I", context, 0, 0x10001)
             k.Wow64GetThreadContext(thread, context)
             struct.pack_into("<I", context, 184, address)
             k.Wow64SetThreadContext(thread, context)
-        else:  # CONTEXT of x64, 16 byte aligned: flags at 48, Rip at 248
+            stack, = struct.unpack_from("<I", context, 196)
+        else:  # CONTEXT of x64, 16 byte aligned: flags at 48, Rsp at 152, Rip at 248
             buffer = ctypes.create_string_buffer(1232 + 16)
             at = (ctypes.addressof(buffer) + 15) & ~15
             shift = at - ctypes.addressof(buffer)
@@ -279,12 +289,15 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
             k.GetThreadContext(thread, at)
             struct.pack_into("<Q", buffer, shift + 248, address)
             k.SetThreadContext(thread, at)
+            stack, = struct.unpack_from("<Q", buffer, shift + 152)
         k.CloseHandle(thread)
+        return stack
 
     process = subprocess.Popen(command, creationflags=0x1 | 0x4000,  # DEBUG_PROCESS, below normal priority
                                env={**popen.pop("env", os.environ), "_NO_DEBUG_HEAP": "1"}, **popen)
     event = ctypes.create_string_buffer(256)
     running, waiting, ran = {}, {}, {}  # pid -> (handle, base, saved bytes, functions ran, wow64); pid -> functions
+    returns, ended = {}, set()  # pid -> where main returns to; pids whose main has returned
     until, main_ended, code = time.monotonic() + seconds, False, None
     while not (main_ended and not running):
         if not k.WaitForDebugEvent(event, 1000):
@@ -317,9 +330,17 @@ def debug(command: list[str], maps: dict, seconds: float, **popen) -> tuple[int 
                         k.WriteProcessMemory(handle, address, ctypes.byref(ctypes.c_char(byte)), 1, None)
                         k.FlushInstructionCache(handle, address, 1)
                         saved[address] = None
-                    resume_at(tid, address, wow)
-                    functions.add(address - base)  # main too: a file with only main ran as well
-                    if waiting.get(pid) is not None:
+                    stack = resume_at(tid, address, wow)
+                    if address == returns.get(pid):
+                        disarm(handle, saved)
+                        ended.add(pid)
+                    elif pid not in ended:
+                        functions.add(address - base)  # main too: a file with only main ran as well
+                    if waiting.get(pid) is not None:  # at the start of main the stack holds where it returns to
+                        back = ctypes.c_uint64()
+                        k.ReadProcessMemory(handle, stack, ctypes.byref(back), 4 if wow else 8, None)
+                        returns[pid] = back.value
+                        arm(handle, 0, [back.value], saved)
                         arm(handle, base, waiting.pop(pid), saved)
             else:
                 answer = 0x80010001  # DBG_EXCEPTION_NOT_HANDLED: the program's own handlers take it
