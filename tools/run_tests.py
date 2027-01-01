@@ -149,6 +149,14 @@ def gather(program: Path, home: Path) -> None:
                 folder.rmdir()
 
 
+def gather_leftovers(exe: Path) -> None:
+    """What an aborted run left in any slot, also in one this run does not use: a later run on that slot would move
+    it over a fresh picture."""
+    for slot in (exe.parent / "run").glob("*"):
+        if slot.is_dir():
+            gather(slot / exe.name, exe.parent)
+
+
 def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
     listed = subprocess.run([str(exe), "--list"], capture_output=True, encoding="utf-8", errors="replace")
     if listed.returncode:
@@ -162,9 +170,8 @@ def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
     todo = longest_first(cases, last_times)
     if not filter_:
         results_file.unlink(missing_ok=True)  # after a crash no old state may be recorded
+    gather_leftovers(exe)
     free = slot_programs(exe, min(jobs, len(todo)))
-    for program in free:  # what an aborted run left there first, so it cannot replace a fresh picture later
-        gather(program, exe.parent)
     env ={**os.environ, "ROBORUMBLE_BACKGROUND": "1"}
     print(f"{len(cases)} cases, {len(free)} at once", flush=True)
     begin = time.monotonic()
@@ -215,6 +222,7 @@ def run(exe: Path, game: str, filter_: str, jobs: int) -> int:
 def one_process(exe: Path, game: str, filter_: str) -> int:
     """The program as it is, its cases in the order they are registered: only this finds a case that fails after
     another one, for example on a cache or a global that the earlier case leaves behind."""
+    gather_leftovers(exe)
     # With a handle given, the others are those of this script too; without one the output went to the hidden console.
     return subprocess.run([str(exe), game, filter_], env={**os.environ, "ROBORUMBLE_BACKGROUND": "1"}, cwd=exe.parent,
                           stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode

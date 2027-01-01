@@ -164,6 +164,21 @@ class Run(unittest.TestCase):
         for slot in (self.exe.parent / "run").iterdir():
             self.assertEqual(sorted(p.name for p in slot.iterdir()), [self.exe.name], "nothing left in the slot")
 
+    def test_a_picture_left_in_an_unused_slot_does_not_replace_a_fresh_one(self):
+        fresh = self.exe.parent / "shots" / "deep" / "a.png"
+        for one_process in (False, True):
+            stale = self.exe.parent / "run" / "5" / "shots" / "deep" / "a.png"  # of an aborted run with more slots
+            stale.parent.mkdir(parents=True, exist_ok=True)
+            stale.write_bytes(b"old")
+            if one_process:
+                subprocess.run([sys.executable, "-I", run_tests.__file__, "--exe", self.exe, "--game", "pass",
+                                "--one-process", "=a"], capture_output=True, check=True)
+            else:
+                self.assertEqual(self.run_tests("pass", "=a"), 0, "one case, so slot 0 alone")
+            mode = "one process" if one_process else "one per case"
+            self.assertEqual(fresh.read_bytes(), b"a", mode)
+            self.assertFalse(stale.exists(), f"{mode}: a later run on slot 5 would move it over the fresh picture")
+
 
 if __name__ == "__main__":
     unittest.main()
