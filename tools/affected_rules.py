@@ -17,7 +17,7 @@ STARTS = {
 }
 SMOKE = ()  # every case without game data runs anyway, in one process
 # What a case starts or reads beside the test program (as BESIDE of tools/run_tests.py). The cases write fixed names
-# there, so each case that runs at the same time gets a folder of its own with links to these.
+# there, so each case that runs at the same time gets a folder of its own with links to these and the test program.
 SLOT_FILES = ("roborumble.exe", "re-roborumble-launcher.exe", "re-roborumble-setup.exe", "OFL-Archivo.txt",
               "roborumble", "re-roborumble-launcher")
 
